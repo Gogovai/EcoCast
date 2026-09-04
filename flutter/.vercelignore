@@ -1,0 +1,24 @@
+# Keep deploys lean: only the pre-built web output is needed
+.dart_tool
+.idea
+.vscode
+.qa
+.git
+
+# Source-level directories not needed at runtime
+backend
+android
+ios
+linux
+macos
+windows
+database
+infrastructure
+docs
+supabase
+test
+coverage
+
+# Build artifacts other than the web output
+build/*
+!build/web

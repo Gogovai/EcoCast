@@ -16,8 +16,12 @@
 //
 // Delivery:
 //   • android / web tokens → Firebase Cloud Messaging HTTP v1 API
-//     (env FCM_SERVER_KEY, the legacy API key — no service-account JWT
-//     ceremony required for v1's `https://fcm.googleapis.com/fcm/send`).
+//     (https://fcm.googleapis.com/v1/projects/{project}/messages:send),
+//     authenticated with a short-lived OAuth2 access token minted from a
+//     Firebase service-account. Requires env FCM_SERVICE_ACCOUNT — the
+//     full service-account JSON (client_email / private_key / project_id).
+//     The legacy fcm/send endpoint was shut down June 2024; the old
+//     FCM_SERVER_KEY (legacy server key) is no longer accepted by Firebase.
 //   • ios tokens → Apple Push Notification service via APNs HTTP/2 with an
 //     ES256 provider-token JWT signed by the .p8 auth key. Requires env
 //     APNS_KEY_ID / APNS_TEAM_ID / APNS_AUTH_KEY (p8) / APNS_BUNDLE_ID and
@@ -25,11 +29,14 @@
 //     private key is a project secret — never committed to Git or embedded
 //     in Flutter source.
 //
-// Secrets: FCM_SERVER_KEY (required for Android), APNS_* (required for
-// iOS), and PUSH_NOTIFY_SECRET — a dedicated, limited-scope credential
+// Secrets: FCM_SERVICE_ACCOUNT (required for Android/web), APNS_* (required
+// for iOS), and PUSH_NOTIFY_SECRET — a dedicated, limited-scope credential
 // used by the database push-delivery trigger (fn_notify_push) so the DB
 // never needs to hold the service-role key. The service-role key is still
 // accepted for admin/manual paths.
+//
+// Set the Firebase credentials with (never commit the JSON):
+//   supabase secrets set FCM_SERVICE_ACCOUNT="$(cat firebase-service-account.json)"
 // ============================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -40,7 +47,20 @@ const serviceClient = createClient(
   { auth: { persistSession: false } },
 );
 
-const fcmServerKey = Deno.env.get('FCM_SERVER_KEY') ?? '';
+// FCM HTTP v1 — OAuth2 service-account flow (legacy fcm/send is retired).
+let fcmConfig: {
+  client_email: string;
+  private_key: string;
+  project_id: string;
+} | null = null;
+try {
+  const raw = Deno.env.get('FCM_SERVICE_ACCOUNT') ?? '';
+  if (raw) fcmConfig = JSON.parse(raw);
+} catch {
+  fcmConfig = null;
+}
+
+let fcmTokenCache: { token: string; expiresAt: number } | null = null;
 
 // Notification type → settings preference column (mirrors notify_user in SQL).
 const TYPE_PREFERENCE: Record<string, string> = {
@@ -80,20 +100,97 @@ const TYPE_PREFERENCE: Record<string, string> = {
   accountNotice: 'system_announcements',
 };
 
-async function sendFcm(token: string, title: string, body: string, data: Record<string, string>) {
-  const response = await fetch('https://fcm.googleapis.com/fcm/send', {
+/// Mints (and caches ~1h) a Firebase OAuth2 access token from the
+/// service-account private key via the standard JWT-bearer grant.
+async function fcmAccessToken(): Promise<string> {
+  if (fcmTokenCache && Date.now() < fcmTokenCache.expiresAt) {
+    return fcmTokenCache.token;
+  }
+  if (!fcmConfig) throw new Error('fcm-not-configured');
+
+  const enc = new TextEncoder();
+  const header = base64UrlEncode(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const now = Math.floor(Date.now() / 1000);
+  const claims = base64UrlEncode(
+    enc.encode(
+      JSON.stringify({
+        iss: fcmConfig.client_email,
+        scope: 'https://www.googleapis.com/auth/firebase.messaging',
+        aud: 'https://oauth2.googleapis.com/token',
+        iat: now,
+        exp: now + 3600,
+      }),
+    ),
+  );
+  const signingInput = `${header}.${claims}`;
+  const key = await crypto.subtle.importKey(
+    'pkcs8',
+    pemToBytes(fcmConfig.private_key),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = new Uint8Array(
+    await crypto.subtle.sign({ name: 'RSASSA-PKCS1-v1_5' }, key, enc.encode(signingInput)),
+  );
+  const assertion = `${signingInput}.${base64UrlEncode(signature)}`;
+
+  const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `key=${fcmServerKey}`,
-    },
-    body: JSON.stringify({
-      to: token,
-      notification: { title, body, sound: 'default', priority: 'high' },
-      data,
-    }),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' +
+      encodeURIComponent(assertion),
   });
-  return response.ok ? { ok: true } : { ok: false, status: response.status };
+  if (!response.ok) throw new Error(`oauth-token-${response.status}`);
+  const data = await response.json();
+  const expiresIn = (data.expires_in as number) ?? 3600;
+  fcmTokenCache = {
+    token: data.access_token as string,
+    expiresAt: Date.now() + (expiresIn - 60) * 1000, // refresh 1min early
+  };
+  return fcmTokenCache.token;
+}
+
+/// Sends a push to one Android/web device via FCM HTTP v1.
+async function sendFcm(
+  token: string,
+  title: string,
+  body: string,
+  data: Record<string, string>,
+) {
+  if (!fcmConfig) return { ok: false, status: 'fcm-not-configured' };
+  try {
+    const accessToken = await fcmAccessToken();
+    const response = await fetch(
+      `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(fcmConfig.project_id)}/messages:send`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          message: {
+            token,
+            notification: { title, body },
+            data,
+            android: { priority: 'HIGH', notification: { sound: 'default' } },
+            webpush: {
+              headers: { Urgency: 'high' },
+              notification: { title, body },
+            },
+          },
+        }),
+      },
+    );
+    if (response.ok) return { ok: true };
+    const errBody = await response.json().catch(() => ({}));
+    const reason =
+      (errBody as { error?: { message?: string } }).error?.message ?? response.status;
+    return { ok: false, status: reason };
+  } catch (err) {
+    return { ok: false, status: 'fcm-error' };
+  }
 }
 
 // ════════════════════════════════════════════════════════════════════════
