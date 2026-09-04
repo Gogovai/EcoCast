@@ -263,10 +263,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       message: 'Uploaded!',
     ));
 
-    if (bucket == 'audio') {
-      // Private bucket — hand back a signed URL (7-day expiry).
-      return _client.storage.from(bucket).createSignedUrl(path, 604800);
-    }
+    // The audio bucket is public (Podbean model: podcast media is publicly
+    // streamable and RSS directories must fetch enclosures without auth), so
+    // published episodes store a permanent public URL.
     return _client.storage.from(bucket).getPublicUrl(path);
   }
 

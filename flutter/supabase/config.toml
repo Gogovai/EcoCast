@@ -400,6 +400,12 @@ verify_jwt = false
 [functions.push-notify]
 verify_jwt = false
 
+# Public RSS feeds are fetched by podcast directories (Apple, Spotify,
+# Google) without any auth; the function reads only published content via
+# the anon client + RLS.
+[functions.rss-feed]
+verify_jwt = false
+
 # LiveKit tokens are minted for the signed-in user: the caller must present
 # a valid Supabase JWT (default verify_jwt = true), and the function checks
 # the room/role server-side before minting.
