@@ -68,12 +68,28 @@ Future<void> main() async {
     // Best-effort — defaults to System.
   }
 
-  // AppTheme contains brightness-sensitive design tokens that are consumed by
-  // a large amount of legacy UI through AppColors. Build both ThemeData
-  // instances once, under their intended brightness, before MaterialApp can
-  // lazily initialize them in an arbitrary order. This prevents the first
-  // accessed theme from contaminating the other theme's colors.
-  AppTheme.initialize();
+  // AppColors is a legacy-compatible token layer used by many existing
+  // widgets. Its brightness-aware getters are intentionally mutable for
+  // compatibility with those const-heavy call sites, while AppTheme.light
+  // and AppTheme.dark are lazily initialized ThemeData singletons. Initialize
+  // each singleton under the correct brightness before MaterialApp touches
+  // either one; otherwise the first theme accessed could influence the second.
+  AppColors.setBrightness(Brightness.light);
+  final _lightTheme = AppTheme.light;
+  AppColors.setBrightness(Brightness.dark);
+  final _darkTheme = AppTheme.dark;
+  assert(_lightTheme.brightness == Brightness.light);
+  assert(_darkTheme.brightness == Brightness.dark);
+
+  // Restore the active token brightness for legacy widgets before mounting
+  // the app. The root widget also reapplies this on every theme change.
+  final platformBrightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+  final effectiveBrightness = switch (initialThemeMode) {
+    ThemeMode.light => Brightness.light,
+    ThemeMode.dark => Brightness.dark,
+    ThemeMode.system => platformBrightness,
+  };
+  AppColors.setBrightness(effectiveBrightness);
 
   // Own the provider scope so the offline sync coordinator can be started
   // before the UI mounts: it watches real connectivity and refreshes the
