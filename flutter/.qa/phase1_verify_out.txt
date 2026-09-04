@@ -1,0 +1,95 @@
+── LOGIN ──
+  [FAIL] Login: Home not reached
+
+── DARK MODE ──
+  [FAIL] Theme dark: button not found
+  [FAIL] Dark Home [mobile]: no content detected
+  [FAIL] Dark Discover [mobile]: no content detected
+  [FAIL] Dark Live [mobile]: no content detected
+  [FAIL] Dark Library [mobile]: no content detected
+  [FAIL] Dark Settings [mobile]: no content detected
+  [FAIL] Dark Home [tablet]: no content detected
+  [FAIL] Dark Discover [tablet]: no content detected
+  [FAIL] Dark Live [tablet]: no content detected
+  [FAIL] Dark Library [tablet]: no content detected
+  [FAIL] Dark Settings [tablet]: no content detected
+  [FAIL] Dark Home [desktop]: no content detected
+  [FAIL] Dark Discover [desktop]: no content detected
+  [FAIL] Dark Live [desktop]: no content detected
+  [FAIL] Dark Library [desktop]: no content detected
+  [FAIL] Dark Settings [desktop]: no content detected
+
+── LIGHT MODE ──
+  [FAIL] Theme light: button not found
+  [FAIL] Light Home [mobile]: no content detected
+  [FAIL] Light Discover [mobile]: no content detected
+  [FAIL] Light Live [mobile]: no content detected
+  [FAIL] Light Library [mobile]: no content detected
+  [FAIL] Light Settings [mobile]: no content detected
+  [FAIL] Light Home [tablet]: no content detected
+  [FAIL] Light Discover [tablet]: no content detected
+  [FAIL] Light Live [tablet]: no content detected
+  [FAIL] Light Library [tablet]: no content detected
+  [FAIL] Light Settings [tablet]: no content detected
+  [FAIL] Light Home [desktop]: no content detected
+  [FAIL] Light Discover [desktop]: no content detected
+  [FAIL] Light Live [desktop]: no content detected
+  [FAIL] Light Library [desktop]: no content detected
+  [FAIL] Light Settings [desktop]: no content detected
+  [PASS] Light mode — no white-on-light
+
+── SYSTEM MODE ──
+  [FAIL] Theme system: button not found
+  [PASS] System mode screenshot captured
+
+── BOTTOM NAV ──
+  [FAIL] Bottom nav: only 0 items found: 
+
+── LOGIN SCREEN ──
+  [PASS] Login screen (dark) screenshot captured
+
+══════════════════════════════════════
+  PHASE 1 — THEME VERIFICATION
+══════════════════════════════════════
+  [FAIL] Login: Home not reached
+  [FAIL] Theme dark: button not found
+  [FAIL] Dark Home [mobile]: no content detected
+  [FAIL] Dark Discover [mobile]: no content detected
+  [FAIL] Dark Live [mobile]: no content detected
+  [FAIL] Dark Library [mobile]: no content detected
+  [FAIL] Dark Settings [mobile]: no content detected
+  [FAIL] Dark Home [tablet]: no content detected
+  [FAIL] Dark Discover [tablet]: no content detected
+  [FAIL] Dark Live [tablet]: no content detected
+  [FAIL] Dark Library [tablet]: no content detected
+  [FAIL] Dark Settings [tablet]: no content detected
+  [FAIL] Dark Home [desktop]: no content detected
+  [FAIL] Dark Discover [desktop]: no content detected
+  [FAIL] Dark Live [desktop]: no content detected
+  [FAIL] Dark Library [desktop]: no content detected
+  [FAIL] Dark Settings [desktop]: no content detected
+  [FAIL] Theme light: button not found
+  [FAIL] Light Home [mobile]: no content detected
+  [FAIL] Light Discover [mobile]: no content detected
+  [FAIL] Light Live [mobile]: no content detected
+  [FAIL] Light Library [mobile]: no content detected
+  [FAIL] Light Settings [mobile]: no content detected
+  [FAIL] Light Home [tablet]: no content detected
+  [FAIL] Light Discover [tablet]: no content detected
+  [FAIL] Light Live [tablet]: no content detected
+  [FAIL] Light Library [tablet]: no content detected
+  [FAIL] Light Settings [tablet]: no content detected
+  [FAIL] Light Home [desktop]: no content detected
+  [FAIL] Light Discover [desktop]: no content detected
+  [FAIL] Light Live [desktop]: no content detected
+  [FAIL] Light Library [desktop]: no content detected
+  [FAIL] Light Settings [desktop]: no content detected
+  [PASS] Light mode — no white-on-light
+  [FAIL] Theme system: button not found
+  [PASS] System mode screenshot captured
+  [FAIL] Bottom nav: only 0 items found: 
+  [PASS] Login screen (dark) screenshot captured
+
+  Total: 3 PASS, 35 FAIL
+══════════════════════════════════════
+

@@ -1,0 +1,59 @@
+── NAVIGATION ──
+Initial text nodes: EchoCast
+Welcome back
+Sign in to continue listening to EchoCast
+Sign In
+Create Account
+Continue with Google
+Continue with Apple
+OR
+Forgot password?
+Sign In
+By continuing you agree to our Terms of Service and Privacy Policy | EchoCast
+Welcome back
+Sign in to continue listening to EchoCast
+Sign In
+Create Account
+Continue with Google
+Continue with Apple
+OR
+Forgot password?
+Sign In
+By continuing you agree to our Terms of Service and Privacy Policy | EchoCast | Welcome back
+Sign in to continue listening to EchoCast
+Sign In
+Create Account
+Continue with Google
+Continue with Apple
+OR
+Forgot password?
+Sign In
+By continuing you agree to our Terms of Service and Privacy Policy | Welcome back
+Sign in to continue listening to EchoCast
+Sign In
+Create Account
+Continue with Google
+Continue with Apple
+OR
+Forgot password?
+Sign In
+By continuing you agree to our Terms of Service and Privacy Policy | Welcome back | Sign in to continue listening to EchoCast | Sign In
+Create Account | Sign In | Create Account | Continue with Google | Continue with Apple | OR | Forgot password? | Sign In | By continuing you agree to our Terms of Service and Privacy Policy
+  [PASS] Login screen loaded
+Found 0 textbox nodes
+Settings text: 
+  [FAIL] Theme options: not found in: 
+  [FAIL] Light mode click: button not found
+  [FAIL] Dark mode click: button not found
+
+══════════════════════════════════════
+  PHASE 1 — THEME VERIFICATION
+══════════════════════════════════════
+  [PASS] Login screen loaded
+  [FAIL] Theme options: not found in: 
+  [FAIL] Light mode click: button not found
+  [FAIL] Dark mode click: button not found
+
+  Total: 1 PASS, 3 FAIL
+══════════════════════════════════════
+

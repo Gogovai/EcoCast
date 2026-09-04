@@ -1,0 +1,116 @@
+# ── EcoCast root .gitignore ─────────────────────────────────────────────
+# Covers files at the repository root and any path not already handled by
+# the nested .gitignore files (flutter/.gitignore, android/.gitignore,
+# ios/.gitignore, supabase/.gitignore). Patterns here apply repo-wide.
+
+# ── OS / editor junk ────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.history/
+.idea/workspace.xml
+
+# ── Local environment & credentials (never commit) ──────────────────────
+.env
+.env.*
+!.env.example
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+serviceAccount*.json
+firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist
+*.secrets.*
+*secret*.json
+*.credential
+
+# ── Logs & debug artifacts ──────────────────────────────────────────────
+*.log
+logs/
+*.pid
+/core
+*.dump
+threaddump.txt
+ui*.xml
+phone_session_prefs.xml
+web_shots/
+.chrome-rt/
+.cdp_drive.js
+drive.cjs
+tmp/
+scratch/
+
+# ── Session exports / auth tokens (never commit) ────────────────────────
+session_*.json
+*.session
+*.mint_session*
+*.rt_session*
+seed_*.html
+confirm_emails.json
+verify_users.json
+set_creator_role.json
+*.ps1
+*.pem.txt
+auth_export*.json
+
+# ── Build artifacts (repo-wide safety net) ───────────────────────────────
+build/
+dist/
+out/
+*.dll
+*.exe
+*.pdb
+*.so
+*.dylib
+*.a
+*.o
+*.class
+*.jar
+*.war
+*.pyc
+__pycache__/
+node_modules/
+.pub-cache/
+.dart_tool/
+.flutter-plugins-dependencies
+.packages
+pubspec.lock.bak
+.coverage/
+coverage/
+
+# ── Supabase / backend generated files ──────────────────────────────────
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+supabase/.env.*
+!.env.example
+backend/**/bin/
+backend/**/obj/
+backend/**/*.dll
+backend/**/*.exe
+backend/**/*.pdb
+
+# ── Generated / IDE metadata ────────────────────────────────────────────
+*.g.dart
+*.freezed.dart
+*.mocks.dart
+*.gen.dart
+*.symbols
+*.map.json
+*.html.bak
+*.orig
+*.rej

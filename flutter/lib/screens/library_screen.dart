@@ -1,0 +1,732 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/router/app_routes.dart';
+import '../data/ecocast.dart';
+import '../features/home/home_data.dart';
+import '../features/library/playlist_data.dart';
+import '../repositories/playlist_repository.dart';
+import '../repositories/podcast_repository.dart';
+import '../responsive/responsive.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+
+final _historyProvider = FutureProvider<List<LibraryHistoryEntry>>((ref) {
+  return ref.watch(podcastRepositoryProvider).getHistoryEntries();
+});
+
+final _libraryPlaylistsProvider = FutureProvider<List<Playlist>>((ref) {
+  return ref.watch(playlistRepositoryProvider).getMyPlaylists();
+});
+
+final _downloadsProvider = FutureProvider<List<LibraryDownload>>((ref) {
+  return ref.watch(podcastRepositoryProvider).getDownloadedEntries();
+});
+
+/// Library tab selection — [label] is the visible name and [index] is the
+/// position in the header row (used to keep the active pill in sync).
+enum _LibraryTab { all, podcasts, episodes, playlists, downloads, history }
+
+class LibraryScreen extends ConsumerStatefulWidget {
+  const LibraryScreen({super.key});
+
+  @override
+  ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends ConsumerState<LibraryScreen> {
+  _LibraryTab _tab = _LibraryTab.all;
+
+  void _setTab(_LibraryTab tab) => setState(() => _tab = tab);
+
+  @override
+  Widget build(BuildContext context) {
+    final history = ref.watch(_historyProvider).value ?? const [];
+    final playlists = ref.watch(_libraryPlaylistsProvider).value ?? const [];
+    final downloads = ref.watch(_downloadsProvider).value ?? const [];
+
+    // Which sections each tab shows — tabs are real filters, not decoration.
+    final showHistory =
+        _tab == _LibraryTab.all ||
+        _tab == _LibraryTab.episodes ||
+        _tab == _LibraryTab.history;
+    final showPodcasts =
+        _tab == _LibraryTab.all || _tab == _LibraryTab.podcasts;
+    final showPlaylists =
+        _tab == _LibraryTab.all || _tab == _LibraryTab.playlists;
+    final showDownloads =
+        _tab == _LibraryTab.all || _tab == _LibraryTab.downloads;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: ResponsiveFrame(
+          child: Column(
+            children: [
+            _LibraryHeader(
+              selected: _tab,
+              onTab: _setTab,
+              onSearch: () => context.push(AppRoutes.search),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 150),
+                children: [
+                  if (showHistory)
+                    _RecentActivity(
+                      entries: history,
+                      onPodcastTap: (podcast) => context.push(
+                        AppRoutes.podcast.replaceFirst(':id', '${podcast.id}'),
+                      ),
+                      onEpisodeTap: (entry) async {
+                        final podcast = entry.podcast;
+                        if (podcast == null) return;
+                        await playEpisode(context, ref, podcast, entry.episode);
+                      },
+                    ),
+                  if (showPodcasts) const _SavedPodcasts(),
+                  if (showPlaylists)
+                    _YourPlaylists(
+                      playlists: playlists,
+                      onPlaylistTap: (playlist) => context.push(
+                        AppRoutes.playlist.replaceFirst(
+                          ':id',
+                          '${playlist.id}',
+                        ),
+                      ),
+                    ),
+                  if (showDownloads)
+                    _RecentlyDownloaded(
+                      downloads: downloads,
+                      onPlay: (d) async =>
+                          playEpisode(context, ref, d.podcast, d.episode),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LibraryHeader extends StatelessWidget {
+  const _LibraryHeader({
+    required this.selected,
+    required this.onTab,
+    required this.onSearch,
+  });
+
+  final _LibraryTab selected;
+  final ValueChanged<_LibraryTab> onTab;
+  final VoidCallback onSearch;
+
+  static const _tabs = [
+    (_LibraryTab.all, 'All'),
+    (_LibraryTab.podcasts, 'Podcasts'),
+    (_LibraryTab.episodes, 'Episodes'),
+    (_LibraryTab.playlists, 'Playlists'),
+    (_LibraryTab.downloads, 'Downloads'),
+    (_LibraryTab.history, 'History'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Your Library',
+                style: TextStyle(
+                  fontFamily: AppFonts.display,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Row(
+                children: [
+                  GlassIconButton(icon: Icons.search, onTap: onSearch),
+                  const SizedBox(width: 12),
+                  GlassIconButton(
+                    icon: Icons.filter_list,
+                    onTap: () {
+                      // Filter cycles back to the "All" view — the tabs below
+                      // are the real filter surface.
+                      onTab(_LibraryTab.all);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final (tab, label) in _tabs) ...[
+                  _LibTab(
+                    label: label,
+                    active: tab == selected,
+                    purple: tab == _LibraryTab.history,
+                    onTap: () => onTab(tab),
+                  ),
+                  const SizedBox(width: 24),
+                ],
+              ],
+            ),
+          ),
+          Container(height: 0.5, color: AppColors.zinc800.withValues(alpha: 0.5)),
+        ],
+      ),
+    );
+  }
+}
+
+class _LibTab extends StatelessWidget {
+  const _LibTab({
+    required this.label,
+    required this.active,
+    required this.purple,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final bool purple;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            color: purple
+                ? AppColors.purpleLight
+                : (active ? AppColors.textPrimary : AppColors.zinc500),
+          ),
+        ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.label, this.action});
+
+  final String label;
+  final String? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.5,
+            color: AppColors.zinc500,
+          ),
+        ),
+        if (action != null)
+          Text(
+            action!,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.purpleLight,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _RecentActivity extends StatelessWidget {
+  const _RecentActivity({
+    required this.entries,
+    required this.onPodcastTap,
+    required this.onEpisodeTap,
+  });
+
+  final List<LibraryHistoryEntry> entries;
+  final ValueChanged<Podcast> onPodcastTap;
+  final ValueChanged<LibraryHistoryEntry> onEpisodeTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: _SectionLabel(label: 'Recent Activity'),
+          ),
+          if (entries.isEmpty)
+            Text(
+              'Nothing played yet — your listening history will show up here.',
+              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+            )
+          else
+            for (final entry in entries.take(4)) _entryRow(context, entry),
+        ],
+      ),
+    );
+  }
+
+  Widget _entryRow(BuildContext context, LibraryHistoryEntry entry) {
+    final podcast = entry.podcast;
+    final cover = artworkUrl(podcast?.cover ?? '', width: 200);
+    return GestureDetector(
+      onTap: podcast == null
+          ? null
+          : () => onPodcastTap(podcast),
+      child: GlassPanel(
+        radius: 16,
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            ArtworkImage(url: cover, width: 64, height: 64, radius: 12),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    podcast?.title ?? 'Unknown podcast',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${entry.episode.title} • ${entry.episode.duration}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.zinc500,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.purple.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          entry.inProgress ? 'LISTENING' : 'PLAYED',
+                          style: const TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.0,
+                            color: AppColors.purpleLight,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        relativeTime(entry.playedAt, 'recently'),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.zinc600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: () => onEpisodeTap(entry),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.play_arrow_rounded,
+                            size: 14, color: AppColors.purpleLight),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Resume',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.purpleLight.withValues(
+                              alpha: 0.9,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.more_vert, size: 16, color: AppColors.zinc600),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _YourPlaylists extends StatelessWidget {
+  const _YourPlaylists({
+    required this.playlists,
+    required this.onPlaylistTap,
+  });
+
+  final List<Playlist> playlists;
+  final ValueChanged<Playlist> onPlaylistTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: _SectionLabel(
+            label: 'Your Playlists',
+            action: playlists.isEmpty ? null : 'CREATE NEW',
+          ),
+        ),
+        if (playlists.isEmpty)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              'No playlists yet — create one to start collecting episodes.',
+              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+            ),
+          )
+        else
+          SizedBox(
+            height: 200,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: playlists.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 16),
+              itemBuilder: (context, index) {
+                final p = playlists[index];
+                final cover = artworkUrl(p.artworkUrl ?? '', width: 300);
+                return GestureDetector(
+                  onTap: () => onPlaylistTap(p),
+                  child: SizedBox(
+                    width: 144,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Stack(
+                          children: [
+                            if (cover.isEmpty)
+                              Container(
+                                width: 144,
+                                height: 144,
+                                decoration: BoxDecoration(
+                                  color: p.color.withValues(alpha: 0.25),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              )
+                            else
+                              ArtworkImage(
+                                url: cover,
+                                width: 144,
+                                height: 144,
+                                radius: 16,
+                              ),
+                            Positioned.fill(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(16),
+                                  color: Colors.black.withValues(alpha: 0.2),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${p.episodeCount} items',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppColors.zinc500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        const SizedBox(height: 32),
+      ],
+    );
+  }
+}
+
+class _RecentlyDownloaded extends StatelessWidget {
+  const _RecentlyDownloaded({
+    required this.downloads,
+    required this.onPlay,
+  });
+
+  final List<LibraryDownload> downloads;
+  final ValueChanged<LibraryDownload> onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: _SectionLabel(label: 'Recently Downloaded'),
+          ),
+          if (downloads.isEmpty)
+            Text(
+              'Nothing downloaded yet — episodes you save offline appear here.',
+              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+            )
+          else
+            for (final d in downloads.take(3))
+              GestureDetector(
+                onTap: () => onPlay(d),
+                child: GlassPanel(
+                  radius: 16,
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      ArtworkImage(
+                        url: artworkUrl(d.podcast.cover, width: 150),
+                        width: 56,
+                        height: 56,
+                        radius: 12,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              d.episode.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.green.withValues(
+                                      alpha: 0.1,
+                                    ),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Row(
+                                    children: [
+                                      Icon(Icons.check_circle_outline,
+                                          size: 10, color: AppColors.green),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Offline',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.green,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${d.podcast.title} • ${d.episode.duration}',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: AppColors.zinc500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppColors.zinc900,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.play_arrow_rounded,
+                          size: 18,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+final _savedPodcastsProvider = FutureProvider<List<Podcast>>((ref) async {
+  final repo = ref.watch(podcastRepositoryProvider);
+  final bookmarked = await repo.getBookmarkedPodcasts();
+  final following = await repo.getFollowingPodcasts();
+  // Merge, keeping unique podcasts (bookmark takes precedence in order).
+  final seen = <int>{};
+  return [
+    ...bookmarked,
+    ...following,
+  ].where((p) => seen.add(p.id)).toList();
+});
+
+/// Podcasts the listener saved (bookmarked or followed) — replaces the old
+/// static "Archived Content" placeholder with real saved-show data.
+class _SavedPodcasts extends ConsumerWidget {
+  const _SavedPodcasts();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final saved = ref.watch(_savedPodcastsProvider).value ?? const <Podcast>[];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: _SectionLabel(label: 'Saved Podcasts'),
+          ),
+          if (saved.isEmpty)
+            Text(
+              'No saved podcasts yet — bookmark or follow shows to find them here.',
+              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+            )
+          else
+            SizedBox(
+              height: 200,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 0),
+                itemCount: saved.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 16),
+                itemBuilder: (context, index) {
+                  final p = saved[index];
+                  final cover = artworkUrl(p.cover, width: 300);
+                  return GestureDetector(
+                    onTap: () => context.push(
+                      AppRoutes.podcast.replaceFirst(':id', '${p.id}'),
+                    ),
+                    child: SizedBox(
+                      width: 144,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (cover.isEmpty)
+                            Container(
+                              width: 144,
+                              height: 144,
+                              decoration: BoxDecoration(
+                                color: AppColors.purple.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            )
+                          else
+                            ArtworkImage(
+                              url: cover,
+                              width: 144,
+                              height: 144,
+                              radius: 16,
+                            ),
+                          const SizedBox(height: 12),
+                          Text(
+                            p.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            p.creator,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppColors.zinc500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

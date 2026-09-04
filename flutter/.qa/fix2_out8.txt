@@ -1,0 +1,31 @@
+PASS — auth screen reached
+PASS — sign-in form filled + submitted
+PASS — home screen after login
+FAIL — See All opens Discover with a filter listing :: Error: No tappable containing "See all"
+PASS — settings screen opens :: 3 | Settings ACCOUNT QA Acceptance Tester qa.accept.1786866520023@echocast.app Connected Accounts PR
+PASS — theme selector shows Dark / Light / System
+PASS — theme option responds
+PASS — live tab opens :: Trending Now
+See all
+See all | LIVE NOW Live Discovery Search live rooms... All Business Comedy Fina
+PASS — live room opens :: James Wilson
+Host
+James W.
+Speaker
+Marcus R.
+Speaker | Say something... | James Wilson 1 LIVE 40 Mindful Mornings Live LISTENERS 1,428 liste
+PASS — chat input separate from reaction/gift controls
+
+==== SUMMARY ====
+[PASS] auth screen reached
+[PASS] sign-in form filled + submitted
+[PASS] home screen after login
+[FAIL] See All opens Discover with a filter listing
+[PASS] settings screen opens
+[PASS] theme selector shows Dark / Light / System
+[PASS] theme option responds
+[PASS] live tab opens
+[PASS] live room opens
+[PASS] chat input separate from reaction/gift controls
+
+9/10 passed

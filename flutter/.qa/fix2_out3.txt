@@ -1,0 +1,26 @@
+PASS — auth screen reached
+PASS — sign-in form filled + submitted
+PASS — home screen after login
+FAIL — See All opens Discover with a filter listing :: Error: No tappable containing "See all"
+PASS — settings screen opens :: 3 | Settings ACCOUNT QA Acceptance Tester qa.accept.1786866520023@echocast.app Connected Accounts PR
+PASS — theme selector shows Dark / Light / System
+FAIL — theme option responds :: TimeoutError: locator.click: Timeout 6000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Light' }).first()[22m
+[2m
+FAIL — live room flow :: TimeoutError: locator.click: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Live' }).nth(1)[22m
+[2m    - locator resolved
+
+==== SUMMARY ====
+[PASS] auth screen reached
+[PASS] sign-in form filled + submitted
+[PASS] home screen after login
+[FAIL] See All opens Discover with a filter listing
+[PASS] settings screen opens
+[PASS] theme selector shows Dark / Light / System
+[FAIL] theme option responds
+[FAIL] live room flow
+
+5/8 passed

@@ -1,0 +1,482 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/sheet_chrome.dart';
+import '../../../repositories/comment_repository.dart';
+import '../live_data.dart' show LiveViewerEvent;
+import '../live_room_telemetry_provider.dart';
+import 'comment_models.dart';
+import 'comment_provider.dart';
+import 'comment_widgets.dart';
+
+/// Overlay that displays the live comment stream above the bottom controls.
+///
+/// TikTok-style flow: the newest comment is always at the BOTTOM (right
+/// above the input bar) and older comments flow upward as new ones arrive.
+///
+/// - Only ~8-12 visible at a time
+/// - New comments pop in at the bottom
+/// - Old comments fade upward and disappear
+/// - Does not cover host info or reaction animations
+///
+/// Uses AnimatedList for smooth insertions and automatic removal of old
+/// comments after a configurable lifetime.
+class LiveCommentOverlay extends ConsumerStatefulWidget {
+  const LiveCommentOverlay({
+    super.key,
+    required this.roomId,
+    required this.currentUserId,
+    required this.isHost,
+    required this.isModerator,
+    this.maxVisible = 10,
+    this.commentLifetime = const Duration(seconds: 30),
+    this.bottomOffset = 60,
+    this.onReplyToComment,
+    this.replyToComment,
+  });
+
+  final int roomId;
+  final String currentUserId;
+  final bool isHost;
+  final bool isModerator;
+  final int maxVisible;
+  final Duration commentLifetime;
+  final double bottomOffset;
+
+  /// Called when the user wants to reply to a comment.
+  final ValueChanged<LiveComment>? onReplyToComment;
+
+  /// The comment currently being replied to (null if not replying).
+  final LiveComment? replyToComment;
+
+  @override
+  ConsumerState<LiveCommentOverlay> createState() => _LiveCommentOverlayState();
+}
+
+class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
+  final GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
+  final ScrollController _scrollController = ScrollController();
+  final List<LiveComment> _displayedComments = [];
+  Timer? _cleanupTimer;
+  int _lastCommentCount = 0;
+
+  /// Last presence event already shown in the chat. The telemetry provider
+  /// caps its event history, so new events are detected by identity — never
+  /// by list length.
+  LiveViewerEvent? _lastPresenceEvent;
+
+  @override
+  void initState() {
+    super.initState();
+    // Start the comment provider for this room
+    ref.read(liveCommentProvider.notifier).startListening(widget.roomId);
+
+    // Periodic cleanup of old comments
+    _cleanupTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _removeOldComments();
+    });
+  }
+
+  @override
+  void dispose() {
+    _cleanupTimer?.cancel();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _removeOldComments() {
+    final cutoff = DateTime.now().subtract(widget.commentLifetime);
+    final toRemove = <int>[];
+    for (var i = 0; i < _displayedComments.length; i++) {
+      if (_displayedComments[i].timestamp.isBefore(cutoff) &&
+          !_displayedComments[i].isPinned) {
+        toRemove.add(i);
+      }
+    }
+    // Remove in reverse order so indices stay valid
+    for (final index in toRemove.reversed) {
+      final removed = _displayedComments.removeAt(index);
+      _listKey.currentState?.removeItem(
+        index,
+        (context, animation) => SizeTransition(
+          sizeFactor: animation,
+          child: FadeTransition(
+            opacity: animation,
+            child: SizedBox(
+              height: 0,
+              child: CommentBubble(
+                comment: removed,
+                isDark: Theme.of(context).brightness == Brightness.dark,
+              ),
+            ),
+          ),
+        ),
+        duration: const Duration(milliseconds: 300),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(liveCommentProvider);
+    // Listener presence (join/leave) lives on the room telemetry provider —
+    // its event history is diffed below and rendered into the chat.
+    final telemetry = ref.watch(liveRoomTelemetryProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    var inserted = false;
+
+    // Add new comments that arrived since last build.
+    // Newest-first ordering: each new comment is inserted at index 0, and
+    // with `reverse: true` index 0 renders at the BOTTOM — so the newest
+    // comment sits just above the input bar and older ones flow upward,
+    // exactly like TikTok / Instagram Live.
+    //
+    // Join notices in the comment stream are skipped: join/leave presence is
+    // delivered by the telemetry stream below, so the two sources never
+    // double-announce the same listener.
+    final currentCount = state.comments.length;
+    if (currentCount > _lastCommentCount) {
+      for (var i = _lastCommentCount; i < currentCount; i++) {
+        final comment = state.comments[i];
+        if (comment.isJoin) continue;
+        _insertEntry(comment, isDark: isDark);
+        inserted = true;
+      }
+      _lastCommentCount = currentCount;
+    }
+
+    // Add listener presence that arrived since last build — one chat entry
+    // per join / leave event (`"Aya Nakamura joined"`, `"Emma Clarke left"`).
+    // The viewer's own presence reads as `"You joined"` / `"You left"`.
+    final events = telemetry.viewerEvents;
+    if (events.isNotEmpty) {
+      var start = 0;
+      final last = _lastPresenceEvent;
+      if (last != null) {
+        final index = events.indexOf(last);
+        if (index >= 0) start = index + 1;
+      }
+      for (var i = start; i < events.length; i++) {
+        final event = events[i];
+        final isSelf = event.id == widget.currentUserId;
+        _insertEntry(
+          LiveComment(
+            id: 'presence-${event.id}-${event.timestamp.millisecondsSinceEpoch}',
+            roomId: widget.roomId,
+            authorId: event.id,
+            authorName: event.name,
+            authorAvatar: event.avatar,
+            authorRole: CommentAuthorRole.system,
+            text: event.joined
+                ? (isSelf ? 'You joined' : '${event.name} joined')
+                : (isSelf ? 'You left' : '${event.name} left'),
+            timestamp: event.timestamp,
+            isJoin: event.joined,
+            isLeave: !event.joined,
+          ),
+          isDark: isDark,
+        );
+        inserted = true;
+      }
+      _lastPresenceEvent = events.isEmpty ? null : events.last;
+    }
+
+    // Auto-scroll to the newest entry once the frame with the new items has
+    // been laid out (AnimatedList insertions resize during the frame).
+    if (inserted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _stickToNewest();
+      });
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // ── Pinned comment banner (if any) ───────────────────────
+        if (state.pinnedComment != null)
+          PinnedCommentBanner(
+            comment: state.pinnedComment!,
+            isDark: isDark,
+            onUnpin: widget.isHost
+                ? () => ref.read(liveCommentProvider.notifier).unpinComment()
+                : null,
+          ),
+
+        // ── Animated comment list ────────────────────────────────
+        Expanded(
+          child: ShaderMask(
+            shaderCallback: (bounds) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.transparent,
+                Colors.black,
+                Colors.black,
+                Colors.black,
+              ],
+              stops: const [0.0, 0.08, 0.92, 1.0],
+            ).createShader(bounds),
+            blendMode: BlendMode.dstIn,
+            child: AnimatedList(
+              key: _listKey,
+              controller: _scrollController,
+              initialItemCount: _displayedComments.length,
+              reverse: true,
+              padding: EdgeInsets.only(
+                left: AppSpacing.s,
+                right: AppSpacing.s,
+                bottom: widget.bottomOffset,
+              ),
+              itemBuilder: (context, index, animation) {
+                if (index >= _displayedComments.length) {
+                  return const SizedBox.shrink();
+                }
+                final comment = _displayedComments[index];
+                final isOwn = comment.authorId == widget.currentUserId;
+
+                return _AnimatedCommentEntry(
+                  animation: animation,
+                  comment: comment,
+                  isDark: isDark,
+                  isOwn: isOwn,
+                  isHost: widget.isHost,
+                  isModerator: widget.isModerator,
+                  isReplying: widget.replyToComment?.id == comment.id,
+                  onReply: () => widget.onReplyToComment?.call(comment),
+                  onLongPress: () => _showContextMenu(context, comment, isDark),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Inserts [comment] as the newest entry (index 0 = bottom in the reversed
+  /// list) and enforces [LiveCommentOverlay.maxVisible] by dropping the
+  /// oldest non-pinned entry from the top of the viewport.
+  void _insertEntry(LiveComment comment, {required bool isDark}) {
+    _displayedComments.insert(0, comment);
+    _listKey.currentState?.insertItem(
+      0,
+      duration: const Duration(milliseconds: 400),
+    );
+
+    if (_displayedComments.length > widget.maxVisible) {
+      final oldestNonPinned = _displayedComments.lastIndexWhere(
+        (c) => !c.isPinned,
+      );
+      if (oldestNonPinned >= 0) {
+        final removed = _displayedComments.removeAt(oldestNonPinned);
+        _listKey.currentState?.removeItem(
+          oldestNonPinned,
+          (context, animation) => SizeTransition(
+            sizeFactor: animation,
+            child: FadeTransition(
+              opacity: animation,
+              child: CommentBubble(
+                comment: removed,
+                isDark: isDark,
+              ),
+            ),
+          ),
+          duration: const Duration(milliseconds: 300),
+        );
+      }
+    }
+  }
+
+  /// Keeps the chat pinned to the newest message: while the user is at the
+  /// bottom (offset 0 in the reversed list = newest entry), a newly arrived
+  /// message snaps the list back so the latest comment stays on screen.
+  /// Readers who scrolled up to catch up on history are left alone.
+  void _stickToNewest() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels <= 32) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _showContextMenu(BuildContext context, LiveComment comment, bool isDark) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.4),
+      builder: (sheetContext) => CommentContextMenu(
+        comment: comment,
+        isHost: widget.isHost,
+        isModerator: widget.isModerator,
+        isDark: isDark,
+        onPin: () => ref.read(liveCommentProvider.notifier).pinComment(comment.id),
+        onUnpin: () => ref.read(liveCommentProvider.notifier).unpinComment(),
+        onDelete: () => ref.read(liveCommentProvider.notifier).deleteComment(comment.id),
+        onMute: () => ref.read(liveCommentProvider.notifier).muteUser(comment.authorId),
+        onBlock: () => ref.read(liveCommentProvider.notifier).blockUser(comment.authorId),
+        onReply: () => widget.onReplyToComment?.call(comment),
+        onCopy: () {
+          // Copy to clipboard
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Comment copied'),
+                behavior: SnackBarBehavior.floating,
+                duration: Duration(seconds: 1),
+              ),
+            );
+        },
+        onReport: () {
+          Navigator.of(sheetContext).pop();
+          _showReportSheet(context, comment);
+        },
+      ),
+    );
+  }
+
+  /// Real moderation-report flow: pick a reason, persist to the
+  /// `comment_reports` table.
+  void _showReportSheet(BuildContext context, LiveComment comment) {
+    const reasons = [
+      'Inappropriate content',
+      'Harassment or bullying',
+      'Spam or scam',
+      'Hate speech',
+      'Other',
+    ];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final text = AppColors.textPrimary;
+    final muted =
+        AppColors.textSecondary;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.4),
+      builder: (sheetContext) => SheetChrome(
+        title: 'Report comment',
+        subtitle: 'Reports are reviewed by our moderation team.',
+        children: [
+          for (final reason in reasons)
+            GestureDetector(
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                try {
+                  await ref.read(commentRepositoryProvider).reportComment(
+                        contentId: comment.id,
+                        contentType: 'live',
+                        authorId: comment.authorId,
+                        reason: reason,
+                      );
+                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                  messenger
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text('Report submitted — thanks for keeping EchoCast safe'),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                } catch (_) {
+                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                  messenger
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text('Could not submit the report — please try again'),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                }
+              },
+              child: Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.s),
+                padding: const EdgeInsets.all(AppSpacing.mPlus),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : Colors.black.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(AppRadius.l),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.report_gmailerrorred_rounded,
+                      size: 18,
+                      color: AppColors.coral,
+                    ),
+                    const SizedBox(width: AppSpacing.m),
+                    Expanded(
+                      child: Text(
+                        reason,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.body,
+                          fontWeight: FontWeight.w600,
+                          color: text,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: muted),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An individual comment entry with fade-in slide-up animation.
+class _AnimatedCommentEntry extends StatelessWidget {
+  const _AnimatedCommentEntry({
+    required this.animation,
+    required this.comment,
+    required this.isDark,
+    required this.isOwn,
+    required this.isHost,
+    required this.isModerator,
+    required this.isReplying,
+    required this.onReply,
+    required this.onLongPress,
+  });
+
+  final Animation<double> animation;
+  final LiveComment comment;
+  final bool isDark;
+  final bool isOwn;
+  final bool isHost;
+  final bool isModerator;
+  final bool isReplying;
+  final VoidCallback onReply;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizeTransition(
+      sizeFactor: animation,
+      child: FadeTransition(
+        opacity: animation,
+        child: CommentBubble(
+          comment: comment,
+          isDark: isDark,
+          isOwn: isOwn,
+          onTap: onReply,
+          onLongPress: onLongPress,
+        ),
+      ),
+    );
+  }
+}

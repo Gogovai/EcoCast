@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>EcoCast.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Moq" Version="4.16.1" />
+    <ProjectReference Include="..\EcoCast.API\EcoCast.API.csproj" />
+    <ProjectReference Include="..\EcoCast.Application\EcoCast.Application.csproj" />
+    <ProjectReference Include="..\EcoCast.Domain\EcoCast.Domain.csproj" />
+  </ItemGroup>
+</Project>

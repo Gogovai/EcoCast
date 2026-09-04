@@ -1,0 +1,523 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/router/app_routes.dart';
+import '../data/ecocast.dart';
+import '../features/home/home_data.dart';
+import '../features/podcast/podcast_data.dart';
+import '../repositories/podcast_repository.dart';
+import '../responsive/responsive.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+import '../widgets/mini_player.dart';
+
+final _podcastProvider =
+    FutureProvider.family<Podcast, int>((ref, id) {
+      return ref.watch(podcastRepositoryProvider).getPodcast(id);
+    });
+
+final _episodesProvider =
+    FutureProvider.family<List<Episode>, int>((ref, id) {
+      return ref.watch(podcastRepositoryProvider).getEpisodes(id);
+    });
+
+class PodcastDetailsScreen extends ConsumerWidget {
+  const PodcastDetailsScreen({super.key, required this.podcastId});
+
+  final int podcastId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final podcastAsync = ref.watch(_podcastProvider(podcastId));
+    final episodesAsync = ref.watch(_episodesProvider(podcastId));
+    final podcast = podcastAsync.value;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: ResponsiveFrame(
+          maxWidth: AppResponsive.maxColumnWidth,
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        GlassIconButton(
+                          icon: Icons.chevron_left,
+                          iconSize: 24,
+                          color: AppColors.textPrimary,
+                          onTap: () => context.pop(),
+                        ),
+                        Row(
+                          children: [
+                            GlassIconButton(
+                              icon: Icons.ios_share_outlined,
+                              color: AppColors.textPrimary,
+                            ),
+                            SizedBox(width: 12),
+                            GlassIconButton(
+                              icon: Icons.more_horiz,
+                              color: AppColors.textPrimary,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: podcastAsync.isLoading && podcast == null
+                        ? const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.purple,
+                            ),
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.only(bottom: 132),
+                            children: [
+                              if (podcast != null)
+                                _PodcastHero(
+                                  podcast: podcast,
+                                  onCreatorTap: () {
+                                    final username = podcast.creatorUsername;
+                                    if (username.isNotEmpty) {
+                                      context.push(
+                                        AppRoutes.publicProfile.replaceFirst(
+                                          ':username',
+                                          username,
+                                        ),
+                                      );
+                                    }
+                                  },
+                                ),
+                              if (podcast != null) ...[
+                                _TagsAndDescription(podcast: podcast),
+                                _EpisodeTabs(
+                                  podcast: podcast,
+                                  episodes: episodesAsync.value ?? const [],
+                                ),
+                              ],
+                            ],
+                          ),
+                  ),
+                ],
+              ),
+              const MiniPlayerOverlay(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PodcastHero extends ConsumerWidget {
+  const _PodcastHero({required this.podcast, required this.onCreatorTap});
+
+  final Podcast podcast;
+  final VoidCallback onCreatorTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repo = ref.watch(podcastRepositoryProvider);
+    final following = ref.watch(_isFollowingProvider(podcast.id)).value ?? false;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      child: Column(
+        children: [
+          Container(
+            width: 192,
+            height: 192,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(color: AppColors.glassBorder),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.purpleDark.withValues(alpha: 0.2),
+                  blurRadius: 32,
+                  offset: const Offset(0, 16),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(32),
+              child: Image.network(
+                artworkUrl(podcast.cover, width: 400),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) =>
+                    ColoredBox(color: AppColors.zinc900),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            podcast.title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppFonts.display,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          GestureDetector(
+            onTap: onCreatorTap,
+            child: Text(
+              podcast.creator,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppColors.purpleLight,
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _StatBlock(value: podcast.plays, label: 'PLAYS'),
+              const SizedBox(width: 24, child: _VertDivider()),
+              _StatBlock(
+                value: '${podcast.episodes}',
+                label: 'EPISODES',
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () async {
+                    await repo.toggleFollow(podcast.id);
+                    if (context.mounted) {
+                      ref.invalidate(_isFollowingProvider(podcast.id));
+                    }
+                  },
+                  child: Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: following ? AppColors.zinc800 : Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          following ? Icons.check : Icons.add,
+                          size: 18,
+                          color: following
+                              ? AppColors.textPrimary
+                              : Colors.black,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          following ? 'Following' : 'Follow',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: following
+                                ? AppColors.textPrimary
+                                : Colors.black,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () async {
+                    await repo.toggleFollow(podcast.id);
+                    if (context.mounted) {
+                      ref.invalidate(_isFollowingProvider(podcast.id));
+                    }
+                  },
+                  child: Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.purpleDark,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.notifications_none,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Subscribe',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final _isFollowingProvider =
+    FutureProvider.family<bool, int>((ref, id) {
+      return ref.watch(podcastRepositoryProvider).isFollowing(id);
+    });
+
+class _StatBlock extends StatelessWidget {
+  const _StatBlock({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.5,
+            color: AppColors.zinc500,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _VertDivider extends StatelessWidget {
+  const _VertDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(width: 1, height: 32, color: AppColors.zinc800);
+  }
+}
+
+class _TagsAndDescription extends StatelessWidget {
+  const _TagsAndDescription({required this.podcast});
+
+  final Podcast podcast;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              PillBadge(
+                label: podcast.category.toUpperCase(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            podcast.description,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.5,
+              color: AppColors.zinc400,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EpisodeTabs extends ConsumerWidget {
+  const _EpisodeTabs({required this.podcast, required this.episodes});
+
+  final Podcast podcast;
+  final List<Episode> episodes;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
+          child: Row(
+            children: [
+              _Tab(label: 'Episodes', active: true),
+              SizedBox(width: 32),
+              _Tab(label: 'About', active: false),
+            ],
+          ),
+        ),
+        Container(height: 1, color: AppColors.zinc800),
+        const SizedBox(height: 24),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader(title: 'Latest Episodes', titleSize: 16),
+              const SizedBox(height: 16),
+              if (episodes.isEmpty)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    'No episodes published yet.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.zinc500,
+                    ),
+                  ),
+                )
+              else
+                for (final episode in episodes)
+                  _LatestEpisodeRow(
+                    episode: episode,
+                    podcast: podcast,
+                    onTap: () =>
+                        playEpisode(context, ref, podcast, episode),
+                  ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 32),
+      ],
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  const _Tab({required this.label, required this.active});
+
+  final String label;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: active ? AppColors.textPrimary : AppColors.zinc500,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          height: 2,
+          width: 40,
+          decoration: BoxDecoration(
+            color: active ? AppColors.purple : Colors.transparent,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LatestEpisodeRow extends StatelessWidget {
+  const _LatestEpisodeRow({
+    required this.episode,
+    required this.podcast,
+    required this.onTap,
+  });
+
+  final Episode episode;
+  final Podcast podcast;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Row(
+        children: [
+          ArtworkImage(
+            url: artworkUrl(podcast.cover, width: 100),
+            width: 56,
+            height: 56,
+            radius: 12,
+            opacity: 0.6,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ep ${episode.number}: ${episode.title}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${episode.date} • ${episode.duration}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.zinc500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          GlassIconButton(
+            icon: Icons.play_arrow_rounded,
+            size: 32,
+            iconSize: 16,
+            color: AppColors.textPrimary,
+            onTap: onTap,
+          ),
+          const SizedBox(width: 12),
+          Icon(Icons.more_vert, size: 18, color: AppColors.zinc600),
+        ],
+      ),
+    );
+  }
+}

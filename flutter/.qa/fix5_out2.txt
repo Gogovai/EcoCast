@@ -1,0 +1,11 @@
+
+=== FIX 5 — UPLOAD PODCAST (CREATOR) ===
+[FAIL] Upload Podcast flow — Error: Upload Podcast not on studio: Back Creator Studio Loading Creator Studio...
+[FAIL] Upload Podcast reopen — Error: No tappable containing "Upload Podcast"
+
+0/2 passed
+
+Console errors: 3
+   [console.error] Failed to load resource: net::ERR_CONNECTION_CLOSED
+   [console.error] Failed to load resource: net::ERR_CONNECTION_CLOSED
+   [console.error] Failed to load resource: net::ERR_CONNECTION_CLOSED

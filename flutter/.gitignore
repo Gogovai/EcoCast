@@ -1,0 +1,77 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Debug / session artifacts — never commit live auth tokens
+*.ps1
+session_*.json
+confirm_emails.json
+verify_users.json
+set_creator_role.json
+.mint_session.js
+.rt_session.json
+.cdp_drive.js
+phone_session_prefs.xml
+ui*.xml
+seed_*.html
+threaddump.txt
+*.log
+web_shots/
+.chrome-rt/
+
+# Legacy .NET backend (unused by the Flutter app) — build output only
+backend/**/bin/
+backend/**/obj/
+backend/**/*.dll
+backend/**/*.exe
+backend/**/*.pdb
+
+# Local automation / scratch (never commit browser-driving scripts)
+tmp/
+drive.cjs
+
+# Playwright/Chrome QA profiles — machine-local browser state, caches and
+# session storage (never commit)
+.qa/pw_chrome_profile_*/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release

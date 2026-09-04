@@ -1,0 +1,641 @@
+-- ═════════════════════════════════════════════════════════════════════
+-- security_test — SQL-level integration tests (pgTAP)
+--
+-- Converts the manual security verification into regression protection:
+--
+--   PAYMENTS
+--     • Stripe idempotency (record_stripe_coin_purchase, per session)
+--     • Paystack idempotency (complete_paystack_charge, per reference)
+--     • amount mismatch (webhook amount ≠ priced amount → never credited)
+--     • refunds (Paystack + Stripe, exactly-once, clamped at zero)
+--     • unauthorized RPC access (webhook RPCs are service_role only;
+--       the free-coin purchase_coins hole stays closed)
+--
+--   RLS
+--     • anonymous → denied (no table grants on sensitive data)
+--     • user A → own records visible
+--     • user A → user B records denied (SELECT/UPDATE/DELETE)
+--     • creator → permitted creator operations (request_withdrawal)
+--     • admin → permitted admin operations (has_admin_permission,
+--       admin_set_role, platform_revenue visibility); non-admin denied
+--
+--   LIVEKIT (the DB membership/role model the livekit-token Edge
+--   Function trusts — publish is host/co_host/speaker only)
+--     • listener → subscribe-only (Role 'listener')
+--     • speaker  → publish (Role 'speaker')
+--     • co-host  → publish (Role 'co_host')
+--     • host     → publish (HostCreatorId / Role 'host')
+--     • non-member → denied (no membership row → no publish)
+--     • ended room → denied ('not_live' on speak/chat; host-only end)
+--
+-- Everything runs inside BEGIN/ROLLBACK so no fixture data or ledger
+-- writes persist on the database under test.
+-- ═════════════════════════════════════════════════════════════════════
+
+BEGIN;
+
+-- ── Fixtures ──────────────────────────────────────────────────────────
+DO $$
+BEGIN
+  -- Auth identities first (public.users has an FK back to auth.users).
+  INSERT INTO auth.users (id, instance_id, email, encrypted_password, email_confirmed_at,
+                          raw_user_meta_data, aud, role, created_at, updated_at)
+  VALUES ('aaaa0000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000000',
+          'sec-a@test.local', 'x', now(), '{"full_name":"User A"}',
+          'authenticated', 'authenticated', now(), now()),
+         ('aaaa0000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000',
+          'sec-b@test.local', 'x', now(), '{"full_name":"User B"}',
+          'authenticated', 'authenticated', now(), now()),
+         ('aaaa0000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000',
+          'sec-creator@test.local', 'x', now(), '{"full_name":"Creator"}',
+          'authenticated', 'authenticated', now(), now()),
+         ('aaaa0000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000',
+          'sec-admin@test.local', 'x', now(), '{"full_name":"Admin"}',
+          'authenticated', 'authenticated', now(), now())
+  ON CONFLICT (id) DO NOTHING;
+
+  -- App users: A (listener), B (listener), CR (creator), AD (admin).
+  -- UPSERT (not DO NOTHING): the auth.users trigger `on_auth_user_created`
+  -- auto-creates the public.users row as role 'listener' first, so the
+  -- role-dependent fixtures must force the intended role.
+  INSERT INTO public.users (id, email, username, full_name, role, created_at, updated_at)
+  VALUES ('aaaa0000-0000-0000-0000-000000000001', 'sec-a@test.local', 'sec_a', 'User A', 'listener', now(), now()),
+         ('aaaa0000-0000-0000-0000-000000000002', 'sec-b@test.local', 'sec_b', 'User B', 'listener', now(), now()),
+         ('aaaa0000-0000-0000-0000-000000000003', 'sec-creator@test.local', 'sec_cr', 'Creator', 'creator', now(), now()),
+         ('aaaa0000-0000-0000-0000-000000000004', 'sec-admin@test.local', 'sec_ad', 'Admin', 'admin', now(), now())
+  ON CONFLICT (id) DO UPDATE SET
+    email = EXCLUDED.email, username = EXCLUDED.username,
+    full_name = EXCLUDED.full_name, role = EXCLUDED.role, updated_at = now();
+
+  -- Coin wallets: A = 1000, B = 500, CR = 0.
+  INSERT INTO public.coins ("Id", "UserId", "Balance", "Diamonds", "TotalPurchased", "TotalSpent",
+                            "Currency", "LastUpdatedAt", "CreatedAt", "UpdatedAt")
+  VALUES (gen_random_uuid(), 'aaaa0000-0000-0000-0000-000000000001', 1000, 0, 0, 0, 'USD', now(), now(), now()),
+         (gen_random_uuid(), 'aaaa0000-0000-0000-0000-000000000002', 500, 0, 0, 0, 'USD', now(), now(), now()),
+         (gen_random_uuid(), 'aaaa0000-0000-0000-0000-000000000003', 0, 0, 0, 0, 'USD', now(), now(), now())
+  ON CONFLICT ("UserId") DO NOTHING;
+
+  -- Creator wallets: CR (500 available, for the withdrawal test) and B
+  -- (0, so B has an own wallet_transaction for the RLS isolation tests).
+  INSERT INTO public.creator_wallets ("Id", "CreatorId", "AvailableBalance", "PendingBalance",
+      "LifetimeEarnings", "TodayEarnings", "WeeklyEarnings", "MonthlyEarnings", "TotalGifts",
+      "CreatedAt", "UpdatedAt")
+  VALUES ('ffff0000-0000-0000-0000-000000000001', 'aaaa0000-0000-0000-0000-000000000002',
+          0, 0, 0, 0, 0, 0, 0, now(), now()),
+         ('ffff0000-0000-0000-0000-000000000002', 'aaaa0000-0000-0000-0000-000000000003',
+          500, 0, 500, 0, 0, 0, 0, now(), now())
+  ON CONFLICT ("CreatorId") DO NOTHING;
+
+  -- One of B's own wallet_transactions (must be invisible to A).
+  INSERT INTO public.wallet_transactions ("Id", "WalletId", "ActorId", "TransactionType",
+      "Amount", "Description", "Status", "CreatedAt", "UpdatedAt")
+  VALUES ('eeee0000-0000-0000-0000-000000000001', 'ffff0000-0000-0000-0000-000000000001',
+          'aaaa0000-0000-0000-0000-000000000002', 'topUp', 50, 'fixture', 'completed', now(), now())
+  ON CONFLICT ("Id") DO NOTHING;
+
+  -- Push tokens: A and B each own one device.
+  INSERT INTO public.push_tokens (user_id, token, platform, updated_at)
+  VALUES ('aaaa0000-0000-0000-0000-000000000001', 'tok-a', 'android', now()),
+         ('aaaa0000-0000-0000-0000-000000000002', 'tok-b', 'ios', now())
+  ON CONFLICT (user_id, token) DO NOTHING;
+
+  -- Admin matrix: AD is an 'admin' tier.
+  INSERT INTO public.admin_permissions (user_id, tier)
+  VALUES ('aaaa0000-0000-0000-0000-000000000004', 'admin')
+  ON CONFLICT (user_id) DO NOTHING;
+
+  -- Gift catalog + one gift transaction so platform_revenue has data for
+  -- the admin-visibility test (and satisfies any FK on TransactionId).
+  INSERT INTO public.gift_catalog ("Id", "Name", "Description", "Icon", "Animation", "CoinCost",
+                                   "Rarity", "Category", "Status", "CreatedAt", "UpdatedAt")
+  VALUES ('cccc0000-0000-0000-0000-000000000001', 'Security Diamond', 'pgTAP fixture',
+          'diamond_rounded', 'sparkle', 100, 'legendary', 'premium', 'active', now(), now())
+  ON CONFLICT ("Id") DO NOTHING;
+
+  INSERT INTO public.gift_transactions ("Id", "FromUserId", "CreatorId", "GiftId", "RoomId",
+      "CoinCost", "CreatorShare", "PlatformShare", "Status", "CreatedAt", "UpdatedAt")
+  VALUES ('dddd0000-0000-0000-0000-000000000001', 'aaaa0000-0000-0000-0000-000000000003',
+          'aaaa0000-0000-0000-0000-000000000003', 'cccc0000-0000-0000-0000-000000000001',
+          'bbbb0000-0000-0000-0000-000000000011', 50, 35.00, 15.00, 'completed', now(), now())
+  ON CONFLICT ("Id") DO NOTHING;
+
+  INSERT INTO public.platform_revenue ("Id", "TransactionId", "Amount", "SourceType",
+      "CreatedAt", "UpdatedAt")
+  VALUES ('eeee0000-0000-0000-0000-000000000002', 'dddd0000-0000-0000-0000-000000000001',
+          15.00, 'gift', now(), now())
+  ON CONFLICT ("Id") DO NOTHING;
+
+  -- Live rooms: R1 (host CR, live) and R2 (host CR, live).
+  INSERT INTO public.live_audio_rooms ("Id", "HostCreatorId", "Title", "Category", "Language",
+      "Status", "IsRecording", "SaveAsPodcast", "ListenerCount", "ReactionCount", "GiftCount",
+      "SpeakerCount", "CreatedAt", "StartedAt", "IsLocked", "HostMicMuted", "SlowModeEnabled",
+      "SlowModeSeconds", "FollowersOnly", "ChatMode", "LastHeartbeatAt", "GiftsEnabled",
+      "StageRequestsEnabled", "MaxSpeakers")
+  VALUES ('bbbb0000-0000-0000-0000-000000000011', 'aaaa0000-0000-0000-0000-000000000003',
+          'Security Room 1', 'talk', 'en', 'live', false, false, 0, 0, 0, 0,
+          now(), now(), false, false, false, 0, false, 'normal', now(), true, true, 8),
+         ('bbbb0000-0000-0000-0000-000000000012', 'aaaa0000-0000-0000-0000-000000000003',
+          'Security Room 2', 'talk', 'en', 'live', false, false, 0, 0, 0, 0,
+          now(), now(), false, false, false, 0, false, 'normal', now(), true, true, 8)
+  ON CONFLICT ("Id") DO NOTHING;
+
+  -- Host membership row for R1 (the livekit-token mayPublish check also
+  -- treats the owner as publish-allowed via HostCreatorId).
+  INSERT INTO public.live_room_members ("Id", "RoomId", "UserId", "Role", "JoinedAt",
+      "IsMuted", "CreatedAt", "UpdatedAt")
+  VALUES (gen_random_uuid(), 'bbbb0000-0000-0000-0000-000000000011',
+          'aaaa0000-0000-0000-0000-000000000003', 'host', now(), false, now(), now())
+  ON CONFLICT DO NOTHING;
+END $$;
+
+SELECT plan(86);
+
+-- ═════════════════════════════════════════════════════════════════════
+-- A. PAYMENTS — Stripe idempotency
+-- ═════════════════════════════════════════════════════════════════════
+SELECT is(
+  (public.record_stripe_coin_purchase('aaaa0000-0000-0000-0000-000000000001', 200, 'cs_test_1') ->> 'ok')::boolean,
+  true,
+  'stripe: first webhook credit succeeds'
+);
+SELECT is(
+  (SELECT "Balance" FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  1200,
+  'stripe: balance credited 1000 + 200 = 1200'
+);
+SELECT is(
+  (public.record_stripe_coin_purchase('aaaa0000-0000-0000-0000-000000000001', 200, 'cs_test_1') ->> 'already')::boolean,
+  true,
+  'stripe: replay of the same session is a no-op (already=true)'
+);
+SELECT is(
+  (SELECT "Balance" FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  1200,
+  'stripe: no double credit on replay'
+);
+SELECT is(
+  (SELECT count(*) FROM public.coin_purchases WHERE session_id = 'cs_test_1' AND status = 'completed'),
+  1::bigint,
+  'stripe: exactly one ledger row per session'
+);
+
+-- ═════════════════════════════════════════════════════════════════════
+-- B. PAYMENTS — Paystack idempotency
+-- ═════════════════════════════════════════════════════════════════════
+SELECT is(
+  (public.record_paystack_charge('aaaa0000-0000-0000-0000-000000000001', 150, 'ref_pay_1', 1000) ->> 'ok')::boolean,
+  true,
+  'paystack: pending charge recorded'
+);
+SELECT is(
+  (public.complete_paystack_charge('ref_pay_1', 1000) ->> 'coins')::integer,
+  150,
+  'paystack: matching webhook amount credits 150 coins'
+);
+SELECT is(
+  (SELECT "Balance" FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  1350,
+  'paystack: balance 1200 + 150 = 1350'
+);
+SELECT is(
+  (public.complete_paystack_charge('ref_pay_1', 1000) ->> 'already')::boolean,
+  true,
+  'paystack: replay of the same reference no-ops (already=true)'
+);
+SELECT is(
+  (SELECT "Balance" FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  1350,
+  'paystack: no double credit on replay'
+);
+
+-- ═════════════════════════════════════════════════════════════════════
+-- C. PAYMENTS — amount mismatch (webhook amount ≠ priced amount)
+-- ═════════════════════════════════════════════════════════════════════
+SELECT is(
+  (public.record_paystack_charge('aaaa0000-0000-0000-0000-000000000001', 100, 'ref_pay_2', 700) ->> 'ok')::boolean,
+  true,
+  'paystack: second pending charge recorded'
+);
+SELECT is(
+  public.complete_paystack_charge('ref_pay_2', 999) ->> 'reason',
+  'amount_mismatch',
+  'paystack: webhook amount that does not match the priced amount is rejected'
+);
+SELECT is(
+  (SELECT status FROM public.coin_purchases WHERE session_id = 'ref_pay_2'),
+  'pending',
+  'paystack: mismatched charge stays pending (never credited)'
+);
+SELECT is(
+  (SELECT "Balance" FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  1350,
+  'paystack: balance unchanged after amount mismatch'
+);
+
+-- ═════════════════════════════════════════════════════════════════════
+-- D. PAYMENTS — refunds (exactly-once, clamped at zero)
+-- ═════════════════════════════════════════════════════════════════════
+SELECT is(
+  (public.refund_paystack_charge('ref_pay_1') ->> 'coins_reversed')::integer,
+  150,
+  'paystack: refund.processed reverses 150 coins'
+);
+SELECT is(
+  (SELECT "Balance" FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  1200,
+  'paystack: balance 1350 - 150 = 1200 after refund'
+);
+SELECT is(
+  (public.refund_paystack_charge('ref_pay_1') ->> 'already')::boolean,
+  true,
+  'paystack: second refund for the same reference no-ops (exactly-once)'
+);
+SELECT is(
+  (SELECT "Balance" FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  1200,
+  'paystack: no double reversal'
+);
+SELECT is(
+  (public.record_coin_purchase_payment_intent('cs_test_1', 'pi_test_1') ->> 'ok')::boolean,
+  true,
+  'stripe: payment intent linked to the purchase for refund matching'
+);
+SELECT is(
+  (public.refund_stripe_coin_purchase('pi_test_1') ->> 'coins_reversed')::integer,
+  200,
+  'stripe: charge.refunded reverses 200 coins'
+);
+SELECT is(
+  (SELECT "Balance" FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  1000,
+  'stripe: balance 1200 - 200 = 1000 after refund'
+);
+SELECT is(
+  (public.refund_stripe_coin_purchase('pi_test_1') ->> 'already')::boolean,
+  true,
+  'stripe: second refund by the same payment intent no-ops (exactly-once)'
+);
+SELECT is(
+  (SELECT "Balance" FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  1000,
+  'stripe: no double reversal'
+);
+
+-- ═════════════════════════════════════════════════════════════════════
+-- E. PAYMENTS — unauthorized RPC access (webhook RPCs are service_role only)
+-- ═════════════════════════════════════════════════════════════════════
+SELECT is(has_function_privilege('authenticated', 'record_stripe_coin_purchase(uuid,integer,text)', 'EXECUTE'), false,
+  'authenticated cannot execute record_stripe_coin_purchase');
+SELECT is(has_function_privilege('anon', 'record_stripe_coin_purchase(uuid,integer,text)', 'EXECUTE'), false,
+  'anon cannot execute record_stripe_coin_purchase');
+SELECT is(has_function_privilege('authenticated', 'grant_premium(uuid,text,text,timestamptz)', 'EXECUTE'), false,
+  'authenticated cannot self-grant premium');
+SELECT is(has_function_privilege('authenticated', 'record_paystack_charge(uuid,integer,text,integer)', 'EXECUTE'), false,
+  'authenticated cannot write pending paystack charges');
+SELECT is(has_function_privilege('authenticated', 'complete_paystack_charge(text,integer)', 'EXECUTE'), false,
+  'authenticated cannot complete a paystack charge');
+SELECT is(has_function_privilege('authenticated', 'refund_paystack_charge(text)', 'EXECUTE'), false,
+  'authenticated cannot refund a paystack charge');
+SELECT is(has_function_privilege('authenticated', 'refund_stripe_coin_purchase(text)', 'EXECUTE'), false,
+  'authenticated cannot refund a stripe purchase');
+SELECT is(has_function_privilege('authenticated', 'record_coin_purchase_payment_intent(text,text)', 'EXECUTE'), false,
+  'authenticated cannot attach payment intents');
+SELECT is(has_function_privilege('authenticated', 'purchase_coins(integer)', 'EXECUTE'), false,
+  'free-coin hole stays closed: authenticated cannot call purchase_coins');
+SELECT is(has_function_privilege('service_role', 'record_stripe_coin_purchase(uuid,integer,text)', 'EXECUTE'), true,
+  'service_role (webhook) can execute record_stripe_coin_purchase');
+
+-- ═════════════════════════════════════════════════════════════════════
+-- F. RLS — anonymous is denied (behavioral: RLS hides rows and blocks
+--    writes. Supabase's default table ACLs still grant anon table
+--    access on legacy tables, so RLS — not table grants — is the actual
+--    protection; 20260828000000 fixed the equivalent function-grant
+--    leak for RPCs.)
+-- ═════════════════════════════════════════════════════════════════════
+SET LOCAL ROLE anon;
+
+SELECT is((SELECT count(*) FROM public.coins), 0::bigint,
+  'anon sees no coin rows (RLS)');
+-- anon INSERT raises 42501 (RLS WITH CHECK violation) — assert the denial.
+CREATE TEMP TABLE tmp_ins_denied (denied boolean);
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.coins ("Id", "UserId", "Balance", "Diamonds", "TotalPurchased",
+      "TotalSpent", "Currency", "LastUpdatedAt", "CreatedAt", "UpdatedAt")
+    VALUES (gen_random_uuid(), 'aaaa0000-0000-0000-0000-000000000099', 999, 0, 0, 0,
+            'USD', now(), now(), now());
+    INSERT INTO tmp_ins_denied VALUES (false); -- should never run
+  EXCEPTION WHEN insufficient_privilege THEN
+    INSERT INTO tmp_ins_denied VALUES (true);
+  END;
+END $$;
+SELECT is((SELECT denied FROM tmp_ins_denied), true,
+  'anon cannot insert coins (RLS denial)');
+
+CREATE TEMP TABLE tmp_upd_count (n integer);
+DO $$
+DECLARE v integer;
+BEGIN
+  WITH upd AS (
+    UPDATE public.coins SET "Balance" = 0
+    WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
+    RETURNING 1
+  ) SELECT count(*)::integer INTO v FROM upd;
+  INSERT INTO tmp_upd_count VALUES (v);
+END $$;
+SELECT is((SELECT n FROM tmp_upd_count), 0,
+  'anon cannot update coins (RLS)');
+SELECT is((SELECT count(*) FROM public.wallet_transactions), 0::bigint,
+  'anon sees no wallet_transactions (RLS)');
+SELECT is((SELECT count(*) FROM public.push_tokens), 0::bigint,
+  'anon sees no push_tokens (RLS)');
+SELECT is((SELECT count(*) FROM public.coin_purchases), 0::bigint,
+  'anon sees no coin_purchases (RLS)');
+SELECT ok((SELECT count(*) FROM public.live_audio_rooms) >= 2,
+  'anon can still read public room listings (positive control)');
+SELECT is(has_function_privilege('anon', 'join_live_room(uuid)', 'EXECUTE'), false,
+  'anon cannot execute room RPCs');
+RESET ROLE;
+
+-- ═════════════════════════════════════════════════════════════════════
+-- G. RLS — user A sees own records, never user B's
+-- ═════════════════════════════════════════════════════════════════════
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is((SELECT count(*) FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'), 1::bigint,
+  'A sees their own coins row');
+SELECT is((SELECT count(*) FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000002'), 0::bigint,
+  'A cannot see B coins');
+SELECT is((SELECT count(*) FROM public.push_tokens WHERE user_id = 'aaaa0000-0000-0000-0000-000000000001'), 1::bigint,
+  'A sees their own push token');
+SELECT is((SELECT count(*) FROM public.push_tokens WHERE user_id = 'aaaa0000-0000-0000-0000-000000000002'), 0::bigint,
+  'A cannot see B push tokens');
+SELECT is((SELECT count(*) FROM public.coin_purchases WHERE user_id = 'aaaa0000-0000-0000-0000-000000000001'), 3::bigint,
+  'A sees their own purchase history (2 paystack + 1 stripe)');
+SELECT is((SELECT count(*) FROM public.coin_purchases WHERE user_id = 'aaaa0000-0000-0000-0000-000000000002'), 0::bigint,
+  'A cannot see B purchase history');
+SELECT is((SELECT count(*) FROM public.wallet_transactions WHERE "ActorId" = 'aaaa0000-0000-0000-0000-000000000001'), 4::bigint,
+  'A sees their own wallet transactions');
+SELECT is((SELECT count(*) FROM public.wallet_transactions WHERE "ActorId" = 'aaaa0000-0000-0000-0000-000000000002'), 0::bigint,
+  'A cannot see B wallet transactions');
+CREATE TEMP TABLE tmp_a_upd (n integer);
+DO $$
+DECLARE v integer;
+BEGIN
+  WITH upd AS (
+    UPDATE public.coins SET "Balance" = "Balance" + 1
+    WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000002'
+    RETURNING 1
+  ) SELECT count(*)::integer INTO v FROM upd;
+  INSERT INTO tmp_a_upd VALUES (v);
+END $$;
+SELECT is((SELECT n FROM tmp_a_upd), 0,
+  'A cannot UPDATE B coins (RLS blocks the write)');
+
+CREATE TEMP TABLE tmp_a_del (n integer);
+DO $$
+DECLARE v integer;
+BEGIN
+  WITH del AS (
+    DELETE FROM public.push_tokens
+    WHERE user_id = 'aaaa0000-0000-0000-0000-000000000002'
+    RETURNING 1
+  ) SELECT count(*)::integer INTO v FROM del;
+  INSERT INTO tmp_a_del VALUES (v);
+END $$;
+SELECT is((SELECT n FROM tmp_a_del), 0,
+  'A cannot DELETE B push tokens (RLS blocks the write)');
+
+RESET ROLE;
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is((SELECT count(*) FROM public.wallet_transactions WHERE "ActorId" = 'aaaa0000-0000-0000-0000-000000000002'), 1::bigint,
+  'B sees their own wallet transaction (fixture)');
+SELECT is((SELECT count(*) FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000002'), 1::bigint,
+  'B sees their own coins row');
+
+RESET ROLE;
+
+-- ═════════════════════════════════════════════════════════════════════
+-- H. RLS — creator is permitted creator operations, listener is not
+-- ═════════════════════════════════════════════════════════════════════
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is((public.request_withdrawal(100, 'bank', 'acc-123') ->> 'ok')::boolean, true,
+  'creator can request a withdrawal');
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is(public.request_withdrawal(100, 'bank', 'acc-123') ->> 'reason', 'not_creator',
+  'listener cannot request a withdrawal');
+RESET ROLE;
+
+-- ═════════════════════════════════════════════════════════════════════
+-- I. RLS — admin is permitted admin operations, non-admin is denied
+-- ═════════════════════════════════════════════════════════════════════
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000004","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is(public.has_admin_permission('admin'), true,
+  'admin passes has_admin_permission(''admin'')');
+SELECT is(public.get_admin_tier(), 'admin',
+  'admin tier resolves to admin');
+SELECT is(public.admin_set_role('aaaa0000-0000-0000-0000-000000000002', 'creator'), true,
+  'admin can change another user''s role');
+SELECT is((SELECT count(*) FROM public.platform_revenue), 1::bigint,
+  'admin can read platform_revenue');
+RESET ROLE;
+
+SELECT is((SELECT role FROM public.users WHERE id = 'aaaa0000-0000-0000-0000-000000000002'), 'creator',
+  'target user role was updated by the admin');
+
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT throws_ok(
+  $$SELECT public.admin_set_role('aaaa0000-0000-0000-0000-000000000002', 'listener')$$,
+  'forbidden',
+  'non-admin is rejected by admin RPCs'
+);
+SELECT is(public.has_admin_permission('admin'), false,
+  'non-admin fails has_admin_permission(''admin'')');
+SELECT is((SELECT count(*) FROM public.platform_revenue), 0::bigint,
+  'non-admin cannot read platform_revenue (RLS)');
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT count(*) FROM public.admin_permissions), 0::bigint,
+  'authenticated cannot read admin_permissions (RLS)');
+RESET ROLE;
+
+-- ═════════════════════════════════════════════════════════════════════
+-- J. LIVEKIT — the DB membership/role model the edge function trusts
+--    (publish = host / co_host / speaker only; ended rooms are denied)
+-- ═════════════════════════════════════════════════════════════════════
+-- Host: publish is allowed via HostCreatorId + the host membership row
+-- (fixture room R1 is hosted by CR; start_live_room is not used — its
+-- INSERT omits the NOT-NULL "Id" column which has no default, so that
+-- RPC is dead code; the app creates rooms via direct inserts with an
+-- explicit id, which the fixtures mirror).
+SELECT is((SELECT "Role" FROM public.live_room_members
+           WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000003'),
+  'host',
+  'host membership row has Role host (publish allowed)');
+SELECT is(
+  (SELECT "HostCreatorId" = 'aaaa0000-0000-0000-0000-000000000003'
+   FROM public.live_audio_rooms WHERE "Id" = 'bbbb0000-0000-0000-0000-000000000011'),
+  true,
+  'room owner resolves publish=true via HostCreatorId even without a member row'
+);
+
+-- Listener: joins as subscribe-only.
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is((public.join_live_room('bbbb0000-0000-0000-0000-000000000011') ->> 'ok')::boolean, true,
+  'listener can join a live room');
+RESET ROLE;
+
+SELECT is((SELECT "Role" FROM public.live_room_members
+           WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  'listener',
+  'joiner becomes Role listener → subscribe-only (publish=false)'
+);
+
+-- Speaker: host invite grants publish.
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is((public.invite_speaker('bbbb0000-0000-0000-0000-000000000011',
+                                 'aaaa0000-0000-0000-0000-000000000001') ->> 'ok')::boolean, true,
+  'host can invite a speaker');
+RESET ROLE;
+
+SELECT is((SELECT "Role" FROM public.live_room_members
+           WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  'speaker',
+  'invited member becomes Role speaker → publish=true'
+);
+
+-- Co-host: host promotes.
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is((public.set_member_role('bbbb0000-0000-0000-0000-000000000011',
+                                  'aaaa0000-0000-0000-0000-000000000001', 'co_host') ->> 'ok')::boolean, true,
+  'host can promote a member to co-host');
+RESET ROLE;
+
+SELECT is((SELECT "Role" FROM public.live_room_members
+           WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+  'co_host',
+  'promoted member becomes Role co_host → publish=true'
+);
+
+-- Non-member: no membership row → no publish (livekit mayPublish=false).
+SELECT is((SELECT count(*) FROM public.live_room_members
+           WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000002'
+             AND "LeftAt" IS NULL),
+  0::bigint,
+  'non-member has no membership row → publish denied'
+);
+
+-- Ended room: only the host can end; ended rooms reject speak/chat.
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT throws_ok(
+  $$SELECT public.end_live_room('bbbb0000-0000-0000-0000-000000000011')$$,
+  'Only the host can end this room',
+  'non-host cannot end a room'
+);
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is((public.end_live_room('bbbb0000-0000-0000-0000-000000000011') ->> 'ok')::boolean, true,
+  'host can end their own room');
+RESET ROLE;
+
+SELECT is((SELECT "Status" FROM public.live_audio_rooms WHERE "Id" = 'bbbb0000-0000-0000-0000-000000000011'),
+  'ended',
+  'room status flips to ended');
+
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is(public.request_to_speak('bbbb0000-0000-0000-0000-000000000011') ->> 'reason', 'not_live',
+  'ended room: request_to_speak denied (not_live)');
+SELECT is(public.send_live_message('bbbb0000-0000-0000-0000-000000000011', 'hi') ->> 'reason', 'not_live',
+  'ended room: chat denied (not_live)');
+SELECT is((public.request_to_speak('bbbb0000-0000-0000-0000-000000000012') ->> 'ok')::boolean, true,
+  'live room: request_to_speak still works (positive control)');
+RESET ROLE;
+
+-- ═════════════════════════════════════════════════════════════════════
+-- K. STRUCTURAL GUARDS — the protections exist in the authoritative
+--    function definitions (regression protection for future edits)
+-- ═════════════════════════════════════════════════════════════════════
+SELECT ok(
+  pg_get_functiondef('public.admin_set_role(uuid,text)'::regprocedure) LIKE '%has_admin_permission%',
+  'admin RPCs are gated on has_admin_permission'
+);
+SELECT ok(
+  pg_get_functiondef('public.request_to_speak(uuid)'::regprocedure) LIKE '%not_live%',
+  'request_to_speak guards against non-live rooms'
+);
+SELECT ok(
+  pg_get_functiondef('public.send_live_message(uuid,text,text)'::regprocedure) LIKE '%not_live%',
+  'send_live_message guards against non-live rooms'
+);
+SELECT ok(
+  pg_get_functiondef('public.complete_paystack_charge(text,integer)'::regprocedure) LIKE '%amount_mismatch%',
+  'complete_paystack_charge contains the amount-mismatch rejection'
+);
+SELECT ok(
+  pg_get_functiondef('public.refund_paystack_charge(text)'::regprocedure) LIKE '%coins_reversed%',
+  'refund_paystack_charge reverses the credit (clamped, exactly-once)'
+);
+SELECT ok(
+  pg_get_functiondef('public.record_stripe_coin_purchase(uuid,integer,text)'::regprocedure) LIKE '%already%',
+  'record_stripe_coin_purchase contains the per-session idempotency guard'
+);
+SELECT is(
+  (SELECT count(*) FROM pg_class c
+   JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     AND c.relname IN ('coins', 'creator_wallets', 'wallet_transactions',
+                       'coin_purchases', 'push_tokens', 'live_room_members')
+     AND c.relrowsecurity),
+  6::bigint,
+  'RLS is enabled on all six sensitive tables'
+);
+
+SELECT * FROM finish();
+ROLLBACK;

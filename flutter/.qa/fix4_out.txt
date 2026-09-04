@@ -1,0 +1,8 @@
+
+=== FIX 4 — EDIT PROFILE + UPLOAD ===
+[PASS] Edit Profile opens dialog with fields
+[FAIL] Upload Podcast flow — Error: No tappable containing "Profile"
+
+1/2 passed
+
+Console errors: 0
