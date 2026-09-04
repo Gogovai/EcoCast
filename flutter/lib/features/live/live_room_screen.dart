@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/supabase_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_gradients.dart';
 import '../../core/theme/app_radius.dart';
@@ -28,13 +29,10 @@ class LiveRoomRouteArgs {
   const LiveRoomRouteArgs({required this.room, this.isHost = false});
 
   final LiveRoom room;
-
-  /// Whether the current user controls the stage (host/co-host).
   final bool isHost;
 }
 
-/// Deep-link arguments for `/live-room/:id` — rooms are addressable by id
-/// (audit §15: the route used to drop the id and fall back to a seed room).
+/// Deep-link arguments for `/live-room/:id` — rooms are addressable by id.
 class LiveRoomDeepLinkArgs {
   const LiveRoomDeepLinkArgs({required this.roomId, this.isHost = false});
 
@@ -44,14 +42,6 @@ class LiveRoomDeepLinkArgs {
 
 /// Full-screen live room experience — the audience HUD (speakers, listeners,
 /// telemetry), live comments, emoji reactions and gift animations.
-///
-/// Hosts reach this screen from the Live tab's "Go Live" action
-/// ([LiveRoomRouteArgs.isHost] = true, where the HUD also exposes the host
-/// control panel); listeners reach it by tapping any discovery room card.
-///
-/// Deep links (`/live-room/:id`) pass [roomId] instead of [room]; the screen
-/// resolves the room asynchronously and falls back to a seed room when the
-/// id cannot be resolved.
 class LiveRoomScreen extends ConsumerStatefulWidget {
   const LiveRoomScreen({
     super.key,
@@ -60,15 +50,8 @@ class LiveRoomScreen extends ConsumerStatefulWidget {
     this.roomId,
   });
 
-  /// The live room being entered. Falls back to a seed room when null
-  /// (stray deep links / demo mode).
   final LiveRoom? room;
-
-  /// Room id for deep links (`/live-room/:id`) — resolved via the live
-  /// repository when no [room] object is passed.
   final int? roomId;
-
-  /// Whether the current user controls the stage (host/co-host).
   final bool isHost;
 
   @override
@@ -76,29 +59,44 @@ class LiveRoomScreen extends ConsumerStatefulWidget {
 }
 
 class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
-  /// The room actually shown — the passed-in room, a deep-linked room
-  /// resolved by id, or a seed fallback for demo mode.
   LiveRoom? _resolvedRoom;
+  Object? _roomLoadError;
+  bool _resolvingRoom = false;
 
-  LiveRoom get _room =>
-      widget.room ?? _resolvedRoom ?? mockLiveRooms.first;
+  /// Demo mode may use seed data, but a configured/production build must
+  /// never hide a failed deep-link lookup by opening an unrelated mock room.
+  LiveRoom? get _room =>
+      widget.room ??
+      _resolvedRoom ??
+      (!SupabaseConfig.isConfigured ? mockLiveRooms.first : null);
 
   @override
   void initState() {
     super.initState();
     final deepLinkId = widget.roomId;
     if (deepLinkId != null && widget.room == null) {
-      // Best-effort resolution so `/live-room/:id` deep links land on the
-      // real room instead of silently falling back to a seed room.
+      _resolvingRoom = true;
       Future(() async {
         try {
-          final room =
-              await ref.read(liveRepositoryProvider).getLiveRoom(deepLinkId);
-          if (mounted && room.id != 0) {
-            setState(() => _resolvedRoom = room);
+          final room = await ref.read(liveRepositoryProvider).getLiveRoom(deepLinkId);
+          if (!mounted) return;
+          if (room.id != 0) {
+            setState(() {
+              _resolvedRoom = room;
+              _resolvingRoom = false;
+            });
+          } else {
+            setState(() {
+              _roomLoadError = StateError('Live room not found');
+              _resolvingRoom = false;
+            });
           }
-        } catch (_) {
-          // Keep the seed fallback when the room can't be resolved.
+        } catch (error) {
+          if (!mounted) return;
+          setState(() {
+            _roomLoadError = error;
+            _resolvingRoom = false;
+          });
         }
       });
     }
@@ -106,12 +104,51 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final room = _room;
+    if (room == null) {
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: _resolvingRoom
+                  ? const CircularProgressIndicator()
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.podcasts_rounded, size: 48),
+                        const SizedBox(height: AppSpacing.m),
+                        Text(
+                          'Live room unavailable',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: AppSpacing.s),
+                        Text(
+                          _roomLoadError == null
+                              ? 'This live room could not be opened.'
+                              : 'This live room no longer exists or is not available.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.l),
+                        FilledButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('Go back'),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFF0D0D0D),
       body: SafeArea(
         child: Stack(
           children: [
-            // ── Gold glow backdrop ──────────────────────────────
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -125,8 +162,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                 ),
               ),
             ),
-
-            // ── The room experience ──────────────────────────────
             Positioned.fill(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -137,13 +172,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                 ),
                 child: Column(
                   children: [
-                    FeaturedRoomCard(room: _room, isHost: widget.isHost),
+                    FeaturedRoomCard(room: room, isHost: widget.isHost),
                   ],
                 ),
               ),
             ),
-
-            // ── Close (leave) button ─────────────────────────────
             Positioned(
               top: AppSpacing.s,
               right: AppSpacing.m,
@@ -175,8 +208,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   }
 }
 
-/// The premium in-room experience: audience HUD (speakers, listeners,
-/// telemetry), live comments, emoji reactions and gift animations.
 class FeaturedRoomCard extends ConsumerStatefulWidget {
   const FeaturedRoomCard({
     super.key,
@@ -185,8 +216,6 @@ class FeaturedRoomCard extends ConsumerStatefulWidget {
   });
 
   final LiveRoom room;
-
-  /// Whether the current user controls the stage (host/co-host).
   final bool isHost;
 
   @override
@@ -197,17 +226,10 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
   LiveComment? _replyToComment;
   bool _showStats = false;
   late final LiveReactionNotifier _reactionNotifier;
-  // Notifiers/repos are captured in initState — Riverpod 3 forbids `ref`
-  // inside dispose (the element is already deactivated by then).
   late final LiveVoiceNotifier _voice;
   late final LiveRepository _liveRepo;
   Timer? _heartbeat;
-
-  /// Tracks which stage-status toast was already shown so stream events
-  /// never double-toast across rebuilds.
   String _stageNotified = '';
-
-  /// Guards the room-ended close flow so it runs exactly once.
   bool _roomEnded = false;
 
   @override
@@ -218,8 +240,6 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
     _liveRepo = ref.read(liveRepositoryProvider);
     _reactionNotifier.startListening(widget.room.id);
     _joinRoom();
-    // Deferred: `connect` writes notifier state, which Riverpod forbids
-    // while the widget tree is building.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _connectVoice();
     });
@@ -230,11 +250,6 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
   void dispose() {
     _heartbeat?.cancel();
     _heartbeat = null;
-    // Leaving the room: tear down the reaction subscription (it lived on the
-    // global notifier and used to leak), leave presence, and drop the voice
-    // connection so the LiveKit channel + mic are released. Deferred post-
-    // frame: these notifiers write provider state, which Riverpod 3 forbids
-    // inside dispose (the element is already deactivated).
     final reaction = _reactionNotifier;
     final voice = _voice;
     final repo = _liveRepo;
@@ -247,12 +262,10 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
     super.dispose();
   }
 
-  /// Registers presence + bumps listener counters on the backend.
   void _joinRoom() {
     _liveRepo.joinRoom(widget.room.id).catchError((_) {});
   }
 
-  /// Connects the LiveKit voice room (hosts publish, listeners listen).
   void _connectVoice() {
     final user = ref.read(currentUserProvider);
     if (user == null) return;
@@ -263,15 +276,9 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
         );
   }
 
-  /// Keeps the room alive while the host is streaming — the backend auto-ends
-  /// any room whose heartbeat goes stale (crash-safe cleanup).
   void _startHeartbeat() {
-    // Initial heartbeat — catch errors so a transient network issue does not
-    // crash the host on entry.
     _liveRepo.heartbeatRoom(widget.room.id).catchError((_) {});
     _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
-      // Guard: do not heartbeat after the widget has been disposed or the
-      // room has ended.
       if (!mounted || _roomEnded) {
         _heartbeat?.cancel();
         _heartbeat = null;
@@ -291,33 +298,21 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
 
   @override
   Widget build(BuildContext context) {
-    // Listen for gift animation triggers.
     ref.listen(giftProvider, (prev, next) {
       if (next.showAnimation && next.lastSentGift != null && mounted) {
         showGiftAnimation(context, event: next.lastSentGift!);
         Future.delayed(const Duration(milliseconds: 2500), () {
-          if (mounted) {
-            ref.read(giftProvider.notifier).dismissAnimation();
-          }
+          if (mounted) ref.read(giftProvider.notifier).dismissAnimation();
         });
       }
     });
 
-    // Close gracefully when the room ends (host ended it, or the crash-safe
-    // cleanup finished it) — realtime status from the backend.
     ref.listen(liveRoomStatusProvider(widget.room.id), (prev, next) {
       if (next.value == 'ended') _handleRoomEnded();
     });
-    // Hosts additionally observe their own live flag (covers mock mode where
-    // there is no room-status realtime event). ref.listen, never a build-time
-    // condition: _handleRoomEnded shows a SnackBar, which is illegal during
-    // build.
     ref.listen(liveHostProvider, (prev, next) {
       if (widget.isHost && next.host?.isLive == false) _handleRoomEnded();
     });
-
-    // Listener stage feedback: approval upgrades the mic, rejection shows a
-    // toast, leaving the stage mutes again.
     ref.listen(liveStageStatusProvider(widget.room.id), (prev, next) {
       if (!mounted || widget.isHost) return;
       final status = next.value;
@@ -342,20 +337,16 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
           _stageNotified = 'listener';
       }
     });
-
-    // Surface voice-transport errors (e.g. microphone permission denied).
     ref.listen(liveVoiceProvider, (prev, next) {
       if (!mounted || next.status != LiveVoiceStatus.error) return;
       if (next.error == 'microphone_denied') {
         final messenger = ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar();
-
         if (next.micPermanentlyDenied) {
           messenger.showSnackBar(
             SnackBar(
               content: const Text(
-                'Microphone access is disabled. Enable it in Settings '
-                'to speak in this room.',
+                'Microphone access is disabled. Enable it in Settings to speak in this room.',
               ),
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
@@ -363,9 +354,8 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
               ),
               action: SnackBarAction(
                 label: 'Open Settings',
-                onPressed: () {
-                  ref.read(liveVoiceProvider.notifier).openSettings();
-                },
+                onPressed: () =>
+                    ref.read(liveVoiceProvider.notifier).openSettings(),
               ),
             ),
           );
@@ -373,8 +363,7 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
           messenger.showSnackBar(
             SnackBar(
               content: const Text(
-                'Microphone access is restricted by your device. '
-                'Check your device settings for restrictions.',
+                'Microphone access is restricted by your device. Check your device settings for restrictions.',
               ),
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
@@ -399,13 +388,9 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
     });
 
     final isHost = widget.isHost;
-
-    // ── Real authenticated identity ────────────────────────────
     final user = ref.watch(currentUserProvider);
     final myRole = ref.watch(liveRoomMyRoleProvider(widget.room.id)).value ?? 'listener';
-    final isModerator = isHost ||
-        myRole == 'moderator' ||
-        myRole == 'co_host';
+    final isModerator = isHost || myRole == 'moderator' || myRole == 'co_host';
     final currentUserId = user?.id ?? 'demo-user';
     final currentUserName = user?.displayName ?? (isHost ? 'Host' : 'Listener');
     final rawAvatar = user?.avatarUrl ?? '';
@@ -413,7 +398,6 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
         ? '1494790108377-be9c29b29330'
         : photoIdFromUrl(rawAvatar);
 
-    // ── Live mode: premium audience HUD + comments + input ──────
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.xxl),
       child: SizedBox(
@@ -423,9 +407,6 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
           child: Stack(
             children: [
               _buildGoldGlow(),
-
-              // ── Audience HUD (header, now speaking, speakers,   ──
-              // ── listeners row) — owns the telemetry subscription ──
               Positioned(
                 top: 0,
                 left: 0,
@@ -433,15 +414,14 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
                 child: LiveRoomHud(
                   room: widget.room,
                   showStats: _showStats,
-                  onToggleStats: () =>
-                      setState(() => _showStats = !_showStats),
+                  onToggleStats: () => setState(() => _showStats = !_showStats),
                   canControl: isHost,
-                  onOpenControls: () =>
-                      showCreatorLiveControlPanel(context, room: widget.room),
+                  onOpenControls: () => showCreatorLiveControlPanel(
+                    context,
+                    room: widget.room,
+                  ),
                 ),
               ),
-
-              // ── Comment overlay area ──────────────────────────
               Positioned(
                 top: 200,
                 left: 0,
@@ -458,8 +438,6 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
                   replyToComment: _replyToComment,
                 ),
               ),
-
-              // ── Input bar at bottom ───────────────────────────
               Positioned(
                 left: 0,
                 right: 0,
@@ -476,8 +454,6 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
                   onCancelReply: _cancelReply,
                 ),
               ),
-
-              // ── Statistics panel (glass overlay, animated) ─────
               Positioned(
                 top: 200,
                 left: AppSpacing.m,
@@ -489,9 +465,7 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOut,
                     child: AnimatedSlide(
-                      offset: _showStats
-                          ? Offset.zero
-                          : const Offset(0, -0.12),
+                      offset: _showStats ? Offset.zero : const Offset(0, -0.12),
                       duration: const Duration(milliseconds: 280),
                       curve: Curves.easeOutCubic,
                       child: AnimatedScale(
@@ -500,16 +474,13 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
                         curve: Curves.easeOutCubic,
                         child: LiveStatsPanel(
                           room: widget.room,
-                          onClose: () =>
-                              setState(() => _showStats = false),
+                          onClose: () => setState(() => _showStats = false),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-
-              // ── Floating reactions ────────────────────────────
               FloatingReactionsLayer(roomId: widget.room.id),
             ],
           ),
@@ -518,8 +489,6 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
     );
   }
 
-  /// Graceful room-end flow: notify, then pop after a short beat so the
-  /// audience sees the message. Runs once (guarded by [_roomEnded]).
   void _handleRoomEnded() {
     if (!mounted || _roomEnded) return;
     _roomEnded = true;
