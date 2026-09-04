@@ -182,16 +182,17 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   Stream<EpisodeUploadProgress> get uploadProgress => _progressController.stream;
 
   /// Maps the draft visibility onto the DB status + scheduling columns.
-  /// Episode rows use capitalised status values (`Published` / `Draft` /
-  /// `Scheduled`) matching the seeded catalog.
+  /// Lowercase statuses (`published` / `draft` / `scheduled`) match the
+  /// `podcasts` table CHECK constraint and the Studio dashboard's draft /
+  /// scheduled filters (which query lowercase).
   ({String status, DateTime? scheduledFor}) _statusFor(EpisodeDraft d) {
     switch (d.visibility) {
       case EpisodeVisibility.scheduled:
-        return (status: 'Scheduled', scheduledFor: d.scheduledDate);
+        return (status: 'scheduled', scheduledFor: d.scheduledDate);
       case EpisodeVisibility.private:
-        return (status: 'Draft', scheduledFor: null);
+        return (status: 'draft', scheduledFor: null);
       case EpisodeVisibility.public:
-        return (status: 'Published', scheduledFor: null);
+        return (status: 'published', scheduledFor: null);
     }
   }
 
@@ -282,12 +283,17 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       'PodcastId': podcastUuid,
       'Title': d.title.trim(),
       'Description': d.description.trim(),
-      'EpisodeNumber': d.episodeNumber,
-      'SeasonNumber': d.season,
+      // Sane defaults so drafts publish without NOT NULL failures; real
+      // values come from the form when provided.
+      'EpisodeNumber': d.episodeNumber ?? 1,
+      'SeasonNumber': d.season ?? 1,
       'Duration': d.duration == null
           ? null
           : 'PT${d.duration!.inHours}H${d.duration!.inMinutes.remainder(60)}M${d.duration!.inSeconds.remainder(60)}S',
       'AudioUrl': audioUrl,
+      // Stable RSS guid (enclosure URL when present).
+      'Guid': audioUrl,
+      'IsExplicit': false,
       'ThumbnailUrl': thumbnailUrl,
       'Transcript': d.transcript.trim().isEmpty ? null : d.transcript.trim(),
       'Chapters': d.chapters.isEmpty
@@ -304,8 +310,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       'Tags': d.tags,
       'Status': status,
       'ScheduledFor': scheduledFor?.toIso8601String(),
-      'PublishedAt': status == 'Published' ? now.toIso8601String() : null,
-      'IsPublished': status == 'Published',
+      'PublishedAt': status == 'published' ? now.toIso8601String() : null,
+      'IsPublished': status == 'published',
       'PlayCount': 0,
       'CreatedAt': now.toIso8601String(),
       'UpdatedAt': now.toIso8601String(),
@@ -413,7 +419,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     _progressController.add(EpisodeUploadProgress(
       status: EpisodeUploadStatus.success,
       progress: 1.0,
-      message: status == 'Scheduled'
+      message: status == 'scheduled'
           ? 'Episode scheduled!'
           : 'Episode published successfully!',
     ));

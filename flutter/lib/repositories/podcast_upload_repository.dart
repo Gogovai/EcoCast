@@ -266,6 +266,10 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       'CreatorId': _userId,
       'Title': d.title.trim(),
       'Subtitle': d.subtitle.trim().isEmpty ? null : d.subtitle.trim(),
+      'Author': d.author.trim().isEmpty ? null : d.author.trim(),
+      'OwnerName': d.ownerName.trim().isEmpty ? null : d.ownerName.trim(),
+      'OwnerEmail': d.ownerEmail.trim().isEmpty ? null : d.ownerEmail.trim(),
+      'Copyright': d.copyright.label,
       'Description': d.description.trim(),
       'Category': _categoryName(d.categoryId),
       'Language': d.language,
@@ -282,6 +286,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       'PublishedAt': status == 'published' ? now.toIso8601String() : null,
       'IsExplicit': d.isExplicit,
       'Tags': d.tags,
+      'Keywords': d.tags,
       'CreatedAt': now.toIso8601String(),
       'UpdatedAt': now.toIso8601String(),
     };

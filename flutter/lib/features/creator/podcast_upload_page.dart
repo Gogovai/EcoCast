@@ -40,6 +40,9 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
   final _titleController = TextEditingController();
   final _subtitleController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _authorController = TextEditingController();
+  final _ownerNameController = TextEditingController();
+  final _ownerEmailController = TextEditingController();
   final _tagController = TextEditingController();
   final _scrollController = ScrollController();
 
@@ -63,6 +66,9 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
     _titleController.dispose();
     _subtitleController.dispose();
     _descriptionController.dispose();
+    _authorController.dispose();
+    _ownerNameController.dispose();
+    _ownerEmailController.dispose();
     _tagController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -87,6 +93,15 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
     }
     if (_descriptionController.text != state.draft.description) {
       _descriptionController.text = state.draft.description;
+    }
+    if (_authorController.text != state.draft.author) {
+      _authorController.text = state.draft.author;
+    }
+    if (_ownerNameController.text != state.draft.ownerName) {
+      _ownerNameController.text = state.draft.ownerName;
+    }
+    if (_ownerEmailController.text != state.draft.ownerEmail) {
+      _ownerEmailController.text = state.draft.ownerEmail;
     }
 
     return Scaffold(
@@ -120,6 +135,8 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
                             _buildSubtitleSection(isDark, state, textPrimary, textSecondary),
                             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.l)),
                             _buildDescriptionSection(isDark, state, textPrimary, textSecondary),
+                            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.l)),
+                            _buildRssSection(isDark, state, textPrimary, textSecondary),
                             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
                             _buildCategorySection(context, isDark, state, textPrimary, textSecondary),
                             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.l)),
@@ -798,6 +815,114 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
             ),
             if (error != null) _buildFieldError(error),
           ],
+        ),
+      ),
+    );
+  }
+
+  // ── Distribution / RSS Details Section ────────────────────────────
+
+  /// Author + owner contact used by RSS feeds (Apple Podcasts, Spotify,
+  /// Google) and by the show page. Optional at creation time, but required
+  /// before a show can be submitted to podcast directories.
+  Widget _buildRssSection(
+    bool isDark,
+    PodcastUploadState state,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    return FadeTransition(
+      opacity: _progressAnimation,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
+            .animate(CurvedAnimation(parent: _progressAnimation, curve: const Interval(0.2, 0.6, curve: Curves.easeOut))),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionLabel('Distribution', Icons.rss_feed_rounded, false, textPrimary),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Used by the RSS feed for Apple Podcasts, Spotify & Google.',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.caption,
+                color: textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.m),
+            _buildRssTextField(
+              controller: _authorController,
+              hint: 'Host / author name',
+              maxLength: 120,
+              textPrimary: textPrimary,
+              textSecondary: textSecondary,
+              onChanged: (v) =>
+                  ref.read(podcastUploadProvider.notifier).updateAuthor(v),
+            ),
+            const SizedBox(height: AppSpacing.s),
+            _buildRssTextField(
+              controller: _ownerNameController,
+              hint: 'Owner name (feed administrator)',
+              maxLength: 120,
+              textPrimary: textPrimary,
+              textSecondary: textSecondary,
+              onChanged: (v) =>
+                  ref.read(podcastUploadProvider.notifier).updateOwnerName(v),
+            ),
+            const SizedBox(height: AppSpacing.s),
+            _buildRssTextField(
+              controller: _ownerEmailController,
+              hint: 'Owner email (directory contact)',
+              maxLength: 254,
+              textPrimary: textPrimary,
+              textSecondary: textSecondary,
+              keyboardType: TextInputType.emailAddress,
+              onChanged: (v) =>
+                  ref.read(podcastUploadProvider.notifier).updateOwnerEmail(v),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRssTextField({
+    required TextEditingController controller,
+    required String hint,
+    required int maxLength,
+    required Color textPrimary,
+    required Color textSecondary,
+    required ValueChanged<String> onChanged,
+    TextInputType? keyboardType,
+  }) {
+    return GlassContainer(
+      spec: AppGlass.sheet,
+      borderRadius: BorderRadius.circular(AppRadius.m),
+      padding: EdgeInsets.zero,
+      child: TextFormField(
+        controller: controller,
+        maxLength: maxLength,
+        keyboardType: keyboardType,
+        onChanged: onChanged,
+        style: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.body,
+          color: textPrimary,
+        ),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: textPrimary.withValues(alpha: 0.25),
+          ),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.all(AppSpacing.l),
+          counterStyle: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.caption,
+            color: textSecondary,
+          ),
         ),
       ),
     );

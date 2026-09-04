@@ -152,6 +152,15 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
   void updateCopyright(CopyrightOption value) =>
       state = state.copyWith(draft: state.draft.copyWith(copyright: value));
 
+  void updateAuthor(String value) =>
+      state = state.copyWith(draft: state.draft.copyWith(author: value));
+
+  void updateOwnerName(String value) =>
+      state = state.copyWith(draft: state.draft.copyWith(ownerName: value));
+
+  void updateOwnerEmail(String value) =>
+      state = state.copyWith(draft: state.draft.copyWith(ownerEmail: value));
+
   void updateVisibility(PodcastVisibility value) =>
       state = state.copyWith(draft: state.draft.copyWith(visibility: value));
 

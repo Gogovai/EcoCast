@@ -80,6 +80,9 @@ class PodcastUploadDraft {
     this.bannerImageBytes,
     this.title = '',
     this.subtitle = '',
+    this.author = '',
+    this.ownerName = '',
+    this.ownerEmail = '',
     this.description = '',
     this.categoryId,
     this.language = 'English',
@@ -99,6 +102,13 @@ class PodcastUploadDraft {
   final Uint8List? bannerImageBytes;
   final String title;
   final String subtitle;
+  /// Shown on the show page and in the RSS feed (`itunes:author`).
+  final String author;
+  /// RSS `<itunes:owner><itunes:name>` — who administers the feed.
+  final String ownerName;
+  /// RSS `<itunes:owner><itunes:email>` — directory contact + Apple Podcasts
+  /// verification.
+  final String ownerEmail;
   final String description;
   final String? categoryId;
   final String language;
@@ -130,6 +140,9 @@ class PodcastUploadDraft {
     Uint8List? bannerImageBytes,
     String? title,
     String? subtitle,
+    String? author,
+    String? ownerName,
+    String? ownerEmail,
     String? description,
     String? categoryId,
     String? language,
@@ -149,6 +162,9 @@ class PodcastUploadDraft {
       bannerImageBytes: bannerImageBytes ?? this.bannerImageBytes,
       title: title ?? this.title,
       subtitle: subtitle ?? this.subtitle,
+      author: author ?? this.author,
+      ownerName: ownerName ?? this.ownerName,
+      ownerEmail: ownerEmail ?? this.ownerEmail,
       description: description ?? this.description,
       categoryId: categoryId ?? this.categoryId,
       language: language ?? this.language,
