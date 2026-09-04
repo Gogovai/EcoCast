@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/config/supabase_config.dart';
 import 'core/services/fcm_service.dart';
+import 'core/theme/app_theme.dart';
 import 'features/player/audio_engine.dart';
 import 'providers/theme_mode_provider.dart';
 import 'repositories/offline_cache_repository.dart';
@@ -66,6 +67,13 @@ Future<void> main() async {
   } catch (_) {
     // Best-effort — defaults to System.
   }
+
+  // AppTheme contains brightness-sensitive design tokens that are consumed by
+  // a large amount of legacy UI through AppColors. Build both ThemeData
+  // instances once, under their intended brightness, before MaterialApp can
+  // lazily initialize them in an arbitrary order. This prevents the first
+  // accessed theme from contaminating the other theme's colors.
+  AppTheme.initialize();
 
   // Own the provider scope so the offline sync coordinator can be started
   // before the UI mounts: it watches real connectivity and refreshes the
