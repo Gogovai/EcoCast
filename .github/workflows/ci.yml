@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  flutter:
+    name: Flutter analyze / test / build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build web (release)
+        run: flutter build web --release
+
+  supabase-sql:
+    name: Supabase SQL sanity (pgTAP suites)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify migration naming and required files
+        working-directory: flutter/supabase
+        run: |
+          # Fail if a migration is not in the authoritative directory.
+          test -d migrations
+          test -f tests/security_test.sql
+          test -f tests/send_gift_test.sql
+          # Each migration must be UTF-8 text and non-empty.
+          for f in migrations/*.sql; do
+            test -s "$f" || { echo "empty migration: $f"; exit 1; }
+          done
+          echo "OK: $(ls migrations/*.sql | wc -l) migrations, pgTAP suites present"

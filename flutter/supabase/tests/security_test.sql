@@ -333,19 +333,21 @@ END $$;
 SELECT is((SELECT denied FROM tmp_ins_denied), true,
   'anon cannot insert coins (RLS denial)');
 
-CREATE TEMP TABLE tmp_upd_count (n integer);
+-- Phase 0 revoked UPDATE on coins from anon/authenticated entirely — a
+-- direct UPDATE now raises 42501 (privilege), not an RLS-filtered 0 rows.
+CREATE TEMP TABLE tmp_upd_denied (denied boolean);
 DO $$
-DECLARE v integer;
 BEGIN
-  WITH upd AS (
+  BEGIN
     UPDATE public.coins SET "Balance" = 0
-    WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
-    RETURNING 1
-  ) SELECT count(*)::integer INTO v FROM upd;
-  INSERT INTO tmp_upd_count VALUES (v);
+    WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001';
+    INSERT INTO tmp_upd_denied VALUES (false); -- should never run
+  EXCEPTION WHEN insufficient_privilege THEN
+    INSERT INTO tmp_upd_denied VALUES (true);
+  END;
 END $$;
-SELECT is((SELECT n FROM tmp_upd_count), 0,
-  'anon cannot update coins (RLS)');
+SELECT is((SELECT denied FROM tmp_upd_denied), true,
+  'anon cannot update coins (privilege revoked, Phase 0)');
 SELECT is((SELECT count(*) FROM public.wallet_transactions), 0::bigint,
   'anon sees no wallet_transactions (RLS)');
 SELECT is((SELECT count(*) FROM public.push_tokens), 0::bigint,
@@ -381,19 +383,50 @@ SELECT is((SELECT count(*) FROM public.wallet_transactions WHERE "ActorId" = 'aa
   'A sees their own wallet transactions');
 SELECT is((SELECT count(*) FROM public.wallet_transactions WHERE "ActorId" = 'aaaa0000-0000-0000-0000-000000000002'), 0::bigint,
   'A cannot see B wallet transactions');
-CREATE TEMP TABLE tmp_a_upd (n integer);
+-- Phase 0 revoked UPDATE on coins/creator_wallets from authenticated: even
+-- a user's OWN wallet row cannot be tampered with directly (minting hole).
+CREATE TEMP TABLE tmp_a_upd (denied boolean);
 DO $$
-DECLARE v integer;
 BEGIN
-  WITH upd AS (
+  BEGIN
     UPDATE public.coins SET "Balance" = "Balance" + 1
-    WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000002'
-    RETURNING 1
-  ) SELECT count(*)::integer INTO v FROM upd;
-  INSERT INTO tmp_a_upd VALUES (v);
+    WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000002';
+    INSERT INTO tmp_a_upd VALUES (false); -- should never run
+  EXCEPTION WHEN insufficient_privilege THEN
+    INSERT INTO tmp_a_upd VALUES (true);
+  END;
 END $$;
-SELECT is((SELECT n FROM tmp_a_upd), 0,
-  'A cannot UPDATE B coins (RLS blocks the write)');
+SELECT is((SELECT denied FROM tmp_a_upd), true,
+  'A cannot UPDATE B coins (privilege revoked, Phase 0)');
+
+-- Self-tamper guard: a user cannot UPDATE their OWN coins row either.
+CREATE TEMP TABLE tmp_own_upd (denied boolean);
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.coins SET "Balance" = 999999
+    WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001';
+    INSERT INTO tmp_own_upd VALUES (false); -- should never run
+  EXCEPTION WHEN insufficient_privilege THEN
+    INSERT INTO tmp_own_upd VALUES (true);
+  END;
+END $$;
+SELECT is((SELECT denied FROM tmp_own_upd), true,
+  'A cannot inflate their OWN coin balance (privilege revoked, Phase 0)');
+
+CREATE TEMP TABLE tmp_own_wal_upd (denied boolean);
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.creator_wallets SET "AvailableBalance" = 999999
+    WHERE "CreatorId" = 'aaaa0000-0000-0000-0000-000000000001';
+    INSERT INTO tmp_own_wal_upd VALUES (false); -- should never run
+  EXCEPTION WHEN insufficient_privilege THEN
+    INSERT INTO tmp_own_wal_upd VALUES (true);
+  END;
+END $$;
+SELECT is((SELECT denied FROM tmp_own_wal_upd), true,
+  'A cannot inflate their OWN creator wallet (privilege revoked, Phase 0)');
 
 CREATE TEMP TABLE tmp_a_del (n integer);
 DO $$
@@ -605,6 +638,31 @@ RESET ROLE;
 SELECT ok(
   pg_get_functiondef('public.admin_set_role(uuid,text)'::regprocedure) LIKE '%has_admin_permission%',
   'admin RPCs are gated on has_admin_permission'
+);
+SELECT is(has_function_privilege('authenticated', 'end_stale_rooms(interval)', 'EXECUTE'), false,
+  'end_stale_rooms is NOT executable by authenticated (room-DoS hole closed)');
+SELECT is(has_function_privilege('service_role', 'end_stale_rooms(interval)', 'EXECUTE'), true,
+  'end_stale_rooms is executable by service_role (pg_cron sweeps rooms)');
+SELECT ok(
+  pg_get_functiondef('public.start_live_room(text,text,text,text,text)'::regprocedure) LIKE '%not_creator%',
+  'start_live_room is server-side creator-gated (not just UI-hidden)'
+);
+SELECT ok(
+  pg_get_functiondef('public.request_withdrawal(numeric,text,text)'::regprocedure) LIKE '%AvailableBalance% >= p_amount%',
+  'request_withdrawal debits atomically with a guarded reserve'
+);
+SELECT ok(
+  pg_get_functiondef('public.approve_speaker_request(uuid,uuid)'::regprocedure) LIKE '%request_room_mismatch%',
+  'approve_speaker_request rejects cross-room request approval'
+);
+SELECT is((SELECT count(*) FROM pg_constraint c
+   JOIN pg_namespace n ON n.oid = c.connamespace
+   WHERE n.nspname = 'public'
+     AND c.conname IN ('coins_balance_non_negative',
+                       'creator_wallets_available_non_negative',
+                       'creator_wallets_pending_non_negative')),
+  3::bigint,
+  'coins/creator_wallets carry non-negative balance CHECKs (Phase 4)'
 );
 SELECT ok(
   pg_get_functiondef('public.request_to_speak(uuid)'::regprocedure) LIKE '%not_live%',
