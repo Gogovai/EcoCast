@@ -6,6 +6,8 @@ import '../core/router/app_routes.dart';
 import '../data/ecocast.dart';
 import '../features/home/home_data.dart';
 import '../features/podcast/podcast_data.dart';
+import '../features/subscription/subscription_provider.dart';
+import '../repositories/payment_repository.dart';
 import '../repositories/podcast_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
@@ -412,8 +414,22 @@ class _EpisodeTabs extends ConsumerWidget {
                   _LatestEpisodeRow(
                     episode: episode,
                     podcast: podcast,
-                    onTap: () =>
-                        playEpisode(context, ref, podcast, episode),
+                    premium: episode.isPremium,
+                    isSubscriber: ref.watch(premiumSubscriberProvider).value ?? false,
+                    onTap: () {
+                      // Paywall guard (defense-in-depth; RLS already hides
+                      // premium rows from non-subscribers).
+                      if (episode.isPremium) {
+                        final subscribed = ref
+                            .read(premiumSubscriberProvider)
+                            .value ?? false;
+                        if (!subscribed) {
+                          _showPremiumSheet(context);
+                          return;
+                        }
+                      }
+                      playEpisode(context, ref, podcast, episode);
+                    },
                   ),
             ],
           ),
@@ -461,11 +477,15 @@ class _LatestEpisodeRow extends StatelessWidget {
     required this.episode,
     required this.podcast,
     required this.onTap,
+    this.premium = false,
+    this.isSubscriber = false,
   });
 
   final Episode episode;
   final Podcast podcast;
   final VoidCallback onTap;
+  final bool premium;
+  final bool isSubscriber;
 
   @override
   Widget build(BuildContext context) {
@@ -496,22 +516,41 @@ class _LatestEpisodeRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  '${episode.date} • ${episode.duration}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.zinc500,
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      '${episode.date} • ${episode.duration}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.zinc500,
+                      ),
+                    ),
+                    if (premium)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: isSubscriber
+                            ? _PremiumChip(
+                                label: 'PREMIUM ✓',
+                                background: AppColors.gold.withValues(alpha: 0.18),
+                                foreground: AppColors.gold,
+                              )
+                            : const _PremiumChip(label: 'PREMIUM'),
+                      ),
+                  ],
                 ),
               ],
             ),
           ),
           const SizedBox(width: 16),
           GlassIconButton(
-            icon: Icons.play_arrow_rounded,
+            icon: premium && !isSubscriber
+                ? Icons.lock_rounded
+                : Icons.play_arrow_rounded,
             size: 32,
             iconSize: 16,
-            color: AppColors.textPrimary,
+            color: premium && !isSubscriber
+                ? AppColors.zinc500
+                : AppColors.textPrimary,
             onTap: onTap,
           ),
           const SizedBox(width: 12),
@@ -520,4 +559,140 @@ class _LatestEpisodeRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PremiumChip extends StatelessWidget {
+  const _PremiumChip({
+    required this.label,
+    this.background,
+    this.foreground,
+  });
+
+  final String label;
+  final Color? background;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: background ?? AppColors.gold.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.4,
+          color: foreground ?? AppColors.gold,
+        ),
+      ),
+    );
+  }
+}
+
+/// Starts the Stripe Premium checkout from the paywall sheet, surfacing a
+/// graceful message when the payment backend is not deployed/configured
+/// (mirrors the creator verification page).
+Future<void> _startPremiumCheckout(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await openPremiumCheckout(ref, yearly: false);
+  } on PaymentUnavailableException catch (e) {
+    if (!context.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+}
+
+/// Bottom sheet inviting non-subscribers to upgrade to Premium.
+Future<void> _showPremiumSheet(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: AppColors.background,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetContext) {
+      return Consumer(builder: (context, ref, _) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.zinc600,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Premium Episode',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'This episode is available to EcoCast Premium subscribers. ',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    color: AppColors.zinc500,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.gold,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      _startPremiumCheckout(context, ref);
+                    },
+                    child: const Text(
+                      'Get Premium',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    child: Text(
+                      'Not now',
+                      style: TextStyle(color: AppColors.zinc500),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      });
+    },
+  );
 }

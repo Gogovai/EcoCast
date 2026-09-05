@@ -19,6 +19,7 @@ class Episode {
     required this.plays,
     this.audioUrl,
     this.durationSeconds,
+    this.isPremium = false,
   });
 
   /// App-facing public id (DB `PublicId`). Null for mock episodes.
@@ -35,6 +36,10 @@ class Episode {
 
   /// Exact duration in seconds (DB `Duration` interval), when known.
   final int? durationSeconds;
+
+  /// Premium (subscriber-only) episode — DB `IsPremium`. Hidden behind the
+  /// paywall for non-subscribers; excluded from the public RSS feed.
+  final bool isPremium;
 }
 
 /// Episode statistics from the `get_episode_stats` RPC.

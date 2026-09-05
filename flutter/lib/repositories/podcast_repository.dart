@@ -1039,6 +1039,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     '"PublishedAt"',
     '"PlayCount"',
     '"IsPublished"',
+    '"IsPremium"',
   ];
 
   // ── Read: podcasts ────────────────────────────────────────────────────
@@ -1188,6 +1189,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         plays: _formatCount((row['PlayCount'] as num?)?.toInt() ?? 0),
         audioUrl: row['AudioUrl'] as String?,
         durationSeconds: _intervalSeconds(row['Duration']),
+        isPremium: row['IsPremium'] as bool? ?? false,
       );
 
   // ── Interface: read ───────────────────────────────────────────────────

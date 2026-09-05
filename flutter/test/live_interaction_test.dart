@@ -675,34 +675,8 @@ void main() {
     });
 
     test('deletion sentinel removes comment from provider', () {
-      // Simulate a deletion sentinel (isLeave with empty authorId).
-      final state = LiveCommentState(
-        comments: [
-          LiveComment(
-            id: 'msg-1',
-            roomId: 1,
-            authorId: 'u1',
-            authorName: 'User',
-            authorAvatar: '',
-            authorRole: CommentAuthorRole.viewer,
-            text: 'Hello',
-            timestamp: DateTime(2026),
-          ),
-          LiveComment(
-            id: 'msg-2',
-            roomId: 1,
-            authorId: 'u2',
-            authorName: 'User2',
-            authorAvatar: '',
-            authorRole: CommentAuthorRole.viewer,
-            text: 'World',
-            timestamp: DateTime(2026),
-          ),
-        ],
-      );
-
-      final notifier = LiveCommentNotifier();
-      // Directly test the deletion logic by creating a sentinel comment.
+      // Directly test the deletion logic by creating a sentinel comment
+      // (isLeave with empty authorId).
       final sentinel = LiveComment(
         id: 'msg-1',
         roomId: 1,
@@ -948,7 +922,6 @@ void main() {
         ],
       );
 
-      final notifier = LiveCommentNotifier();
       // We cannot call _onComment directly, but we verify that the
       // comment model supports isPinned correctly.
       final pinnedComment = _testComment(id: 'c1', text: 'Existing', isPinned: true);

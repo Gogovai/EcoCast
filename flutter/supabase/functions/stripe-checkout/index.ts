@@ -120,7 +120,11 @@ async function createCheckoutSession(
       client_reference_id: userId,
       metadata: { mode: 'premium', yearly: String(yearly) },
       line_items: [{ price: priceId, quantity: 1 }],
-      subscription_data: { metadata: { mode: 'premium', yearly: String(yearly) } },
+      // user_id rides on the subscription so `customer.subscription.*`
+      // webhooks can resolve the EcoCast account without a DB lookup.
+      subscription_data: {
+        metadata: { mode: 'premium', yearly: String(yearly), user_id: userId },
+      },
       success_url: successUrl,
       cancel_url: cancelUrl,
     });
@@ -141,6 +145,46 @@ async function handleWebhookEvent(event: Stripe.Event) {
         p_payment_intent: charge.payment_intent,
       });
     }
+    return { received: true };
+  }
+
+  // ── Premium subscription lifecycle ──────────────────────────────────
+  // Renewals / status changes / cancellations must reach the DB or premium
+  // access never expires (the pre-existing bug: only checkout.completed was
+  // handled). The user is resolved from the subscription metadata written at
+  // checkout-creation time.
+  if (
+    event.type === 'customer.subscription.updated' ||
+    event.type === 'customer.subscription.created'
+  ) {
+    const sub = event.data.object as {
+      id: string;
+      metadata: Record<string, string>;
+      status?: string;
+      current_period_end?: number | null;
+      customer?: string | null;
+    };
+    const userId = sub.metadata?.user_id;
+    if (!userId) return { received: true, skipped: 'no_user' };
+    const periodEnd = sub.current_period_end
+      ? new Date(sub.current_period_end * 1000).toISOString()
+      : null;
+    await serviceClient.rpc('sync_subscription', {
+      p_user_id: userId,
+      p_plan: sub.metadata?.yearly === 'true' ? 'premium_verified_yearly' : 'premium_verified',
+      p_status: sub.status ?? 'active',
+      p_current_period_end: periodEnd,
+      p_stripe_subscription: sub.id,
+      p_stripe_customer: sub.customer ?? null,
+    });
+    return { received: true };
+  }
+
+  if (event.type === 'customer.subscription.deleted') {
+    const sub = event.data.object as { id: string };
+    await serviceClient.rpc('revoke_premium_by_subscription', {
+      p_stripe_subscription: sub.id,
+    });
     return { received: true };
   }
 
@@ -174,6 +218,9 @@ async function handleWebhookEvent(event: Stripe.Event) {
       p_plan: metadata.yearly === 'true' ? 'premium_verified_yearly' : 'premium_verified',
       p_stripe_session: session.id,
       p_period_end: periodEnd,
+      p_stripe_subscription: (session.subscription as string) ?? null,
+      p_stripe_customer: (session.customer as string) ?? null,
+      p_status: (session.subscription_status as string) ?? 'active',
     });
   }
   return { received: true };

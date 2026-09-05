@@ -109,6 +109,7 @@ class EpisodeDraft {
     this.chapters = const [],
     this.tags = const [],
     this.visibility = EpisodeVisibility.public,
+    this.isPremium = false,
     this.scheduledDate,
     this.createdAt,
   });
@@ -128,6 +129,11 @@ class EpisodeDraft {
   final List<ChapterMarker> chapters;
   final List<String> tags;
   final EpisodeVisibility visibility;
+
+  /// Premium (subscriber-only) episode — mapped to `episodes.IsPremium`.
+  /// Hidden behind the paywall for non-subscribers and excluded from the
+  /// public RSS feed.
+  final bool isPremium;
   final DateTime? scheduledDate;
   final DateTime? createdAt;
 
@@ -162,6 +168,7 @@ class EpisodeDraft {
     List<ChapterMarker>? chapters,
     List<String>? tags,
     EpisodeVisibility? visibility,
+    bool? isPremium,
     DateTime? scheduledDate,
     DateTime? createdAt,
   }) {
@@ -181,6 +188,7 @@ class EpisodeDraft {
       chapters: chapters ?? this.chapters,
       tags: tags ?? this.tags,
       visibility: visibility ?? this.visibility,
+      isPremium: isPremium ?? this.isPremium,
       scheduledDate: scheduledDate ?? this.scheduledDate,
       createdAt: createdAt ?? this.createdAt,
     );

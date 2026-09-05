@@ -497,7 +497,7 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
       'p_room_id': uuid,
       'p_message': comment.text,
       'p_message_type': 'chat',
-      if (replyToUuid case final rid?) 'p_reply_to_id': rid,
+      'p_reply_to_id': ?replyToUuid,
     });
   }
 

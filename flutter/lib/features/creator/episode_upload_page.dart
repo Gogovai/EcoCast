@@ -212,6 +212,10 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             // Visibility
                             _buildVisibilitySection(context, isDark, state, textPrimary, textSecondary),
                             const SizedBox(height: AppSpacing.section),
+
+                            // Premium (subscriber-only)
+                            _buildPremiumSection(context, isDark, state, textPrimary, textSecondary),
+                            const SizedBox(height: AppSpacing.section),
                             const SizedBox(height: 80), // space for bottom bar
                           ],
                         ),
@@ -1225,6 +1229,99 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  // ── Premium Section ─────────────────────────────────────────────
+
+  /// Subscriber-only toggle — maps to `episodes.IsPremium`: the episode
+  /// stays publicly discoverable but only active subscribers can stream it
+  /// (RLS), and the public RSS feed excludes it.
+  Widget _buildPremiumSection(
+    BuildContext context, bool isDark, EpisodeUploadState state,
+    Color textPrimary, Color textSecondary,
+  ) {
+    final isPremium = state.draft.isPremium;
+    return FadeTransition(
+      opacity: _fadeIn,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
+            .animate(CurvedAnimation(parent: _fadeIn, curve: const Interval(0.6, 1.0, curve: Curves.easeOut))),
+        child: GestureDetector(
+          onTap: () {
+            ref.read(episodeUploadProvider.notifier).updatePremium(!isPremium);
+            HapticFeedback.selectionClick();
+          },
+          child: AnimatedContainer(
+            duration: AppAnimations.press,
+            padding: const EdgeInsets.all(AppSpacing.m),
+            decoration: BoxDecoration(
+              color: isPremium
+                  ? AppColors.gold.withValues(alpha: 0.08)
+                  : (AppColors.surfaceSoft),
+              borderRadius: BorderRadius.circular(AppRadius.m),
+              border: Border.all(
+                color: isPremium
+                    ? AppColors.gold.withValues(alpha: 0.45)
+                    : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08)),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: isPremium ? AppColors.gold.withValues(alpha: 0.15) : (isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05)),
+                    borderRadius: BorderRadius.circular(AppRadius.s),
+                  ),
+                  child: Icon(
+                    Icons.workspace_premium_rounded,
+                    size: 18,
+                    color: isPremium ? AppColors.gold : textPrimary.withValues(alpha: 0.5),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.m),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Premium Episode',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.body,
+                          fontWeight: isPremium ? FontWeight.w700 : FontWeight.w500,
+                          color: isPremium ? AppColors.gold : textPrimary,
+                        ),
+                      ),
+                      Text(
+                        isPremium
+                            ? 'Subscribers only — locked for free listeners'
+                            : 'Earn from this episode — subscribers only',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.meta,
+                          color: textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: isPremium,
+                  activeTrackColor: AppColors.gold,
+                  activeThumbColor: Colors.black,
+                  onChanged: (v) {
+                    ref.read(episodeUploadProvider.notifier).updatePremium(v);
+                    HapticFeedback.selectionClick();
+                  },
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

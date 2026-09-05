@@ -113,6 +113,8 @@ Deno.serve(async (req) => {
     .eq('PodcastId', show['Id'])
     .eq('Status', 'published')
     .eq('IsPublished', true)
+    // Premium episodes stay behind the paywall — never in the public feed.
+    .eq('IsPremium', false)
     .not('AudioUrl', 'is', null)
     .order('PublishedAt', { ascending: false })
     .limit(500);

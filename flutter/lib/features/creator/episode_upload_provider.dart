@@ -177,6 +177,9 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
   void updateVisibility(EpisodeVisibility value) =>
       state = state.copyWith(draft: state.draft.copyWith(visibility: value));
 
+  void updatePremium(bool value) =>
+      state = state.copyWith(draft: state.draft.copyWith(isPremium: value));
+
   void updateScheduledDate(DateTime? value) =>
       state = state.copyWith(draft: state.draft.copyWith(scheduledDate: value));
 

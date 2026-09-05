@@ -311,6 +311,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       'ScheduledFor': scheduledFor?.toIso8601String(),
       'PublishedAt': status == 'published' ? now.toIso8601String() : null,
       'IsPublished': status == 'published',
+      // Subscriber-only episode (RLS hides it from non-subscribers; the
+      // public RSS feed excludes it too).
+      'IsPremium': d.isPremium,
       'PlayCount': 0,
       'CreatedAt': now.toIso8601String(),
       'UpdatedAt': now.toIso8601String(),
