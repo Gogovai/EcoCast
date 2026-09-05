@@ -15,6 +15,6 @@ void main() {
     expect(lightTheme.scaffoldBackgroundColor, const Color(0xFFF8F9FA));
     expect(darkTheme.scaffoldBackgroundColor, const Color(0xFF121212));
     expect(lightTheme.cardTheme.color, const Color(0xFFFFFFFF));
-    expect(darkTheme.cardTheme.color, const Color(0xFF1A1A1A));
+    expect(darkTheme.cardTheme.color, const Color(0xFF1E1E1E));
   });
 }
