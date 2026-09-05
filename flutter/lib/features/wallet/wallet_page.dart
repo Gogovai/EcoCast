@@ -5,7 +5,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/animations/app_animations.dart';
 import '../../core/services/app_user.dart';
@@ -981,28 +980,14 @@ class _WalletPageState extends ConsumerState<WalletPage> {
     );
   }
 
-  /// Buys coins: demo mode credits immediately; production opens the Stripe
-  /// Checkout session in the browser (coins arrive via webhook + realtime).
-  /// Throws when the browser cannot be opened so the coins sheet surfaces a
-  /// real failure instead of claiming a checkout that never started.
+  /// Buys coins via the shared checkout launch: demo mode credits
+  /// immediately; production opens the Stripe Checkout session in the
+  /// browser (coins arrive via webhook + realtime).
   Future<CoinPurchaseResult> _purchaseCoins(
     int coins,
     int amountCents,
-  ) async {
-    final result = await ref
-        .read(walletProvider.notifier)
-        .purchaseCoins(coins: coins, amountCents: amountCents);
-    if (result.checkoutUrl != null) {
-      final launched = await launchUrl(
-        Uri.parse(result.checkoutUrl!),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!launched) {
-        throw StateError('Could not open the payment page');
-      }
-    }
-    return result;
-  }
+  ) =>
+      openCoinCheckout(ref, coins: coins, amountCents: amountCents);
 
   /// Buys coins via mobile money (Paystack): the provider initiates the
   /// charge and polls while the user confirms the USSD/STK push; coins are

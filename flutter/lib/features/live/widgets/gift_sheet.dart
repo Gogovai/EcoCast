@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:url_launcher/url_launcher.dart';
-
 import '../../../core/animations/app_animations.dart';
 import '../../../core/theme/app_blur.dart';
 import '../../../core/theme/app_colors.dart';
@@ -465,22 +463,11 @@ Future<void> _openTopUp(BuildContext context, WidgetRef ref) async {
     backgroundColor: Colors.transparent,
     builder: (_) => WalletCoinsSheet(
       balance: balance,
-      onPurchase: (coins, amountCents) async {
-        final result = await notifier.purchaseCoins(
-          coins: coins,
-          amountCents: amountCents,
-        );
-        if (result.checkoutUrl != null) {
-          final launched = await launchUrl(
-            Uri.parse(result.checkoutUrl!),
-            mode: LaunchMode.externalApplication,
-          );
-          if (!launched) {
-            throw StateError('Could not open the payment page');
-          }
-        }
-        return result;
-      },
+      // Shared checkout launch — demo credits immediately, production opens
+      // the Stripe Checkout session in the browser (same helper as the
+      // wallet's "Add Coins").
+      onPurchase: (coins, amountCents) =>
+          openCoinCheckout(ref, coins: coins, amountCents: amountCents),
       onPurchaseMobileMoney: (coins, provider, phone) =>
           notifier.purchaseCoinsMobileMoney(
         coins: coins,

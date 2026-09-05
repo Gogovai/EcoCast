@@ -5,6 +5,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../repositories/settings_repository.dart';
 import '../../repositories/wallet_repository.dart';
@@ -297,3 +298,34 @@ class WalletNotifier extends Notifier<WalletState> {
 final walletProvider = NotifierProvider<WalletNotifier, WalletState>(
   WalletNotifier.new,
 );
+
+/// Buys coins and, when the backend returns a Stripe Checkout URL, opens it
+/// in the OS browser (coins arrive via the webhook once payment completes).
+/// Demo mode credits immediately and returns [CoinPurchaseResult.purchased].
+///
+/// This is the single shared checkout launch for every coin top-up entry
+/// point (wallet "Add Coins", the live gift sheet's "Add coins") — mirroring
+/// how premium entry points share `openPremiumCheckout`. Throws [StateError]
+/// when the browser cannot be opened so the calling sheet surfaces a real
+/// failure instead of claiming a checkout that never started.
+Future<CoinPurchaseResult> openCoinCheckout(
+  WidgetRef ref, {
+  required int coins,
+  required int amountCents,
+}) async {
+  final notifier = ref.read(walletProvider.notifier);
+  final result = await notifier.purchaseCoins(
+    coins: coins,
+    amountCents: amountCents,
+  );
+  final checkoutUrl = result.checkoutUrl;
+  if (checkoutUrl == null) return result;
+  final launched = await launchUrl(
+    Uri.parse(checkoutUrl),
+    mode: LaunchMode.externalApplication,
+  );
+  if (!launched) {
+    throw StateError('Could not open the payment page');
+  }
+  return result;
+}
