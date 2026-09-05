@@ -59,13 +59,15 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   int _roomId = 0;
 
   @override
-  LiveCommentState build() => const LiveCommentState();
+  LiveCommentState build() {
+    ref.onDispose(_disposeSubscription);
+    return const LiveCommentState();
+  }
 
   void startListening(int roomId) {
     if (_roomId == roomId && _subscription != null) return;
 
-    _subscription?.cancel();
-    _subscription = null;
+    _disposeSubscription();
     _roomId = roomId;
 
     // Never carry comments or room-specific moderation state into another room.
@@ -121,10 +123,12 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     );
   }
 
-  void disposeNotifier() {
+  void _disposeSubscription() {
     final subscription = _subscription;
     _subscription = null;
-    unawaited(subscription?.cancel() ?? Future<void>.value());
+    if (subscription != null) {
+      unawaited(subscription.cancel());
+    }
   }
 
   Future<void> sendComment({
