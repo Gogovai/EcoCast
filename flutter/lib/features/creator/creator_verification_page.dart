@@ -14,7 +14,6 @@ library;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/animations/app_animations.dart';
 import '../../core/constants/app_constants.dart';
@@ -29,6 +28,7 @@ import '../../core/widgets/waveform_bars.dart';
 import '../../repositories/creator_repository.dart';
 import '../../repositories/payment_repository.dart';
 import '../../repositories/verification_repository.dart';
+import '../subscription/subscription_provider.dart';
 import 'creator_verification_data.dart';
 
 class CreatorVerificationPage extends ConsumerStatefulWidget {
@@ -232,26 +232,13 @@ class _CreatorVerificationPageState
     }
   }
 
+  /// Same launch handling as the paywall's Get Premium: opens the Stripe
+  /// checkout through the shared [openPremiumCheckout] helper and surfaces a
+  /// graceful message when the payment backend is not deployed/configured.
   Future<void> _subscribePremium() async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final url = await ref
-          .read(paymentRepositoryProvider)
-          .createPremiumCheckout(yearly: _yearly);
-      final launched = await launchUrl(
-        Uri.parse(url),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!launched && mounted) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text('Could not open the payment page'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-      }
+      await openPremiumCheckout(ref, yearly: _yearly);
     } on PaymentUnavailableException catch (e) {
       if (!mounted) return;
       messenger
