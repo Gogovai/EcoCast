@@ -134,90 +134,89 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                 secondary: secondary,
                 onCancel: widget.onCancelReply,
               ),
-            Material(
-              color: Colors.transparent,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 52, maxHeight: 132),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.045),
-                  borderRadius: BorderRadius.circular(AppRadius.l),
-                  border: Border.all(
-                    color: isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08),
-                  ),
+            Container(
+              constraints: const BoxConstraints(minHeight: 52, maxHeight: 132),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.045),
+                borderRadius: BorderRadius.circular(AppRadius.l),
+                border: Border.all(
+                  color: isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08),
                 ),
-                padding: const EdgeInsets.fromLTRB(AppSpacing.m, AppSpacing.xs, AppSpacing.xs, AppSpacing.xs),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        focusNode: _focusNode,
-                        keyboardType: TextInputType.multiline,
-                        textInputAction: TextInputAction.newline,
-                        minLines: 1,
-                        maxLines: 4,
-                        maxLength: _maxLength,
-                        maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                        cursorColor: AppColors.accent,
-                        style: TextStyle(
+              ),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.m, AppSpacing.xs, AppSpacing.xs, AppSpacing.xs),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      focusNode: _focusNode,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: _maxLength,
+                      maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                      cursorColor: AppColors.accent,
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.cardTitle,
+                        color: primary,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: widget.replyToComment == null
+                            ? 'Say something…'
+                            : 'Reply to ${widget.replyToComment!.authorName}…',
+                        hintStyle: TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.cardTitle,
-                          color: primary,
+                          color: secondary,
                         ),
-                        decoration: InputDecoration(
-                          hintText: widget.replyToComment == null ? 'Say something…' : 'Reply to ${widget.replyToComment!.authorName}…',
-                          hintStyle: TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: AppTypography.cardTitle,
-                            color: secondary,
-                          ),
-                          border: InputBorder.none,
-                          isCollapsed: true,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 9),
-                          counterText: '',
-                        ),
+                        border: InputBorder.none,
+                        isCollapsed: true,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                        counterText: '',
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    _ComposerAction(
-                      icon: Icons.emoji_emotions_outlined,
-                      tooltip: 'Add reaction',
-                      color: secondary,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        _controller.text = '${_controller.text}🙂';
-                        _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
-                      },
-                    ),
-                    const SizedBox(width: 2),
-                    _ComposerAction(
-                      icon: Icons.card_giftcard_rounded,
-                      tooltip: 'Send a gift',
-                      color: secondary,
-                      onTap: () => showGiftSheet(context, roomId: widget.roomId),
-                    ),
-                    const SizedBox(width: 2),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 160),
-                      child: sending
-                          ? const SizedBox(
-                              key: ValueKey('sending'),
-                              width: 40,
-                              height: 40,
-                              child: Padding(
-                                padding: EdgeInsets.all(11),
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                            )
-                          : _SendButton(
-                              key: ValueKey(_hasText),
-                              enabled: _hasText,
-                              onTap: _send,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  _ComposerAction(
+                    icon: Icons.emoji_emotions_outlined,
+                    tooltip: 'Add emoji',
+                    color: secondary,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _controller.text = '${_controller.text}🙂';
+                      _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
+                    },
+                  ),
+                  const SizedBox(width: 2),
+                  _ComposerAction(
+                    icon: Icons.card_giftcard_rounded,
+                    tooltip: 'Send a gift',
+                    color: secondary,
+                    onTap: () => showGiftSheet(context, roomId: widget.roomId),
+                  ),
+                  const SizedBox(width: 2),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 160),
+                    child: sending
+                        ? const SizedBox(
+                            key: ValueKey('sending'),
+                            width: 40,
+                            height: 40,
+                            child: Padding(
+                              padding: EdgeInsets.all(11),
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             ),
-                    ),
-                  ],
-                ),
+                          )
+                        : _SendButton(
+                            key: ValueKey(_hasText),
+                            enabled: _hasText,
+                            onTap: _send,
+                          ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -232,7 +231,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                 ],
                 const Spacer(),
                 Text(
-                  _hasText ? '${_controller.text.characters.length}/$_maxLength' : 'Live chat',
+                  _hasText ? '${_controller.text.length}/$_maxLength' : 'Live chat',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.micro,
@@ -358,7 +357,7 @@ class _ReactionButton extends StatelessWidget {
           HapticFeedback.selectionClick();
           onTap();
         },
-        borderRadius: BorderRadius.circular(AppRadius.round),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
           width: 40,
           height: 40,
