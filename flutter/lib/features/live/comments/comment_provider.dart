@@ -6,9 +6,6 @@ import 'comment_models.dart';
 import 'comment_repository.dart';
 
 /// State holder for the live comment feed of a single room.
-///
-/// Manages the comment list, pinned comment, chat mode, muted/blocked users,
-/// and provides methods for sending, pinning, deleting, muting, and blocking.
 class LiveCommentState {
   const LiveCommentState({
     this.comments = const [],
@@ -26,10 +23,8 @@ class LiveCommentState {
   final List<BlockedUser> blockedUsers;
   final bool isSending;
 
-  /// Only the visible comments (newest first, capped at ~50 for display).
   List<LiveComment> get visibleComments {
     final list = List<LiveComment>.from(comments);
-    // Pinned comments stay at the top
     list.sort((a, b) {
       if (a.isPinned && !b.isPinned) return -1;
       if (!a.isPinned && b.isPinned) return 1;
@@ -49,7 +44,8 @@ class LiveCommentState {
   }) {
     return LiveCommentState(
       comments: comments ?? this.comments,
-      pinnedComment: clearPinned == true ? null : (pinnedComment ?? this.pinnedComment),
+      pinnedComment:
+          clearPinned == true ? null : (pinnedComment ?? this.pinnedComment),
       chatMode: chatMode ?? this.chatMode,
       mutedUsers: mutedUsers ?? this.mutedUsers,
       blockedUsers: blockedUsers ?? this.blockedUsers,
@@ -58,13 +54,15 @@ class LiveCommentState {
   }
 }
 
-/// Notifier that manages the live comment feed for a single room.
 class LiveCommentNotifier extends Notifier<LiveCommentState> {
   StreamSubscription<LiveComment>? _subscription;
   int _roomId = 0;
 
   @override
-  LiveCommentState build() => const LiveCommentState();
+  LiveCommentState build() {
+    ref.onDispose(_disposeSubscription);
+    return const LiveCommentState();
+  }
 
   /// Start listening to comments for [roomId].
   ///
@@ -92,29 +90,42 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     state = const LiveCommentState();
   }
 
+  /// Provider-disposal teardown: cancel the realtime subscription without
+  /// touching state (state writes are forbidden during disposal).
+  void _disposeSubscription() {
+    _subscription?.cancel();
+    _subscription = null;
+  }
+
   Future<void> _loadInitialState(int roomId) async {
     final repo = ref.read(liveCommentRepositoryProvider);
-    final results = await Future.wait([
-      repo.getChatMode(roomId),
-      repo.getMutedUsers(roomId),
-      repo.getBlockedUsers(),
-    ]);
-    state = state.copyWith(
-      chatMode: results[0] as ChatMode,
-      mutedUsers: results[1] as List<MutedUser>,
-      blockedUsers: results[2] as List<BlockedUser>,
-    );
+    try {
+      final results = await Future.wait([
+        repo.getChatMode(roomId),
+        repo.getMutedUsers(roomId),
+        repo.getBlockedUsers(),
+      ]);
+      if (_roomId != roomId) return;
+      state = state.copyWith(
+        chatMode: results[0] as ChatMode,
+        mutedUsers: results[1] as List<MutedUser>,
+        blockedUsers: results[2] as List<BlockedUser>,
+      );
+    } catch (_) {
+      // Keep the safe default state. Server-side rules remain authoritative.
+    }
   }
 
   void _onComment(LiveComment comment) {
+    if (comment.roomId != _roomId) return;
+
     // Sentinel: soft-delete event from Realtime UPDATE.
     if (comment.isLeave && comment.authorId.isEmpty) {
       final removed = comment.id;
       final updated = state.comments.where((c) => c.id != removed).toList();
-      final clearedPinned = state.pinnedComment?.id == removed;
       state = state.copyWith(
         comments: updated,
-        clearPinned: clearedPinned,
+        clearPinned: state.pinnedComment?.id == removed,
       );
       return;
     }
@@ -129,7 +140,7 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     }
     state = state.copyWith(
       comments: updated,
-      pinnedComment: comment.isPinned ? comment : null,
+      pinnedComment: comment.isPinned ? comment : state.pinnedComment,
     );
   }
 
@@ -149,10 +160,11 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     if (trimmed.isEmpty) return;
     if (state.isSending) return; // duplicate-submission guard
     state = state.copyWith(isSending: true);
+    final roomId = _roomId;
     final repo = ref.read(liveCommentRepositoryProvider);
     final comment = LiveComment(
-      id: 'local-${DateTime.now().millisecondsSinceEpoch}',
-      roomId: _roomId,
+      id: 'local-${DateTime.now().microsecondsSinceEpoch}',
+      roomId: roomId,
       authorId: authorId,
       authorName: authorName,
       authorAvatar: authorAvatar,
@@ -177,7 +189,13 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     await repo.setPinned(_roomId, commentId, true);
     final comment = state.comments.where((c) => c.id == commentId).firstOrNull;
     if (comment != null) {
-      state = state.copyWith(pinnedComment: comment.copyWith(isPinned: true));
+      final pinned = comment.copyWith(isPinned: true);
+      state = state.copyWith(
+        comments: state.comments
+            .map((c) => c.id == commentId ? pinned : c)
+            .toList(),
+        pinnedComment: pinned,
+      );
     }
   }
 
@@ -186,7 +204,12 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     if (pinned == null) return;
     final repo = ref.read(liveCommentRepositoryProvider);
     await repo.setPinned(_roomId, pinned.id, false);
-    state = state.copyWith(clearPinned: true);
+    state = state.copyWith(
+      comments: state.comments
+          .map((c) => c.id == pinned.id ? c.copyWith(isPinned: false) : c)
+          .toList(),
+      clearPinned: true,
+    );
   }
 
   Future<void> deleteComment(String commentId) async {
@@ -201,33 +224,25 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   Future<void> muteUser(String userId, {String? reason}) async {
     final repo = ref.read(liveCommentRepositoryProvider);
     await repo.muteUser(_roomId, userId, reason: reason);
-    state = state.copyWith(
-      mutedUsers: await repo.getMutedUsers(_roomId),
-    );
+    state = state.copyWith(mutedUsers: await repo.getMutedUsers(_roomId));
   }
 
   Future<void> unmuteUser(String userId) async {
     final repo = ref.read(liveCommentRepositoryProvider);
     await repo.unmuteUser(_roomId, userId);
-    state = state.copyWith(
-      mutedUsers: await repo.getMutedUsers(_roomId),
-    );
+    state = state.copyWith(mutedUsers: await repo.getMutedUsers(_roomId));
   }
 
   Future<void> blockUser(String userId) async {
     final repo = ref.read(liveCommentRepositoryProvider);
     await repo.blockUser(userId);
-    state = state.copyWith(
-      blockedUsers: await repo.getBlockedUsers(),
-    );
+    state = state.copyWith(blockedUsers: await repo.getBlockedUsers());
   }
 
   Future<void> unblockUser(String userId) async {
     final repo = ref.read(liveCommentRepositoryProvider);
     await repo.unblockUser(userId);
-    state = state.copyWith(
-      blockedUsers: await repo.getBlockedUsers(),
-    );
+    state = state.copyWith(blockedUsers: await repo.getBlockedUsers());
   }
 
   Future<void> setChatMode(ChatMode mode) async {
@@ -237,7 +252,7 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   }
 }
 
-/// Provider for a room's live comment state.
-final liveCommentProvider = NotifierProvider<LiveCommentNotifier, LiveCommentState>(
+final liveCommentProvider =
+    NotifierProvider<LiveCommentNotifier, LiveCommentState>(
   LiveCommentNotifier.new,
 );
