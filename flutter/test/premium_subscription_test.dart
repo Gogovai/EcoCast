@@ -33,8 +33,11 @@ import 'package:ecocast/features/player/player_provider.dart';
 import 'package:ecocast/features/podcast/podcast_data.dart' show Episode;
 import 'package:ecocast/features/subscription/subscription_provider.dart';
 import 'package:ecocast/repositories/authentication_repository.dart';
+import 'package:ecocast/repositories/payment_repository.dart';
 import 'package:ecocast/repositories/podcast_repository.dart';
 import 'package:ecocast/screens/podcast_details_screen.dart';
+import 'package:url_launcher_platform_interface/link.dart' show LinkDelegate;
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 /// The demo user used to simulate a restored session.
 const AppUser _demoUser = AppUser(
@@ -63,6 +66,38 @@ const Episode _freeEpisode = Episode(
   date: 'Aug 25, 2026',
   plays: '9.4K',
 );
+
+/// Records what the OS browser would have been asked to open, so tests can
+/// assert the checkout URL without a real platform channel.
+class _FakeUrlLauncher extends UrlLauncherPlatform {
+  String? launchedUrl;
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launchedUrl = url;
+    return true;
+  }
+}
+
+/// Payment backend that reports it is not deployed/configured — exercises the
+/// graceful snackbar path of the paywall sheet.
+class _FailingPaymentRepository implements PaymentRepository {
+  @override
+  Future<String> createCoinCheckout({
+    required int coins,
+    required int amountCents,
+  }) async {
+    throw const PaymentUnavailableException();
+  }
+
+  @override
+  Future<String> createPremiumCheckout({required bool yearly}) async {
+    throw const PaymentUnavailableException();
+  }
+}
 
 /// Mock catalog that serves the premium + free episode fixtures for any
 /// podcast (the stock mock catalog has no premium rows).
@@ -116,6 +151,7 @@ Future<void> _loadRealFonts() async {
 Future<ProviderContainer> _pumpPodcastDetailsApp(
   WidgetTester tester, {
   bool subscribed = false,
+  PaymentRepository? paymentRepository,
 }) async {
   tester.view.physicalSize = const Size(390, 1400);
   tester.view.devicePixelRatio = 1.0;
@@ -132,6 +168,8 @@ Future<ProviderContainer> _pumpPodcastDetailsApp(
         ),
       ),
       if (subscribed) premiumSubscriberProvider.overrideWith((ref) async => true),
+      if (paymentRepository != null)
+        paymentRepositoryProvider.overrideWithValue(paymentRepository),
     ],
   );
   addTearDown(container.dispose);
@@ -199,47 +237,54 @@ void main() {
   // Podcast details — premium paywall
   // ═══════════════════════════════════════════════════════════════════
 
+  /// Navigates to the podcast details route and opens the paywall sheet on
+  /// the locked premium row (scrolls to it, taps the lock, waits for the
+  /// sheet slide-in).
+  Future<void> openPaywallSheet(
+    WidgetTester tester,
+    ProviderContainer container,
+  ) async {
+    final router = container.read(appRouterProvider);
+    await _pumpNavigation(tester);
+    router.push('/podcast/1');
+    await _pumpNavigation(tester);
+    expect(find.byType(PodcastDetailsScreen), findsOneWidget);
+
+    // The premium row sits below the hero — scroll the details list to it.
+    final detailsList = find.descendant(
+      of: find.byType(PodcastDetailsScreen),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.textContaining('Premium Bonus Episode'),
+      200,
+      scrollable: detailsList.first,
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Locked presentation on the row: PREMIUM chip + lock icon, and the
+    // acknowledged (✓) state is never shown to a non-subscriber.
+    expect(find.text('PREMIUM'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+    expect(find.text('PREMIUM ✓'), findsNothing);
+
+    // Tapping the locked row opens the paywall bottom sheet (never playback).
+    await tester.tap(find.byIcon(Icons.lock_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400)); // sheet slide-in
+    expect(find.text('Premium Episode'), findsOneWidget);
+    expect(find.text('Get Premium'), findsOneWidget);
+    expect(find.text('Not now'), findsOneWidget);
+    expect(container.read(playerProvider).podcast, isNull);
+  }
+
   testWidgets(
     'non-subscriber sees premium episode locked and gets the paywall sheet',
     (tester) async {
       final container = await _pumpPodcastDetailsApp(tester);
-      final router = container.read(appRouterProvider);
-      await _pumpNavigation(tester);
-
-      router.push('/podcast/1');
-      await _pumpNavigation(tester);
-      expect(find.byType(PodcastDetailsScreen), findsOneWidget);
-
-      // The premium row sits below the hero — scroll the details list to it.
-      final detailsList = find.descendant(
-        of: find.byType(PodcastDetailsScreen),
-        matching: find.byType(Scrollable),
-      );
-      await tester.scrollUntilVisible(
-        find.textContaining('Premium Bonus Episode'),
-        200,
-        scrollable: detailsList.first,
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-
-      // Locked presentation: PREMIUM chip + lock icon, and the free row
-      // stays a normal play button.
-      expect(find.text('PREMIUM'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
-      expect(find.text('PREMIUM ✓'), findsNothing);
-
-      // Nothing is playing yet.
-      expect(container.read(playerProvider).podcast, isNull);
-
-      // Tapping the locked row must NOT start playback — it opens the
-      // paywall bottom sheet instead.
-      await tester.tap(find.byIcon(Icons.lock_rounded));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400)); // sheet slide-in
-      expect(find.text('Premium Episode'), findsOneWidget);
-      expect(find.text('Get Premium'), findsOneWidget);
-      expect(find.text('Not now'), findsOneWidget);
-      expect(container.read(playerProvider).podcast, isNull);
+      // The helper also asserts the locked presentation (PREMIUM chip + lock,
+      // no ✓) before it opens the sheet.
+      await openPaywallSheet(tester, container);
 
       // "Not now" dismisses the sheet.
       await tester.tap(find.text('Not now'));
@@ -249,6 +294,64 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+      'Get Premium closes the sheet and opens the Stripe checkout in the browser',
+      (tester) async {
+    // Stub the OS-browser launch (no platform channel in widget tests) and
+    // record what would have been opened.
+    final originalLauncher = UrlLauncherPlatform.instance;
+    final launcher = _FakeUrlLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
+
+    final container = await _pumpPodcastDetailsApp(tester);
+    await openPaywallSheet(tester, container);
+
+    // Get Premium → sheet closes, checkout URL is opened (demo checkout in
+    // demo mode), playback never starts.
+    await tester.tap(find.text('Get Premium'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400)); // sheet slide-out
+    await tester.pump(const Duration(milliseconds: 300)); // mock checkout delay
+
+    expect(find.text('Get Premium'), findsNothing);
+    expect(
+      launcher.launchedUrl,
+      'https://ecocast.app/demo-checkout?plan=premium&yearly=false',
+    );
+    expect(container.read(playerProvider).podcast, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Get Premium shows a graceful message when payments are not configured',
+      (tester) async {
+    final container = await _pumpPodcastDetailsApp(
+      tester,
+      paymentRepository: _FailingPaymentRepository(),
+    );
+    await openPaywallSheet(tester, container);
+
+    // The checkout backend throws PaymentUnavailableException → the sheet
+    // closes and a snackbar explains payments are not configured (no crash).
+    await tester.tap(find.text('Get Premium'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400)); // sheet slide-out
+    await tester.pump(const Duration(milliseconds: 300)); // snackbar slide-in
+
+    expect(find.text('Get Premium'), findsNothing);
+    expect(
+      find.text('Payments are not configured yet.'),
+      findsOneWidget,
+    );
+    expect(container.read(playerProvider).podcast, isNull);
+    expect(tester.takeException(), isNull);
+
+    // Let the snackbar's 4 s auto-dismiss timer elapse before teardown.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 500));
+  });
 
   testWidgets('subscriber sees premium episode unlocked and it plays',
       (tester) async {

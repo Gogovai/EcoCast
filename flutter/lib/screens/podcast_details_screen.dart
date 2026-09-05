@@ -596,12 +596,17 @@ class _PremiumChip extends StatelessWidget {
 /// Starts the Stripe Premium checkout from the paywall sheet, surfacing a
 /// graceful message when the payment backend is not deployed/configured
 /// (mirrors the creator verification page).
-Future<void> _startPremiumCheckout(BuildContext context, WidgetRef ref) async {
-  final messenger = ScaffoldMessenger.of(context);
+///
+/// [messenger] is captured by the caller BEFORE the sheet pops — the sheet's
+/// own context is unmounted once it is dismissed, so a messenger looked up
+/// inside the sheet would be dead by the time an error needs to surface.
+Future<void> _startPremiumCheckout(
+  WidgetRef ref,
+  ScaffoldMessengerState messenger,
+) async {
   try {
     await openPremiumCheckout(ref, yearly: false);
   } on PaymentUnavailableException catch (e) {
-    if (!context.mounted) return;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -615,6 +620,9 @@ Future<void> _startPremiumCheckout(BuildContext context, WidgetRef ref) async {
 
 /// Bottom sheet inviting non-subscribers to upgrade to Premium.
 Future<void> _showPremiumSheet(BuildContext context) {
+  // Captured from the page (still mounted under the modal) so checkout
+  // errors can surface as a snackbar after the sheet is dismissed.
+  final messenger = ScaffoldMessenger.of(context);
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppColors.background,
@@ -669,7 +677,7 @@ Future<void> _showPremiumSheet(BuildContext context) {
                     ),
                     onPressed: () {
                       Navigator.of(sheetContext).pop();
-                      _startPremiumCheckout(context, ref);
+                      _startPremiumCheckout(ref, messenger);
                     },
                     child: const Text(
                       'Get Premium',
