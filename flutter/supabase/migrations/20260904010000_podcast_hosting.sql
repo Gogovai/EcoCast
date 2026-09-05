@@ -115,6 +115,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
+  v_episodes integer;
   v_count integer := 0;
 BEGIN
   -- Episodes due for publication.
@@ -140,9 +141,9 @@ BEGIN
   WHERE "Status" = 'scheduled'
     AND "ScheduledFor" IS NOT NULL
     AND "ScheduledFor" <= now();
-  GET DIAGNOSTICS v_count = v_count + ROW_COUNT;
+  GET DIAGNOSTICS v_episodes = ROW_COUNT;
 
-  RETURN v_count;
+  RETURN v_count + v_episodes;
 END;
 $$;
 
