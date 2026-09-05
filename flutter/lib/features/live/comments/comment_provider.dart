@@ -131,6 +131,13 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     }
   }
 
+  /// Explicit lifecycle hook retained for existing tests and callers.
+  /// Riverpod also invokes [_disposeSubscription] through [ref.onDispose].
+  void disposeNotifier() {
+    _disposeSubscription();
+    _roomId = 0;
+  }
+
   Future<void> sendComment({
     required String authorId,
     required String authorName,
