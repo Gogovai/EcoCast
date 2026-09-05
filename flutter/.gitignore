@@ -50,20 +50,11 @@ threaddump.txt
 web_shots/
 .chrome-rt/
 
-# Legacy .NET backend (unused by the Flutter app) — build output only
-backend/**/bin/
-backend/**/obj/
-backend/**/*.dll
-backend/**/*.exe
-backend/**/*.pdb
-
-# Local automation / scratch (never commit browser-driving scripts)
+# Local automation / scratch (never commit browser-driving scripts or
+# QA screenshots/dumps — the legacy .qa tree was removed from the repo)
+.qa/
 tmp/
 drive.cjs
-
-# Playwright/Chrome QA profiles — machine-local browser state, caches and
-# session storage (never commit)
-.qa/pw_chrome_profile_*/
 
 # Symbolication related
 app.*.symbols

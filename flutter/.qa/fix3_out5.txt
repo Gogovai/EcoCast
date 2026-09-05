@@ -1,9 +1,0 @@
-
-=== FIX 3 — LIVE ROOM REACTIONS + RAISE HAND ===
-[PASS] live room entered
-[PASS] heart button found + tapped 3x
-[PASS] no crash after heart taps
-[PASS] raise hand shows pending + cancel available
-[PASS] raise hand cancelled — back to Request to speak
-
-5/5 passed

@@ -1,8 +1,0 @@
-
-=== FIX 4 — EDIT PROFILE + UPLOAD ===
-[PASS] Edit Profile opens dialog with fields
-[FAIL] upload page check — no Upload Podcast entry found
-
-1/2 passed
-
-Console errors: 0

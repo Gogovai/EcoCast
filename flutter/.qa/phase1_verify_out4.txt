@@ -1,7 +1,0 @@
-── BOOTSTRAP ──
-── LOGIN ──
-  [PASS] Login form filled + submitted
-  [FAIL] Home screen loaded: failed
-  [FAIL] Login flow: Still showing: EchoCast Welcome back Sign in to continue listening to EchoCast Sign In Create Account Continue with Google Continue with Apple OR Forgot password? Sign In By continuing you agree to our Terms of Serv
-
-════ LOGIN FAILED — Cannot proceed with theme verification ════

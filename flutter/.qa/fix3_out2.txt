@@ -1,8 +1,0 @@
-
-=== FIX 3 — LIVE ROOM REACTIONS + RAISE HAND ===
-[PASS] live room entered
-[PASS] heart button found + tapped 3x
-[PASS] no crash after heart taps
-[FAIL] raise hand shows pending + cancel available — no cancel-stage-request label found
-
-3/4 passed
