@@ -3,15 +3,15 @@ import 'package:flutter/services.dart'
     show HapticFeedback, MaxLengthEnforcement;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_blur.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/glass_container.dart';
-import '../../../core/theme/app_glass.dart';
-import '../../../core/theme/app_blur.dart';
 import '../../../repositories/live_host_repository.dart';
-import '../live_host_data.dart';
+import '../live_host_data.dart' show StageStatus;
 import '../live_reaction.dart';
 import '../live_reaction_provider.dart';
 import '../live_stage_provider.dart';
@@ -19,15 +19,23 @@ import '../widgets/gift_sheet.dart';
 import 'comment_models.dart';
 import 'comment_provider.dart';
 
-/// Glass comment input bar that sits at the bottom of the live room.
+/// Compact pill-shaped live-chat composer that sits at the bottom of the
+/// live room, inspired by modern live-stream chat inputs (TikTok / YouTube /
+/// Podbean).
 ///
-/// Features:
-/// - Rounded glass text field with "Say something..." placeholder
-/// - Send button (eco gradient)
-/// - Emoji button
-/// - Mention (@) button
-/// - Reply-to indicator when replying to a comment
-/// - Keyboard-aware positioning
+/// One rounded bar holds everything: a reaction (heart) button, the
+/// "Say something..." field, a raise-hand control (viewers), the gift
+/// button and a send button that activates once there is text. Reply and
+/// send-error context chips attach above the bar, and a single safe-area
+/// inset keeps it clear of the home indicator / keyboard.
+///
+/// Sends through the existing [liveCommentProvider] (server-authoritative
+/// `send_live_message` RPC in production); the field is only cleared after
+/// the backend accepts the message, and a failed send keeps the text with an
+/// inline Retry bar — the composer never fakes a sent message.
+///
+/// The live-room surface is always dark, so all colors here use the
+/// on-image (light) palette regardless of the app theme.
 class CommentInputWidget extends ConsumerStatefulWidget {
   const CommentInputWidget({
     super.key,
@@ -47,9 +55,11 @@ class CommentInputWidget extends ConsumerStatefulWidget {
   final String currentUserAvatar;
   final CommentAuthorRole currentUserRole;
 
-  /// When set, the input shows a reply indicator.
+  /// When set, the composer enters reply mode for this comment.
   final LiveComment? replyToComment;
   final VoidCallback? onCancelReply;
+
+  /// Optional hook for the host screen to also surface send failures.
   final ValueChanged<String>? onSendError;
 
   @override
@@ -60,6 +70,13 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   bool _hasText = false;
+
+  /// True while the backend is processing a send — blocks duplicate sends.
+  bool _sending = false;
+
+  /// Human-readable failure from the last send attempt (null = all good).
+  /// Kept separate from the text so the draft survives a failed send.
+  String? _sendError;
 
   @override
   void initState() {
@@ -77,12 +94,23 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
 
   void _onTextChanged() {
     final hasText = _controller.text.trim().isNotEmpty;
-    if (hasText != _hasText) setState(() => _hasText = hasText);
+    if (hasText != _hasText || _sendError != null) {
+      // Editing the draft clears the previous failure so the error chip does
+      // not linger over newer text.
+      setState(() {
+        _hasText = hasText;
+        _sendError = null;
+      });
+    }
   }
 
-  void _send() {
+  String get _sendErrorMessage =>
+      'Couldn\'t send. Check your connection or the room\'s chat rules, '
+      'then try again.';
+
+  Future<void> _send() async {
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _sending) return;
 
     // Extract @mentions
     final mentionedIds = <String>[];
@@ -91,179 +119,175 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
       mentionedIds.add(match.group(1)!);
     }
 
-    // Send via the comment provider
-    ref.read(liveCommentProvider.notifier).sendComment(
-      authorId: widget.currentUserId,
-      authorName: widget.currentUserName,
-      authorAvatar: widget.currentUserAvatar,
-      authorRole: widget.currentUserRole,
-      text: text,
-      replyToId: widget.replyToComment?.id,
-      replyToName: widget.replyToComment?.authorName,
-      mentionedUserIds: mentionedIds,
-    );
-
-    _controller.clear();
-    widget.onCancelReply?.call();
+    setState(() {
+      _sending = true;
+      _sendError = null;
+    });
+    try {
+      await ref.read(liveCommentProvider.notifier).sendComment(
+            authorId: widget.currentUserId,
+            authorName: widget.currentUserName,
+            authorAvatar: widget.currentUserAvatar,
+            authorRole: widget.currentUserRole,
+            text: text,
+            replyToId: widget.replyToComment?.id,
+            replyToName: widget.replyToComment?.authorName,
+            mentionedUserIds: mentionedIds,
+          );
+      if (!mounted) return;
+      // Accepted by the backend — only now clear the draft and leave reply
+      // mode. The message itself arrives back through Realtime.
+      _controller.clear();
+      widget.onCancelReply?.call();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _sendError = _sendErrorMessage);
+      widget.onSendError?.call(_sendErrorMessage);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = AppColors.textSecondary;
+    // The room surface is always dark — never switch to dark-app text.
+    final isViewer = widget.currentUserRole == CommentAuthorRole.viewer;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // ── Reply indicator ──────────────────────────────────────
-        if (widget.replyToComment != null)
-          _ReplyIndicator(
-            authorName: widget.replyToComment!.authorName,
-            text: widget.replyToComment!.text,
-            isDark: isDark,
-            onCancel: widget.onCancelReply,
+        // ── Send-error chip (with Retry) ───────────────────────
+        if (_sendError != null)
+          _ContextChip(
+            icon: Icons.error_outline_rounded,
+            iconColor: AppColors.coral,
+            label: _sendError!,
+            labelColor: AppColors.onImage,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ChipAction(
+                  key: const ValueKey('composer-retry'),
+                  label: 'Retry',
+                  icon: Icons.refresh_rounded,
+                  onTap: _send,
+                ),
+                _ChipAction(
+                  label: 'Dismiss error',
+                  icon: Icons.close_rounded,
+                  onTap: () => setState(() => _sendError = null),
+                ),
+              ],
+            ),
           ),
 
-        // ── Glass input bar ──────────────────────────────────────
+        // ── Reply context chip ─────────────────────────────────
+        if (widget.replyToComment != null)
+          _ContextChip(
+            icon: Icons.reply_rounded,
+            iconColor: AppColors.eco,
+            label: 'Replying to @${widget.replyToComment!.authorName}',
+            labelColor: AppColors.onImage,
+            trailing: _ChipAction(
+              key: const ValueKey('composer-cancel-reply'),
+              label: 'Cancel reply',
+              icon: Icons.close_rounded,
+              onTap: widget.onCancelReply,
+            ),
+          ),
+
+        // ── The pill composer ──────────────────────────────────
         Padding(
           padding: EdgeInsets.fromLTRB(
             AppSpacing.m,
-            widget.replyToComment != null ? 0 : AppSpacing.s,
+            _sendError != null || widget.replyToComment != null
+                ? AppSpacing.xs
+                : AppSpacing.s,
             AppSpacing.m,
-            MediaQuery.of(context).padding.bottom + AppSpacing.s,
+            bottomInset + AppSpacing.xs,
           ),
           child: GlassContainer(
             spec: GlassSpec(
-              background: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.05),
+              background: Colors.white.withValues(alpha: 0.08),
               blurSigma: AppBlur.glass,
               saturation: AppBlur.saturationGlass,
-              borderColor: isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : Colors.black.withValues(alpha: 0.08),
+              borderColor: Colors.white.withValues(alpha: 0.14),
             ),
-            borderRadius: BorderRadius.circular(AppRadius.l),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.m,
-              vertical: AppSpacing.xs,
-            ),
+            borderRadius: BorderRadius.circular(AppRadius.xxl),
+            padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                // ── Text field (iMessage-style: Enter inserts a   ──
-                // ── newline; the Send icon appears with text)      ──
+                // ── Reaction (heart) ────────────────────────────
+                _HeartReactionButton(
+                  onHeart: () => ref
+                      .read(liveReactionProvider.notifier)
+                      .send(ReactionType.heart),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+
+                // ── Text field ──────────────────────────────────
                 Expanded(
                   child: TextField(
                     controller: _controller,
                     focusNode: _focusNode,
                     keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.send,
                     minLines: 1,
-                    maxLines: 3,
+                    maxLines: 4,
                     maxLength: 2000,
                     maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                    cursorColor: AppColors.accent,
-                    style: TextStyle(
+                    cursorColor: AppColors.eco,
+                    style: const TextStyle(
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.cardTitle,
-                      color: isDark
-                          ? AppColors.darkTextPrimary
-                          : AppColors.lightTextPrimary,
+                      color: AppColors.onImage,
                     ),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       hintText: 'Say something...',
                       hintStyle: TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.cardTitle,
-                        color: muted,
+                        color: AppColors.onImageTertiary,
                       ),
                       isCollapsed: true,
                       border: InputBorder.none,
                       contentPadding: EdgeInsets.zero,
+                      counterText: '',
                     ),
+                    // Enter (web/desktop action key) sends; the explicit
+                    // send button covers mobile where the action key is a
+                    // send/newline key.
+                    onSubmitted: (_) => _send(),
                   ),
                 ),
+                const SizedBox(width: AppSpacing.xs),
 
-                // ── Send button — appears only while typing, exactly ──
-                // ── like iMessage (no permanent send affordance)     ──
-                // ── (Reaction / Gift / Raise Hand live in the separate ──
-                // ── action row below, not inside the text input.)     ──
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeIn,
-                  transitionBuilder: (child, animation) =>
-                      ScaleTransition(scale: animation, child: child),
-                  child: _hasText
-                      ? Semantics(
-                          key: const ValueKey('send-active'),
-                          label: 'Send comment',
-                          button: true,
-                          child: GestureDetector(
-                            onTap: _send,
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.accent,
-                              ),
-                              child: const Icon(
-                                Icons.send_rounded,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        )
-                      : const SizedBox(
-                          key: ValueKey('send-idle'),
-                          width: 36,
-                          height: 36,
-                        ),
-                ),
-              ],
-            ),
-          ),
-        ),
+                // ── Raise hand (viewers only) ───────────────────
+                if (isViewer) ...[
+                  _RaiseHandButton(roomId: widget.roomId),
+                  const SizedBox(width: AppSpacing.xs),
+                ],
 
-        // ── Live-room action controls ─────────────────────────────
-        // Visually related to the input area but clearly NOT part of the
-        // text field: Heart = reaction, Gift = gift panel, Hand = raise
-        // hand (listeners only). Tapping Heart sends exactly one heart;
-        // tap repeatedly to keep hearts flowing (TikTok-style taps).
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.m,
-            AppSpacing.s,
-            AppSpacing.m,
-            MediaQuery.of(context).padding.bottom + AppSpacing.s,
-          ),
-          child: Row(
-            children: [
-              _HeartTapButton(
-                onHeart: () => ref
-                    .read(liveReactionProvider.notifier)
-                    .send(ReactionType.heart),
-              ),
-              const SizedBox(width: AppSpacing.m),
-              Semantics(
-                label: 'Send a gift',
-                button: true,
-                child: _IconButtonSmall(
+                // ── Gift ────────────────────────────────────────
+                _ComposerIconButton(
+                  tooltip: 'Send a gift',
                   icon: Icons.card_giftcard_rounded,
                   onTap: () => showGiftSheet(
                     context,
                     roomId: widget.roomId,
                   ),
-                  isDark: isDark,
                 ),
-              ),
-              if (widget.currentUserRole == CommentAuthorRole.viewer) ...[
-                const SizedBox(width: AppSpacing.m),
-                _RaiseHandButton(roomId: widget.roomId, isDark: isDark),
+                const SizedBox(width: AppSpacing.xs),
+
+                // ── Send ────────────────────────────────────────
+                _SendButton(
+                  active: _hasText && !_sending,
+                  sending: _sending,
+                  onTap: _send,
+                ),
               ],
-            ],
+            ),
           ),
         ),
       ],
@@ -276,16 +300,16 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
 // Each tap sends exactly one heart that floats upward. No holding, no
 // long-press — tap repeatedly to keep hearts flowing. The button is red
 // (EcoCast design system) so it reads as a reaction control at a glance.
-class _HeartTapButton extends StatefulWidget {
-  const _HeartTapButton({required this.onHeart});
+class _HeartReactionButton extends StatefulWidget {
+  const _HeartReactionButton({required this.onHeart});
 
   final VoidCallback onHeart;
 
   @override
-  State<_HeartTapButton> createState() => _HeartTapButtonState();
+  State<_HeartReactionButton> createState() => _HeartReactionButtonState();
 }
 
-class _HeartTapButtonState extends State<_HeartTapButton> {
+class _HeartReactionButtonState extends State<_HeartReactionButton> {
   bool _pressed = false;
 
   void _tap() {
@@ -334,13 +358,12 @@ class _HeartTapButtonState extends State<_HeartTapButton> {
   }
 }
 
-// ── Raise hand — requests to join the stage (beside heart + gift) ─────
+// ── Raise hand — requests to join the stage (viewers only) ───────────
 
 class _RaiseHandButton extends ConsumerWidget {
-  const _RaiseHandButton({required this.roomId, required this.isDark});
+  const _RaiseHandButton({required this.roomId});
 
   final int roomId;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -348,32 +371,60 @@ class _RaiseHandButton extends ConsumerWidget {
     if (stage?.status == StageStatus.speaker) return const SizedBox.shrink();
     final pending = stage?.status == StageStatus.pending;
     final repo = ref.read(liveHostRepositoryProvider);
-    final muted = isDark
-        ? AppColors.darkTextSecondary
-        : AppColors.lightTextSecondary;
 
+    return _ComposerIconButton(
+      tooltip: pending ? 'Cancel stage request' : 'Request to speak',
+      icon: pending ? Icons.back_hand_rounded : Icons.front_hand_rounded,
+      highlight: pending,
+      onTap: pending
+          ? () => repo.cancelRequestToSpeak(roomId)
+          : () => repo.requestToSpeak(roomId),
+    );
+  }
+}
+
+// ── Small square icon control inside the pill ─────────────────────────
+
+class _ComposerIconButton extends StatelessWidget {
+  const _ComposerIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  /// Pending-state emphasis (accent tint) for the raise-hand control.
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
     return Semantics(
-      label: pending ? 'Cancel stage request' : 'Request to speak',
+      label: tooltip,
       button: true,
       child: GestureDetector(
-        onTap: pending
-            ? () => repo.cancelRequestToSpeak(roomId)
-            : () => repo.requestToSpeak(roomId),
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
         child: Container(
           width: 36,
           height: 36,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: pending
+            color: highlight
                 ? AppColors.accent.withValues(alpha: 0.22)
                 : Colors.transparent,
-            border: pending ? Border.all(color: AppColors.accentLine) : null,
+            border: highlight
+                ? Border.all(color: AppColors.accentLine)
+                : null,
           ),
           child: Icon(
-            pending ? Icons.back_hand_rounded : Icons.front_hand_rounded,
+            icon,
             size: 20,
-            color: pending ? AppColors.accent : muted,
+            color: highlight ? AppColors.accent : AppColors.onImageSecondary,
           ),
         ),
       ),
@@ -381,121 +432,167 @@ class _RaiseHandButton extends ConsumerWidget {
   }
 }
 
-// ── Small icon button for the input bar ───────────────────────────────
+// ── Send button — activates with text, shows progress while sending ───
 
-class _IconButtonSmall extends StatelessWidget {
-  const _IconButtonSmall({
-    required this.icon,
+class _SendButton extends StatelessWidget {
+  const _SendButton({
+    required this.active,
+    required this.sending,
     required this.onTap,
-    required this.isDark,
   });
 
-  final IconData icon;
+  /// Whether the field has sendable (non-whitespace) text.
+  final bool active;
+  final bool sending;
   final VoidCallback onTap;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppColors.textSecondary;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        child: Icon(icon, size: 20, color: muted),
+    final enabled = active && !sending;
+    return Semantics(
+      label: 'Send comment',
+      button: true,
+      enabled: enabled,
+      child: GestureDetector(
+        onTap: enabled ? onTap : null,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          key: const ValueKey('composer-send'),
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: active
+                ? AppColors.eco
+                : Colors.white.withValues(alpha: 0.10),
+            border: Border.all(
+              color: active
+                  ? AppColors.eco
+                  : Colors.white.withValues(alpha: 0.16),
+            ),
+          ),
+          child: Center(
+            child: sending
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.onImage,
+                    ),
+                  )
+                : Icon(
+                    Icons.send_rounded,
+                    size: 16,
+                    color: active
+                        ? const Color(0xFF161616)
+                        : AppColors.onImageTertiary,
+                  ),
+          ),
+        ),
       ),
     );
   }
 }
 
-// ── Reply indicator chip ──────────────────────────────────────────────
+// ── Context chip (reply target / send error) above the pill ──────────
 
-class _ReplyIndicator extends StatelessWidget {
-  const _ReplyIndicator({
-    required this.authorName,
-    required this.text,
-    required this.isDark,
-    required this.onCancel,
+class _ContextChip extends StatelessWidget {
+  const _ContextChip({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.labelColor,
+    this.trailing,
   });
 
-  final String authorName;
-  final String text;
-  final bool isDark;
-  final VoidCallback? onCancel;
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final Color labelColor;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(AppSpacing.m, 0, AppSpacing.m, 0),
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.m,
+        AppSpacing.xs,
+        AppSpacing.m,
+        0,
+      ),
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.mPlus,
-        AppSpacing.s,
-        AppSpacing.s,
-        AppSpacing.s,
+        AppSpacing.m,
+        AppSpacing.xsPlus,
+        AppSpacing.xs,
+        AppSpacing.xsPlus,
       ),
       decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0x10 / 255),
-        borderRadius: BorderRadius.vertical(
-          top: const Radius.circular(AppRadius.sm),
-        ),
-        border: Border(
-          left: BorderSide(
-            color: AppColors.accentLine,
-            width: 3,
-          ),
-        ),
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
       ),
       child: Row(
         children: [
+          Icon(icon, size: 15, color: iconColor),
+          const SizedBox(width: AppSpacing.s),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Replying to $authorName',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.micro,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.accent,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.micro,
-                    color: isDark
-                        ? AppColors.darkTextSecondary
-                        : AppColors.lightTextSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (onCancel != null)
-            GestureDetector(
-              onTap: onCancel,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 16,
-                  color: isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary,
-                ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.micro,
+                fontWeight: FontWeight.w600,
+                color: labelColor,
               ),
             ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            trailing!,
+          ],
         ],
       ),
     );
   }
 }
 
+/// A small tappable icon+label action used inside a context chip (Retry,
+/// dismiss, cancel-reply). Label is exposed for screen readers; icon-only
+/// keeps the chip compact.
+class _ChipAction extends StatelessWidget {
+  const _ChipAction({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: label,
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(
+            icon,
+            size: 15,
+            color: AppColors.onImageSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}

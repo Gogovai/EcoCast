@@ -728,9 +728,9 @@ void main() {
       final state = container.read(liveCommentProvider);
       expect(state.comments, isNotEmpty);
 
-      // Stop listening.
-      notifier.disposeNotifier();
-      // The subscription should be cancelled.
+      // Stop listening — clears state and cancels the subscription.
+      notifier.stopListening();
+      expect(container.read(liveCommentProvider).comments, isEmpty);
     });
 
     test('LiveCommentNotifier does not re-subscribe to same room', () async {

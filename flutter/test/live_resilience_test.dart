@@ -164,7 +164,7 @@ void main() {
   // ═══════════════════════════════════════════════════════════════════
 
   group('Provider Lifecycle', () {
-    test('LiveCommentNotifier disposeNotifier cancels subscription', () async {
+    test('LiveCommentNotifier stopListening cancels subscription', () async {
       final repo = MockLiveCommentRepository();
       final container = ProviderContainer(overrides: [
         liveCommentRepositoryProvider.overrideWithValue(repo),
@@ -178,8 +178,8 @@ void main() {
       notifier.startListening(6000);
       await Future.delayed(const Duration(milliseconds: 50));
 
-      // Dispose should not throw.
-      notifier.disposeNotifier();
+      // Stop should not throw.
+      notifier.stopListening();
 
       // After dispose, sending should be safe (no-op on cancelled sub).
       await notifier.sendComment(

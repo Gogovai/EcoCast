@@ -71,11 +71,19 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
   /// by list length.
   LiveViewerEvent? _lastPresenceEvent;
 
+  // Captured in initState — Riverpod 3 forbids `ref` inside dispose (the
+  // element is already deactivated by then).
+  late final LiveCommentNotifier _commentNotifier;
+
   @override
   void initState() {
     super.initState();
-    // Start the comment provider for this room
-    ref.read(liveCommentProvider.notifier).startListening(widget.roomId);
+    _commentNotifier = ref.read(liveCommentProvider.notifier);
+    // Start the comment provider for this room. Deferred: startListening
+    // resets provider state, which Riverpod 3 forbids inside initState.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _commentNotifier.startListening(widget.roomId);
+    });
 
     // Periodic cleanup of old comments
     _cleanupTimer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -87,6 +95,13 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
   void dispose() {
     _cleanupTimer?.cancel();
     _scrollController.dispose();
+    // Leaving the room removes the realtime subscription instead of leaving
+    // it open for the app's lifetime. Deferred post-frame: the notifier
+    // writes provider state, which Riverpod 3 forbids inside dispose.
+    final commentNotifier = _commentNotifier;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      commentNotifier.stopListening();
+    });
     super.dispose();
   }
 
@@ -110,10 +125,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
             opacity: animation,
             child: SizedBox(
               height: 0,
-              child: CommentBubble(
-                comment: removed,
-                isDark: Theme.of(context).brightness == Brightness.dark,
-              ),
+              child: CommentBubble(comment: removed),
             ),
           ),
         ),
@@ -145,7 +157,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
       for (var i = _lastCommentCount; i < currentCount; i++) {
         final comment = state.comments[i];
         if (comment.isJoin) continue;
-        _insertEntry(comment, isDark: isDark);
+        _insertEntry(comment);
         inserted = true;
       }
       _lastCommentCount = currentCount;
@@ -180,7 +192,6 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
             isJoin: event.joined,
             isLeave: !event.joined,
           ),
-          isDark: isDark,
         );
         inserted = true;
       }
@@ -202,7 +213,6 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
         if (state.pinnedComment != null)
           PinnedCommentBanner(
             comment: state.pinnedComment!,
-            isDark: isDark,
             onUnpin: widget.isHost
                 ? () => ref.read(liveCommentProvider.notifier).unpinComment()
                 : null,
@@ -243,7 +253,6 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
                 return _AnimatedCommentEntry(
                   animation: animation,
                   comment: comment,
-                  isDark: isDark,
                   isOwn: isOwn,
                   isHost: widget.isHost,
                   isModerator: widget.isModerator,
@@ -262,7 +271,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
   /// Inserts [comment] as the newest entry (index 0 = bottom in the reversed
   /// list) and enforces [LiveCommentOverlay.maxVisible] by dropping the
   /// oldest non-pinned entry from the top of the viewport.
-  void _insertEntry(LiveComment comment, {required bool isDark}) {
+  void _insertEntry(LiveComment comment) {
     _displayedComments.insert(0, comment);
     _listKey.currentState?.insertItem(
       0,
@@ -281,10 +290,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
             sizeFactor: animation,
             child: FadeTransition(
               opacity: animation,
-              child: CommentBubble(
-                comment: removed,
-                isDark: isDark,
-              ),
+              child: CommentBubble(comment: removed),
             ),
           ),
           duration: const Duration(milliseconds: 300),
@@ -444,7 +450,6 @@ class _AnimatedCommentEntry extends StatelessWidget {
   const _AnimatedCommentEntry({
     required this.animation,
     required this.comment,
-    required this.isDark,
     required this.isOwn,
     required this.isHost,
     required this.isModerator,
@@ -455,7 +460,6 @@ class _AnimatedCommentEntry extends StatelessWidget {
 
   final Animation<double> animation;
   final LiveComment comment;
-  final bool isDark;
   final bool isOwn;
   final bool isHost;
   final bool isModerator;
@@ -471,7 +475,6 @@ class _AnimatedCommentEntry extends StatelessWidget {
         opacity: animation,
         child: CommentBubble(
           comment: comment,
-          isDark: isDark,
           isOwn: isOwn,
           onTap: onReply,
           onLongPress: onLongPress,

@@ -22,17 +22,18 @@ class CommentBubble extends StatelessWidget {
   const CommentBubble({
     super.key,
     required this.comment,
-    required this.isDark,
     this.isOwn = false,
     this.onTap,
     this.onLongPress,
   });
 
   final LiveComment comment;
-  final bool isDark;
   final bool isOwn;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+
+  // NOTE: the live-room surface is always dark (AppGradients.liveRoom), so
+  // bubbles render with the on-image (light) palette in BOTH app themes.
 
   // ── Type-specific styling ──────────────────────────────────────────
 
@@ -54,9 +55,7 @@ class CommentBubble extends StatelessWidget {
     if (comment.authorRole == CommentAuthorRole.moderator) {
       return AppColors.violet.withValues(alpha: 0x10 / 255);
     }
-    return isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.05);
+    return Colors.white.withValues(alpha: 0.08);
   }
 
   Color get _borderColor {
@@ -76,14 +75,13 @@ class CommentBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     // ── System messages ──────────────────────────────────────────
     if (comment.isSystem) {
-      return _SystemMessage(text: comment.text, isDark: isDark);
+      return _SystemMessage(text: comment.text);
     }
 
     // ── Presence messages (listener joined / left) ────────────────
     if (comment.isJoin || comment.isLeave) {
       return _PresenceMessage(
         text: comment.text,
-        isDark: isDark,
         isLeave: comment.isLeave,
         avatar: comment.authorAvatar,
       );
@@ -93,7 +91,6 @@ class CommentBubble extends StatelessWidget {
     if (comment.isGift) {
       return _GiftBubble(
         comment: comment,
-        isDark: isDark,
         onTap: onTap,
       );
     }
@@ -197,14 +194,12 @@ class CommentBubble extends StatelessWidget {
                     comment.text,
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.meta,
                       fontWeight: FontWeight.w500,
                       height: 1.4,
-                      color: isDark
-                          ? AppColors.darkTextPrimary
-                          : AppColors.lightTextPrimary,
+                      color: AppColors.onImage,
                     ),
                   ),
                 ],
@@ -250,10 +245,9 @@ class _BadgeChip extends StatelessWidget {
 // ── System message ────────────────────────────────────────────────────
 
 class _SystemMessage extends StatelessWidget {
-  const _SystemMessage({required this.text, required this.isDark});
+  const _SystemMessage({required this.text});
 
   final String text;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
@@ -262,12 +256,10 @@ class _SystemMessage extends StatelessWidget {
       child: Center(
         child: Text(
           text,
-          style: TextStyle(
+          style: const TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.micro,
-            color: isDark
-                ? AppColors.darkTextTertiary
-                : AppColors.lightTextDim,
+            color: AppColors.onImageTertiary,
             fontStyle: FontStyle.italic,
           ),
         ),
@@ -285,13 +277,11 @@ class _SystemMessage extends StatelessWidget {
 class _PresenceMessage extends StatelessWidget {
   const _PresenceMessage({
     required this.text,
-    required this.isDark,
     required this.avatar,
     this.isLeave = false,
   });
 
   final String text;
-  final bool isDark;
 
   /// The listener's avatar photo id (may be empty).
   final String avatar;
@@ -299,9 +289,8 @@ class _PresenceMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = isLeave
-        ? (AppColors.textSecondary)
-        : AppColors.eco;
+    final accent =
+        isLeave ? AppColors.onImageSecondary : AppColors.eco;
     final bg = isLeave
         ? Colors.white.withValues(alpha: 0.04)
         : AppColors.eco.withValues(alpha: 0x08 / 255);
@@ -358,12 +347,10 @@ class _PresenceMessage extends StatelessWidget {
 class _GiftBubble extends StatelessWidget {
   const _GiftBubble({
     required this.comment,
-    required this.isDark,
     required this.onTap,
   });
 
   final LiveComment comment;
-  final bool isDark;
   final VoidCallback? onTap;
 
   @override
@@ -419,13 +406,11 @@ class PinnedCommentBanner extends StatelessWidget {
   const PinnedCommentBanner({
     super.key,
     required this.comment,
-    required this.isDark,
     this.onUnpin,
     this.onTap,
   });
 
   final LiveComment comment;
-  final bool isDark;
   final VoidCallback? onUnpin;
   final VoidCallback? onTap;
 
@@ -487,13 +472,11 @@ class PinnedCommentBanner extends StatelessWidget {
                     comment.text,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.meta,
                       fontWeight: FontWeight.w500,
-                      color: isDark
-                          ? AppColors.darkTextPrimary
-                          : AppColors.lightTextPrimary,
+                      color: AppColors.onImage,
                     ),
                   ),
                 ],
@@ -505,12 +488,10 @@ class PinnedCommentBanner extends StatelessWidget {
               onTap: onUnpin,
               child: Padding(
                 padding: const EdgeInsets.only(left: AppSpacing.s),
-                child: Icon(
+                child: const Icon(
                   Icons.close_rounded,
                   size: 16,
-                  color: isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary,
+                  color: AppColors.onImageSecondary,
                 ),
               ),
             ),

@@ -67,15 +67,29 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   LiveCommentState build() => const LiveCommentState();
 
   /// Start listening to comments for [roomId].
+  ///
+  /// Always begins from a fresh slate: switching rooms (or re-entering one)
+  /// clears any comments left over from a previous room so messages from
+  /// another room can never leak into this feed, and the repository replays
+  /// this room's recent history.
   void startListening(int roomId) {
     if (_roomId == roomId && _subscription != null) return;
-    _roomId = roomId;
     _subscription?.cancel();
+    _roomId = roomId;
+    state = const LiveCommentState();
     final repo = ref.read(liveCommentRepositoryProvider);
     _subscription = repo.commentStream(roomId).listen(_onComment);
-
-    // Load initial state (this replaces the comment list from the previous room).
     _loadInitialState(roomId);
+  }
+
+  /// Stop listening and drop all state for the current room. Call when the
+  /// room UI is left so the realtime subscription is torn down instead of
+  /// lingering for the app's lifetime.
+  void stopListening() {
+    _subscription?.cancel();
+    _subscription = null;
+    _roomId = 0;
+    state = const LiveCommentState();
   }
 
   Future<void> _loadInitialState(int roomId) async {
@@ -104,16 +118,19 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
       );
       return;
     }
-    final updated = List<LiveComment>.from(state.comments)
-      ..add(comment);
+    final existing = state.comments.indexWhere((c) => c.id == comment.id);
+    final updated = List<LiveComment>.from(state.comments);
+    if (existing >= 0) {
+      // Same message redelivered (Realtime pin/soft-state UPDATE): update it
+      // in place so a comment is never rendered twice.
+      updated[existing] = comment;
+    } else {
+      updated.add(comment);
+    }
     state = state.copyWith(
       comments: updated,
       pinnedComment: comment.isPinned ? comment : null,
     );
-  }
-
-  void disposeNotifier() {
-    _subscription?.cancel();
   }
 
   // ── Actions ────────────────────────────────────────────────────────
@@ -128,7 +145,9 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     String? replyToName,
     List<String> mentionedUserIds = const [],
   }) async {
-    if (text.trim().isEmpty) return;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    if (state.isSending) return; // duplicate-submission guard
     state = state.copyWith(isSending: true);
     final repo = ref.read(liveCommentRepositoryProvider);
     final comment = LiveComment(
@@ -138,14 +157,19 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
       authorName: authorName,
       authorAvatar: authorAvatar,
       authorRole: authorRole,
-      text: text.trim(),
+      text: trimmed,
       timestamp: DateTime.now(),
       replyToId: replyToId,
       replyToName: replyToName,
       mentionedUserIds: mentionedUserIds,
     );
-    await repo.sendComment(_roomId, comment);
-    state = state.copyWith(isSending: false);
+    try {
+      await repo.sendComment(_roomId, comment);
+    } finally {
+      // Reset the flag even when the send fails so the UI can retry — the
+      // error is rethrown for the caller to surface.
+      state = state.copyWith(isSending: false);
+    }
   }
 
   Future<void> pinComment(String commentId) async {
