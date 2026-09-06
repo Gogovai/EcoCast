@@ -5,7 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('theme toggle updates light and dark immediately', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: _ThemeToggleProbe()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          themeModeProvider.overrideWith(
+            () => ThemeModeNotifier(initialMode: ThemeMode.light),
+          ),
+        ],
+        child: const _ThemeToggleProbe(),
+      ),
+    );
 
     expect(
       Theme.of(tester.element(find.text('Theme probe'))).brightness,
