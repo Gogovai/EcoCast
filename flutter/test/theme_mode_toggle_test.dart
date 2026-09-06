@@ -4,8 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('theme toggle updates the active Material theme immediately',
-      (tester) async {
+  testWidgets('theme toggle updates light and dark immediately', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: _ThemeToggleProbe()));
 
     expect(
@@ -14,9 +13,7 @@ void main() {
     );
     expect(find.text('light'), findsOneWidget);
 
-    // The production notifier updates state synchronously before persistence,
-    // so the visible theme must change on the same pump without navigation or
-    // a restart.
+    // State changes synchronously; no navigation or restart is required.
     await tester.tap(find.byKey(const ValueKey('toggle-theme')));
     await tester.pump();
 
@@ -25,6 +22,15 @@ void main() {
       Brightness.dark,
     );
     expect(find.text('dark'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('toggle-theme')));
+    await tester.pump();
+
+    expect(
+      Theme.of(tester.element(find.text('Theme probe'))).brightness,
+      Brightness.light,
+    );
+    expect(find.text('light'), findsOneWidget);
   });
 }
 
@@ -45,8 +51,8 @@ class _ThemeToggleProbe extends ConsumerWidget {
             Text(mode.name),
             FilledButton(
               key: const ValueKey('toggle-theme'),
-              onPressed: ref.read(themeModeProvider.notifier).setDark,
-              child: const Text('Dark'),
+              onPressed: ref.read(themeModeProvider.notifier).toggle,
+              child: const Text('Toggle'),
             ),
           ],
         ),
