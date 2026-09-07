@@ -190,16 +190,15 @@ class _TrendChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: AppColors.glassBg,
+          color: AppColors.surfaceSubtle,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: AppColors.glassBorder),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w500,
-            color: AppColors.zinc300,
+            color: AppColors.textSecondary,
           ),
         ),
       ),
@@ -399,9 +398,8 @@ class _FeaturedCollections extends ConsumerWidget {
                 return Container(
                   width: 240,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppColors.glassBorder),
-                    color: AppColors.zinc900,
+                    borderRadius: BorderRadius.circular(16),
+                    color: AppColors.surface,
                     image: imageUrl.isEmpty
                         ? null
                         : DecorationImage(
@@ -411,7 +409,7 @@ class _FeaturedCollections extends ConsumerWidget {
                           ),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(16),
                     child: Stack(
                       children: [
                         Positioned(
@@ -518,9 +516,9 @@ class _TrendingCreators extends ConsumerWidget {
                     width: 144,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: AppColors.glassBg,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.glassBorder),
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.cardBorder),
                     ),
                     child: Column(
                       children: [
@@ -541,7 +539,7 @@ class _TrendingCreators extends ConsumerWidget {
                                   avatarUrl(c.avatar, width: 150),
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) =>
-                                      ColoredBox(color: AppColors.zinc900),
+                                      ColoredBox(color: AppColors.surfaceSubtle),
                                 ),
                               ),
                             ),

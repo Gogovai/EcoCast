@@ -14,6 +14,7 @@ import '../features/live/live_room_screen.dart' show LiveRoomRouteArgs;
 import '../features/player/player_provider.dart';
 import '../repositories/follow_repository.dart';
 import '../repositories/podcast_repository.dart';
+import '../features/podcast/podcast_data.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -95,6 +96,19 @@ class HomeScreen extends ConsumerWidget {
                         entries: continueEntries,
                         onEpisodeTap: (entry) => _resumeEntry(context, ref, entry),
                       ),
+                    _NewEpisodes(
+                      onEpisodeTap: (episode) {
+                        final podcast = trending.isNotEmpty ? trending.first : null;
+                        if (podcast != null) {
+                          context.push(
+                            AppRoutes.podcast.replaceFirst(':id', '${podcast.id}'),
+                          );
+                        }
+                      },
+                    ),
+                    _RecentlyPlayed(
+                      onEpisodeTap: (entry) => _resumeEntry(context, ref, entry),
+                    ),
                     if (liveRooms.isNotEmpty)
                       _liveRoomsSection(context, ref, liveRooms),
                   ],
@@ -216,16 +230,18 @@ Widget _liveRoomsSection(
               width: 280,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0x66312E81), // indigo-900/40
-                    Color(0x66581C87), // purple-900/40
-                  ],
-                ),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.cardBorder),
+                boxShadow: AppColors.isLight
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 12,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,7 +257,7 @@ Widget _liveRoomsSection(
                             height: 40,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => ColoredBox(
-                              color: AppColors.zinc900,
+                              color: AppColors.surfaceSubtle,
                             ),
                           ),
                         )
@@ -253,25 +269,22 @@ Widget _liveRoomsSection(
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
+                          color: AppColors.surfaceSubtle,
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.1),
-                          ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.group_outlined,
                               size: 10,
-                              color: Colors.white,
+                              color: AppColors.textSecondary,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               compactCount(room.listeners),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10,
-                                color: Colors.white,
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ],
@@ -731,8 +744,7 @@ class _HeroSlideCard extends StatelessWidget {
       onTap: slide.onTap,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.glassBorder),
+          borderRadius: BorderRadius.circular(16),
           image: DecorationImage(
             image: NetworkImage(artworkUrl(slide.cover, width: 800)),
             fit: BoxFit.cover,
@@ -740,7 +752,7 @@ class _HeroSlideCard extends StatelessWidget {
           ),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(16),
           child: Stack(
             children: [
               // bottom gradient overlay
@@ -822,7 +834,7 @@ class _HeroSlideCard extends StatelessWidget {
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.accent,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Row(
@@ -833,7 +845,7 @@ class _HeroSlideCard extends StatelessWidget {
                                   ? Icons.radio_rounded
                                   : Icons.play_arrow_rounded,
                               size: 16,
-                              color: Colors.black,
+                              color: Colors.white,
                             ),
                             const SizedBox(width: 8),
                             Text(
@@ -841,7 +853,7 @@ class _HeroSlideCard extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.black,
+                                color: Colors.white,
                               ),
                             ),
                           ],
@@ -1276,6 +1288,175 @@ class _EpisodeRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  NEW EPISODES — latest from followed podcasts
+// ═══════════════════════════════════════════════════════════════════
+
+class _NewEpisodes extends ConsumerWidget {
+  const _NewEpisodes({required this.onEpisodeTap});
+
+  final ValueChanged<Episode> onEpisodeTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final episodes = ref.watch(newEpisodesProvider).value ?? const [];
+    if (episodes.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: SectionHeader(
+            title: 'New Episodes',
+            actionLabel: 'See all',
+            onAction: () {},
+          ),
+        ),
+        SizedBox(
+          height: 120,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: episodes.length.clamp(0, 10),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final ep = episodes[index];
+              return GestureDetector(
+                onTap: () => onEpisodeTap(ep),
+                child: Container(
+                  width: 200,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.cardBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        ep.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(Icons.play_circle_outline, size: 14, color: AppColors.accent),
+                          const SizedBox(width: 4),
+                          Text(
+                            ep.duration,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 32),
+      ],
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  RECENTLY PLAYED — episodes the user was listening to
+// ═══════════════════════════════════════════════════════════════════
+
+class _RecentlyPlayed extends ConsumerWidget {
+  const _RecentlyPlayed({required this.onEpisodeTap});
+
+  final ValueChanged<ContinueEntry> onEpisodeTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entries = ref.watch(recentlyPlayedProvider).value ?? const [];
+    if (entries.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: SectionHeader(
+            title: 'Recently Played',
+            actionLabel: 'See all',
+            onAction: () {},
+          ),
+        ),
+        SizedBox(
+          height: 100,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: entries.length.clamp(0, 8),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              final progress = entry.duration.inSeconds > 0
+                  ? entry.position.inSeconds / entry.duration.inSeconds
+                  : 0.0;
+              return GestureDetector(
+                onTap: () => onEpisodeTap(entry),
+                child: Container(
+                  width: 160,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.cardBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        entry.episode.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ProgressBar(progress: progress.clamp(0.0, 1.0)),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${(entry.duration.inSeconds - entry.position.inSeconds) ~/ 60}m left',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 32),
+      ],
     );
   }
 }

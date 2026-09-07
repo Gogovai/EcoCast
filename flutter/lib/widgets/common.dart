@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Glass-morphism container used all over the design:
-/// rgba(255,255,255,0.03) background + 1px rgba(255,255,255,0.05) border.
+/// Clean card container — the primary surface widget used throughout the app.
+///
+/// On light mode renders as a white card with subtle shadow (Podbean style).
+/// On dark mode renders as a subtle dark surface with faint border.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
     required this.child,
     this.padding,
-    this.radius = 24,
+    this.radius = 16,
     this.borderColor,
     this.backgroundColor,
     this.margin,
@@ -28,16 +30,27 @@ class GlassPanel extends StatelessWidget {
       margin: margin,
       padding: padding,
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.glassBg,
+        color: backgroundColor ?? AppColors.surface,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor ?? AppColors.glassBorder),
+        border: Border.all(
+          color: borderColor ?? AppColors.cardBorder,
+        ),
+        boxShadow: AppColors.isLight
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
       ),
       child: child,
     );
   }
 }
 
-/// Circular glass icon button (the 40x40 pill buttons used in headers).
+/// Circular icon button — clean surface style for headers and controls.
 class GlassIconButton extends StatelessWidget {
   const GlassIconButton({
     super.key,
@@ -72,14 +85,13 @@ class GlassIconButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(radius ?? size / 2),
         child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: backgroundColor ?? AppColors.glassBg,
-          borderRadius: BorderRadius.circular(radius ?? size / 2),
-          border: Border.all(color: AppColors.glassBorder),
-        ),
-          child: Icon(icon, size: iconSize, color: color ?? AppColors.zinc300),
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: backgroundColor ?? AppColors.surfaceSubtle,
+            borderRadius: BorderRadius.circular(radius ?? size / 2),
+          ),
+          child: Icon(icon, size: iconSize, color: color ?? AppColors.textSecondary),
         ),
       ),
     );

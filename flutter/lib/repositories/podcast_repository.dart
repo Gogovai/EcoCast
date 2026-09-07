@@ -130,6 +130,9 @@ abstract class PodcastRepository {
   /// what they already listened to. Falls back to trending for new users.
   Future<List<Podcast>> getRecommendedPodcasts();
 
+  /// Latest episodes from followed podcasts (for "New Episodes" home section).
+  Future<List<Episode>> getNewEpisodes({int limit = 10});
+
   // ── Search ───────────────────────────────────────────────────────────
 
   /// Podcasts matching a free-text query (title / subtitle / description).
@@ -897,6 +900,12 @@ class MockPodcastRepository implements PodcastRepository {
   }
 
   @override
+  Future<List<Episode>> getNewEpisodes({int limit = 10}) async {
+    await Future.delayed(const Duration(milliseconds: 40));
+    return mockEpisodes.take(limit).toList();
+  }
+
+  @override
   Future<List<Episode>> getHistory() async =>
       Future.delayed(const Duration(milliseconds: 30), () => mockEpisodes);
 
@@ -1365,6 +1374,37 @@ class SupabasePodcastRepository implements PodcastRepository {
     }
     // New listener / RPC missing: trending is the sensible default feed.
     return await getTrendingPodcasts(limit: 12);
+  }
+
+  @override
+  Future<List<Episode>> getNewEpisodes({int limit = 10}) async {
+    try {
+      final uid = _client.auth.currentUser?.id;
+      if (uid == null) return [];
+      final rows = await _client
+          .from('episodes')
+          .select('id,episode_number,title,duration,created_at,audio_url,duration_seconds')
+          .inFilter('podcast_id', [
+            await _client
+                .from('user_follows')
+                .select('following_id')
+                .eq('follower_id', uid)
+          ])
+          .order('created_at', ascending: false)
+          .limit(limit);
+      return rows.map((r) => Episode(
+        id: (r['id'] as num?)?.toInt(),
+        number: (r['episode_number'] as num?)?.toInt() ?? 0,
+        title: r['title'] as String? ?? '',
+        duration: r['duration'] as String? ?? '',
+        date: r['created_at'] as String? ?? '',
+        plays: '',
+        audioUrl: r['audio_url'] as String?,
+        durationSeconds: (r['duration_seconds'] as num?)?.toInt(),
+      )).toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   @override

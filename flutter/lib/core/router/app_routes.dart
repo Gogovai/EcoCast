@@ -54,4 +54,8 @@ abstract final class AppRoutes {
   static const String withdrawal = '/withdrawal';
   static const String creatorComments = '/creator-comments';
   static const String creatorFollowers = '/creator-followers';
+  static const String recordingStudio = '/recording-studio';
+  static const String coverArtCreator = '/cover-art-creator';
+  static const String embeddablePlayer = '/embeddable-player';
+  static const String listeningStats = '/listening-stats';
 }

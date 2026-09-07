@@ -41,6 +41,7 @@ class PlayerState {
     this.repeat = PlayerRepeatMode.off,
     this.engineDurationSeconds,
     this.sleepMinutes,
+    this.volume = 1.0,
   });
 
   final Podcast? podcast;
@@ -56,6 +57,9 @@ class PlayerState {
 
   /// Sleep timer: `null` = off, `-1` = end of episode, otherwise minutes.
   final int? sleepMinutes;
+
+  /// Volume boost level (0.0–2.0).
+  final double volume;
 
   /// Duration derived from the engine, the episode's exact duration, or the
   /// episode's "N min" label (in that order).
@@ -82,6 +86,7 @@ class PlayerState {
     PlayerRepeatMode? repeat,
     int? engineDurationSeconds,
     int? sleepMinutes,
+    double? volume,
   }) {
     return PlayerState(
       podcast: podcast ?? this.podcast,
@@ -93,6 +98,7 @@ class PlayerState {
       repeat: repeat ?? this.repeat,
       engineDurationSeconds: engineDurationSeconds ?? this.engineDurationSeconds,
       sleepMinutes: sleepMinutes ?? this.sleepMinutes,
+      volume: volume ?? this.volume,
     );
   }
 }
@@ -341,6 +347,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (_engineActive) EcoCastAudioEngine.instance.setSpeed(speed);
   }
 
+  void setVolume(double volume) {
+    state = state.copyWith(volume: volume.clamp(0.0, 2.0));
+  }
+
   void toggleShuffle() {
     _savePosition();
     final shuffle = !state.shuffle;
@@ -362,6 +372,35 @@ class PlayerNotifier extends Notifier<PlayerState> {
         repeat == PlayerRepeatMode.one,
       );
     }
+  }
+
+  // ── Queue ────────────────────────────────────────────────────────
+
+  List<Episode> get queue => List.unmodifiable(_queue);
+
+  final List<Episode> _queue = [];
+
+  void addToQueue(Episode episode) {
+    _queue.add(episode);
+    if (ref.mounted) state = state.copyWith();
+  }
+
+  void removeFromQueue(Episode episode) {
+    _queue.removeWhere((e) => e.id == episode.id);
+    if (ref.mounted) state = state.copyWith();
+  }
+
+  void clearQueue() {
+    _queue.clear();
+    if (ref.mounted) state = state.copyWith();
+  }
+
+  void moveInQueue(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= _queue.length) return;
+    if (newIndex < 0 || newIndex >= _queue.length) return;
+    final item = _queue.removeAt(oldIndex);
+    _queue.insert(newIndex, item);
+    if (ref.mounted) state = state.copyWith();
   }
 
   // ── Sleep timer ─────────────────────────────────────────────────────
