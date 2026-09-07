@@ -309,7 +309,7 @@ Widget _liveRoomsSection(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.accent,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
@@ -318,7 +318,7 @@ Widget _liveRoomsSection(
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: Colors.black,
+                          color: Colors.white,
                         ),
                       ),
                     ),

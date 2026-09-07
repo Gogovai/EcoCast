@@ -1358,13 +1358,13 @@ class SupabasePodcastRepository implements PodcastRepository {
         params: {'p_limit': 12},
       );
       if (rows is List && rows.isNotEmpty) {
-        return _mapPodcastRows(rows.cast<Map<String, dynamic>>());
+        return await _mapPodcastRows(rows.cast<Map<String, dynamic>>());
       }
     } catch (_) {
       // RPC not applied yet — fall back to trending below.
     }
     // New listener / RPC missing: trending is the sensible default feed.
-    return getTrendingPodcasts(limit: 12);
+    return await getTrendingPodcasts(limit: 12);
   }
 
   @override

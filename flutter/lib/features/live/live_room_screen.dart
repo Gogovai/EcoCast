@@ -106,8 +106,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bg = AppColors.background;
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: bg,
       body: SafeArea(
         child: Stack(
           children: [
@@ -119,7 +120,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                     radius: 1.2,
                     colors: [
                       AppColors.eco.withValues(alpha: 0.16),
-                      const Color(0xFF0D0D0D),
+                      bg,
                     ],
                   ),
                 ),
@@ -154,15 +155,15 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
+                    color: AppColors.surfaceHover,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.2),
+                      color: AppColors.glassBorder,
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.close_rounded,
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     size: 22,
                   ),
                 ),

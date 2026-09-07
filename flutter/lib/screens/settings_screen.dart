@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/router/app_routes.dart';
 import '../core/services/app_user.dart';
@@ -185,7 +186,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       _SectionLabel('About'),
                       const _AboutCard(),
                       const SizedBox(height: 20),
-                      _SectionLabel('Account'),
                       _LogoutRow(
                         onLogout: () async {
                           await ref
@@ -285,7 +285,7 @@ class _LogoutRow extends StatelessWidget {
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (dialogContext) => AlertDialog(
-                  backgroundColor: AppColors.zinc900,
+                  backgroundColor: AppColors.surfaceElevated,
                   title: Text(
                     'Log out?',
                     style: TextStyle(
@@ -570,7 +570,7 @@ class _PlaybackCard extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Audio Quality',
             subtitle: 'Normal (96kbps)',
@@ -593,7 +593,7 @@ class _PlaybackCard extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Autoplay Next Episode',
             trailing: _Toggle(active: autoplay, onChanged: onAutoplayChanged),
@@ -770,58 +770,58 @@ class _NotificationsCard extends StatelessWidget {
             subtitle: 'Master switch for device alerts',
             trailing: _Toggle(active: pushEnabled, onChanged: onPushEnabled),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'New Episodes',
             trailing: _Toggle(active: newEpisodes, onChanged: onNewEpisodes),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'New Followers',
             trailing: _Toggle(active: newFollowers, onChanged: onNewFollowers),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Comments & Replies',
             trailing: _Toggle(active: comments, onChanged: onComments),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Mentions',
             trailing: _Toggle(active: mentions, onChanged: onMentions),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Live Room Invites',
             trailing: _Toggle(active: liveInvites, onChanged: onLiveInvites),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Creator Uploads',
             trailing: _Toggle(active: creatorUploads, onChanged: onCreatorUploads),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Gifts & Coins',
             trailing: _Toggle(active: gifts, onChanged: onGifts),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Payments & Withdrawals',
             trailing: _Toggle(active: withdrawals, onChanged: onWithdrawals),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Account & Verification',
             trailing: _Toggle(active: verification, onChanged: onVerification),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'System Announcements',
             trailing:
                 _Toggle(active: systemAnnouncements, onChanged: onSystemAnnouncements),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Weekly Digest',
             trailing: _Toggle(active: weeklyDigest, onChanged: onWeeklyDigest),
@@ -862,7 +862,7 @@ class _PrivacyCard extends StatelessWidget {
             ),
             onTap: onBlockedUsers,
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Security',
             subtitle: 'App lock, biometrics and sign-in',
@@ -873,7 +873,7 @@ class _PrivacyCard extends StatelessWidget {
             ),
             onTap: onSecurity,
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Data Management',
             subtitle: 'Export, clear history and storage',
@@ -1060,27 +1060,29 @@ class _AboutCard extends StatelessWidget {
           _SettingRow(
             title: 'Version',
             trailing: Text(
-              '2.4.1 (Build 842)',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+              '1.0.0',
+              style: TextStyle(fontSize: 12, color: AppColors.textDim),
             ),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Terms of Service',
-            trailing: Icon(Icons.open_in_new, size: 16, color: AppColors.zinc600),
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Opening Terms of Service')),
+            trailing: Icon(Icons.open_in_new, size: 16, color: AppColors.textDim),
+            onTap: () => launchUrl(
+              Uri.parse('https://ecocast.app/terms'),
+              mode: LaunchMode.externalApplication,
             ),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Privacy Policy',
-            trailing: Icon(Icons.open_in_new, size: 16, color: AppColors.zinc600),
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Opening Privacy Policy')),
+            trailing: Icon(Icons.open_in_new, size: 16, color: AppColors.textDim),
+            onTap: () => launchUrl(
+              Uri.parse('https://ecocast.app/privacy'),
+              mode: LaunchMode.externalApplication,
             ),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0x0DFFFFFF)),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
@@ -1180,7 +1182,7 @@ class _Toggle extends StatelessWidget {
               width: 20,
               height: 20,
               decoration: BoxDecoration(
-                color: active ? Colors.white : AppColors.zinc500,
+                color: active ? Colors.white : AppColors.textPrimary,
                 shape: BoxShape.circle,
                 boxShadow: const [
                   BoxShadow(color: Colors.black26, blurRadius: 2),

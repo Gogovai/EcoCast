@@ -186,6 +186,8 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
         ],
       ),
     );
+    current.dispose();
+    next.dispose();
     if (confirmed != true || !mounted) return;
 
     setState(() => _busy = true);

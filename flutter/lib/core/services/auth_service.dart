@@ -114,7 +114,7 @@ class AuthService {
       // We return the current user after a brief wait for the stream.
       if (currentUser != null) return currentUser!;
       // Fallback: wait for auth state change (max 30s).
-      return _waitForUser();
+      return await _waitForUser();
     } catch (e) {
       debugPrint('Google sign-in error: $e');
       rethrow;
@@ -134,7 +134,7 @@ class AuthService {
         scopes: 'email name',
       );
       if (currentUser != null) return currentUser!;
-      return _waitForUser();
+      return await _waitForUser();
     } catch (e) {
       debugPrint('Apple sign-in error: $e');
       rethrow;

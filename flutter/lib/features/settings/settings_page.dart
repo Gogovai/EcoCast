@@ -1073,6 +1073,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ],
       ),
     );
+    controller.dispose();
     if (confirmed != true || !mounted) return;
     final result = await notifier.changeUsername(controller.text);
     if (!mounted) return;
@@ -1111,6 +1112,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ],
       ),
     );
+    controller.dispose();
     if (confirmed != true || !mounted) return;
     final result = await notifier.changeEmail(controller.text);
     if (!mounted) return;
@@ -1149,6 +1151,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ],
       ),
     );
+    controller.dispose();
     if (confirmed != true || !mounted) return;
     final result = await notifier.changePhone(controller.text);
     if (!mounted) return;
