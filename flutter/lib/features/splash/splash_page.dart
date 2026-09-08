@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/router/app_routes.dart';
 import '../../repositories/authentication_repository.dart';
@@ -39,8 +38,6 @@ class _SplashPageState extends ConsumerState<SplashPage>
   late final AnimationController _waveBarController;
 
   // ── Pulse glow animation (looping) ────────────────────────────────
-  late final AnimationController _pulseController;
-  late final Animation<double> _pulseValue;
 
   @override
   void initState() {
@@ -90,16 +87,6 @@ class _SplashPageState extends ConsumerState<SplashPage>
       duration: const Duration(milliseconds: 1100),
     )..repeat();
 
-    // ── Pulse glow controller (2s cycle, matching React pulseGlow) ────
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
-
-    _pulseValue = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
-
     _entryController.forward();
     _navigateAfterDelay();
   }
@@ -118,7 +105,6 @@ class _SplashPageState extends ConsumerState<SplashPage>
   void dispose() {
     _entryController.dispose();
     _waveBarController.dispose();
-    _pulseController.dispose();
     super.dispose();
   }
 
@@ -231,27 +217,19 @@ class _SplashPageState extends ConsumerState<SplashPage>
   // + pulse-eco animation (pulseGlow 2s ease-in-out infinite). The tile
   // itself is the shared [BrandLogo] so splash and login render identically.
   Widget _buildLogoMark(bool isDark) {
-    return AnimatedBuilder(
-      animation: _pulseValue,
-      builder: (context, child) {
-        // Pulse glow: interpolate box-shadow spread from 0 to 14px
-        final glowOpacity = 0.38 * (1.0 - _pulseValue.value);
-        final glowSpread = 14.0 * _pulseValue.value;
-        return Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.eco.withValues(alpha: glowOpacity),
-                blurRadius: 50,
-                spreadRadius: glowSpread,
-                offset: const Offset(0, 20),
-              ),
-            ],
+    // Flat evergreen tile with a soft neutral drop shadow — identical to the
+    // auth screens, no colored glow.
+    return Container(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(18)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x29000000),
+            blurRadius: 40,
+            offset: Offset(0, 16),
           ),
-          child: child,
-        );
-      },
+        ],
+      ),
       child: const BrandLogo(size: 80),
     );
   }

@@ -83,15 +83,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: isDark
-                ? [AppColors.darkBackground, AppColors.darkFrame]
-                : [AppColors.lightBackground, AppColors.lightSurface],
-          ),
-        ),
+        color: AppColors.background,
         child: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
