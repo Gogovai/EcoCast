@@ -420,7 +420,7 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
       child: SizedBox(
         height: 480,
         child: Container(
-          decoration: const BoxDecoration(gradient: AppGradients.liveRoom),
+          decoration: BoxDecoration(gradient: AppGradients.liveRoom),
           child: Stack(
             children: [
               _buildGoldGlow(),

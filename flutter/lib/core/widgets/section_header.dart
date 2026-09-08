@@ -71,7 +71,7 @@ class SectionHeader extends StatelessWidget {
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.cardTitle,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.eco,
+                      color: AppColors.accentTextAdaptive,
                     ),
                   ),
                 ),

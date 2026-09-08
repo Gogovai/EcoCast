@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// Shadow tokens extracted from the React source of truth
-/// (inline `boxShadow` values in `src/App.tsx`).
+/// Shadow tokens — a restrained, neutral elevation system.
+///
+/// Elevation is expressed with soft neutral shadows (light mode) and hairline
+/// borders (dark mode). Decorative colored glows have been removed: color is
+/// carried by fills and tints, never by shadow halos.
 abstract final class AppShadows {
   // ── Neutral (light-mode surfaces) ──────────────────────────────────
   /// `0 3px 12px rgba(0,0,0,0.05)` — list rows.
@@ -37,31 +40,29 @@ abstract final class AppShadows {
 
   /// `0 4px 16px rgba(0,0,0,0.12)` — the floating nav active capsule
   /// (a quiet neutral shadow — the selection accent is drawn by the icon
-  /// color and capsule tint, never a green glow).
+  /// color and capsule tint, never a colored glow).
   static const List<BoxShadow> navCapsule = [
     BoxShadow(color: Color(0x1F000000), blurRadius: 16, offset: Offset(0, 4)),
   ];
 
-  /// Splash logo glow `0 20px 50px` at gold 38%.
+  /// Splash logo — a soft neutral drop shadow (no colored glow).
   static const List<BoxShadow> logo = [
-    BoxShadow(color: Color(0x61FFB300), blurRadius: 50, offset: Offset(0, 20)),
+    BoxShadow(color: Color(0x29000000), blurRadius: 40, offset: Offset(0, 16)),
   ];
 
-  /// Auth logo glow `0 24px 56px` at gold 40%.
+  /// Auth logo — a soft neutral drop shadow (no colored glow).
   static const List<BoxShadow> logoLarge = [
-    BoxShadow(color: Color(0x66FFB300), blurRadius: 56, offset: Offset(0, 24)),
+    BoxShadow(color: Color(0x33000000), blurRadius: 48, offset: Offset(0, 18)),
   ];
 
-  /// Player disc `0 28px 72px` black 40% + two gold rings.
+  /// Player artwork — a soft neutral drop shadow (no colored rings).
   static const List<BoxShadow> disc = [
-    BoxShadow(color: Color(0x66000000), blurRadius: 72, offset: Offset(0, 28)),
-    BoxShadow(color: Color(0x2EFFB300), spreadRadius: 8),
-    BoxShadow(color: Color(0x14FFB300), spreadRadius: 16),
+    BoxShadow(color: Color(0x59000000), blurRadius: 64, offset: Offset(0, 24)),
   ];
 
-  /// Avatar ring `0 0 0 3px rgba(255,179,0,0.2)`.
+  /// Avatar ring — a quiet neutral ring (no amber halo).
   static const List<BoxShadow> avatarRing = [
-    BoxShadow(color: Color(0x33FFB300), spreadRadius: 3),
+    BoxShadow(color: Color(0x2E000000), spreadRadius: 3),
   ];
 
   /// Settings switch knob `0 2px 6px rgba(0,0,0,0.2)`.
@@ -69,8 +70,10 @@ abstract final class AppShadows {
     BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2)),
   ];
 
-  // ── Colored glows ──────────────────────────────────────────────────
-  /// Generic colored glow — `0 10px 28px` at `alpha` of `color`.
+  // ── Legacy glow API — now resolves to neutral shadows ─────────────
+  /// Generic shadow — `0 10px 28px` at neutral black `alpha`.
+  /// The [color] parameter is ignored so legacy call sites keep compiling
+  /// while rendering a quiet neutral shadow.
   static List<BoxShadow> glow(
     Color color, {
     double alpha = 0.4,
@@ -79,33 +82,33 @@ abstract final class AppShadows {
   }) =>
       [
         BoxShadow(
-          color: color.withValues(alpha: alpha),
+          color: Colors.black.withValues(alpha: alpha * 0.35),
           blurRadius: blur,
           offset: offset,
         ),
       ];
 
-  /// `0 10px 28px` at color 40% — primary buttons.
+  /// `0 10px 28px` neutral — primary buttons.
   static List<BoxShadow> buttonPrimary(Color color) =>
       glow(color, alpha: 0.4, blur: 28);
 
-  /// `0 12px 32px` at color 45% — strong CTAs, player main button.
+  /// `0 12px 32px` neutral — strong CTAs, player main button.
   static List<BoxShadow> buttonStrong(Color color) =>
       glow(color, alpha: 0.45, blur: 32, offset: const Offset(0, 12));
 
-  /// `0 8px 24px` at color 40% — role toggles, wallet buttons, live buttons.
+  /// `0 8px 24px` neutral — role toggles, wallet buttons, live buttons.
   static List<BoxShadow> buttonMedium(Color color) =>
       glow(color, alpha: 0.4, blur: 24, offset: const Offset(0, 8));
 
-  /// `0 6px 16px` at color 35% — chips, follow button.
+  /// `0 6px 16px` neutral — chips, follow button.
   static List<BoxShadow> buttonSmall(Color color) =>
       glow(color, alpha: 0.35, blur: 16, offset: const Offset(0, 6));
 
-  /// `0 6px 20px` at color 50% — hero carousel play button.
+  /// `0 6px 20px` neutral — hero carousel play button.
   static List<BoxShadow> heroPlay(Color color) =>
       glow(color, alpha: 0.5, blur: 20, offset: const Offset(0, 6));
 
-  /// `0 40px 80px` at color 25% — onboarding illustration.
+  /// `0 40px 80px` neutral — onboarding illustration.
   static List<BoxShadow> onboarding(Color color) =>
       glow(color, alpha: 0.25, blur: 80, offset: const Offset(0, 40));
 }

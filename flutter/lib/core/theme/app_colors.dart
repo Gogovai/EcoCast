@@ -3,17 +3,21 @@ import 'package:flutter/material.dart';
 /// ═══════════════════════════════════════════════════════════════════════
 /// EcoCast Design Tokens — the ONE source of truth for every UI color.
 ///
+/// Identity: deep evergreen (primary) + warm amber (accent) on warm
+/// charcoal surfaces. Flat color only — no gradients anywhere in the app.
+///
 /// Every surface, text, and border token resolves to a light or dark value
 /// depending on the app-wide brightness (set once by the root widget via
-/// [setBrightness]). Accent colors (purple, red, gold…) stay constant —
-/// they read correctly on both modes.
+/// [setBrightness]). Accent colors stay constant — they read correctly on
+/// both modes.
 ///
-/// Named to match the Gemini audit recommendations where applicable.
+/// Dark mode is deliberately designed (warm charcoal steps, never pure
+/// black); light mode uses warm off-white surfaces, never a white canvas.
 /// ═══════════════════════════════════════════════════════════════════════
 
 // File-scope mutable brightness state — kept OUTSIDE the class so every
 // static const member inside AppColors remains a valid compile-time
-// constant expression (required by ~95 const usages across the codebase).
+// constant expression (required by hundreds of const usages).
 bool _appLightMode = false;
 
 abstract final class AppColors {
@@ -31,62 +35,93 @@ abstract final class AppColors {
   //  BRAND / ACCENT  (const — identical in both modes)
   // ════════════════════════════════════════════════════════════════════
 
-  /// Primary brand — Gemini spec #6A1B9A.
-  static const Color purple = Color(0xFF6A1B9A);
-  static const Color purpleLight = Color(0xFF9C4DCC);
-  static const Color purpleDark = Color(0xFF4A148C);
+  /// Primary brand — deep evergreen. Calm, premium, unmistakably EcoCast.
+  static const Color evergreen = Color(0xFF14532D);
 
-  /// EcoCast golden-yellow accent (podcast/creator brand).
-  static const Color eco = Color(0xFFFFC400);
-  static const Color ecoDark = Color(0xFFE6A800);
-  static const Color ecoLight = Color(0xFFFFDA5A);
+  /// Brighter evergreen for dark-mode primary surfaces and tinted text.
+  static const Color evergreenBright = Color(0xFF22C55E);
 
-  /// Gemini spec accent #AB47BC — secondary CTA / highlight.
-  static const Color accent = Color(0xFFAB47BC);
-  static const Color accentSoft = Color(0x1FAB47BC);
-  static const Color accentLine = Color(0x4DAB47BC);
+  /// Soft evergreen tint (chips, selected states, icon wells).
+  static const Color evergreenSoft = Color(0x1F14532D);
 
-  /// Live/status — Gemini spec #FF1744.
-  static const Color red = Color(0xFFFF1744);
-  static const Color redDark = Color(0xFFD50000);
-  static const Color coral = Color(0xFFFF5E5E);
-  static const Color coralHot = Color(0xFFFF3B3B);
+  /// Primary accent — warm amber. CTAs, play controls, selection.
+  static const Color amber = Color(0xFFF59E0B);
+
+  /// Deep amber for text-on-light where amber alone lacks contrast.
+  static const Color amberDeep = Color(0xFFB45309);
+
+  /// Soft amber tint (selected chips, highlight fills).
+  static const Color amberSoft = Color(0x29F59E0B);
+
+  /// Hairline border on amber-tinted chips.
+  static const Color amberLine = Color(0x4DF59E0B);
+
+  /// Live/status — saturated signal red.
+  static const Color red = Color(0xFFEF4444);
+  static const Color redDark = Color(0xFFB91C1C);
+
+  /// Legacy alias — the old purple primary name now resolves to evergreen
+  /// so every historical call site keeps compiling and renders on-brand.
+  static const Color purple = evergreen;
+  static const Color purpleLight = Color(0xFF2E9E5B);
+  static const Color purpleDark = evergreen;
+
+  /// Legacy alias — the old golden accent now resolves to amber.
+  static const Color eco = amber;
+  static const Color ecoDark = amberDeep;
+  static const Color ecoLight = Color(0xFFFBBF24);
+
+  /// Legacy alias — secondary CTA / highlight (soft evergreen).
+  static const Color accent = evergreen;
+  static const Color accentSoft = evergreenSoft;
+  static const Color accentLine = Color(0x4014532D);
+
+  /// Primary interactive color that adapts to brightness: bright evergreen
+  /// on dark surfaces (contrast-safe), deep evergreen on light surfaces.
+  static Color get primaryAdaptive =>
+      _appLightMode ? evergreen : evergreenBright;
+
+  /// Accent color for text/icons on tinted fills: deep amber on light
+  /// surfaces (contrast-safe), bright amber on dark surfaces.
+  static Color get accentTextAdaptive =>
+      _appLightMode ? amberDeep : amber;
 
   /// Functional accents (const — work on both light and dark).
-  static const Color gold = Color(0xFFFFD700);
-  static const Color orange = Color(0xFFFF8C00);
-  static const Color rose = Color(0xFFFF6B8A);
-  static const Color sky = Color(0xFF4FC3F7);
-  static const Color violet = Color(0xFF7C4DFF);
+  static const Color gold = Color(0xFFFBBF24);
+  static const Color orange = Color(0xFFF97316);
+  static const Color rose = Color(0xFFFB7185);
+  static const Color sky = Color(0xFF38BDF8);
+  static const Color violet = Color(0xFF8B5CF6);
   static const Color indigo = Color(0xFF6366F1);
-  static const Color amber = Color(0xFFF59E0B);
   static const Color emerald = Color(0xFF10B981);
   static const Color blue = Color(0xFF60A5FA);
   static const Color green = Color(0xFF22C55E);
+  static const Color coral = Color(0xFFF87171);
+  static const Color coralHot = Color(0xFFEF4444);
 
   // ════════════════════════════════════════════════════════════════════
   //  SURFACES  (brightness-aware)
   // ════════════════════════════════════════════════════════════════════
 
   /// Primary scaffold background.
-  /// Light: #F8F9FA  Dark: #121212
+  /// Light: warm off-white #FAF9F6  Dark: warm charcoal #16161A
   static Color get background =>
-      _appLightMode ? const Color(0xFFF8F9FA) : const Color(0xFF121212);
+      _appLightMode ? const Color(0xFFFAF9F6) : const Color(0xFF16161A);
 
   /// Card / surface background.
-  /// Light: #FFFFFF  Dark: #1E1E1E
+  /// Light: white  Dark: #1F1F24
   static Color get surface =>
-      _appLightMode ? const Color(0xFFFFFFFF) : const Color(0xFF1E1E1E);
+      _appLightMode ? const Color(0xFFFFFFFF) : const Color(0xFF1F1F24);
 
   /// Elevated surface (cards, sheets, dialogs).
-  /// Light: #FFFFFF  Dark: #2C2C2C
+  /// Light: white  Dark: #28282E
   static Color get surfaceElevated =>
-      _appLightMode ? const Color(0xFFFFFFFF) : const Color(0xFF2C2C2C);
+      _appLightMode ? const Color(0xFFFFFFFF) : const Color(0xFF28282E);
 
   /// Subtle surface (section backgrounds, input fills).
-  /// Light: #F0F0F4  Dark: #1E1E1E
+  /// Light: #F2F1EC  Dark: #232329
   static Color get surfaceSubtle =>
-      _appLightMode ? const Color(0xFFF0F0F4) : const Color(0xFF1E1E1E);
+      _appLightMode ? const Color(0xFFF2F1EC) : const Color(0xFF232329);
 
   /// Hover / pressed surface.
   /// Light: black@6%  Dark: white@8%
@@ -99,20 +134,20 @@ abstract final class AppColors {
       _appLightMode ? const Color(0x0A000000) : const Color(0x0DFFFFFF);
 
   /// Container fill (inputs, chips).
-  /// Light: #F0F0F4  Dark: white@6%
+  /// Light: #F2F1EC  Dark: white@6%
   static Color get containerFill =>
-      _appLightMode ? const Color(0xFFF0F0F4) : const Color(0x0FFFFFFF);
+      _appLightMode ? const Color(0xFFF2F1EC) : const Color(0x0FFFFFFF);
 
   // ════════════════════════════════════════════════════════════════════
   //  BORDERS  (brightness-aware)
   // ════════════════════════════════════════════════════════════════════
 
   /// Standard card/input border.
-  /// Light: #E0E0E0  Dark: #2C2C2C
+  /// Light: #E5E3DC  Dark: #32323A
   static Color get border =>
-      _appLightMode ? const Color(0xFFE0E0E0) : const Color(0xFF2C2C2C);
+      _appLightMode ? const Color(0xFFE5E3DC) : const Color(0xFF32323A);
 
-  /// Card border — slightly softer than [border].
+  /// Card border — softer than [border].
   /// Light: black@7%  Dark: white@9%
   static Color get cardBorder =>
       _appLightMode ? const Color(0x12000000) : const Color(0x17FFFFFF);
@@ -132,48 +167,47 @@ abstract final class AppColors {
   // ════════════════════════════════════════════════════════════════════
 
   /// Primary text (headings, body).
-  /// Light: #121212  Dark: #FFFFFF
+  /// Light: #1C1B18  Dark: #F4F3EF (warm off-white, never pure white)
   static Color get textPrimary =>
-      _appLightMode ? const Color(0xFF121212) : const Color(0xFFFFFFFF);
+      _appLightMode ? const Color(0xFF1C1B18) : const Color(0xFFF4F3EF);
 
   /// Secondary text (descriptions, subtitles).
-  /// Light: #616161  Dark: #B0BEC5
+  /// Light: #57544E  Dark: #B8B6AE
   static Color get textSecondary =>
-      _appLightMode ? const Color(0xFF616161) : const Color(0xFFB0BEC5);
+      _appLightMode ? const Color(0xFF57544E) : const Color(0xFFB8B6AE);
 
   /// Tertiary text (metadata, timestamps).
-  /// Light: #7A7A85  Dark: #888888
+  /// Light: #7A776F  Dark: #8E8C84
   static Color get textTertiary =>
-      _appLightMode ? const Color(0xFF7A7A85) : const Color(0xFF888888);
+      _appLightMode ? const Color(0xFF7A776F) : const Color(0xFF8E8C84);
 
   /// Dim text (placeholders, disabled).
-  /// Light: #9A9AA5  Dark: #666666
+  /// Light: #9C998F  Dark: #6B6963
   static Color get textDim =>
-      _appLightMode ? const Color(0xFF9A9AA5) : const Color(0xFF666666);
+      _appLightMode ? const Color(0xFF9C998F) : const Color(0xFF6B6963);
 
   /// Faint text (very muted labels).
-  /// Light: #AEAEB8  Dark: #555555
+  /// Light: #B3B0A6  Dark: #56544E
   static Color get textFaint =>
-      _appLightMode ? const Color(0xFFAEAEB8) : const Color(0xFF555555);
+      _appLightMode ? const Color(0xFFB3B0A6) : const Color(0xFF56544E);
 
   // ════════════════════════════════════════════════════════════════════
   //  INPUTS / CHIPS  (brightness-aware)
   // ════════════════════════════════════════════════════════════════════
 
   /// Text field fill.
-  /// Light: #F0F0F4  Dark: white@6%
+  /// Light: #F2F1EC  Dark: white@6%
   static Color get inputFill =>
-      _appLightMode ? const Color(0xFFF0F0F4) : const Color(0x0FFFFFFF);
+      _appLightMode ? const Color(0xFFF2F1EC) : const Color(0x0FFFFFFF);
 
   /// Chip background (unselected).
-  /// Light: #F0F0F4  Dark: white@6%
+  /// Light: #F2F1EC  Dark: white@6%
   static Color get chip =>
-      _appLightMode ? const Color(0xFFF0F0F4) : const Color(0x0FFFFFFF);
+      _appLightMode ? const Color(0xFFF2F1EC) : const Color(0x0FFFFFFF);
 
-  /// Chip background (selected).
-  /// Light: purple@12%  Dark: purple@20%
+  /// Chip background (selected) — soft evergreen tint.
   static Color get chipActive =>
-      _appLightMode ? const Color(0x1F8B5CF6) : const Color(0x338B5CF6);
+      _appLightMode ? const Color(0x1F14532D) : const Color(0x3322C55E);
 
   /// Filter pill background.
   /// Light: black@4%  Dark: white@5%
@@ -194,8 +228,7 @@ abstract final class AppColors {
   static Color get barrier =>
       _appLightMode ? const Color(0x66000000) : const Color(0x99000000);
 
-  /// Card scrim over artwork.
-  /// Light: black@75% bottom → transparent  Dark: same
+  /// Card scrim over artwork (constant — scrims must work over any image).
   static const Color scrim = Color(0xBF000000);
 
   /// Image overlay (light shadow over images).
@@ -216,27 +249,28 @@ abstract final class AppColors {
   // ════════════════════════════════════════════════════════════════════
 
   /// Bottom nav bar background.
-  /// Light: #FFFFFF  Dark: #1E1E1E
+  /// Light: white  Dark: #1F1F24
   static Color get navBarBackground =>
-      _appLightMode ? const Color(0xFFFFFFFF) : const Color(0xFF1E1E1E);
+      _appLightMode ? const Color(0xFFFFFFFF) : const Color(0xFF1F1F24);
 
   /// Inactive nav icon/label.
-  /// Light: #9E9EA8  Dark: #8A8A8A
+  /// Light: #8A877E  Dark: #7C7A72
   static Color get navInactive =>
-      _appLightMode ? const Color(0xFF9E9EA8) : const Color(0xFF8A8A8A);
+      _appLightMode ? const Color(0xFF8A877E) : const Color(0xFF7C7A72);
 
-  /// Active nav capsule (selected tab).
-  /// Light: purple@10%  Dark: white@10%
+  /// Active nav capsule (selected tab) — evergreen tint.
+  /// Light: evergreen@10%  Dark: white@10%
   static Color get navCapsule =>
-      _appLightMode ? const Color(0x1A6A1B9A) : const Color(0x1AFFFFFF);
+      _appLightMode ? const Color(0x1A14532D) : const Color(0x1AFFFFFF);
 
   /// Nav capsule border.
-  /// Light: purple@20%  Dark: white@15%
+  /// Light: evergreen@20%  Dark: white@15%
   static Color get navCapsuleBorder =>
-      _appLightMode ? const Color(0x336A1B9A) : const Color(0x26FFFFFF);
+      _appLightMode ? const Color(0x3314532D) : const Color(0x26FFFFFF);
 
   // ════════════════════════════════════════════════════════════════════
-  //  GLASS / BLUR  (brightness-aware)
+  //  GLASS / BLUR  (brightness-aware — legacy glass tokens now resolve to
+  //  flat surface tints; the blur recipes themselves are unused)
   // ════════════════════════════════════════════════════════════════════
 
   /// Glass background (card glass effect).
@@ -254,30 +288,31 @@ abstract final class AppColors {
   // ════════════════════════════════════════════════════════════════════
 
   /// Mini player background.
-  /// Light: #F0F0F4  Dark: #121216
+  /// Light: #F2F1EC  Dark: #1C1C21
   static Color get miniPlayerBg =>
-      _appLightMode ? const Color(0xFFF0F0F4) : const Color(0xFF121216);
+      _appLightMode ? const Color(0xFFF2F1EC) : const Color(0xFF1C1C21);
 
   // ════════════════════════════════════════════════════════════════════
-  //  DARK-ONLY LEGACY TOKENS  (preserved for existing feature pages)
+  //  LEGACY TOKENS  (preserved so every existing call site keeps working;
+  //  each now maps to the new palette)
   // ════════════════════════════════════════════════════════════════════
 
-  /// Legacy Audiomack dark frame — now maps to [background] in dark mode.
+  /// Legacy dark frame — maps to [background] in dark mode.
   static Color get darkFrame => _appLightMode ? lightFrame : background;
   static Color get darkBackground => _appLightMode ? lightBackground : background;
   static Color get darkSurface => _appLightMode ? lightSurface : surface;
-  static Color get darkCard => _appLightMode ? lightSurface : const Color(0xFF1A1A1A);
-  static Color get darkCardAlt => _appLightMode ? lightSection : const Color(0xFF242424);
+  static Color get darkCard => _appLightMode ? lightSurface : const Color(0xFF1F1F24);
+  static Color get darkCardAlt => _appLightMode ? lightSection : const Color(0xFF28282E);
   static Color get darkSurfaceSoft => _appLightMode ? lightSection : const Color(0x0DFFFFFF);
-  static Color get darkImagePlaceholder => _appLightMode ? imagePlaceholder : const Color(0xFF131313);
+  static Color get darkImagePlaceholder => _appLightMode ? imagePlaceholder : const Color(0xFF232329);
 
-  static Color get lightFrame => const Color(0xFFF5F5F8);
-  static Color get lightBackground => const Color(0xFFF5F5F8);
-  static Color get lightBackgroundAlt => const Color(0xFFEFEFF3);
-  static Color get lightSection => const Color(0xFFF0F0F4);
+  static Color get lightFrame => const Color(0xFFFAF9F6);
+  static Color get lightBackground => const Color(0xFFFAF9F6);
+  static Color get lightBackgroundAlt => const Color(0xFFF2F1EC);
+  static Color get lightSection => const Color(0xFFF2F1EC);
   static Color get lightSurface => const Color(0xFFFFFFFF);
-  static Color get toggleTrack => const Color(0xFFD4D4D9);
-  static Color get imagePlaceholder => const Color(0xFFE2E2EA);
+  static Color get toggleTrack => const Color(0xFFD9D6CC);
+  static Color get imagePlaceholder => const Color(0xFFE8E6DE);
 
   // Legacy text tokens — now map to the brightness-aware set.
   static Color get lightTextPrimary => textPrimary;
@@ -299,7 +334,7 @@ abstract final class AppColors {
   static Color get glassDarkBackground => glassBg;
   static Color get glassNavLightBackground => glassBg;
   static Color get glassNavDarkBackground => glassBg;
-  static Color get glassSheetBackground => glassBg;
+  static Color get glassSheetBackground => surfaceElevated;
 
   // Legacy nav tokens.
   static Color get navBarBg => navBarBackground;
@@ -313,10 +348,10 @@ abstract final class AppColors {
 
   // Legacy zinc scale — kept for backward compatibility with components
   // that reference them directly. Maps to the new semantic tokens.
-  static Color get zinc300 => textTertiary;
+  static Color get zinc300 => textSecondary;
   static Color get zinc400 => textSecondary;
-  static Color get zinc500 => textDim;
-  static Color get zinc600 => textFaint;
+  static Color get zinc500 => textTertiary;
+  static Color get zinc600 => textDim;
   static Color get zinc700 => border;
   static Color get zinc800 => border;
   static Color get zinc900 => surfaceSubtle;

@@ -1,22 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
-import '../core/theme/app_gradients.dart';
 import '../core/theme/app_radius.dart';
 
-/// The single EcoCast brand mark — the gradient tile with the podcast-waves
-/// icon. Used on the splash screen and the Welcome Back / Sign In screen so
-/// the logo is identical everywhere in the app.
+/// The single EcoCast brand mark — a flat deep-evergreen tile with the
+/// podcast-waves icon. Used on the splash screen and the auth screens so the
+/// logo is identical everywhere in the app.
 ///
-/// Mirrors the React `LogoMark` exactly: 80×80 (scaled by [size]), rounded
-/// corners, the `AppGradients.primary` gradient and the waves SVG icon.
+/// Flat color only — no gradient, no glow.
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key, this.size = 80, this.glow = false});
 
   /// Edge length of the square logo tile.
   final double size;
 
-  /// Whether to render the eco pulse glow behind the tile (splash only).
+  /// Legacy parameter — glows were removed from the design system. Kept so
+  /// existing call sites compile; the flag is ignored.
   final bool glow;
 
   @override
@@ -31,18 +30,8 @@ class BrandLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: AppGradients.primary,
+        color: AppColors.evergreen,
         borderRadius: BorderRadius.circular(AppRadius.xl * (size / 80)),
-        boxShadow: glow
-            ? [
-                BoxShadow(
-                  color: AppColors.eco.withValues(alpha: 0.38),
-                  blurRadius: 50,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 20),
-                ),
-              ]
-            : null,
       ),
       child: icon,
     );
@@ -51,8 +40,7 @@ class BrandLogo extends StatelessWidget {
   }
 }
 
-/// Custom painter that draws the podcast waves SVG icon exactly as in the
-/// React brand mark:
+/// Custom painter that draws the podcast waves icon (the EcoCast brand mark):
 /// ```svg
 /// <path d="M7 29 Q21 5 35 29" stroke="white" strokeWidth="3.5" strokeLinecap="round" fill="none" />
 /// <path d="M2 34 Q21 -2 40 34" stroke="white" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.45" />

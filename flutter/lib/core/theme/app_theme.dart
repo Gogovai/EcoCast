@@ -9,11 +9,11 @@ import 'app_radius.dart';
 import 'app_spacing.dart';
 import 'app_typography.dart';
 
-/// `ThemeData` for the app — dark-only (Audiomack visual language).
-/// Both `light` and `dark` resolve to the same near-black Audiomack theme so
-/// the app always renders Audiomack-style; the `light` name is preserved so
-/// the architecture (`themeModeProvider`, settings toggle) stays intact.
-/// One centralized design language consumed by every screen.
+/// `ThemeData` for the app — the EcoCast flat visual language.
+/// Deep evergreen primary + warm amber accent on warm surfaces. Dark mode is
+/// a deliberately designed warm charcoal set (never pure black); light mode
+/// is warm off-white (never a white canvas). One centralized design language
+/// consumed by every screen.
 ///
 /// The theme also carries the app's platform feel:
 /// - **iOS/macOS:** Cupertino page transitions (back-swipe) and no Material
@@ -81,7 +81,7 @@ abstract final class AppTheme {
     required Color textTertiary,
   }) {
     final isDark = brightness == Brightness.dark;
-    // Apple-style solid card surfaces (white cards on light, #1C1C1E dark).
+    // Apple-style solid card surfaces (white cards on light, warm charcoal dark).
     final card = isDark ? AppColors.darkCard : AppColors.lightSurface;
     final border =
         isDark
@@ -97,11 +97,12 @@ abstract final class AppTheme {
 
     final colorScheme = ColorScheme(
       brightness: brightness,
-      primary: AppColors.accent,
+      primary: AppColors.evergreen,
       onPrimary: Colors.white,
-      secondary: AppColors.indigo,
-      onSecondary: Colors.white,
-      error: AppColors.coral,
+      secondary: AppColors.amber,
+      // Amber fills always carry dark ink for WCAG-safe contrast.
+      onSecondary: const Color(0xFF231803),
+      error: AppColors.red,
       onError: Colors.white,
       surface: surface,
       onSurface: textPrimary,
@@ -132,8 +133,8 @@ abstract final class AppTheme {
       splashFactory: _splashFactory,
       // Consistent touch response everywhere: a quiet accent splash, a faint
       // accent hover tint (web/desktop), no double highlight flash.
-      splashColor: AppColors.accent.withValues(alpha: 0.12),
-      hoverColor: AppColors.accent.withValues(alpha: 0.06),
+      splashColor: AppColors.evergreenBright.withValues(alpha: 0.12),
+      hoverColor: AppColors.evergreenBright.withValues(alpha: 0.06),
       highlightColor: Colors.transparent,
       visualDensity: VisualDensity.standard,
 
@@ -197,10 +198,10 @@ abstract final class AppTheme {
           fontWeight: FontWeight.w600,
           color: textPrimary,
         ),
-        actionTextColor: AppColors.accent,
+        actionTextColor: AppColors.evergreenBright,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.m),
-          side: BorderSide(color: AppColors.accent.withValues(alpha: 0.3)),
+          side: BorderSide(color: AppColors.evergreenBright.withValues(alpha: 0.3)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -234,8 +235,8 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.accent,
-          foregroundColor: Colors.white,
+          backgroundColor: AppColors.amber,
+          foregroundColor: const Color(0xFF231803),
           textStyle: TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.button,
@@ -248,7 +249,7 @@ abstract final class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.accent,
+          foregroundColor: AppColors.evergreenBright,
           textStyle: TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.body,
@@ -262,21 +263,21 @@ abstract final class AppTheme {
       switchTheme: SwitchThemeData(
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? AppColors.accent
+              ? AppColors.evergreenBright
               : fill,
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? AppColors.accent
+              ? AppColors.evergreenBright
               : border,
         ),
         thumbColor: const WidgetStatePropertyAll(Colors.white),
       ),
       sliderTheme: SliderThemeData(
-        activeTrackColor: AppColors.accent,
+        activeTrackColor: AppColors.amber,
         inactiveTrackColor: fill,
         thumbColor: Colors.white,
-        overlayColor: AppColors.accent.withValues(alpha: 0.12),
+        overlayColor: AppColors.amber.withValues(alpha: 0.12),
         trackHeight: 4,
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
@@ -284,7 +285,7 @@ abstract final class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: fill,
-        selectedColor: AppColors.accentSoft,
+        selectedColor: AppColors.evergreenSoft,
         side: BorderSide(color: border),
         labelStyle: TextStyle(
           fontFamily: AppTypography.fontFamily,
@@ -302,7 +303,7 @@ abstract final class AppTheme {
         space: 1,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: AppColors.accent,
+        color: AppColors.amber,
         linearTrackColor: fill,
         circularTrackColor: fill,
       ),

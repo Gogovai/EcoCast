@@ -111,11 +111,12 @@ class MiniPlayer extends ConsumerWidget {
           height: 64,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.miniPlayerBg.withValues(alpha: 0.95),
+            color: AppColors.surfaceElevated,
             borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.cardBorder),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.6),
+                color: Colors.black.withValues(alpha: 0.18),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
               ),
@@ -209,7 +210,7 @@ class MiniPlayer extends ConsumerWidget {
                     child: LinearProgressIndicator(
                       value: progress.clamp(0.0, 1.0),
                       backgroundColor: Colors.transparent,
-                      color: AppColors.purple,
+                      color: AppColors.amber,
                     ),
                   ),
                 ),

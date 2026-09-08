@@ -65,7 +65,7 @@ class BottomNavBar extends StatelessWidget {
                                     : _items[i].icon,
                                 size: 24,
                                 color: i == currentIndex
-                                    ? AppColors.accent
+                                    ? AppColors.primaryAdaptive
                                     : AppColors.navInactive,
                               ),
                               const SizedBox(height: 4),
@@ -74,10 +74,10 @@ class BottomNavBar extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: i == currentIndex
-                                      ? FontWeight.w500
+                                      ? FontWeight.w600
                                       : FontWeight.w400,
                                   color: i == currentIndex
-                                      ? AppColors.accent
+                                      ? AppColors.primaryAdaptive
                                       : AppColors.navInactive,
                                 ),
                               ),

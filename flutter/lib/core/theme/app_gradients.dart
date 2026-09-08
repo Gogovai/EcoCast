@@ -2,111 +2,92 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// Gradient tokens restyled to the Audiomack visual language (dark-only).
-/// The legacy green/red/indigo brand gradients are replaced with EcoCast's
-/// golden yellow and neutral near-black surfaces; every token name is
-/// preserved so all references stay intact.
+/// ═══════════════════════════════════════════════════════════════════════
+/// DEPRECATED — EcoCast is a flat-color design system.
+///
+/// The brief forbids gradients (buttons, cards, headers, artwork containers).
+/// Every historical gradient token now resolves to its flat replacement so
+/// legacy call sites keep compiling and render flat. New code must use
+/// [AppColors] directly and must never introduce a gradient.
+/// ═══════════════════════════════════════════════════════════════════════
 abstract final class AppGradients {
-  // ── Brand gradients ────────────────────────────────────────────────
-  /// `linear-gradient(135deg, #FFC400, #FFB300)` — primary CTAs and play
-  /// controls (EcoCast golden yellow; replaces the legacy red).
+  /// Was the brand gradient — now a flat amber CTA fill.
   static const LinearGradient primary = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFFFFC400), AppColors.accent],
+    colors: [AppColors.amber, AppColors.amber],
   );
 
-  /// `linear-gradient(135deg, gold@30, gold@18)` — nav active capsule.
+  /// Flat soft amber fill (nav active capsule).
   static const LinearGradient primarySoft = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0x4DFFC400), Color(0x2EFFB300)],
+    colors: [AppColors.amberSoft, AppColors.amberSoft],
   );
 
-  /// `linear-gradient(160deg, gold@22, #1A1A1A@22)` — auth hero / dashboard
-  /// card.
+  /// Flat amber-tinted surface fill.
   static const LinearGradient softBrand = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0x38FFB300), Color(0x381A1A1A)],
+    colors: [AppColors.amberSoft, AppColors.amberSoft],
   );
 
-  // ── Surface gradients ──────────────────────────────────────────────
-  /// `linear-gradient(135deg, #161616, #0d0d0d)` — wallet balance card.
-  static const LinearGradient wallet = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF161616), Color(0xFF0D0D0D)],
-  );
+  /// Flat elevated surface (wallet balance card).
+  static LinearGradient get wallet => LinearGradient(
+        colors: _mode ? [AppColors.surfaceElevated, AppColors.surfaceElevated]
+                     : [AppColors.surfaceElevated, AppColors.surfaceElevated],
+      );
 
-  /// `linear-gradient(180deg, #121212, #0d0d0d, #080808)` — live room.
-  static const LinearGradient liveRoom = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0xFF121212), Color(0xFF0D0D0D), Color(0xFF080808)],
-  );
+  /// Flat surface (live room background).
+  static LinearGradient get liveRoom => LinearGradient(
+        colors: [AppColors.background, AppColors.background],
+      );
 
-  // ── Button gradients ───────────────────────────────────────────────
-  /// `linear-gradient(135deg, #FFC400, #FFB300)` — Join Stage.
+  /// Flat amber fill (Join Stage button).
   static const LinearGradient liveButton = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [AppColors.eco, AppColors.accent],
+    colors: [AppColors.amber, AppColors.amber],
   );
 
-  /// `linear-gradient(135deg, gold@20, orange@20)` — Send Gift.
+  /// Flat amber-tinted fill (Send Gift button).
   static const LinearGradient giftButton = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0x33FFD700), Color(0x33FF8C00)],
+    colors: [AppColors.amberSoft, AppColors.amberSoft],
   );
 
-  // ── Verification ────────────────────────────────────────────────────
-  /// `linear-gradient(135deg, #1F1A12, #0d0d0d)` — verification hero card.
-  static const LinearGradient verificationHero = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF1F1A12), Color(0xFF0D0D0D)],
-  );
+  /// Flat elevated surface (verification hero card).
+  static LinearGradient get verificationHero => LinearGradient(
+        colors: [AppColors.surfaceElevated, AppColors.surfaceElevated],
+      );
 
-  /// `linear-gradient(135deg, #FFC400, #FFB300)` — verified badge
-  /// (EcoCast gold check).
+  /// Flat amber fill (verified badge).
   static const LinearGradient verifiedBadge = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [AppColors.eco, AppColors.accent],
+    colors: [AppColors.amber, AppColors.amber],
   );
 
-  /// `linear-gradient(135deg, #FFD700, #FF8C00)` — premium badge.
+  /// Flat amber fill (premium badge).
   static const LinearGradient premiumBadge = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [AppColors.gold, AppColors.orange],
+    colors: [AppColors.gold, AppColors.gold],
   );
 
   // ── Image scrims ───────────────────────────────────────────────────
-  /// Card scrim `to-top rgba(0,0,0,0.75) → transparent`.
+  // Scrims are functional readability overlays over artwork, not decorative
+  // color gradients — they stay.
+
+  /// Card scrim `to-top black@75% → transparent`.
   static const LinearGradient cardScrim = LinearGradient(
     begin: Alignment.bottomCenter,
     end: Alignment.topCenter,
     colors: [Color(0xBF000000), Color(0x00000000)],
   );
 
-  /// Card scrim `to-bottom rgba(0,0,0,0.8) → transparent`.
+  /// Card scrim `to-bottom black@80% → transparent`.
   static const LinearGradient cardScrimHeavy = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [Color(0xCC000000), Color(0x00000000)],
   );
 
-  /// Discover grid scrim `to-bottom transparent → rgba(0,0,0,0.75)`.
+  /// Discover grid scrim `to-bottom transparent → black@75%`.
   static const LinearGradient gridScrim = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [Color(0x00000000), Color(0xBF000000)],
   );
 
-  /// Detail cover `rgba(0,0,0,0.25) → transparent 40% → rgba(0,0,0,0.85)`.
+  /// Detail cover `black@25% → transparent 40% → black@85%`.
   static const LinearGradient detailScrim = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
@@ -120,32 +101,15 @@ abstract final class AppGradients {
         colors: [tint.withValues(alpha: 0), tint.withValues(alpha: 0.92)],
       );
 
-  // ── Onboarding backgrounds (160°, neutral near-black — Audiomack) ──
-  static const List<LinearGradient> onboardingDark = [
-    LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFF121212), Color(0xFF0A0A0A)],
-    ),
-    LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFF16130E), Color(0xFF0A0A0A)],
-    ),
-    LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFF121016), Color(0xFF0A0A0A)],
-    ),
-    LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFF17120E), Color(0xFF0A0A0A)],
-    ),
-  ];
+  // ── Onboarding backgrounds — now flat surface colors ──────────────
+  static List<LinearGradient> get onboardingDark => [
+        _flat(AppColors.background),
+        _flat(AppColors.background),
+        _flat(AppColors.background),
+        _flat(AppColors.background),
+      ];
 
-  /// Dark-only app: the light onboarding set mirrors the dark set.
-  static const List<LinearGradient> onboardingLight = onboardingDark;
+  static List<LinearGradient> get onboardingLight => onboardingDark;
 
   /// The onboarding background for a given step and brightness.
   static LinearGradient onboardingBackground({
@@ -153,4 +117,10 @@ abstract final class AppGradients {
     required int step,
   }) =>
       (dark ? onboardingDark : onboardingLight)[step];
+
+  static bool get _mode => AppColors.isLight;
+
+  static LinearGradient _flat(Color color) => LinearGradient(
+        colors: [color, color],
+      );
 }

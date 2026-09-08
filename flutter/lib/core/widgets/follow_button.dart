@@ -2,14 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../animations/app_animations.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_gradients.dart';
 import '../theme/app_radius.dart';
-import '../theme/app_shadows.dart';
 import '../theme/app_typography.dart';
 
-/// Animated Follow / Following pill mirroring the React profile & podcast
-/// detail Follow button: eco gradient when not following, outlined (muted)
-/// when following.
+/// Animated Follow / Following pill: flat amber fill with dark text when not
+/// following (WCAG-safe contrast), outlined (muted) when following.
 class FollowButton extends StatelessWidget {
   const FollowButton({
     super.key,
@@ -36,13 +33,11 @@ class FollowButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            gradient: following ? null : AppGradients.primary,
-            color: following ? Colors.transparent : null,
+            color: following ? Colors.transparent : AppColors.amber,
             borderRadius: BorderRadius.circular(AppRadius.thumb),
             border: Border.all(
               color: following ? AppColors.border : Colors.transparent,
             ),
-            boxShadow: following ? null : AppShadows.buttonSmall(AppColors.eco),
           ),
           child: Text(
             label,
@@ -50,7 +45,7 @@ class FollowButton extends StatelessWidget {
               fontFamily: AppTypography.fontFamily,
               fontSize: AppTypography.meta,
               fontWeight: FontWeight.w700,
-              color: following ? AppColors.textSecondary : Colors.white,
+              color: following ? AppColors.textSecondary : const Color(0xFF231803),
             ),
           ),
         ),
