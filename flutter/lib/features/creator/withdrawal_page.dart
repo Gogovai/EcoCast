@@ -136,11 +136,7 @@ class _BalanceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.l),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.ecoDark, AppColors.eco],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: AppColors.evergreen,
         borderRadius: BorderRadius.circular(AppRadius.l),
       ),
       child: Column(

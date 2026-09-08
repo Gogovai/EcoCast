@@ -366,12 +366,7 @@ class _GiftBubble extends StatelessWidget {
           AppSpacing.s,
         ),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              AppColors.amber.withValues(alpha: 0x14 / 255),
-              AppColors.gold.withValues(alpha: 0x08 / 255),
-            ],
-          ),
+          color: AppColors.amber.withValues(alpha: 0x14 / 255),
           borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(
             color: AppColors.amber.withValues(alpha: 0.25),
@@ -425,12 +420,7 @@ class PinnedCommentBanner extends StatelessWidget {
         AppSpacing.sPlus,
       ),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.eco.withValues(alpha: 0x18 / 255),
-            AppColors.eco.withValues(alpha: 0x08 / 255),
-          ],
-        ),
+        color: AppColors.eco.withValues(alpha: 0x10 / 255),
         borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
           color: AppColors.eco.withValues(alpha: 0.4),

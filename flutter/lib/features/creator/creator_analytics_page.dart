@@ -207,11 +207,6 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
             data: data.weeklyListeners,
             color: AppColors.sky,
             height: 180,
-            gradient: const LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-              colors: [AppColors.sky, Color(0xFF81D4FA)],
-            ),
             animSeed: data,
           ),
         ),
@@ -236,11 +231,6 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
             data: data.revenue,
             color: AppColors.gold,
             height: 180,
-            gradient: const LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-              colors: [AppColors.gold, Color(0xFFFFE082)],
-            ),
             animSeed: data,
           ),
         ),
@@ -294,11 +284,6 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
             data: data.avgListeningTime,
             color: AppColors.violet,
             height: 160,
-            gradient: const LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-              colors: [AppColors.violet, Color(0xFFB39DFF)],
-            ),
             animSeed: data,
           ),
         ),
@@ -509,11 +494,7 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
       margin: const EdgeInsets.only(bottom: AppSpacing.l),
       padding: const EdgeInsets.all(AppSpacing.l),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0D0D0D), Color(0xFF1A1A1A)],
-        ),
+        color: AppColors.darkCard,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: AppColors.coral.withValues(alpha: 0.2)),
       ),

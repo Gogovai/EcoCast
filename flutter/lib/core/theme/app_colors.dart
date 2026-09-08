@@ -76,16 +76,6 @@ abstract final class AppColors {
   static const Color accentSoft = evergreenSoft;
   static const Color accentLine = Color(0x4014532D);
 
-  /// Primary interactive color that adapts to brightness: bright evergreen
-  /// on dark surfaces (contrast-safe), deep evergreen on light surfaces.
-  static Color get primaryAdaptive =>
-      _appLightMode ? evergreen : evergreenBright;
-
-  /// Accent color for text/icons on tinted fills: deep amber on light
-  /// surfaces (contrast-safe), bright amber on dark surfaces.
-  static Color get accentTextAdaptive =>
-      _appLightMode ? amberDeep : amber;
-
   /// Functional accents (const — work on both light and dark).
   static const Color gold = Color(0xFFFBBF24);
   static const Color orange = Color(0xFFF97316);

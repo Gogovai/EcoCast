@@ -131,7 +131,7 @@ class _ProfileHeader extends StatelessWidget {
               GlassIconButton(
                 icon: Icons.chevron_left,
                 iconSize: 24,
-                color: AppColors.zinc300,
+                color: AppColors.textSecondary,
                 onTap: onBack,
               ),
               Text(
@@ -145,7 +145,7 @@ class _ProfileHeader extends StatelessWidget {
               ),
               GlassIconButton(
                 icon: Icons.settings_outlined,
-                color: AppColors.zinc300,
+                color: AppColors.textSecondary,
                 onTap: onSettings,
                 tooltip: 'Settings',
               ),
@@ -161,7 +161,7 @@ class _ProfileHeader extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.purple.withValues(alpha: 0.3),
+                    color: AppColors.evergreen.withValues(alpha: 0.3),
                     width: 2,
                   ),
                 ),
@@ -170,7 +170,7 @@ class _ProfileHeader extends StatelessWidget {
                     artworkUrl(avatar, width: 256),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) =>
-                        ColoredBox(color: AppColors.zinc900),
+                        ColoredBox(color: AppColors.surfaceSubtle),
                   ),
                 ),
               ),
@@ -180,7 +180,7 @@ class _ProfileHeader extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: AppColors.purpleDark,
+                    color: AppColors.evergreen,
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.background, width: 2),
                   ),
@@ -211,7 +211,7 @@ class _ProfileHeader extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
-                      color: AppColors.zinc500,
+                      color: AppColors.textTertiary,
                     ),
                   ),
                 ],
@@ -257,7 +257,7 @@ class _ProfileHeader extends StatelessWidget {
                 icon: Icons.ios_share_outlined,
                 size: 48,
                 radius: 16,
-                color: AppColors.zinc300,
+                color: AppColors.textSecondary,
                 backgroundColor: AppColors.glassBg,
               ),
             ],
@@ -286,14 +286,7 @@ class _CreatorDashboardCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0x669333EA),
-                Color(0x66581C87),
-              ],
-            ),
+            color: AppColors.evergreen.withValues(alpha: 0.08),
             border: Border.all(color: AppColors.glassBorder),
           ),
           child: Row(
@@ -329,7 +322,7 @@ class _CreatorDashboardCard extends StatelessWidget {
                       'Balance, analytics & studio',
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.zinc300,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
@@ -485,7 +478,7 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.zinc900,
+      backgroundColor: AppColors.surfaceSubtle,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       title: const Text('Edit Profile'),
       content: SingleChildScrollView(
@@ -545,7 +538,7 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.purple,
+            backgroundColor: AppColors.evergreen,
             foregroundColor: Colors.white,
           ),
           onPressed: _submit,
@@ -581,7 +574,7 @@ class _ProfileStat extends StatelessWidget {
             fontSize: 10,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.5,
-            color: AppColors.zinc500,
+            color: AppColors.textTertiary,
           ),
         ),
       ],
@@ -649,7 +642,7 @@ class _FollowedCreators extends ConsumerWidget {
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: c.verified
-                                    ? AppColors.purple.withValues(alpha: 0.3)
+                                    ? AppColors.evergreen.withValues(alpha: 0.3)
                                     : Colors.white.withValues(alpha: 0.1),
                               ),
                             ),
@@ -658,7 +651,7 @@ class _FollowedCreators extends ConsumerWidget {
                                 avatarUrl(avatar, width: 100),
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, _, _) =>
-                                    ColoredBox(color: AppColors.zinc900),
+                                    ColoredBox(color: AppColors.surfaceSubtle),
                               ),
                             ),
                           ),
@@ -670,7 +663,7 @@ class _FollowedCreators extends ConsumerWidget {
                                 width: 20,
                                 height: 20,
                                 decoration: BoxDecoration(
-                                  color: AppColors.purpleDark,
+                                  color: AppColors.evergreen,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: const Color(0xFF121216),
@@ -704,7 +697,7 @@ class _FollowedCreators extends ConsumerWidget {
                             : '${c.followers} followers',
                         style: TextStyle(
                           fontSize: 10,
-                          color: AppColors.zinc500,
+                          color: AppColors.textTertiary,
                         ),
                       ),
                     ],
@@ -802,7 +795,7 @@ class _PlaylistRow extends StatelessWidget {
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.2,
-                      color: AppColors.zinc500,
+                      color: AppColors.textTertiary,
                     ),
                   ),
                 ],
@@ -901,7 +894,7 @@ class _ActivityRow extends StatelessWidget {
                 child: VerticalDivider(
                   width: 1,
                   thickness: 1,
-                  color: AppColors.zinc800,
+                  color: AppColors.border,
                 ),
               ),
             ],
@@ -931,7 +924,7 @@ class _ActivityRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.zinc300,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -940,7 +933,7 @@ class _ActivityRow extends StatelessWidget {
                       time,
                       style: TextStyle(
                         fontSize: 10,
-                        color: AppColors.zinc500,
+                        color: AppColors.textTertiary,
                       ),
                     ),
                   ],
@@ -952,7 +945,7 @@ class _ActivityRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 10,
-                    color: AppColors.zinc500,
+                    color: AppColors.textTertiary,
                   ),
                 ),
               ],
@@ -1026,7 +1019,7 @@ class _LogoutSection extends StatelessWidget {
           const SizedBox(height: 24),
           Text(
             'Manage Account Privacy & Data',
-            style: TextStyle(fontSize: 12, color: AppColors.zinc600),
+            style: TextStyle(fontSize: 12, color: AppColors.textDim),
           ),
         ],
       ),

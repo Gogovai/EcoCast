@@ -112,17 +112,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       body: SafeArea(
         child: Stack(
           children: [
-            // ── Gold glow backdrop ──────────────────────────────
+            // ── Flat backdrop tint ──────────────────────────────
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    radius: 1.2,
-                    colors: [
-                      AppColors.eco.withValues(alpha: 0.16),
-                      bg,
-                    ],
-                  ),
+                  color: AppColors.evergreen.withValues(alpha: 0.06),
                 ),
               ),
             ),
@@ -556,13 +550,7 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
           height: 300,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: RadialGradient(
-              radius: 0.75,
-              colors: [
-                AppColors.eco.withValues(alpha: 0x25 / 255),
-                AppColors.eco.withValues(alpha: 0),
-              ],
-            ),
+            color: AppColors.evergreen.withValues(alpha: 0.05),
           ),
         ),
       ),

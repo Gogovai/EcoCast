@@ -1346,14 +1346,7 @@ class _MiniChart extends StatelessWidget {
                       ? (data[i].value / maxVal) * 80
                       : 0,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        AppColors.eco.withValues(alpha: 0.6),
-                        AppColors.ecoLight,
-                      ],
-                    ),
+                    color: AppColors.ecoLight,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),

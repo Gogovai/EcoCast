@@ -386,7 +386,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.accentTextAdaptive,
+                              color: AppColors.evergreen,
                             ),
                           ),
                         ),

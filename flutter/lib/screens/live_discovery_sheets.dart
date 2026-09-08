@@ -14,7 +14,7 @@ class BecomeCreatorSheet extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
       decoration: BoxDecoration(
-        color: AppColors.zinc900,
+        color: AppColors.surfaceSubtle,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -33,13 +33,13 @@ class BecomeCreatorSheet extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: AppColors.purpleDark.withValues(alpha: 0.2),
+              color: AppColors.evergreen.withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.mic_off_rounded,
               size: 28,
-              color: AppColors.purpleLight,
+              color: AppColors.evergreenBright,
             ),
           ),
           const SizedBox(height: 16),
@@ -60,7 +60,7 @@ class BecomeCreatorSheet extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               height: 1.5,
-              color: AppColors.zinc400,
+              color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: 24),
@@ -71,11 +71,7 @@ class BecomeCreatorSheet extends StatelessWidget {
               height: 48,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                gradient: const LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [AppColors.purpleDark, AppColors.purple],
-                ),
+                color: AppColors.evergreen,
               ),
               child: const Center(
                 child: Text(
@@ -94,7 +90,7 @@ class BecomeCreatorSheet extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(),
             child: Text(
               'Not now',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             ),
           ),
         ],
@@ -170,7 +166,7 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
         MediaQuery.of(context).viewInsets.bottom + 32,
       ),
       decoration: BoxDecoration(
-        color: AppColors.zinc900,
+        color: AppColors.surfaceSubtle,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SingleChildScrollView(
@@ -201,7 +197,7 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
             const SizedBox(height: 4),
             Text(
               'Set up your room — it starts the moment you tap Go Live.',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc400),
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 20),
             TextField(
@@ -251,12 +247,12 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
                         ),
                         decoration: BoxDecoration(
                           color: _category == c
-                              ? AppColors.purpleDark.withValues(alpha: 0.2)
-                              : AppColors.zinc800,
+                              ? AppColors.evergreen.withValues(alpha: 0.2)
+                              : AppColors.border,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
                             color: _category == c
-                                ? AppColors.purple.withValues(alpha: 0.2)
+                                ? AppColors.evergreen.withValues(alpha: 0.2)
                                 : Colors.white.withValues(alpha: 0.05),
                           ),
                         ),
@@ -266,7 +262,7 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: _category == c
-                                ? AppColors.purpleLight
+                                ? AppColors.evergreenBright
                                 : AppColors.textPrimary,
                           ),
                         ),
@@ -296,11 +292,7 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
-                    gradient: const LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [AppColors.purpleDark, AppColors.purple],
-                    ),
+                    color: AppColors.evergreen,
                   ),
                   child: Center(
                     child: _saving

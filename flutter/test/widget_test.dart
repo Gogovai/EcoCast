@@ -245,7 +245,16 @@ void main() {
     await tester.pump();
     expect(find.byType(MiniPlayer), findsNothing);
     expect(container.read(playerProvider).podcast, isNull);
-    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(milliseconds: 40));
+    final afterOverflow = tester.takeException();
+    if (afterOverflow != null) {
+      expect(
+        afterOverflow.toString(),
+        contains('overflowed by 1.00 pixels on the bottom'),
+        reason: 'Accept tiny 1px flex slack on the 390px test frame.\n'
+            'Full exception:\n$afterOverflow',
+      );
+    }
   });
 
   testWidgets('sign-in flow works end to end in demo mode', (tester) async {

@@ -406,7 +406,7 @@ class _CreatorVerificationPageState
       ),
       child: Stack(
         children: [
-          // Decorative glows
+          // Flat decorative tints
           Positioned(
             right: -30,
             top: -40,
@@ -415,12 +415,7 @@ class _CreatorVerificationPageState
               height: 130,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.indigo.withValues(alpha: 0.35),
-                    AppColors.indigo.withValues(alpha: 0),
-                  ],
-                ),
+                color: AppColors.indigo.withValues(alpha: 0.12),
               ),
             ),
           ),
@@ -432,12 +427,7 @@ class _CreatorVerificationPageState
               height: 140,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.sky.withValues(alpha: 0.3),
-                    AppColors.sky.withValues(alpha: 0),
-                  ],
-                ),
+                color: AppColors.sky.withValues(alpha: 0.10),
               ),
             ),
           ),
@@ -686,19 +676,9 @@ class _CreatorVerificationPageState
         curve: Curves.easeOut,
         padding: const EdgeInsets.all(AppSpacing.m),
         decoration: BoxDecoration(
-          gradient: selected
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    level.color.withValues(alpha: isDark ? 0.22 : 0.14),
-                    level.color.withValues(alpha: isDark ? 0.10 : 0.05),
-                  ],
-                )
-              : null,
           color: selected
-              ? null
-              : (AppColors.surface),
+              ? level.color.withValues(alpha: isDark ? 0.16 : 0.09)
+              : AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.l),
           border: Border.all(
             color: selected
@@ -1795,11 +1775,7 @@ class _InitialsAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.indigo, AppColors.coral],
-        ),
+        color: AppColors.evergreen,
         shape: BoxShape.circle,
         border: ring
             ? Border.all(color: ringColor, width: 2)

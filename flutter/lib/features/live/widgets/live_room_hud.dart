@@ -539,13 +539,7 @@ class _MicActivityGlowState extends State<MicActivityGlow>
                   height: widget.size,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        widget.color.withValues(alpha: 0.5),
-                        widget.color.withValues(alpha: 0),
-                      ],
-                      stops: const [0.4, 1],
-                    ),
+                    color: widget.color.withValues(alpha: 0.35),
                   ),
                 ),
               ),

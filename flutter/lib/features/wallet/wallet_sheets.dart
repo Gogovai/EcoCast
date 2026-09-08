@@ -296,10 +296,9 @@ Future<void> _submit() async {
                 child: AnimatedContainer(
                   duration: AppAnimations.press,
                   decoration: BoxDecoration(
-                    gradient: (_valid && !_submitting)
-                        ? const LinearGradient(colors: [AppColors.eco, AppColors.ecoDark])
-                        : LinearGradient(
-                            colors: [AppColors.eco.withValues(alpha: 0.25), AppColors.ecoDark.withValues(alpha: 0.25)]),
+                    color: (_valid && !_submitting)
+                        ? AppColors.ecoDark
+                        : AppColors.ecoDark.withValues(alpha: 0.25),
                     borderRadius: BorderRadius.circular(AppRadius.button),
                   ),
                   child: Center(
@@ -1014,9 +1013,9 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                     child: AnimatedContainer(
                       duration: AppAnimations.press,
                       decoration: BoxDecoration(
-                        gradient: _buyEnabled
-                            ? const LinearGradient(colors: [AppColors.gold, Color(0xFFE8B800)])
-                            : LinearGradient(colors: [AppColors.gold.withValues(alpha: 0.25), AppColors.gold.withValues(alpha: 0.25)]),
+                        color: _buyEnabled
+                            ? AppColors.gold
+                            : AppColors.gold.withValues(alpha: 0.25),
                         borderRadius: BorderRadius.circular(AppRadius.button),
                       ),
                       child: Center(

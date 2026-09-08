@@ -680,14 +680,10 @@ class ProfileCoverHero extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Branded gradient default (no placeholder art in production).
-          const DecoratedBox(
+          // Flat branded default (no placeholder art in production).
+          DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF161616), Color(0xFF121212), Color(0xFF1A1A1A)],
-              ),
+              color: AppColors.darkCard,
             ),
           ),
           if (hasCover)

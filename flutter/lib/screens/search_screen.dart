@@ -164,7 +164,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           GlassIconButton(
                             icon: Icons.chevron_left,
                             iconSize: 20,
-                            color: AppColors.zinc300,
+                            color: AppColors.textSecondary,
                             onTap: () => Navigator.of(context).pop(),
                           ),
                           const SizedBox(width: 12),
@@ -172,16 +172,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             child: Container(
                         height: 48,
                         decoration: BoxDecoration(
-                          color: AppColors.zinc900.withValues(alpha: 0.5),
+                          color: AppColors.surfaceSubtle.withValues(alpha: 0.5),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: AppColors.purple.withValues(alpha: 0.3),
+                            color: AppColors.evergreen.withValues(alpha: 0.3),
                           ),
                         ),
                         child: Row(
                           children: [
                             const SizedBox(width: 16),
-                            const Icon(Icons.search, size: 18, color: AppColors.purple),
+                            const Icon(Icons.search, size: 18, color: AppColors.evergreen),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextField(
@@ -198,7 +198,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   hintStyle: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,
-                                    color: AppColors.zinc500,
+                                    color: AppColors.textTertiary,
                                   ),
                                   border: InputBorder.none,
                                   isCollapsed: true,
@@ -215,7 +215,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 child: Icon(
                                   Icons.close,
                                   size: 18,
-                                  color: AppColors.zinc500,
+                                  color: AppColors.textTertiary,
                                 ),
                               ),
                             ),
@@ -248,7 +248,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                                 : FontWeight.w500,
                                             color: i == _tabIndex
                                                 ? Colors.white
-                                                : AppColors.zinc500,
+                                                : AppColors.textTertiary,
                                           ),
                                         ),
                                       ),
@@ -257,7 +257,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                         width: double.infinity,
                                         decoration: BoxDecoration(
                                           color: i == _tabIndex
-                                              ? AppColors.purple
+                                              ? AppColors.evergreen
                                               : Colors.transparent,
                                           borderRadius: BorderRadius.circular(2),
                                         ),
@@ -271,7 +271,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           ],
                         ),
                       ),
-                      Container(height: 0.5, color: AppColors.zinc800.withValues(alpha: 0.5)),
+                      Container(height: 0.5, color: AppColors.border.withValues(alpha: 0.5)),
                     ],
                   ),
                 ),
@@ -279,7 +279,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   child: _loading
                       ? const Center(
                           child: CircularProgressIndicator(
-                            color: AppColors.purple,
+                            color: AppColors.evergreen,
                           ),
                         )
                       : _results.isEmpty && _searchController.text.isEmpty
@@ -357,7 +357,7 @@ class _PreSearchPanel extends ConsumerWidget {
                     const Icon(
                       Icons.trending_up_rounded,
                       size: 16,
-                      color: AppColors.purpleLight,
+                      color: AppColors.evergreenBright,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -374,14 +374,14 @@ class _PreSearchPanel extends ConsumerWidget {
                       '${t.searchCount} searches',
                       style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.zinc500,
+                        color: AppColors.textTertiary,
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-            Divider(color: AppColors.zinc800, height: 1),
+            Divider(color: AppColors.border, height: 1),
           ],
           const SizedBox(height: 24),
         ],
@@ -398,7 +398,7 @@ class _PreSearchPanel extends ConsumerWidget {
                     Icon(
                       Icons.history_rounded,
                       size: 16,
-                      color: AppColors.zinc400,
+                      color: AppColors.textSecondary,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -415,13 +415,13 @@ class _PreSearchPanel extends ConsumerWidget {
                       const Icon(
                         Icons.push_pin_rounded,
                         size: 14,
-                        color: AppColors.purpleLight,
+                        color: AppColors.evergreenBright,
                       ),
                   ],
                 ),
               ),
             ),
-            Divider(color: AppColors.zinc800, height: 1),
+            Divider(color: AppColors.border, height: 1),
           ],
         ],
         if (history.isEmpty && trending.isEmpty)
@@ -429,7 +429,7 @@ class _PreSearchPanel extends ConsumerWidget {
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Text(
               'Search podcasts, creators, live rooms…',
-              style: TextStyle(fontSize: 13, color: AppColors.zinc500),
+              style: TextStyle(fontSize: 13, color: AppColors.textTertiary),
             ),
           ),
       ],
@@ -464,7 +464,7 @@ class _SectionHeading extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: AppColors.purpleLight,
+              color: AppColors.evergreenBright,
             ),
           ),
       ],
@@ -493,7 +493,7 @@ class _PodcastResults extends StatelessWidget {
         if (podcasts.isEmpty)
           Text(
             'No podcasts found.',
-            style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+            style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
           )
         else
           for (final podcast in podcasts) ...[
@@ -553,7 +553,7 @@ class _PodcastResult extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   meta,
-                  style: TextStyle(fontSize: 11, color: AppColors.zinc400),
+                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -563,7 +563,7 @@ class _PodcastResult extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.zinc800.withValues(alpha: 0.8),
+                          color: AppColors.border.withValues(alpha: 0.8),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -572,7 +572,7 @@ class _PodcastResult extends StatelessWidget {
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.0,
-                            color: AppColors.zinc300,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ),
@@ -592,7 +592,7 @@ class _PodcastResult extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
             ),
-            child: const Icon(Icons.add, size: 18, color: AppColors.purpleLight),
+            child: const Icon(Icons.add, size: 18, color: AppColors.evergreenBright),
           ),
         ],
       ),
@@ -617,7 +617,7 @@ class _EpisodeResults extends StatelessWidget {
         if (episodes.isEmpty)
           Text(
             'No episodes found.',
-            style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+            style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
           )
         else
           for (final e in episodes) ...[
@@ -630,13 +630,13 @@ class _EpisodeResults extends StatelessWidget {
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: AppColors.zinc800.withValues(alpha: 0.6),
+                      color: AppColors.border.withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
                       Icons.play_arrow_rounded,
                       size: 22,
-                      color: AppColors.purpleLight,
+                      color: AppColors.evergreenBright,
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -659,7 +659,7 @@ class _EpisodeResults extends StatelessWidget {
                           '${e.podcastTitle} • ${_fmtDuration(e.durationSeconds)}',
                           style: TextStyle(
                             fontSize: 11,
-                            color: AppColors.zinc400,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -667,7 +667,7 @@ class _EpisodeResults extends StatelessWidget {
                           e.plays > 0 ? '${e.plays} plays' : 'New',
                           style: TextStyle(
                             fontSize: 10,
-                            color: AppColors.zinc500,
+                            color: AppColors.textTertiary,
                           ),
                         ),
                       ],
@@ -714,7 +714,7 @@ class _CreatorResults extends StatelessWidget {
         if (creators.isEmpty)
           Text(
             'No creators found.',
-            style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+            style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
           )
         else
           SizedBox(
@@ -778,7 +778,7 @@ class _CreatorCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: AppColors.purple.withValues(alpha: 0.3),
+                      color: AppColors.evergreen.withValues(alpha: 0.3),
                       width: 2,
                     ),
                   ),
@@ -787,7 +787,7 @@ class _CreatorCard extends StatelessWidget {
                       avatarUrl(avatarId, width: 150),
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) =>
-                          ColoredBox(color: AppColors.zinc900),
+                          ColoredBox(color: AppColors.surfaceSubtle),
                     ),
                   ),
                 ),
@@ -799,7 +799,7 @@ class _CreatorCard extends StatelessWidget {
                     width: 24,
                     height: 24,
                     decoration: BoxDecoration(
-                      color: AppColors.purple,
+                      color: AppColors.evergreen,
                       shape: BoxShape.circle,
                       border: Border.all(color: AppColors.background, width: 2),
                     ),
@@ -822,14 +822,14 @@ class _CreatorCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             role,
-            style: TextStyle(fontSize: 10, color: AppColors.zinc500),
+            style: TextStyle(fontSize: 10, color: AppColors.textTertiary),
           ),
           const Spacer(),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 6),
             decoration: BoxDecoration(
-              color: verified ? Colors.white : AppColors.zinc800,
+              color: verified ? Colors.white : AppColors.border,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -870,7 +870,7 @@ class _LiveRoomResults extends StatelessWidget {
         if (rooms.isEmpty)
           Text(
             'No live rooms found.',
-            style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+            style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
           )
         else
           for (final room in rooms.take(3)) ...[
@@ -883,14 +883,7 @@ class _LiveRoomResults extends StatelessWidget {
                   border: Border.all(
                     color: Colors.white.withValues(alpha: 0.05),
                   ),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0x4D9333EA),
-                      AppColors.zinc900,
-                    ], // purple-900/30 -> zinc-900
-                  ),
+                  color: AppColors.surfaceSubtle.withValues(alpha: 0.85),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -955,7 +948,7 @@ class _LiveRoomResults extends StatelessWidget {
                       'Hosted by ${room.hostName}',
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.zinc400,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 16),

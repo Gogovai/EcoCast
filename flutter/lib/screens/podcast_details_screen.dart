@@ -76,7 +76,7 @@ class PodcastDetailsScreen extends ConsumerWidget {
                     child: podcastAsync.isLoading && podcast == null
                         ? const Center(
                             child: CircularProgressIndicator(
-                              color: AppColors.purple,
+                              color: AppColors.evergreen,
                             ),
                           )
                         : ListView(
@@ -141,7 +141,7 @@ class _PodcastHero extends ConsumerWidget {
               border: Border.all(color: AppColors.glassBorder),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.purpleDark.withValues(alpha: 0.2),
+                  color: AppColors.evergreen.withValues(alpha: 0.2),
                   blurRadius: 32,
                   offset: const Offset(0, 16),
                 ),
@@ -153,7 +153,7 @@ class _PodcastHero extends ConsumerWidget {
                 artworkUrl(podcast.cover, width: 400),
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) =>
-                    ColoredBox(color: AppColors.zinc900),
+                    ColoredBox(color: AppColors.surfaceSubtle),
               ),
             ),
           ),
@@ -177,7 +177,7 @@ class _PodcastHero extends ConsumerWidget {
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: AppColors.purpleLight,
+                color: AppColors.evergreenBright,
               ),
             ),
           ),
@@ -207,7 +207,7 @@ class _PodcastHero extends ConsumerWidget {
                   child: Container(
                     height: 48,
                     decoration: BoxDecoration(
-                      color: following ? AppColors.zinc800 : Colors.white,
+                      color: following ? AppColors.border : Colors.white,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Row(
@@ -248,7 +248,7 @@ class _PodcastHero extends ConsumerWidget {
                   child: Container(
                     height: 48,
                     decoration: BoxDecoration(
-                      color: AppColors.purpleDark,
+                      color: AppColors.evergreen,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Row(
@@ -311,7 +311,7 @@ class _StatBlock extends StatelessWidget {
             fontSize: 10,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.5,
-            color: AppColors.zinc500,
+            color: AppColors.textTertiary,
           ),
         ),
       ],
@@ -324,7 +324,7 @@ class _VertDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(width: 1, height: 32, color: AppColors.zinc800);
+    return Container(width: 1, height: 32, color: AppColors.border);
   }
 }
 
@@ -359,7 +359,7 @@ class _TagsAndDescription extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               height: 1.5,
-              color: AppColors.zinc400,
+              color: AppColors.textSecondary,
             ),
           ),
         ],
@@ -389,7 +389,7 @@ class _EpisodeTabs extends ConsumerWidget {
             ],
           ),
         ),
-        Container(height: 1, color: AppColors.zinc800),
+        Container(height: 1, color: AppColors.border),
         const SizedBox(height: 24),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -405,7 +405,7 @@ class _EpisodeTabs extends ConsumerWidget {
                     'No episodes published yet.',
                     style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.zinc500,
+                      color: AppColors.textTertiary,
                     ),
                   ),
                 )
@@ -455,7 +455,7 @@ class _Tab extends StatelessWidget {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: active ? AppColors.textPrimary : AppColors.zinc500,
+            color: active ? AppColors.textPrimary : AppColors.textTertiary,
           ),
         ),
         const SizedBox(height: 12),
@@ -463,7 +463,7 @@ class _Tab extends StatelessWidget {
           height: 2,
           width: 40,
           decoration: BoxDecoration(
-            color: active ? AppColors.purple : Colors.transparent,
+            color: active ? AppColors.evergreen : Colors.transparent,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -522,7 +522,7 @@ class _LatestEpisodeRow extends StatelessWidget {
                       '${episode.date} • ${episode.duration}',
                       style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.zinc500,
+                        color: AppColors.textTertiary,
                       ),
                     ),
                     if (premium)
@@ -549,12 +549,12 @@ class _LatestEpisodeRow extends StatelessWidget {
             size: 32,
             iconSize: 16,
             color: premium && !isSubscriber
-                ? AppColors.zinc500
+                ? AppColors.textTertiary
                 : AppColors.textPrimary,
             onTap: onTap,
           ),
           const SizedBox(width: 12),
-          Icon(Icons.more_vert, size: 18, color: AppColors.zinc600),
+          Icon(Icons.more_vert, size: 18, color: AppColors.textDim),
         ],
       ),
     );
@@ -643,7 +643,7 @@ Future<void> _showPremiumSheet(BuildContext context) {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: AppColors.zinc600,
+                      color: AppColors.textDim,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -663,7 +663,7 @@ Future<void> _showPremiumSheet(BuildContext context) {
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.5,
-                    color: AppColors.zinc500,
+                    color: AppColors.textTertiary,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -692,7 +692,7 @@ Future<void> _showPremiumSheet(BuildContext context) {
                     onPressed: () => Navigator.of(sheetContext).pop(),
                     child: Text(
                       'Not now',
-                      style: TextStyle(color: AppColors.zinc500),
+                      style: TextStyle(color: AppColors.textTertiary),
                     ),
                   ),
                 ),

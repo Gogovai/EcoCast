@@ -244,7 +244,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                               GlassIconButton(
                                 icon: Icons.chevron_left,
                                 iconSize: 20,
-                                color: AppColors.zinc300,
+                                color: AppColors.textSecondary,
                                 onTap: () => Navigator.of(context).pop(),
                               ),
                               const SizedBox(width: 12),
@@ -267,7 +267,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.purpleLight,
+                                color: AppColors.evergreenBright,
                               ),
                             ),
                           ),
@@ -290,7 +290,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                       horizontal: 16, vertical: 8),
                                   decoration: BoxDecoration(
                                     color: i == _filterIndex
-                                        ? AppColors.purpleDark
+                                        ? AppColors.evergreen
                                         : AppColors.glassBg,
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
@@ -306,7 +306,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                       fontWeight: FontWeight.w700,
                                       color: i == _filterIndex
                                           ? Colors.white
-                                          : AppColors.zinc400,
+                                          : AppColors.textSecondary,
                                     ),
                                   ),
                                 ),
@@ -320,9 +320,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       Container(
                         height: 44,
                         decoration: BoxDecoration(
-                          color: AppColors.zinc900.withValues(alpha: 0.5),
+                          color: AppColors.surfaceSubtle.withValues(alpha: 0.5),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.zinc800),
+                          border: Border.all(color: AppColors.border),
                         ),
                         child: Row(
                           children: [
@@ -330,7 +330,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                             Icon(
                               Icons.search,
                               size: 18,
-                              color: AppColors.zinc500,
+                              color: AppColors.textTertiary,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -345,7 +345,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                   hintText: 'Search notifications...',
                                   hintStyle: TextStyle(
                                     fontSize: 14,
-                                    color: AppColors.zinc500,
+                                    color: AppColors.textTertiary,
                                   ),
                                   border: InputBorder.none,
                                   isDense: true,
@@ -360,7 +360,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                   child: Icon(
                                     Icons.close,
                                     size: 16,
-                                    color: AppColors.zinc500,
+                                    color: AppColors.textTertiary,
                                   ),
                                 ),
                               ),
@@ -374,7 +374,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   child: _loading
                       ? const Center(
                           child: CircularProgressIndicator(
-                            color: AppColors.purple,
+                            color: AppColors.evergreen,
                           ),
                         )
                       : _error != null && _notifications.isEmpty
@@ -387,7 +387,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                     Icon(
                                       Icons.notifications_off_outlined,
                                       size: 40,
-                                      color: AppColors.zinc600,
+                                      color: AppColors.textDim,
                                     ),
                                     const SizedBox(height: 16),
                                     Text(
@@ -395,7 +395,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: AppColors.zinc500,
+                                        color: AppColors.textTertiary,
                                       ),
                                     ),
                                     const SizedBox(height: 16),
@@ -407,7 +407,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                           vertical: 10,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: AppColors.purpleDark,
+                                          color: AppColors.evergreen,
                                           borderRadius: BorderRadius.circular(12),
                                         ),
                                         child: const Text(
@@ -436,7 +436,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                               ? Icons.search_off_rounded
                                               : Icons.notifications_none_rounded,
                                           size: 40,
-                                          color: AppColors.zinc600,
+                                          color: AppColors.textDim,
                                         ),
                                         const SizedBox(height: 12),
                                         Text(
@@ -446,7 +446,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
                                             fontSize: 13,
-                                            color: AppColors.zinc500,
+                                            color: AppColors.textTertiary,
                                           ),
                                         ),
                                       ],
@@ -513,7 +513,7 @@ class _DateLabel extends StatelessWidget {
           fontSize: 10,
           fontWeight: FontWeight.w700,
           letterSpacing: 1.5,
-          color: AppColors.zinc500,
+          color: AppColors.textTertiary,
         ),
       ),
     );
@@ -563,7 +563,7 @@ class _NotificationCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: unread
               ? const Border(
-                  left: BorderSide(color: AppColors.purple, width: 2),
+                  left: BorderSide(color: AppColors.evergreen, width: 2),
                 )
               : null,
         ),
@@ -601,7 +601,7 @@ class _NotificationCard extends StatelessWidget {
                           time,
                           style: TextStyle(
                             fontSize: 10,
-                            color: AppColors.zinc500,
+                            color: AppColors.textTertiary,
                           ),
                         ),
                       ),
@@ -613,7 +613,7 @@ class _NotificationCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.4,
-                      color: AppColors.zinc400,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                   if (actionLabel != null) ...[
@@ -634,7 +634,7 @@ class _NotificationCard extends StatelessWidget {
                           Icon(
                             Icons.archive_outlined,
                             size: 14,
-                            color: AppColors.zinc500,
+                            color: AppColors.textTertiary,
                           ),
                           SizedBox(width: 4),
                           Text(
@@ -642,7 +642,7 @@ class _NotificationCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.zinc500,
+                              color: AppColors.textTertiary,
                             ),
                           ),
                         ],
@@ -660,7 +660,7 @@ class _NotificationCard extends StatelessWidget {
                   height: 8,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: AppColors.purple,
+                      color: AppColors.evergreen,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -694,7 +694,7 @@ class _NotificationIcon extends StatelessWidget {
         child: Image.network(
           avatarUrl!,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => ColoredBox(color: AppColors.zinc900),
+          errorBuilder: (_, _, _) => ColoredBox(color: AppColors.surfaceSubtle),
         ),
       );
     } else {
@@ -737,7 +737,7 @@ class _NotificationAction extends StatelessWidget {
         bg = AppColors.surface;
         fg = AppColors.textPrimary;
       case _ActionStyle.purple:
-        bg = AppColors.purpleDark;
+        bg = AppColors.evergreen;
         fg = Colors.white;
       case _ActionStyle.glass:
         bg = AppColors.glassBg;

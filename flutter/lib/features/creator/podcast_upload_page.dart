@@ -428,14 +428,7 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
                   Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppRadius.l),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppColors.indigo.withValues(alpha: 0.3),
-                          AppColors.eco.withValues(alpha: 0.2),
-                        ],
-                      ),
+                      color: AppColors.evergreen.withValues(alpha: 0.3),
                     ),
                     child: Center(
                       child: Icon(
@@ -570,14 +563,7 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
                   Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppRadius.l),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppColors.eco.withValues(alpha: 0.3),
-                          AppColors.indigo.withValues(alpha: 0.2),
-                        ],
-                      ),
+                      color: AppColors.evergreen.withValues(alpha: 0.35),
                     ),
                     child: Center(
                       child: Icon(

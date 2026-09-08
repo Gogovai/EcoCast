@@ -780,11 +780,7 @@ class _LiveRoomRow extends StatelessWidget {
         width: 52,
         height: 52,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF161616), Color(0xFF0D0D0D)],
-          ),
+          color: AppColors.surfaceSubtle,
           borderRadius: BorderRadius.circular(AppRadius.thumb),
         ),
         child: const Icon(Icons.mic_rounded, color: AppColors.coral, size: 20),

@@ -79,19 +79,19 @@ class PlaylistDetailScreen extends ConsumerWidget {
                       GlassIconButton(
                         icon: Icons.chevron_left,
                         iconSize: 24,
-                        color: AppColors.zinc300,
+                        color: AppColors.textSecondary,
                         onTap: () => context.pop(),
                       ),
                       Row(
                         children: [
                           GlassIconButton(
                             icon: Icons.ios_share_outlined,
-                            color: AppColors.zinc300,
+                            color: AppColors.textSecondary,
                           ),
                           SizedBox(width: 12),
                           GlassIconButton(
                             icon: Icons.more_vert,
-                            color: AppColors.zinc300,
+                            color: AppColors.textSecondary,
                           ),
                         ],
                       ),
@@ -141,7 +141,7 @@ class PlaylistDetailScreen extends ConsumerWidget {
                                   'This playlist has no episodes yet.',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.zinc500,
+                                    color: AppColors.textTertiary,
                                   ),
                                 ),
                               ),
@@ -152,7 +152,7 @@ class PlaylistDetailScreen extends ConsumerWidget {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: AppColors.zinc800,
+                                  color: AppColors.border,
                                   width: 2,
                                 ),
                               ),
@@ -160,14 +160,14 @@ class PlaylistDetailScreen extends ConsumerWidget {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(Icons.add_circle_outline,
-                                      size: 18, color: AppColors.zinc500),
+                                      size: 18, color: AppColors.textTertiary),
                                   SizedBox(width: 8),
                                   Text(
                                     'Add More Episodes',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.zinc500,
+                                      color: AppColors.textTertiary,
                                     ),
                                   ),
                                 ],
@@ -217,10 +217,10 @@ class _PlaylistHero extends StatelessWidget {
               borderRadius: BorderRadius.circular(32),
               border: Border.all(color: AppColors.glassBorder),
               color: playlist?.color.withValues(alpha: 0.2) ??
-                  AppColors.zinc900,
+                  AppColors.surfaceSubtle,
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.purple.withValues(alpha: 0.1),
+                  color: AppColors.evergreen.withValues(alpha: 0.1),
                   blurRadius: 32,
                   offset: const Offset(0, 16),
                 ),
@@ -233,7 +233,7 @@ class _PlaylistHero extends StatelessWidget {
                       child: Icon(
                         Icons.queue_music_rounded,
                         size: 56,
-                        color: (playlist?.color ?? AppColors.purple)
+                        color: (playlist?.color ?? AppColors.evergreen)
                             .withValues(alpha: 0.7),
                       ),
                     )
@@ -241,7 +241,7 @@ class _PlaylistHero extends StatelessWidget {
                       coverUrl,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) =>
-                          ColoredBox(color: AppColors.zinc900),
+                          ColoredBox(color: AppColors.surfaceSubtle),
                     ),
             ),
           ),
@@ -267,7 +267,7 @@ class _PlaylistHero extends StatelessWidget {
               fontSize: 10,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.5,
-              color: AppColors.zinc500,
+              color: AppColors.textTertiary,
             ),
           ),
           const SizedBox(height: 24),
@@ -311,21 +311,21 @@ class _PlaylistHero extends StatelessWidget {
                   color: AppColors.glassBg,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: AppColors.purple.withValues(alpha: 0.2),
+                    color: AppColors.evergreen.withValues(alpha: 0.2),
                   ),
                 ),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.favorite_border,
-                        size: 20, color: AppColors.purpleLight),
+                        size: 20, color: AppColors.evergreenBright),
                     SizedBox(width: 8),
                     Text(
                       'Add to Library',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.purpleLight,
+                        color: AppColors.evergreenBright,
                       ),
                     ),
                   ],
@@ -360,7 +360,7 @@ class _PlaylistDescription extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               height: 1.5,
-              color: AppColors.zinc400,
+              color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: 8),
@@ -369,7 +369,7 @@ class _PlaylistDescription extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: AppColors.purpleLight,
+              color: AppColors.evergreenBright,
             ),
           ),
         ],
@@ -397,7 +397,7 @@ class _PlaylistTabs extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Container(height: 0.5, color: AppColors.zinc800.withValues(alpha: 0.5)),
+          Container(height: 0.5, color: AppColors.border.withValues(alpha: 0.5)),
           const SizedBox(height: 24),
         ],
       ),
@@ -420,7 +420,7 @@ class _PlaylistTab extends StatelessWidget {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: active ? AppColors.textPrimary : AppColors.zinc500,
+            color: active ? AppColors.textPrimary : AppColors.textTertiary,
           ),
         ),
         const SizedBox(height: 12),
@@ -428,7 +428,7 @@ class _PlaylistTab extends StatelessWidget {
           height: 2,
           width: 40,
           decoration: BoxDecoration(
-            color: active ? AppColors.purple : Colors.transparent,
+            color: active ? AppColors.evergreen : Colors.transparent,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -481,7 +481,7 @@ class _EpisodeTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
-                      color: AppColors.zinc500,
+                      color: AppColors.textTertiary,
                     ),
                   ),
                 ],
@@ -492,7 +492,7 @@ class _EpisodeTile extends StatelessWidget {
               icon: Icons.more_vert,
               size: 32,
               iconSize: 18,
-              color: AppColors.zinc400,
+              color: AppColors.textSecondary,
             ),
           ],
         ),

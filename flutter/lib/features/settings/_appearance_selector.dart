@@ -64,16 +64,7 @@ class AppearanceSelector extends ConsumerWidget {
                         duration: AppAnimations.toggle,
                         curve: Curves.easeOutCubic,
                         decoration: BoxDecoration(
-                          gradient: mode == value
-                              ? const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    AppColors.purple,
-                                    AppColors.accent,
-                                  ],
-                                )
-                              : null,
+                          color: mode == value ? AppColors.evergreen : null,
                           borderRadius: BorderRadius.circular(
                             AppRadius.thumb - 3,
                           ),

@@ -89,9 +89,7 @@ class ListeningStatsPage extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppColors.accent, AppColors.accent.withValues(alpha: 0.7)],
-                  ),
+                  color: AppColors.evergreen,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(

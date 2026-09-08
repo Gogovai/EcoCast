@@ -188,7 +188,7 @@ class _LibraryHeader extends StatelessWidget {
               ],
             ),
           ),
-          Container(height: 0.5, color: AppColors.zinc800.withValues(alpha: 0.5)),
+          Container(height: 0.5, color: AppColors.border.withValues(alpha: 0.5)),
         ],
       ),
     );
@@ -222,8 +222,8 @@ class _LibTab extends StatelessWidget {
             fontSize: 14,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             color: purple
-                ? AppColors.purpleLight
-                : (active ? AppColors.textPrimary : AppColors.zinc500),
+                ? AppColors.evergreenBright
+                : (active ? AppColors.textPrimary : AppColors.textTertiary),
           ),
         ),
         ],
@@ -249,7 +249,7 @@ class _SectionLabel extends StatelessWidget {
             fontSize: 14,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.5,
-            color: AppColors.zinc500,
+            color: AppColors.textTertiary,
           ),
         ),
         if (action != null)
@@ -258,7 +258,7 @@ class _SectionLabel extends StatelessWidget {
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: AppColors.purpleLight,
+              color: AppColors.evergreenBright,
             ),
           ),
       ],
@@ -291,7 +291,7 @@ class _RecentActivity extends StatelessWidget {
           if (entries.isEmpty)
             Text(
               'Nothing played yet — your listening history will show up here.',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             )
           else
             for (final entry in entries.take(4)) _entryRow(context, entry),
@@ -335,7 +335,7 @@ class _RecentActivity extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
-                      color: AppColors.zinc500,
+                      color: AppColors.textTertiary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -345,7 +345,7 @@ class _RecentActivity extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.purple.withValues(alpha: 0.2),
+                          color: AppColors.evergreen.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -354,7 +354,7 @@ class _RecentActivity extends StatelessWidget {
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.0,
-                            color: AppColors.purpleLight,
+                            color: AppColors.evergreenBright,
                           ),
                         ),
                       ),
@@ -363,7 +363,7 @@ class _RecentActivity extends StatelessWidget {
                         relativeTime(entry.playedAt, 'recently'),
                         style: TextStyle(
                           fontSize: 10,
-                          color: AppColors.zinc600,
+                          color: AppColors.textDim,
                         ),
                       ),
                     ],
@@ -375,14 +375,14 @@ class _RecentActivity extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.play_arrow_rounded,
-                            size: 14, color: AppColors.purpleLight),
+                            size: 14, color: AppColors.evergreenBright),
                         const SizedBox(width: 4),
                         Text(
                           'Resume',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.purpleLight.withValues(
+                            color: AppColors.evergreenBright.withValues(
                               alpha: 0.9,
                             ),
                           ),
@@ -393,7 +393,7 @@ class _RecentActivity extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.more_vert, size: 16, color: AppColors.zinc600),
+            Icon(Icons.more_vert, size: 16, color: AppColors.textDim),
           ],
         ),
       ),
@@ -427,7 +427,7 @@ class _YourPlaylists extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: Text(
               'No playlists yet — create one to start collecting episodes.',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             ),
           )
         else
@@ -492,7 +492,7 @@ class _YourPlaylists extends StatelessWidget {
                           '${p.episodeCount} items',
                           style: TextStyle(
                             fontSize: 10,
-                            color: AppColors.zinc500,
+                            color: AppColors.textTertiary,
                           ),
                         ),
                       ],
@@ -531,7 +531,7 @@ class _RecentlyDownloaded extends StatelessWidget {
           if (downloads.isEmpty)
             Text(
               'Nothing downloaded yet — episodes you save offline appear here.',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             )
           else
             for (final d in downloads.take(3))
@@ -596,7 +596,7 @@ class _RecentlyDownloaded extends StatelessWidget {
                                   '${d.podcast.title} • ${d.episode.duration}',
                                   style: TextStyle(
                                     fontSize: 10,
-                                    color: AppColors.zinc500,
+                                    color: AppColors.textTertiary,
                                   ),
                                 ),
                               ],
@@ -608,7 +608,7 @@ class _RecentlyDownloaded extends StatelessWidget {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: AppColors.zinc900,
+                          color: AppColors.surfaceSubtle,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
@@ -659,7 +659,7 @@ class _SavedPodcasts extends ConsumerWidget {
           if (saved.isEmpty)
             Text(
               'No saved podcasts yet — bookmark or follow shows to find them here.',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             )
           else
             SizedBox(
@@ -686,7 +686,7 @@ class _SavedPodcasts extends ConsumerWidget {
                               width: 144,
                               height: 144,
                               decoration: BoxDecoration(
-                                color: AppColors.purple.withValues(alpha: 0.2),
+                                color: AppColors.evergreen.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(16),
                               ),
                             )
@@ -715,7 +715,7 @@ class _SavedPodcasts extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 10,
-                              color: AppColors.zinc500,
+                              color: AppColors.textTertiary,
                             ),
                           ),
                         ],

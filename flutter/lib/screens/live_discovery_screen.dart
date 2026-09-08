@@ -109,7 +109,7 @@ class LiveDiscoveryScreen extends ConsumerWidget {
               child: state.loading && rooms.isEmpty
                   ? const Center(
                       child: CircularProgressIndicator(
-                        color: AppColors.purple,
+                        color: AppColors.evergreen,
                       ),
                     )
                   : ListView(
@@ -222,11 +222,11 @@ class _LiveHeader extends ConsumerWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.purpleDark,
+                    color: AppColors.evergreen,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.purpleDark.withValues(alpha: 0.4),
+                        color: AppColors.evergreen.withValues(alpha: 0.4),
                         blurRadius: 16,
                         offset: const Offset(0, 4),
                       ),
@@ -243,19 +243,19 @@ class _LiveHeader extends ConsumerWidget {
             child: Container(
               height: 48,
               decoration: BoxDecoration(
-                color: AppColors.zinc900.withValues(alpha: 0.5),
+                color: AppColors.surfaceSubtle.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.zinc800),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(
                 children: [
                   SizedBox(width: 16),
-                  Icon(Icons.search, size: 18, color: AppColors.zinc500),
+                  Icon(Icons.search, size: 18, color: AppColors.textTertiary),
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'Search live rooms...',
-                      style: TextStyle(fontSize: 14, color: AppColors.zinc500),
+                      style: TextStyle(fontSize: 14, color: AppColors.textTertiary),
                     ),
                   ),
                 ],
@@ -309,12 +309,12 @@ class _CategoryChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
         decoration: BoxDecoration(
           color: active
-              ? AppColors.purpleDark.withValues(alpha: 0.2)
-              : AppColors.zinc800,
+              ? AppColors.evergreen.withValues(alpha: 0.2)
+              : AppColors.border,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: active
-                ? AppColors.purple.withValues(alpha: 0.2)
+                ? AppColors.evergreen.withValues(alpha: 0.2)
                 : Colors.white.withValues(alpha: 0.05),
           ),
         ),
@@ -323,7 +323,7 @@ class _CategoryChip extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: active ? AppColors.purpleLight : AppColors.textPrimary,
+            color: active ? AppColors.evergreenBright : AppColors.textPrimary,
           ),
         ),
         ),
@@ -354,7 +354,7 @@ class _FeaturedLiveRoom extends StatelessWidget {
             boxShadow: const [
               BoxShadow(color: Colors.black54, blurRadius: 24),
             ],
-            color: AppColors.zinc900,
+            color: AppColors.surfaceSubtle,
             image: DecorationImage(
               image: NetworkImage(
                 artworkUrl('1687618084591-8523977ae737', width: 800),
@@ -407,14 +407,14 @@ class _FeaturedLiveRoom extends StatelessWidget {
                             height: 32,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              border: Border.all(color: AppColors.purpleLight),
+                              border: Border.all(color: AppColors.evergreenBright),
                             ),
                             child: ClipOval(
                               child: Image.network(
                                 avatarUrl(hostAvatar, width: 100),
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, _, _) =>
-                                    ColoredBox(color: AppColors.zinc900),
+                                    ColoredBox(color: AppColors.surfaceSubtle),
                               ),
                             ),
                           ),
@@ -450,14 +450,14 @@ class _FeaturedLiveRoom extends StatelessWidget {
                           Row(
                             children: [
                               Icon(Icons.group_outlined,
-                                  size: 14, color: AppColors.zinc300),
+                                  size: 14, color: AppColors.textSecondary),
                               const SizedBox(width: 6),
                               Text(
                                 '${room.listeners} listening',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
-                                  color: AppColors.zinc300,
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
                             ],
@@ -567,7 +567,7 @@ class _TrendingNow extends StatelessWidget {
           if (list.isEmpty)
             Text(
               'No live rooms right now — start one!',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             )
           else
             for (final room in list.take(4)) ...[
@@ -634,7 +634,7 @@ class _TrendingNow extends StatelessWidget {
                       'Hosted by ${room.host.name}',
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.zinc500,
+                        color: AppColors.textTertiary,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -685,7 +685,7 @@ class _RoomTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.zinc800.withValues(alpha: 0.8),
+        color: AppColors.border.withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -694,7 +694,7 @@ class _RoomTag extends StatelessWidget {
           fontSize: 9,
           fontWeight: FontWeight.w700,
           letterSpacing: 1.0,
-          color: AppColors.zinc400,
+          color: AppColors.textSecondary,
         ),
       ),
     );
@@ -744,7 +744,7 @@ class _PeopleYouFollow extends ConsumerWidget {
                   width: 256,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.zinc900,
+                    color: AppColors.surfaceSubtle,
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(color: AppColors.glassBorder),
                   ),
@@ -758,7 +758,7 @@ class _PeopleYouFollow extends ConsumerWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: AppColors.purple,
+                                color: AppColors.evergreen,
                                 width: 2,
                               ),
                             ),
@@ -772,7 +772,7 @@ class _PeopleYouFollow extends ConsumerWidget {
                                 ),
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, _, _) =>
-                                    ColoredBox(color: AppColors.zinc900),
+                                    ColoredBox(color: AppColors.surfaceSubtle),
                               ),
                             ),
                           ),
@@ -801,7 +801,7 @@ class _PeopleYouFollow extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 10,
-                          color: AppColors.zinc500,
+                          color: AppColors.textTertiary,
                         ),
                       ),
                       const Spacer(),
@@ -809,7 +809,7 @@ class _PeopleYouFollow extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 6),
                         decoration: BoxDecoration(
-                          color: AppColors.purpleDark,
+                          color: AppColors.evergreen,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: const Text(

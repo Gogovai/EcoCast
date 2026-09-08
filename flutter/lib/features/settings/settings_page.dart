@@ -445,7 +445,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           _row(
             icon: Icons.follow_the_signs_outlined,
-            color: AppColors.purple,
+            color: AppColors.evergreen,
             label: 'Show Following',
             trailing:
                 _switch(s.showFollowing, (v) => notifier.applyPatch({'show_following': v})),
@@ -504,7 +504,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           _row(
             icon: Icons.mic_none_rounded,
-            color: AppColors.purple,
+            color: AppColors.evergreen,
             label: 'New Episodes',
             trailing: _switch(s.newEpisodeAlerts,
                 (v) => notifier.applyPatch({'new_episode_alerts': v})),
@@ -709,7 +709,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           _row(
             icon: Icons.hd_rounded,
-            color: AppColors.purple,
+            color: AppColors.evergreen,
             label: 'Download Quality',
             value: s.downloadQuality,
             onTap: () => _showOptions(
@@ -804,7 +804,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             _row(
               icon: Icons.insights_rounded,
-              color: AppColors.purple,
+              color: AppColors.evergreen,
               label: 'Analytics',
               onTap: _openAnalytics,
             ),

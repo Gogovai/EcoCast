@@ -502,9 +502,7 @@ class _BalancePill extends StatelessWidget {
         vertical: AppSpacing.xs,
       ),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0x33FFD700), Color(0x33FF8C00)],
-        ),
+        color: AppColors.gold.withValues(alpha: 0x12),
         borderRadius: BorderRadius.circular(AppRadius.circle),
         border: Border.all(
           color: AppColors.gold.withValues(alpha: 0.4),

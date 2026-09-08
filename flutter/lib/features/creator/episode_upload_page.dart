@@ -296,17 +296,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
             duration: AppAnimations.press,
             height: hasAudio ? 140 : 180,
             decoration: BoxDecoration(
-              gradient: hasAudio
-                  ? LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        AppColors.eco.withValues(alpha: 0.12),
-                        AppColors.indigo.withValues(alpha: 0.08),
-                      ],
-                    )
-                  : null,
-              color: hasAudio ? null : (AppColors.surface),
+              color: hasAudio
+                  ? AppColors.evergreen.withValues(alpha: 0.08)
+                  : AppColors.surface,
               borderRadius: BorderRadius.circular(AppRadius.xl),
               border: Border.all(
                 color: hasAudio
@@ -479,9 +471,7 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                           Container(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(AppRadius.l),
-                              gradient: LinearGradient(
-                                colors: [AppColors.indigo.withValues(alpha: 0.3), AppColors.eco.withValues(alpha: 0.2)],
-                              ),
+                              color: AppColors.evergreen.withValues(alpha: 0.35),
                             ),
                             child: Icon(Icons.music_note_rounded, size: 36, color: Colors.white.withValues(alpha: 0.6)),
                           ),
@@ -1299,8 +1289,8 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                       ),
                       Text(
                         isPremium
-                            ? 'Subscribers only — locked for free listeners'
-                            : 'Earn from this episode — subscribers only',
+                            ? 'Subscribers only -- locked for free listeners'
+                            : 'Earn from this episode -- subscribers only',
                         style: TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.meta,

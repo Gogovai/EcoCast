@@ -118,22 +118,22 @@ class _DiscoverHeader extends ConsumerWidget {
             child: Container(
               height: 48,
               decoration: BoxDecoration(
-                color: AppColors.zinc900.withValues(alpha: 0.5),
+                color: AppColors.surfaceSubtle.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppColors.zinc800),
               ),
               child: Row(
                 children: [
                   SizedBox(width: 16),
-                  Icon(Icons.search, size: 18, color: AppColors.purple),
+                  Icon(Icons.search, size: 18, color: AppColors.evergreen),
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'Search podcasts, creators...',
-                      style: TextStyle(fontSize: 14, color: AppColors.zinc500),
+                      style: TextStyle(fontSize: 14, color: AppColors.textTertiary),
                     ),
                   ),
-                  Icon(Icons.mic_none, size: 18, color: AppColors.zinc500),
+                  Icon(Icons.mic_none, size: 18, color: AppColors.textTertiary),
                   SizedBox(width: 16),
                 ],
               ),
@@ -150,7 +150,7 @@ class _DiscoverHeader extends ConsumerWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.5,
-                    color: AppColors.zinc500,
+                    color: AppColors.textTertiary,
                   ),
                 ),
               ),
@@ -212,11 +212,12 @@ class _Categories extends ConsumerWidget {
 
   /// Fallback grid when the backend has no categories yet (e.g. demo mode).
   static const _categories = [
-    (Icons.memory, AppColors.purpleLight, AppColors.purple, 'Technology', '1.2k shows'),
-    (Icons.business_center_outlined, AppColors.blue, AppColors.blue, 'Business', '842 shows'),
-    (Icons.sentiment_satisfied_alt, AppColors.orange, AppColors.orange, 'Comedy', '2.1k shows'),
-    (Icons.monitor_heart_outlined, AppColors.green, AppColors.green, 'Health', '630 shows'),
+    (Icons.memory, Color(0xFFB45309), Color(0xFF14532D), 'Technology', '1.2k shows'),
+    (Icons.business_center_outlined, Color(0xFF60A5FA), Color(0xFF60A5FA), 'Business', '842 shows'),
+    (Icons.sentiment_satisfied_alt, Color(0xFFFF8C00), Color(0xFFFF8C00), 'Comedy', '2.1k shows'),
+    (Icons.monitor_heart_outlined, Color(0xFF22C55E), Color(0xFF22C55E), 'Health', '630 shows'),
   ];
+
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -346,7 +347,7 @@ class _CategoryCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: TextStyle(fontSize: 10, color: AppColors.zinc500),
+            style: TextStyle(fontSize: 10, color: AppColors.textTertiary),
           ),
         ],
       ),
@@ -374,7 +375,7 @@ class _FeaturedCollections extends ConsumerWidget {
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: Text(
               'Curated collections are on the way.',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             ),
           )
         else
@@ -454,7 +455,7 @@ class _FeaturedCollections extends ConsumerWidget {
                                 count,
                                 style: TextStyle(
                                   fontSize: 10,
-                                  color: AppColors.zinc300,
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
                             ],
@@ -491,7 +492,7 @@ class _TrendingCreators extends ConsumerWidget {
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: Text(
               'No creators yet.',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             ),
           )
         else
@@ -530,7 +531,7 @@ class _TrendingCreators extends ConsumerWidget {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: AppColors.purple.withValues(alpha: 0.3),
+                                  color: AppColors.evergreen.withValues(alpha: 0.3),
                                   width: 2,
                                 ),
                               ),
@@ -551,7 +552,7 @@ class _TrendingCreators extends ConsumerWidget {
                                   width: 20,
                                   height: 20,
                                   decoration: BoxDecoration(
-                                    color: AppColors.purple,
+                                    color: AppColors.evergreen,
                                     shape: BoxShape.circle,
                                     border: Border.all(
                                       color: AppColors.background,
@@ -585,7 +586,7 @@ class _TrendingCreators extends ConsumerWidget {
                               : '${c.followers} followers',
                           style: TextStyle(
                             fontSize: 10,
-                            color: AppColors.zinc500,
+                            color: AppColors.textTertiary,
                           ),
                         ),
                         const Spacer(),
@@ -655,7 +656,7 @@ class _FollowButtonState extends ConsumerState<_FollowButton> {
     final Color bg;
     final Color fg;
     if (following) {
-      bg = AppColors.purpleDark;
+      bg = AppColors.evergreen;
       fg = Colors.white;
     } else if (widget.verified) {
       bg = AppColors.surface;
@@ -716,7 +717,7 @@ class _TrendingEpisodes extends ConsumerWidget {
           if (rows.isEmpty)
             Text(
               'No trending episodes yet.',
-              style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             )
           else
             for (final (podcast, episode) in rows) ...[
@@ -760,12 +761,12 @@ class _TrendingEpisodes extends ConsumerWidget {
                               podcast.title.toUpperCase(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.0,
-                                color: AppColors.purpleLight,
-                              ),
+                                color: AppColors.amberDeep,
+                              )
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -783,7 +784,7 @@ class _TrendingEpisodes extends ConsumerWidget {
                               '${podcast.creator} • ${episode.duration}',
                               style: TextStyle(
                                 fontSize: 10,
-                                color: AppColors.zinc500,
+                                color: AppColors.textTertiary,
                               ),
                             ),
                           ],
@@ -792,7 +793,7 @@ class _TrendingEpisodes extends ConsumerWidget {
                       Icon(
                         Icons.more_vert,
                         size: 18,
-                        color: AppColors.zinc500,
+                        color: AppColors.textTertiary,
                       ),
                     ],
                   ),

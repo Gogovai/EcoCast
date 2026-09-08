@@ -144,11 +144,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF161616), Color(0xFF0D0D0D)],
-        ),
+        color: AppColors.darkCard,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
         boxShadow: [
@@ -161,7 +157,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
       ),
       child: Stack(
         children: [
-          // Decorative glows
+          // Flat decorative tints
           Positioned(
             right: -30,
             top: -40,
@@ -170,12 +166,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
               height: 130,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.coral.withValues(alpha: 0.35),
-                    AppColors.coral.withValues(alpha: 0),
-                  ],
-                ),
+                color: AppColors.coral.withValues(alpha: 0.12),
               ),
             ),
           ),
@@ -187,12 +178,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
               height: 140,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.eco.withValues(alpha: 0.28),
-                    AppColors.eco.withValues(alpha: 0),
-                  ],
-                ),
+                color: AppColors.eco.withValues(alpha: 0.10),
               ),
             ),
           ),
@@ -368,10 +354,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         duration: AppAnimations.press,
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.mPlus),
         decoration: BoxDecoration(
-          gradient: filled
-              ? const LinearGradient(colors: [AppColors.eco, AppColors.ecoDark])
-              : null,
-          color: filled ? null : Colors.white.withValues(alpha: 0.08),
+          color: filled ? AppColors.ecoDark : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(AppRadius.button),
           border: filled
               ? null
@@ -1095,11 +1078,7 @@ class _InitialsAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.eco, AppColors.ecoDark],
-        ),
+        color: AppColors.ecoDark,
         shape: BoxShape.circle,
         border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.5),
       ),

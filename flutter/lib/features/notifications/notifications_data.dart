@@ -43,8 +43,8 @@ enum NotifType {
   playlistFollow(Icons.playlist_add_rounded, AppColors.eco, NotifChannel.social),
 
   // ── Podcasts ────────────────────────────────────────────────────
-  newEpisode(Icons.mic_rounded, AppColors.purple, NotifChannel.podcasts),
-  newPodcast(Icons.podcasts_rounded, AppColors.purple, NotifChannel.podcasts),
+  newEpisode(Icons.mic_rounded, AppColors.evergreen, NotifChannel.podcasts),
+  newPodcast(Icons.podcasts_rounded, AppColors.evergreen, NotifChannel.podcasts),
   recommendation(Icons.auto_awesome_rounded, AppColors.violet, NotifChannel.podcasts),
   continueListening(Icons.history_rounded, AppColors.sky, NotifChannel.podcasts),
 

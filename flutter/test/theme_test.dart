@@ -5,14 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('app colors match the centralized design tokens', () {
     // AppColors defaults to dark mode (_appLightMode = false).
-    // Background matches the Gemini dark spec #121212.
-    expect(AppColors.background, const Color(0xFF121212));
-    expect(AppColors.textPrimary, const Color(0xFFFFFFFF));
-    expect(AppColors.purple, const Color(0xFF6A1B9A));
-    expect(AppColors.purpleDark, const Color(0xFF4A148C));
-    expect(AppColors.purpleLight, const Color(0xFF9C4DCC));
-    expect(AppColors.miniPlayerBg, const Color(0xFF121216));
-    expect(AppColors.surface, const Color(0xFF1E1E1E));
+    // Background is warm charcoal #16161A.
+    expect(AppColors.background, const Color(0xFF16161A));
+    expect(AppColors.textPrimary, const Color(0xFFF4F3EF));
+    expect(AppColors.purple, const Color(0xFF14532D));
+    expect(AppColors.purpleDark, const Color(0xFF14532D));
+    expect(AppColors.purpleLight, const Color(0xFF2E9E5B));
+    expect(AppColors.miniPlayerBg, const Color(0xFF1C1C21));
+    expect(AppColors.surface, const Color(0xFF1F1F24));
   });
 
   test('dark theme uses the EcoCast scaffold background', () {
@@ -25,11 +25,11 @@ void main() {
   test('light mode tokens resolve correctly', () {
     AppColors.setBrightness(Brightness.light);
     expect(AppColors.isLight, isTrue);
-    expect(AppColors.background, const Color(0xFFF8F9FA));
+    expect(AppColors.background, const Color(0xFFFAF9F6));
     expect(AppColors.surface, const Color(0xFFFFFFFF));
-    expect(AppColors.textPrimary, const Color(0xFF121212));
-    expect(AppColors.textSecondary, const Color(0xFF616161));
-    expect(AppColors.border, const Color(0xFFE0E0E0));
+    expect(AppColors.textPrimary, const Color(0xFF1C1B18));
+    expect(AppColors.textSecondary, const Color(0xFF57544E));
+    expect(AppColors.border, const Color(0xFFE5E3DC));
     // Reset for other tests.
     AppColors.setBrightness(Brightness.dark);
   });

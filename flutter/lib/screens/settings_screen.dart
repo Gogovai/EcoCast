@@ -71,7 +71,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           GlassIconButton(
                             icon: Icons.chevron_left,
                             iconSize: 24,
-                            color: AppColors.zinc300,
+                            color: AppColors.textSecondary,
                             onTap: () => Navigator.of(context).pop(),
                           ),
                           const SizedBox(width: 16),
@@ -232,12 +232,12 @@ class _CreatorSection extends StatelessWidget {
                 ? const Icon(
                     Icons.chevron_right_rounded,
                     size: 18,
-                    color: AppColors.purpleLight,
+                    color: AppColors.evergreenBright,
                   )
                 : const Icon(
                     Icons.workspace_premium_rounded,
                     size: 18,
-                    color: AppColors.purpleLight,
+                    color: AppColors.evergreenBright,
                   ),
             onTap: () => isCreator
                 ? context.push(AppRoutes.dashboard)
@@ -251,7 +251,7 @@ class _CreatorSection extends StatelessWidget {
               trailing: const Icon(
                 Icons.account_balance_wallet_rounded,
                 size: 18,
-                color: AppColors.purpleLight,
+                color: AppColors.evergreenBright,
               ),
               onTap: () => context.push(AppRoutes.wallet),
             ),
@@ -296,7 +296,7 @@ class _LogoutRow extends StatelessWidget {
                   ),
                   content: Text(
                     'You will need to sign in again to access your account.',
-                    style: TextStyle(color: AppColors.zinc400, fontSize: 13),
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
                   ),
                   actions: [
                     TextButton(
@@ -341,7 +341,7 @@ class _SettingsAvatar extends ConsumerWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: AppColors.purple.withValues(alpha: 0.3),
+          color: AppColors.evergreen.withValues(alpha: 0.3),
         ),
       ),
       child: ClipOval(
@@ -349,7 +349,7 @@ class _SettingsAvatar extends ConsumerWidget {
           avatarUrl(avatar, width: 100),
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) =>
-              ColoredBox(color: AppColors.zinc900),
+              ColoredBox(color: AppColors.surfaceSubtle),
         ),
       ),
     );
@@ -371,7 +371,7 @@ class _SectionLabel extends StatelessWidget {
           fontSize: 10,
           fontWeight: FontWeight.w700,
           letterSpacing: 2.0,
-          color: AppColors.zinc500,
+          color: AppColors.textTertiary,
         ),
       ),
     );
@@ -405,7 +405,7 @@ class _AccountCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 child: avatar.isEmpty
                     ? ColoredBox(
-                        color: AppColors.zinc900,
+                        color: AppColors.surfaceSubtle,
                         child: SizedBox(width: 64, height: 64),
                       )
                     : Image.network(
@@ -414,7 +414,7 @@ class _AccountCard extends StatelessWidget {
                         height: 64,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) =>
-                            ColoredBox(color: AppColors.zinc900),
+                            ColoredBox(color: AppColors.surfaceSubtle),
                       ),
               ),
               const SizedBox(width: 16),
@@ -439,7 +439,7 @@ class _AccountCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.zinc500,
+                        color: AppColors.textTertiary,
                       ),
                     ),
                   ],
@@ -449,13 +449,13 @@ class _AccountCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: AppColors.purpleDark.withValues(alpha: 0.1),
+                  color: AppColors.evergreen.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   Icons.edit_outlined,
                   size: 18,
-                  color: AppColors.purpleLight,
+                  color: AppColors.evergreenBright,
                 ),
               ),
             ],
@@ -463,7 +463,7 @@ class _AccountCard extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Icon(Icons.link, size: 20, color: AppColors.zinc500),
+              Icon(Icons.link, size: 20, color: AppColors.textTertiary),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -475,7 +475,7 @@ class _AccountCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(Icons.chevron_right, size: 18, color: AppColors.zinc600),
+              Icon(Icons.chevron_right, size: 18, color: AppColors.textDim),
             ],
           ),
         ],
@@ -524,7 +524,7 @@ class _PlaybackCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.purpleLight,
+                        color: AppColors.evergreenBright,
                       ),
                     ),
                   ],
@@ -533,7 +533,7 @@ class _PlaybackCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: AppColors.zinc900.withValues(alpha: 0.5),
+                    color: AppColors.surfaceSubtle.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -546,7 +546,7 @@ class _PlaybackCard extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               decoration: BoxDecoration(
                                 color: i == speedIndex
-                                    ? AppColors.purpleDark
+                                    ? AppColors.evergreen
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -558,7 +558,7 @@ class _PlaybackCard extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                   color: i == speedIndex
                                       ? Colors.white
-                                      : AppColors.zinc500,
+                                      : AppColors.textTertiary,
                                 ),
                               ),
                             ),
@@ -581,14 +581,14 @@ class _PlaybackCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.zinc400,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(width: 4),
                 Icon(
                   Icons.keyboard_arrow_down,
                   size: 16,
-                  color: AppColors.zinc400,
+                  color: AppColors.textSecondary,
                 ),
               ],
             ),
@@ -639,7 +639,7 @@ class _DownloadsCard extends StatelessWidget {
                         '4.2 GB of 128 GB used',
                         style: TextStyle(
                           fontSize: 10,
-                          color: AppColors.zinc500,
+                          color: AppColors.textTertiary,
                         ),
                       ),
                     ],
@@ -649,7 +649,7 @@ class _DownloadsCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.zinc300,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -688,7 +688,7 @@ class _DownloadsCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppColors.zinc400,
+                color: AppColors.textSecondary,
               ),
             ),
           ),
@@ -858,7 +858,7 @@ class _PrivacyCard extends StatelessWidget {
             trailing: Icon(
               Icons.chevron_right_rounded,
               size: 18,
-              color: AppColors.zinc500,
+              color: AppColors.textTertiary,
             ),
             onTap: onBlockedUsers,
           ),
@@ -869,7 +869,7 @@ class _PrivacyCard extends StatelessWidget {
             trailing: Icon(
               Icons.chevron_right_rounded,
               size: 18,
-              color: AppColors.zinc500,
+              color: AppColors.textTertiary,
             ),
             onTap: onSecurity,
           ),
@@ -880,7 +880,7 @@ class _PrivacyCard extends StatelessWidget {
             trailing: Icon(
               Icons.chevron_right_rounded,
               size: 18,
-              color: AppColors.zinc500,
+              color: AppColors.textTertiary,
             ),
             onTap: onDataManagement,
           ),
@@ -921,8 +921,8 @@ class _AppearanceCard extends StatelessWidget {
             min: 1,
             max: 5,
             divisions: 4,
-            activeColor: AppColors.purple,
-            inactiveColor: AppColors.zinc800,
+            activeColor: AppColors.evergreen,
+            inactiveColor: AppColors.border,
             onChanged: onTextScale,
           ),
         ],
@@ -1007,27 +1007,22 @@ class _ThemeOption extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: selected
-                    ? AppColors.purple
+                    ? AppColors.evergreen
                     : Colors.white.withValues(alpha: 0.05),
                 width: selected ? 2 : 1,
               ),
-              color: dark == false ? const Color(0xFFF4F4F5) : null,
-              gradient: dark == null
-                  ? LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [AppColors.background, Color(0xFFF4F4F5)],
-                    )
-                  : null,
+              color: dark == false
+                  ? const Color(0xFFF4F4F5)
+                  : (dark == null ? AppColors.background : null),
             ),
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
                 color: dark == true
-                    ? AppColors.zinc900.withValues(alpha: 0.5)
+                    ? AppColors.surfaceSubtle.withValues(alpha: 0.5)
                     : (dark == false
                         ? const Color(0xFFD4D4D8)
-                        : AppColors.zinc500.withValues(alpha: 0.2)),
+                        : AppColors.textTertiary.withValues(alpha: 0.2)),
               ),
             ),
           ),
@@ -1038,7 +1033,7 @@ class _ThemeOption extends StatelessWidget {
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: selected ? AppColors.purpleLight : AppColors.zinc500,
+            color: selected ? AppColors.evergreenBright : AppColors.textTertiary,
           ),
         ),
       ],
@@ -1090,7 +1085,7 @@ class _AboutCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppColors.purpleLight.withValues(alpha: 0.9),
+                color: AppColors.evergreenBright.withValues(alpha: 0.9),
               ),
             ),
           ),
@@ -1139,7 +1134,7 @@ class _SettingRow extends StatelessWidget {
                       subtitle!,
                       style: TextStyle(
                         fontSize: 10,
-                        color: AppColors.zinc500,
+                        color: AppColors.textTertiary,
                       ),
                     ),
                   ],
@@ -1170,7 +1165,7 @@ class _Toggle extends StatelessWidget {
         width: 44,
         height: 24,
         decoration: BoxDecoration(
-          color: active ? AppColors.purpleDark : AppColors.zinc800,
+          color: active ? AppColors.evergreen : AppColors.border,
           borderRadius: BorderRadius.circular(999),
         ),
         child: AnimatedAlign(

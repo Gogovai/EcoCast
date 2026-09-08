@@ -590,9 +590,9 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   /// Prominent "LIVE NOW" banner — tapping it enters the room directly.
   Widget _buildLiveNowBanner(bool isDark, Color muted) {
     final room = _liveRoom!;
-    final gradient = isDark
-        ? const [Color(0xFF7A0C1E), Color(0xFF3D050D)]
-        : const [Color(0xFFE53935), Color(0xFFB71C1C)];
+    final bannerColor = isDark
+        ? AppColors.redDark
+        : AppColors.red;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -618,11 +618,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
               vertical: AppSpacing.m,
             ),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: gradient,
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: bannerColor,
               borderRadius: BorderRadius.circular(AppRadius.l),
             ),
             child: Row(

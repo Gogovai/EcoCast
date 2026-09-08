@@ -15,6 +15,7 @@ import '../features/player/player_provider.dart';
 import '../repositories/follow_repository.dart';
 import '../repositories/podcast_repository.dart';
 import '../features/podcast/podcast_data.dart';
+import '../core/theme/app_gradients.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -309,7 +310,7 @@ Widget _liveRoomsSection(
                     'Hosted by ${room.hostName}',
                     style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.zinc400,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -322,7 +323,7 @@ Widget _liveRoomsSection(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        color: AppColors.accent,
+                        color: AppColors.evergreen,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
@@ -384,7 +385,7 @@ class _HomeHeader extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.zinc500,
+                      color: AppColors.textTertiary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -449,7 +450,7 @@ class _HomeHeader extends ConsumerWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: AppColors.purple.withValues(alpha: 0.3),
+                          color: AppColors.evergreen.withValues(alpha: 0.3),
                         ),
                       ),
                       child: ClipOval(
@@ -457,11 +458,11 @@ class _HomeHeader extends ConsumerWidget {
                           avatarImage,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => ColoredBox(
-                            color: AppColors.zinc900,
+                            color: AppColors.surfaceSubtle,
                             child: Icon(
                               Icons.person_outline_rounded,
                               size: 20,
-                              color: AppColors.zinc500,
+                              color: AppColors.textTertiary,
                             ),
                           ),
                         ),
@@ -475,27 +476,27 @@ class _HomeHeader extends ConsumerWidget {
           const SizedBox(height: 20),
           GestureDetector(
             onTap: onSearch,
-            child: Container(
-              height: 48,
-              decoration: BoxDecoration(
-                color: AppColors.zinc900.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.zinc800),
-              ),
-              child: Row(
-                children: [
-                  SizedBox(width: 16),
-                  Icon(Icons.search, size: 18, color: AppColors.zinc500),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Podcasts, creators, or live rooms',
-                      style: TextStyle(fontSize: 14, color: AppColors.zinc500),
-                    ),
-                  ),
-                ],
-              ),
+          child: Container(
+            height: 48,
+            decoration: BoxDecoration(
+              color: AppColors.containerFill,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.cardBorder),
             ),
+            child: Row(
+              children: [
+                SizedBox(width: 16),
+                Icon(Icons.search, size: 18, color: AppColors.textTertiary),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Podcasts, creators, or live rooms',
+                    style: TextStyle(fontSize: 14, color: AppColors.textTertiary),
+                  ),
+                ),
+              ],
+            ),
+          ),
           ),
         ],
       ),
@@ -641,7 +642,7 @@ class _SlideshowHeroState extends State<_SlideshowHero> {
       slides.add(
         _HeroSlide(
           badge: 'Trending',
-          badgeColor: AppColors.purpleDark,
+          badgeColor: AppColors.evergreen,
           title: trending.title,
           subtitle: '${trending.creator} • ${trending.category}',
           cover: trending.cover,
@@ -671,7 +672,7 @@ class _SlideshowHeroState extends State<_SlideshowHero> {
       slides.add(
         _HeroSlide(
           badge: 'EchoCast',
-          badgeColor: AppColors.purpleDark,
+          badgeColor: AppColors.evergreen,
           title: 'Discover your next favorite show',
           subtitle: 'Podcasts, live rooms and creators — all in one place.',
           cover: '1687618084591-8523977ae737',
@@ -718,8 +719,8 @@ class _SlideshowHeroState extends State<_SlideshowHero> {
                       height: 6,
                       decoration: BoxDecoration(
                         color: i == _index
-                            ? AppColors.purple
-                            : AppColors.zinc700,
+                            ? AppColors.evergreen
+                            : AppColors.border,
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
@@ -755,7 +756,8 @@ class _HeroSlideCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           child: Stack(
             children: [
-              // bottom gradient overlay
+              // readability scrim over the artwork (functional, not
+              // decorative — keeps the caption legible on any image)
               Positioned(
                 left: 0,
                 right: 0,
@@ -763,16 +765,7 @@ class _HeroSlideCard extends StatelessWidget {
                 child: Container(
                   height: 200,
                   decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Color(0x66000000),
-                        Colors.black,
-                      ],
-                      stops: [0.0, 0.4, 1.0],
-                    ),
+                    gradient: AppGradients.cardScrim,
                   ),
                 ),
               ),
@@ -822,7 +815,7 @@ class _HeroSlideCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.zinc300,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -934,7 +927,7 @@ class _TrendingPodcasts extends StatelessWidget {
                         p.category,
                         style: TextStyle(
                           fontSize: 10,
-                          color: AppColors.zinc500,
+                          color: AppColors.textTertiary,
                         ),
                       ),
                     ],
@@ -1007,7 +1000,7 @@ class _PopularCreators extends ConsumerWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: AppColors.purple.withValues(alpha: 0.3),
+                                color: AppColors.evergreen.withValues(alpha: 0.3),
                                 width: 2,
                               ),
                             ),
@@ -1016,7 +1009,7 @@ class _PopularCreators extends ConsumerWidget {
                                 avatarUrl(c.avatar, width: 150),
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, _, _) => ColoredBox(
-                                  color: AppColors.zinc900,
+                                  color: AppColors.surfaceSubtle,
                                 ),
                               ),
                             ),
@@ -1029,7 +1022,7 @@ class _PopularCreators extends ConsumerWidget {
                                 width: 20,
                                 height: 20,
                                 decoration: BoxDecoration(
-                                  color: AppColors.purple,
+                                  color: AppColors.evergreen,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: AppColors.background,
@@ -1063,7 +1056,7 @@ class _PopularCreators extends ConsumerWidget {
                             : '${c.followers} followers',
                         style: TextStyle(
                           fontSize: 10,
-                          color: AppColors.zinc500,
+                          color: AppColors.textTertiary,
                         ),
                       ),
                       const Spacer(),
@@ -1131,14 +1124,14 @@ class _FollowButtonState extends ConsumerState<_FollowButton> {
     final Color bg;
     final Color fg;
     if (following) {
-      bg = AppColors.purpleDark;
+      bg = AppColors.surfaceElevated;
       fg = Colors.white;
     } else if (widget.verified) {
       bg = AppColors.surface;
       fg = AppColors.textPrimary;
     } else {
-      bg = AppColors.zinc800;
-      fg = Colors.white;
+      bg = AppColors.evergreenBright;
+      fg = const Color(0xFF0B2A16);
     }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1253,11 +1246,11 @@ class _EpisodeRow extends StatelessWidget {
                     showLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.0,
-                      color: AppColors.purpleLight,
+                      color: AppColors.amberDeep,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -1282,7 +1275,7 @@ class _EpisodeRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w500,
-                color: AppColors.zinc500,
+                color: AppColors.textTertiary,
               ),
             ),
           ],
@@ -1352,8 +1345,7 @@ class _NewEpisodes extends ConsumerWidget {
                       ),
                       const SizedBox(height: 8),
                       Row(
-                        children: [
-                          Icon(Icons.play_circle_outline, size: 14, color: AppColors.accent),
+                        children: [                            Icon(Icons.play_circle_outline, size: 14, color: AppColors.amberDeep),
                           const SizedBox(width: 4),
                           Text(
                             ep.duration,

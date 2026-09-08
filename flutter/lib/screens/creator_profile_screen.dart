@@ -64,19 +64,19 @@ class CreatorProfileScreen extends ConsumerWidget {
                         GlassIconButton(
                           icon: Icons.chevron_left,
                           iconSize: 24,
-                          color: AppColors.zinc300,
+                          color: AppColors.textSecondary,
                           onTap: () => context.pop(),
                         ),
                         Row(
                           children: [
                             GlassIconButton(
                               icon: Icons.ios_share_outlined,
-                              color: AppColors.zinc300,
+                              color: AppColors.textSecondary,
                             ),
                             SizedBox(width: 12),
                             GlassIconButton(
                               icon: Icons.more_horiz,
-                              color: AppColors.zinc300,
+                              color: AppColors.textSecondary,
                             ),
                           ],
                         ),
@@ -87,7 +87,7 @@ class CreatorProfileScreen extends ConsumerWidget {
                     child: profileAsync.isLoading && profile == null
                         ? const Center(
                             child: CircularProgressIndicator(
-                              color: AppColors.purple,
+                              color: AppColors.evergreen,
                             ),
                           )
                         : ListView(
@@ -162,11 +162,7 @@ class _CreatorHero extends StatelessWidget {
             padding: const EdgeInsets.all(4),
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.purpleDark, Color(0xFF4F46E5)],
-              ),
+              color: AppColors.evergreen,
             ),
             child: Stack(
               children: [
@@ -177,12 +173,12 @@ class _CreatorHero extends StatelessWidget {
                   ),
                   child: ClipOval(
                     child: profile.avatarUrl.isEmpty
-                        ? ColoredBox(color: AppColors.zinc900)
+                        ? ColoredBox(color: AppColors.surfaceSubtle)
                         : Image.network(
                             avatarUrl(profile.avatarUrl, width: 256),
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) =>
-                                ColoredBox(color: AppColors.zinc900),
+                                ColoredBox(color: AppColors.surfaceSubtle),
                           ),
                   ),
                 ),
@@ -194,7 +190,7 @@ class _CreatorHero extends StatelessWidget {
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: AppColors.purpleDark,
+                        color: AppColors.evergreen,
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: AppColors.background,
@@ -235,7 +231,7 @@ class _CreatorHero extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
-                color: AppColors.zinc400,
+                color: AppColors.textSecondary,
               ),
             ),
           ),
@@ -264,7 +260,7 @@ class _CreatorHero extends StatelessWidget {
                     height: 48,
                     decoration: BoxDecoration(
                       color: following
-                          ? AppColors.zinc800
+                          ? AppColors.border
                           : Colors.white,
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -318,7 +314,7 @@ class _CreatorStat extends StatelessWidget {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: verified ? AppColors.purpleLight : AppColors.textPrimary,
+            color: verified ? AppColors.amberDeep : AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 2),
@@ -328,7 +324,7 @@ class _CreatorStat extends StatelessWidget {
             fontSize: 10,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.5,
-            color: AppColors.zinc500,
+            color: AppColors.textTertiary,
           ),
         ),
       ],
@@ -341,7 +337,7 @@ class _CreatorDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(width: 1, height: 24, color: AppColors.zinc800);
+    return Container(width: 1, height: 24, color: AppColors.border);
   }
 }
 
@@ -372,7 +368,7 @@ class _CreatorPodcasts extends StatelessWidget {
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Text(
                 'No podcasts yet — check back soon.',
-                style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+                style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
               ),
             )
           else
@@ -433,14 +429,14 @@ class _PodcastCard extends StatelessWidget {
                   meta,
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.zinc500,
+                    color: AppColors.textTertiary,
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          Icon(Icons.chevron_right, size: 24, color: AppColors.zinc600),
+          Icon(Icons.chevron_right, size: 24, color: AppColors.textDim),
         ],
       ),
     );

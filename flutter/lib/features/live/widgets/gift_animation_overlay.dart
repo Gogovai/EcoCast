@@ -164,12 +164,7 @@ class _GiftIcon extends StatelessWidget {
           height: 100,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [
-                gift.color.withValues(alpha: 0.4),
-                gift.color.withValues(alpha: 0),
-              ],
-            ),
+            color: gift.color.withValues(alpha: 0.16),
             boxShadow: [
               BoxShadow(
                 color: gift.color.withValues(alpha: 0.5),
