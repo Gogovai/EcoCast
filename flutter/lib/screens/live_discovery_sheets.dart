@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -109,6 +112,8 @@ class GoLiveSheet extends StatefulWidget {
     String description,
     String category,
     List<String> tags,
+    Uint8List? coverBytes,
+    String? coverExt,
   ) onGoLive;
 
   @override
@@ -121,6 +126,27 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
   final _tagsController = TextEditingController();
   String _category = 'Technology';
   bool _saving = false;
+
+  /// Optional room banner/flyer — uploaded to the `covers` bucket by the
+  /// caller and stored on the room record (`CoverImageUrl`).
+  Uint8List? _coverBytes;
+  String? _coverExt;
+
+  static const XTypeGroup _imageTypes = XTypeGroup(
+    label: 'Images',
+    extensions: ['jpg', 'jpeg', 'png', 'webp'],
+  );
+
+  Future<void> _pickCover() async {
+    final file = await openFile(acceptedTypeGroups: const [_imageTypes]);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _coverBytes = bytes;
+      _coverExt = file.path.split('.').last.toLowerCase();
+    });
+  }
 
   @override
   void initState() {
@@ -152,6 +178,8 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
       _descriptionController.text.trim(),
       _category,
       _tags,
+      _coverBytes,
+      _coverExt,
     );
     if (mounted) setState(() => _saving = false);
   }
@@ -278,6 +306,52 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
               decoration: const InputDecoration(
                 labelText: 'Hashtags',
                 hintText: 'tech, startups, founder (comma separated)',
+              ),
+            ),
+            const SizedBox(height: 16),
+            // ── Room banner / flyer ─────────────────────────────
+            Text(
+              'Cover image (optional)',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            GestureDetector(
+              onTap: _pickCover,
+              child: Container(
+                height: 96,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                ),
+                child: _coverBytes != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.memory(
+                          _coverBytes!,
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.image_rounded,
+                              size: 24, color: AppColors.textSecondary),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Tap to add a banner or flyer',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
               ),
             ),
             const SizedBox(height: 20),

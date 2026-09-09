@@ -195,21 +195,21 @@ void main() {
 
       expect(find.text('Say something...'), findsOneWidget);
 
-      // Empty → tapping send does nothing.
-      await tester.tap(_sendButton, warnIfMissed: false);
-      await tester.pump();
+      // Empty → the send button is not in the tree at all (iMessage
+      // style: no reserved dead space), so nothing can be sent.
+      expect(_sendButton, findsNothing);
       expect(repo.sendCalls, 0);
 
-      // Whitespace-only → still nothing.
+      // Whitespace-only → still hidden, still nothing sent.
       await tester.enterText(_field, '   ');
       await tester.pump();
-      await tester.tap(_sendButton, warnIfMissed: false);
-      await tester.pump();
+      expect(_sendButton, findsNothing);
       expect(repo.sendCalls, 0);
 
       // Real text → send fires and the trimmed value is delivered.
       await tester.enterText(_field, '  hello live  ');
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(_sendButton);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
@@ -231,6 +231,7 @@ void main() {
       repo.gate = gate;
       await tester.enterText(_field, 'still in flight');
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
       await tester.tap(_sendButton);
       await tester.pump();
@@ -284,6 +285,7 @@ void main() {
 
       await tester.enterText(_field, 'message that will fail');
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(_sendButton);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
@@ -316,6 +318,7 @@ void main() {
       final longMessage = 'A' * 2000;
       await tester.enterText(_field, longMessage);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(_sendButton);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
@@ -359,6 +362,7 @@ void main() {
 
       await tester.enterText(_field, 'great point');
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(_sendButton);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
@@ -383,17 +387,43 @@ void main() {
         );
 
         expect(find.text('Say something...'), findsOneWidget);
-        expect(
-          find.bySemanticsLabel('Send a heart reaction'),
-          findsOneWidget,
-        );
+        // The heart reaction is NOT in the composer row anymore — it lives
+        // in the floating button beside the row (reaction_fab.dart).
+        expect(find.bySemanticsLabel('Send a heart reaction'), findsNothing);
         expect(find.bySemanticsLabel('Send a gift'), findsOneWidget);
-        expect(find.bySemanticsLabel('Send comment'), findsOneWidget);
+        // Send is INSIDE the field and hidden while empty (iMessage style).
+        expect(find.bySemanticsLabel('Send comment'), findsNothing);
         expect(find.bySemanticsLabel('Request to speak'), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
       // Unmount inside the test and flush the autoDispose teardown timers
       // Riverpod schedules when the composer (stage watcher) is disposed.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+    });
+
+    testWidgets('speakers see the mic toggle in the row; viewers do not',
+        (tester) async {
+      // Viewer role → raise-hand control, no microphone.
+      await _pumpComposer(
+        tester,
+        role: CommentAuthorRole.viewer,
+        viewport: const Size(360, 640),
+      );
+      expect(find.bySemanticsLabel('Request to speak'), findsOneWidget);
+      expect(find.bySemanticsLabel('Mute microphone'), findsNothing);
+      expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
+
+      // Host role → mic toggle present, raise-hand gone.
+      await _pumpComposer(
+        tester,
+        role: CommentAuthorRole.host,
+        viewport: const Size(360, 640),
+      );
+      expect(find.bySemanticsLabel('Request to speak'), findsNothing);
+      // Voice state defaults to mic-off → the button offers "Unmute".
+      expect(find.bySemanticsLabel('Unmute microphone'), findsOneWidget);
+
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));
     });
@@ -412,14 +442,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // No overflow, and the send control is still visible + tappable.
+      // No overflow, and the composer stays visible. The send button only
+      // exists once text is typed (iMessage-style), so type first.
       expect(tester.takeException(), isNull);
+      await tester.enterText(_field, 'above the keyboard');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       expect(tester.getRect(_sendButton).bottom,
           lessThanOrEqualTo(640 - 280 + 1));
       expect(_sendButton.hitTestable(), findsOneWidget);
 
-      await tester.enterText(_field, 'above the keyboard');
-      await tester.pump();
       await tester.tap(_sendButton);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));

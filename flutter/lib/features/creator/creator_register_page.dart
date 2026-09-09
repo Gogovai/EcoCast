@@ -95,8 +95,9 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
       final ok = await ref.read(creatorRepositoryProvider).activateCreator();
       if (!mounted) return;
       if (ok) {
-        // Re-read `users.role` from the backend so every creator gate
-        // (Settings → Creator Center, Go Live, wallet) unlocks immediately —
+        // activateCreator already verified `users.role` persisted; re-emit
+        // the refreshed user so every creator gate (Settings → Creator
+        // Center, Go Live, wallet, router guards) unlocks immediately —
         // no sign-out/sign-in required.
         await ref.read(authUserProvider.notifier).refreshCurrentUser();
         if (!mounted) return;
