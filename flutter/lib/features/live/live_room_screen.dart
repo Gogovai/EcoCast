@@ -84,30 +84,52 @@ class LiveRoomScreen extends ConsumerStatefulWidget {
 
 class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   /// The room actually shown — the passed-in room, a deep-linked room
-  /// resolved by id, or a seed fallback for demo mode.
+  /// resolved by id, or null when resolution failed.
   LiveRoom? _resolvedRoom;
 
-  LiveRoom get _room => widget.room ?? _resolvedRoom ?? mockLiveRooms.first;
+  /// Whether a deep-link resolution is still in flight.
+  bool _resolving = true;
+
+  /// When true the deep-linked room could not be resolved (ended, deleted,
+  /// or does not exist).
+  bool _resolutionFailed = false;
+
+  LiveRoom? get _room => widget.room ?? _resolvedRoom;
 
   @override
   void initState() {
     super.initState();
     final deepLinkId = widget.roomId;
     if (deepLinkId != null && widget.room == null) {
-      // Best-effort resolution so `/live-room/:id` deep links land on the
-      // real room instead of silently falling back to a seed room.
+      // Resolve the room by its app-facing PublicId so deep links land on
+      // the real room instead of silently falling back to a seed room.
       Future(() async {
         try {
           final room = await ref
               .read(liveRepositoryProvider)
               .getLiveRoom(deepLinkId);
           if (mounted && room.id != 0) {
-            setState(() => _resolvedRoom = room);
+            setState(() {
+              _resolvedRoom = room;
+              _resolving = false;
+            });
+          } else if (mounted) {
+            setState(() {
+              _resolutionFailed = true;
+              _resolving = false;
+            });
           }
         } catch (_) {
-          // Keep the seed fallback when the room can't be resolved.
+          if (mounted) {
+            setState(() {
+              _resolutionFailed = true;
+              _resolving = false;
+            });
+          }
         }
       });
+    } else {
+      _resolving = false;
     }
   }
 
@@ -124,7 +146,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => _HostExitSheet(
-        roomTitle: _room.title,
+        roomTitle: _room?.title ?? '',
         onLeave: () => Navigator.of(sheetContext).pop(false),
         onEnd: () => Navigator.of(sheetContext).pop(true),
       ),
@@ -169,14 +191,86 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                 ),
               ),
 
-              // ── The room experience ──────────────────────────────
-              Positioned.fill(
-                child: _LiveRoomBody(
-                  room: _room,
-                  isHost: widget.isHost,
-                  onExitRequest: _handleExitRequest,
+              // ── Resolution states ───────────────────────────────
+              if (_resolving)
+                const Positioned.fill(
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.evergreen,
+                      strokeWidth: 2.5,
+                    ),
+                  ),
+                )
+              else if (_resolutionFailed || _room == null)
+                Positioned.fill(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.wifi_off_rounded,
+                            size: 48,
+                            color: AppColors.textTertiary,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Live room unavailable',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'This live room may have ended or no longer exists.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: 13,
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          GestureDetector(
+                            onTap: () => Navigator.of(context).pop(),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.evergreen.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              child: Text(
+                                'Go Back',
+                                style: TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.evergreen,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                // ── The room experience ──────────────────────────────
+                Positioned.fill(
+                  child: _LiveRoomBody(
+                    room: _room!,
+                    isHost: widget.isHost,
+                    onExitRequest: _handleExitRequest,
+                  ),
                 ),
-              ),
             ],
           ),
         ),
