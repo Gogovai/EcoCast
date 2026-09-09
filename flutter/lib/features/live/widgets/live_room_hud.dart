@@ -182,11 +182,7 @@ class _LivingCountTextState extends State<LivingCountText>
 // ═══════════════════════════════════════════════════════════════════
 
 class LiveDurationTimer extends StatefulWidget {
-  const LiveDurationTimer({
-    super.key,
-    required this.startedAt,
-    this.style,
-  });
+  const LiveDurationTimer({super.key, required this.startedAt, this.style});
 
   final DateTime startedAt;
   final TextStyle? style;
@@ -248,24 +244,28 @@ class _LiveDurationTimerState extends State<LiveDurationTimer> {
 // ═══════════════════════════════════════════════════════════════════
 
 class NetworkQualityIndicator extends StatelessWidget {
-  const NetworkQualityIndicator({super.key, required this.quality, this.size = 12});
+  const NetworkQualityIndicator({
+    super.key,
+    required this.quality,
+    this.size = 12,
+  });
 
   final NetworkQuality quality;
   final double size;
 
   static Color colorFor(NetworkQuality quality) => switch (quality) {
-        NetworkQuality.excellent => AppColors.ecoLight,
-        NetworkQuality.good => AppColors.sky,
-        NetworkQuality.fair => AppColors.amber,
-        NetworkQuality.poor => AppColors.coral,
-      };
+    NetworkQuality.excellent => AppColors.ecoLight,
+    NetworkQuality.good => AppColors.sky,
+    NetworkQuality.fair => AppColors.amber,
+    NetworkQuality.poor => AppColors.coral,
+  };
 
   int get _level => switch (quality) {
-        NetworkQuality.excellent => 4,
-        NetworkQuality.good => 3,
-        NetworkQuality.fair => 2,
-        NetworkQuality.poor => 1,
-      };
+    NetworkQuality.excellent => 4,
+    NetworkQuality.good => 3,
+    NetworkQuality.fair => 2,
+    NetworkQuality.poor => 1,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -299,17 +299,21 @@ class NetworkQualityIndicator extends StatelessWidget {
 
 /// Glass pill: wifi glyph + signal bars (+ optional label).
 class NetworkQualityChip extends StatelessWidget {
-  const NetworkQualityChip({super.key, required this.quality, this.label = false});
+  const NetworkQualityChip({
+    super.key,
+    required this.quality,
+    this.label = false,
+  });
 
   final NetworkQuality quality;
   final bool label;
 
   static String labelOf(NetworkQuality quality) => switch (quality) {
-        NetworkQuality.excellent => 'Excellent',
-        NetworkQuality.good => 'Good',
-        NetworkQuality.fair => 'Fair',
-        NetworkQuality.poor => 'Poor',
-      };
+    NetworkQuality.excellent => 'Excellent',
+    NetworkQuality.good => 'Good',
+    NetworkQuality.fair => 'Fair',
+    NetworkQuality.poor => 'Poor',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -666,10 +670,7 @@ class SpeakingAvatar extends StatelessWidget {
             Positioned(
               bottom: 0,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 3,
-                  vertical: 1,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
                 decoration: BoxDecoration(
                   color: const Color(0xB30A0A15),
                   borderRadius: BorderRadius.circular(AppRadius.xs),
@@ -711,9 +712,13 @@ class SpeakingAvatar extends StatelessWidget {
 
 /// One speaker in the strip: avatar + name + status.
 class SpeakerTile extends StatelessWidget {
-  const SpeakerTile({super.key, required this.speaker});
+  const SpeakerTile({super.key, required this.speaker, this.size = 52});
 
   final LiveSpeaker speaker;
+
+  /// Avatar diameter — large enough to read facial detail, small enough to
+  /// keep the whole stage visible without scrolling.
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -726,10 +731,11 @@ class SpeakerTile extends StatelessWidget {
           avatar: speaker.avatar,
           speaking: speaking,
           isHost: speaker.isHost,
+          size: size,
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 5),
         SizedBox(
-          width: 66,
+          width: 76,
           child: Text(
             speaker.name,
             textAlign: TextAlign.center,
@@ -739,9 +745,7 @@ class SpeakerTile extends StatelessWidget {
               fontFamily: AppTypography.fontFamily,
               fontSize: AppTypography.caption,
               fontWeight: FontWeight.w600,
-              color: speaking
-                  ? AppColors.onImage
-                  : AppColors.onImageTertiary,
+              color: speaking ? AppColors.onImage : AppColors.onImageTertiary,
             ),
           ),
         ),
@@ -763,7 +767,7 @@ class SpeakerTile extends StatelessWidget {
 
 /// Horizontally scrollable stage row (host first, then guests).
 class SpeakerStrip extends StatelessWidget {
-  const SpeakerStrip({super.key, required this.speakers, this.height = 84});
+  const SpeakerStrip({super.key, required this.speakers, this.height = 116});
 
   final List<LiveSpeaker> speakers;
   final double height;
@@ -822,9 +826,7 @@ class NowSpeakingBanner extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.white.withValues(alpha: 0.1),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.16),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
               ),
               child: Icon(
                 speaking ? Icons.mic_rounded : Icons.mic_off_rounded,
@@ -882,12 +884,7 @@ class NowSpeakingBanner extends StatelessWidget {
           ),
           if (speaking) ...[
             const SizedBox(width: AppSpacing.s),
-            WaveformBars(
-              minimal: true,
-              count: 10,
-              height: 12,
-              color: accent,
-            ),
+            WaveformBars(minimal: true, count: 10, height: 12, color: accent),
           ],
         ],
       ),
@@ -1078,12 +1075,14 @@ class _JoinAvatarState extends State<_JoinAvatar>
       vsync: this,
       duration: const Duration(milliseconds: 440),
     );
-    _scale = Tween(begin: 0.4, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.elasticOut),
-    );
-    _fade = Tween(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
+    _scale = Tween(
+      begin: 0.4,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
+    _fade = Tween(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
     _controller.forward();
   }
 
@@ -1137,12 +1136,14 @@ class _LeaveAvatarState extends State<_LeaveAvatar>
       vsync: this,
       duration: const Duration(milliseconds: 280),
     );
-    _scale = Tween(begin: 1.0, end: 0.3).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
-    );
-    _fade = Tween(begin: 1.0, end: 0.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
-    );
+    _scale = Tween(
+      begin: 1.0,
+      end: 0.3,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
+    _fade = Tween(
+      begin: 1.0,
+      end: 0.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
     _controller.forward().whenComplete(widget.onDone);
   }
 
@@ -1271,11 +1272,9 @@ class _LivingListenersRowState extends State<LivingListenersRow>
   void initState() {
     super.initState();
     for (var i = 0; i < widget.baseAvatars.length; i++) {
-      _viewers.add(ListenerViewer(
-        id: 'base-$i',
-        name: '',
-        avatar: widget.baseAvatars[i],
-      ));
+      _viewers.add(
+        ListenerViewer(id: 'base-$i', name: '', avatar: widget.baseAvatars[i]),
+      );
     }
     _controller = AnimationController(
       vsync: this,
@@ -1295,17 +1294,18 @@ class _LivingListenersRowState extends State<LivingListenersRow>
     var changed = false;
     if (!_popped && v >= 0.04 && v <= 0.06) {
       _popped = true;
-      final candidates =
-          widget.pool.where(
-            (a) => !_viewers.any((x) => x.avatar == a),
-          ).toList();
+      final candidates = widget.pool
+          .where((a) => !_viewers.any((x) => x.avatar == a))
+          .toList();
       if (candidates.isNotEmpty) {
         _popId = 'pop-${_seq++}';
-        _viewers.add(ListenerViewer(
-          id: _popId!,
-          name: '',
-          avatar: candidates[_seq % candidates.length],
-        ));
+        _viewers.add(
+          ListenerViewer(
+            id: _popId!,
+            name: '',
+            avatar: candidates[_seq % candidates.length],
+          ),
+        );
         changed = true;
       }
     }
@@ -1371,8 +1371,10 @@ class HudIconButton extends StatelessWidget {
             height: size,
             child: Icon(
               icon,
-              size: 13,
-              color: active ? AppColors.accent : (color ?? AppColors.onImageTertiary),
+              size: size <= 26 ? 14 : (size <= 32 ? 18 : 22),
+              color: active
+                  ? AppColors.accent
+                  : (color ?? AppColors.onImageTertiary),
             ),
           ),
         ),
@@ -1672,6 +1674,7 @@ class LiveRoomHud extends ConsumerStatefulWidget {
     this.canControl = false,
     this.onOpenControls,
     this.onOpenShareSheet,
+    this.onExitRequest,
   });
 
   final LiveRoom room;
@@ -1687,6 +1690,9 @@ class LiveRoomHud extends ConsumerStatefulWidget {
 
   /// Opens the premium share sheet.
   final VoidCallback? onOpenShareSheet;
+
+  /// Exits the room (leave / end-room flow for hosts).
+  final VoidCallback? onExitRequest;
 
   @override
   ConsumerState<LiveRoomHud> createState() => _LiveRoomHudState();
@@ -1783,15 +1789,30 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
     return RepaintBoundary(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
           AppSpacing.m,
-          AppSpacing.xl,
+          AppSpacing.s,
+          AppSpacing.m,
           0,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // ── Top bar: close on the far left, share/stats on the right.
+            // One calm row of system controls, separate from room content.
+            Row(
+              children: [
+                HudIconButton(
+                  icon: Icons.close_rounded,
+                  size: 40,
+                  onTap: widget.onExitRequest ?? () {},
+                  semanticsLabel: 'Close room',
+                ),
+                const Spacer(),
+                const LiveBadge(),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.s),
             _buildHeader(
               host,
               stats,
@@ -1875,9 +1896,7 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
         content = Row(
           children: [
             Icon(
-              voice.micEnabled
-                  ? Icons.mic_rounded
-                  : Icons.mic_off_rounded,
+              voice.micEnabled ? Icons.mic_rounded : Icons.mic_off_rounded,
               size: 13,
               color: voice.micEnabled
                   ? AppColors.ecoLight
@@ -1949,15 +1968,19 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
     required bool hostSpeaking,
     required int reactionCount,
   }) {
+    final micMuted = widget.canControl
+        ? (ref.watch(liveHostProvider).host?.micMuted ?? false)
+        : false;
     return Row(
       children: [
+        // ── Who is hosting: avatar + HOST badge + mic state ──────
         LiveHostAvatar(
           host: host,
-          size: 36,
+          size: 44,
           speaking: hostSpeaking,
           micGlow: hostSpeaking,
         ),
-        const SizedBox(width: AppSpacing.m),
+        const SizedBox(width: AppSpacing.mPlus),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1978,9 +2001,34 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Compact professional host indicator.
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.eco.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
+                      border: Border.all(
+                        color: AppColors.eco.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: const Text(
+                      'HOST',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: AppTypography.trackingWide,
+                        color: AppColors.ecoLight,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.s),
                   Flexible(
                     child: Text(
-                      '${host.name} · ',
+                      host.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1990,39 +2038,52 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
                       ),
                     ),
                   ),
-                  AnimatedCountText(
-                    value: stats.listeners,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.micro,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.onImageSecondary,
-                    ),
-                  ),
-                  const Text(
-                    ' listening',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.micro,
-                      color: AppColors.onImageSecondary,
-                    ),
-                  ),
                 ],
               ),
             ],
           ),
         ),
-        const SizedBox(width: AppSpacing.xs),
+        // ── Audience size, secondary placement ──────────────────
+        Icon(Icons.groups_rounded, size: 13, color: AppColors.onImageTertiary),
+        const SizedBox(width: 4),
+        AnimatedCountText(
+          value: stats.listeners,
+          style: const TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.meta,
+            fontWeight: FontWeight.w700,
+            color: AppColors.onImageSecondary,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.m),
+        // ── Secondary controls: host mic first, then share/stats ──
+        if (widget.canControl) ...[
+          HudIconButton(
+            icon: micMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+            color: micMuted ? AppColors.coral : AppColors.ecoLight,
+            onTap: () {
+              ref.read(liveHostProvider.notifier).setMicMuted(!micMuted);
+              ref
+                  .read(liveVoiceProvider.notifier)
+                  .setMicrophoneEnabled(micMuted);
+            },
+            semanticsLabel:
+                micMuted ? 'Unmute microphone' : 'Mute microphone',
+          ),
+          const SizedBox(width: AppSpacing.xs),
+        ],
         HudIconButton(
           icon: Icons.ios_share_rounded,
           color: AppColors.sky,
-          onTap: widget.onOpenShareSheet ?? () {
-            showShareSheet(
-              context,
-              roomId: widget.room.id,
-              roomTitle: widget.room.title,
-            );
-          },
+          onTap:
+              widget.onOpenShareSheet ??
+              () {
+                showShareSheet(
+                  context,
+                  roomId: widget.room.id,
+                  roomTitle: widget.room.title,
+                );
+              },
           semanticsLabel: 'Share room',
         ),
         const SizedBox(width: AppSpacing.xs),
@@ -2032,14 +2093,13 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
           onTap: widget.onToggleStats,
           semanticsLabel: 'Toggle room statistics',
         ),
-        // Raise hand lives in the bottom interaction bar (beside the heart
-        // and gift controls) — kept out of the top header for a clean look.
+        // Host controls + recording indicator live in the More sheet.
         if (widget.canControl) ...[
           const SizedBox(width: AppSpacing.xs),
           HudIconButton(
-            icon: Icons.tune_rounded,
+            icon: Icons.more_horiz_rounded,
             onTap: widget.onOpenControls ?? () {},
-            semanticsLabel: 'Open live controls',
+            semanticsLabel: 'More room options',
           ),
           if (recording) ...[
             const SizedBox(width: AppSpacing.xs),
@@ -2048,8 +2108,6 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
         ],
         const SizedBox(width: AppSpacing.s),
         _ReactionCountPill(count: reactionCount),
-        const SizedBox(width: AppSpacing.xs),
-        const LiveBadge(),
       ],
     );
   }
@@ -2075,11 +2133,7 @@ class _ReactionCountPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.favorite_rounded,
-            size: 11,
-            color: AppColors.eco,
-          ),
+          const Icon(Icons.favorite_rounded, size: 11, color: AppColors.eco),
           const SizedBox(width: 4),
           AnimatedCountText(
             value: count,
@@ -2096,4 +2150,3 @@ class _ReactionCountPill extends StatelessWidget {
     );
   }
 }
-

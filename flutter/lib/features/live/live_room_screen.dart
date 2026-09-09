@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_gradients.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_typography.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/live_repository.dart';
-import '../../repositories/podcast_repository.dart';
+import '../../repositories/podcast_repository.dart' show photoIdFromUrl;
 import 'comments/comments.dart';
 import 'gift_provider.dart';
 import 'live_data.dart';
@@ -39,11 +39,17 @@ class LiveRoomDeepLinkArgs {
   const LiveRoomDeepLinkArgs({required this.roomId, this.isHost = false});
 
   final int roomId;
+
   final bool isHost;
 }
 
 /// Full-screen live room experience — the audience HUD (speakers, listeners,
 /// telemetry), live comments, emoji reactions and gift animations.
+///
+/// Layout is a deliberate top-to-bottom hierarchy: room info + controls in
+/// the header, the stage (now-speaking + speakers) beneath it, the flowing
+/// chat filling the middle, and the composer pinned to the bottom. The room
+/// itself never scrolls — only the chat does — so controls stay reachable.
 ///
 /// Hosts reach this screen from the Live tab's "Go Live" action
 /// ([LiveRoomRouteArgs.isHost] = true, where the HUD also exposes the host
@@ -80,8 +86,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   /// resolved by id, or a seed fallback for demo mode.
   LiveRoom? _resolvedRoom;
 
-  LiveRoom get _room =>
-      widget.room ?? _resolvedRoom ?? mockLiveRooms.first;
+  LiveRoom get _room => widget.room ?? _resolvedRoom ?? mockLiveRooms.first;
 
   @override
   void initState() {
@@ -92,8 +97,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       // real room instead of silently falling back to a seed room.
       Future(() async {
         try {
-          final room =
-              await ref.read(liveRepositoryProvider).getLiveRoom(deepLinkId);
+          final room = await ref
+              .read(liveRepositoryProvider)
+              .getLiveRoom(deepLinkId);
           if (mounted && room.id != 0) {
             setState(() => _resolvedRoom = room);
           }
@@ -104,91 +110,101 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     }
   }
 
+  /// Role-aware exit. Hosts get an explicit choice between leaving the room
+  /// (stays live for the audience) and ending it (destructive, confirmed);
+  /// listeners just leave. Back-press funnels through the same flow so the
+  /// destructive action is never triggered accidentally.
+  Future<void> _handleExitRequest() async {
+    if (!widget.isHost) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final ended = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _HostExitSheet(
+        roomTitle: _room.title,
+        onLeave: () => Navigator.of(sheetContext).pop(false),
+        onEnd: () => Navigator.of(sheetContext).pop(true),
+      ),
+    );
+    if (!mounted || ended == null) return;
+    if (ended) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => const _EndRoomDialog(),
+      );
+      if (!mounted || confirmed != true) return;
+      await ref.read(liveHostProvider.notifier).endLive();
+      if (!mounted) return;
+    }
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bg = AppColors.background;
+    // The room is a media surface (like a video player): it keeps the dark
+    // stage backdrop in BOTH themes so the on-image (light) HUD and chat
+    // palette always read with proper contrast. Light mode is served by the
+    // rest of the app — inside the room, dark is the deliberate design.
     return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            // ── Flat backdrop tint ──────────────────────────────
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppColors.evergreen.withValues(alpha: 0.06),
+      backgroundColor: const Color(0xFF15151A),
+      // The composer applies the bottom safe-area inset itself; resizing the
+      // body for the keyboard would compress the HUD. Chat scrolls instead.
+      resizeToAvoidBottomInset: false,
+      body: PopScope(
+        canPop: !widget.isHost,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _handleExitRequest();
+        },
+        child: SafeArea(
+          bottom: false,
+          child: Stack(
+            children: [
+              // ── Flat backdrop tint ──────────────────────────────
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: const Color(0x0FE8F5EF)),
                 ),
               ),
-            ),
 
-            // ── The room experience ──────────────────────────────
-            Positioned.fill(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.m,
-                  AppSpacing.xxl,
-                  AppSpacing.m,
-                  AppSpacing.xxxl,
-                ),
-                child: Column(
-                  children: [
-                    FeaturedRoomCard(room: _room, isHost: widget.isHost),
-                  ],
+              // ── The room experience ──────────────────────────────
+              Positioned.fill(
+                child: _LiveRoomBody(
+                  room: _room,
+                  isHost: widget.isHost,
+                  onExitRequest: _handleExitRequest,
                 ),
               ),
-            ),
-
-            // ── Close (leave) button ─────────────────────────────
-            Positioned(
-              top: AppSpacing.s,
-              right: AppSpacing.m,
-              child: GestureDetector(
-                onTap: () => Navigator.of(context).pop(),
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceHover,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.glassBorder,
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.close_rounded,
-                    color: AppColors.textPrimary,
-                    size: 22,
-                  ),
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The premium in-room experience: audience HUD (speakers, listeners,
-/// telemetry), live comments, emoji reactions and gift animations.
-class FeaturedRoomCard extends ConsumerStatefulWidget {
-  const FeaturedRoomCard({
-    super.key,
+/// The room body: HUD pinned to the top, composer pinned to the bottom, and
+/// the flowing chat filling the space between.
+class _LiveRoomBody extends ConsumerStatefulWidget {
+  const _LiveRoomBody({
     required this.room,
-    this.isHost = false,
+    required this.isHost,
+    required this.onExitRequest,
   });
 
   final LiveRoom room;
-
-  /// Whether the current user controls the stage (host/co-host).
   final bool isHost;
 
+  /// Role-aware exit flow (leave / end-room) owned by the screen so the
+  /// close button and system back behave identically.
+  final VoidCallback onExitRequest;
+
   @override
-  ConsumerState<FeaturedRoomCard> createState() => _FeaturedRoomCardState();
+  ConsumerState<_LiveRoomBody> createState() => _LiveRoomBodyState();
 }
 
-class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
+class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
   LiveComment? _replyToComment;
   bool _showStats = false;
   late final LiveReactionNotifier _reactionNotifier;
@@ -251,11 +267,9 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
   void _connectVoice() {
     final user = ref.read(currentUserProvider);
     if (user == null) return;
-    ref.read(liveVoiceProvider.notifier).connect(
-          widget.room.id,
-          canPublish: widget.isHost,
-          user: user,
-        );
+    ref
+        .read(liveVoiceProvider.notifier)
+        .connect(widget.room.id, canPublish: widget.isHost, user: user);
   }
 
   /// Keeps the room alive while the host is streaming — the backend auto-ends
@@ -342,8 +356,7 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
     ref.listen(liveVoiceProvider, (prev, next) {
       if (!mounted || next.status != LiveVoiceStatus.error) return;
       if (next.error == 'microphone_denied') {
-        final messenger = ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar();
+        final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
 
         if (next.micPermanentlyDenied) {
           messenger.showSnackBar(
@@ -397,10 +410,9 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
 
     // ── Real authenticated identity ────────────────────────────
     final user = ref.watch(currentUserProvider);
-    final myRole = ref.watch(liveRoomMyRoleProvider(widget.room.id)).value ?? 'listener';
-    final isModerator = isHost ||
-        myRole == 'moderator' ||
-        myRole == 'co_host';
+    final myRole =
+        ref.watch(liveRoomMyRoleProvider(widget.room.id)).value ?? 'listener';
+    final isModerator = isHost || myRole == 'moderator' || myRole == 'co_host';
     final currentUserId = user?.id ?? 'demo-user';
     final currentUserName = user?.displayName ?? (isHost ? 'Host' : 'Listener');
     final rawAvatar = user?.avatarUrl ?? '';
@@ -408,73 +420,41 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
         ? '1494790108377-be9c29b29330'
         : photoIdFromUrl(rawAvatar);
 
-    // ── Live mode: premium audience HUD + comments + input ──────
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.xxl),
-      child: SizedBox(
-        height: 480,
-        child: Container(
-          decoration: BoxDecoration(gradient: AppGradients.liveRoom),
+    // ── Full-bleed room: HUD top, chat middle, composer bottom ──
+    return Column(
+      children: [
+        // ── Room header: room info, stage, listeners ─────────────
+        LiveRoomHud(
+          room: widget.room,
+          showStats: _showStats,
+          onToggleStats: () => setState(() => _showStats = !_showStats),
+          canControl: isHost,
+          onOpenControls: () =>
+              showCreatorLiveControlPanel(context, room: widget.room),
+          onExitRequest: widget.onExitRequest,
+        ),
+
+        // ── Statistics panel (glass overlay, animated) ────────────
+        Expanded(
           child: Stack(
             children: [
-              _buildGoldGlow(),
-
-              // ── Audience HUD (header, now speaking, speakers,   ──
-              // ── listeners row) — owns the telemetry subscription ──
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: LiveRoomHud(
-                  room: widget.room,
-                  showStats: _showStats,
-                  onToggleStats: () =>
-                      setState(() => _showStats = !_showStats),
-                  canControl: isHost,
-                  onOpenControls: () =>
-                      showCreatorLiveControlPanel(context, room: widget.room),
-                ),
-              ),
-
-              // ── Comment overlay area ──────────────────────────
-              Positioned(
-                top: 200,
-                left: 0,
-                right: 0,
-                bottom: 60,
+              // ── Comment overlay area (owns its own scrolling) ──
+              Positioned.fill(
                 child: LiveCommentOverlay(
                   roomId: widget.room.id,
                   currentUserId: currentUserId,
                   isHost: isHost,
                   isModerator: isModerator,
                   maxVisible: 10,
-                  bottomOffset: 0,
+                  bottomOffset: AppSpacing.s,
                   onReplyToComment: _onReplyToComment,
                   replyToComment: _replyToComment,
                 ),
               ),
 
-              // ── Input bar at bottom ───────────────────────────
+              // ── Statistics panel ────────────────────────────────
               Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: CommentInputWidget(
-                  roomId: widget.room.id,
-                  currentUserId: currentUserId,
-                  currentUserName: currentUserName,
-                  currentUserAvatar: currentUserAvatar,
-                  currentUserRole: isHost
-                      ? CommentAuthorRole.host
-                      : CommentAuthorRole.viewer,
-                  replyToComment: _replyToComment,
-                  onCancelReply: _cancelReply,
-                ),
-              ),
-
-              // ── Statistics panel (glass overlay, animated) ─────
-              Positioned(
-                top: 200,
+                top: 0,
                 left: AppSpacing.m,
                 right: AppSpacing.m,
                 child: IgnorePointer(
@@ -484,9 +464,7 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOut,
                     child: AnimatedSlide(
-                      offset: _showStats
-                          ? Offset.zero
-                          : const Offset(0, -0.12),
+                      offset: _showStats ? Offset.zero : const Offset(0, -0.12),
                       duration: const Duration(milliseconds: 280),
                       curve: Curves.easeOutCubic,
                       child: AnimatedScale(
@@ -495,8 +473,7 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
                         curve: Curves.easeOutCubic,
                         child: LiveStatsPanel(
                           room: widget.room,
-                          onClose: () =>
-                              setState(() => _showStats = false),
+                          onClose: () => setState(() => _showStats = false),
                         ),
                       ),
                     ),
@@ -505,11 +482,26 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
               ),
 
               // ── Floating reactions ────────────────────────────
-              FloatingReactionsLayer(roomId: widget.room.id),
+              Positioned.fill(
+                child: FloatingReactionsLayer(roomId: widget.room.id),
+              ),
             ],
           ),
         ),
-      ),
+
+        // ── Input bar pinned to the bottom ───────────────────────
+        CommentInputWidget(
+          roomId: widget.room.id,
+          currentUserId: currentUserId,
+          currentUserName: currentUserName,
+          currentUserAvatar: currentUserAvatar,
+          currentUserRole: isHost
+              ? CommentAuthorRole.host
+              : CommentAuthorRole.viewer,
+          replyToComment: _replyToComment,
+          onCancelReply: _cancelReply,
+        ),
+      ],
     );
   }
 
@@ -538,22 +530,151 @@ class _FeaturedRoomCardState extends ConsumerState<FeaturedRoomCard> {
         ),
       );
   }
+}
 
-  Widget _buildGoldGlow() {
-    return Positioned(
-      top: -60,
-      left: 0,
-      right: 0,
-      child: Center(
-        child: Container(
-          width: 300,
-          height: 300,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppColors.evergreen.withValues(alpha: 0.05),
-          ),
+/// Host exit sheet: an explicit, unambiguous choice between leaving the room
+/// (it stays live for the audience) and ending it (destructive, confirmed by
+/// a dialog). Reached from the top-left close button and system back.
+class _HostExitSheet extends StatelessWidget {
+  const _HostExitSheet({
+    required this.roomTitle,
+    required this.onLeave,
+    required this.onEnd,
+  });
+
+  final String roomTitle;
+  final VoidCallback onLeave;
+  final VoidCallback onEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: const EdgeInsets.all(AppSpacing.m),
+        padding: const EdgeInsets.all(AppSpacing.m),
+        decoration: BoxDecoration(
+          color: AppColors.darkCard,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              roomTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.body,
+                fontWeight: FontWeight.w700,
+                color: AppColors.onImage,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            const Text(
+              'You are the host of this room',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.meta,
+                color: AppColors.onImageSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.m),
+            // Leave keeps the room alive — the safe, non-destructive choice.
+            FilledButton.tonal(
+              onPressed: onLeave,
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                foregroundColor: AppColors.onImage,
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.l),
+                ),
+              ),
+              child: const Text('Leave room (stays live)'),
+            ),
+            const SizedBox(height: AppSpacing.s),
+            // End room is destructive and clearly styled as such; it also
+            // asks for confirmation before anything happens.
+            FilledButton(
+              onPressed: onEnd,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.coral,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.l),
+                ),
+              ),
+              child: const Text('End room for everyone'),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: AppColors.onImageSecondary),
+              ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// Destructive-action confirmation for ending the room. The primary action
+/// is visually distinct from the cancel so the destructive choice can never
+/// be confused with the safe one.
+class _EndRoomDialog extends StatelessWidget {
+  const _EndRoomDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.darkCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      title: const Text(
+        'End live room?',
+        style: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.titleS,
+          fontWeight: FontWeight.w700,
+          color: AppColors.onImage,
+        ),
+      ),
+      content: const Text(
+        'The room closes for you and every listener. This cannot be undone.',
+        style: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.body,
+          color: AppColors.onImageSecondary,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.onImageSecondary),
+          ),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.coral,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('End room'),
+        ),
+      ],
     );
   }
 }

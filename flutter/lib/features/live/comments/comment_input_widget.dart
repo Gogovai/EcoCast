@@ -124,7 +124,9 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
       _sendError = null;
     });
     try {
-      await ref.read(liveCommentProvider.notifier).sendComment(
+      await ref
+          .read(liveCommentProvider.notifier)
+          .sendComment(
             authorId: widget.currentUserId,
             authorName: widget.currentUserName,
             authorAvatar: widget.currentUserAvatar,
@@ -154,143 +156,154 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
     final isViewer = widget.currentUserRole == CommentAuthorRole.viewer;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // ── Send-error chip (with Retry) ───────────────────────
-        if (_sendError != null)
-          _ContextChip(
-            icon: Icons.error_outline_rounded,
-            iconColor: AppColors.coral,
-            label: _sendError!,
-            labelColor: AppColors.onImage,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _ChipAction(
-                  key: const ValueKey('composer-retry'),
-                  label: 'Retry',
-                  icon: Icons.refresh_rounded,
-                  onTap: _send,
+    // Padding + insets wrap the composer so the keyboard never covers the
+    // input: the view inset pushes the whole column up, and the safe-area
+    // inset keeps the pill clear of the gesture bar when no keyboard is up.
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: MediaQuery(
+        // The inset is already applied above; stripping it here prevents the
+        // TextField from adding a second inset and misaligning the pill.
+        data: MediaQuery.of(
+          context,
+        ).copyWith(padding: MediaQuery.of(context).padding.copyWith(bottom: 0)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // ── Send-error chip (with Retry) ───────────────────────
+            if (_sendError != null)
+              _ContextChip(
+                icon: Icons.error_outline_rounded,
+                iconColor: AppColors.coral,
+                label: _sendError!,
+                labelColor: AppColors.onImage,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ChipAction(
+                      key: const ValueKey('composer-retry'),
+                      label: 'Retry',
+                      icon: Icons.refresh_rounded,
+                      onTap: _send,
+                    ),
+                    _ChipAction(
+                      label: 'Dismiss error',
+                      icon: Icons.close_rounded,
+                      onTap: () => setState(() => _sendError = null),
+                    ),
+                  ],
                 ),
-                _ChipAction(
-                  label: 'Dismiss error',
+              ),
+
+            // ── Reply context chip ─────────────────────────────────
+            if (widget.replyToComment != null)
+              _ContextChip(
+                icon: Icons.reply_rounded,
+                iconColor: AppColors.eco,
+                label: 'Replying to @${widget.replyToComment!.authorName}',
+                labelColor: AppColors.onImage,
+                trailing: _ChipAction(
+                  key: const ValueKey('composer-cancel-reply'),
+                  label: 'Cancel reply',
                   icon: Icons.close_rounded,
-                  onTap: () => setState(() => _sendError = null),
+                  onTap: widget.onCancelReply,
                 ),
-              ],
-            ),
-          ),
+              ),
 
-        // ── Reply context chip ─────────────────────────────────
-        if (widget.replyToComment != null)
-          _ContextChip(
-            icon: Icons.reply_rounded,
-            iconColor: AppColors.eco,
-            label: 'Replying to @${widget.replyToComment!.authorName}',
-            labelColor: AppColors.onImage,
-            trailing: _ChipAction(
-              key: const ValueKey('composer-cancel-reply'),
-              label: 'Cancel reply',
-              icon: Icons.close_rounded,
-              onTap: widget.onCancelReply,
-            ),
-          ),
-
-        // ── The pill composer ──────────────────────────────────
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.m,
-            _sendError != null || widget.replyToComment != null
-                ? AppSpacing.xs
-                : AppSpacing.s,
-            AppSpacing.m,
-            bottomInset + AppSpacing.xs,
-          ),
-          child: GlassContainer(
-            spec: GlassSpec(
-              background: Colors.white.withValues(alpha: 0.08),
-              blurSigma: AppBlur.glass,
-              saturation: AppBlur.saturationGlass,
-              borderColor: Colors.white.withValues(alpha: 0.14),
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.xxl),
-            padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
-            child: Row(
-              children: [
-                // ── Reaction (heart) ────────────────────────────
-                _HeartReactionButton(
-                  onHeart: () => ref
-                      .read(liveReactionProvider.notifier)
-                      .send(ReactionType.heart),
+            // ── The pill composer ──────────────────────────────────
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.m,
+                _sendError != null || widget.replyToComment != null
+                    ? AppSpacing.xs
+                    : AppSpacing.s,
+                AppSpacing.m,
+                AppSpacing.s,
+              ),
+              child: GlassContainer(
+                spec: GlassSpec(
+                  background: Colors.white.withValues(alpha: 0.08),
+                  blurSigma: AppBlur.glass,
+                  saturation: AppBlur.saturationGlass,
+                  borderColor: Colors.white.withValues(alpha: 0.14),
                 ),
-                const SizedBox(width: AppSpacing.xs),
-
-                // ── Text field ──────────────────────────────────
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    keyboardType: TextInputType.multiline,
-                    textInputAction: TextInputAction.send,
-                    minLines: 1,
-                    maxLines: 4,
-                    maxLength: 2000,
-                    maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                    cursorColor: AppColors.eco,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.cardTitle,
-                      color: AppColors.onImage,
+                borderRadius: BorderRadius.circular(AppRadius.xxl),
+                padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
+                child: Row(
+                  children: [
+                    // ── Reaction (heart) ────────────────────────────
+                    _HeartReactionButton(
+                      onHeart: () => ref
+                          .read(liveReactionProvider.notifier)
+                          .send(ReactionType.heart),
                     ),
-                    decoration: const InputDecoration(
-                      hintText: 'Say something...',
-                      hintStyle: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.cardTitle,
-                        color: AppColors.onImageTertiary,
+                    const SizedBox(width: AppSpacing.xs),
+
+                    // ── Text field ──────────────────────────────────
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.send,
+                        minLines: 1,
+                        maxLines: 4,
+                        maxLength: 2000,
+                        maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                        cursorColor: AppColors.eco,
+                        style: const TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.cardTitle,
+                          color: AppColors.onImage,
+                        ),
+                        decoration: const InputDecoration(
+                          hintText: 'Say something...',
+                          hintStyle: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: AppTypography.cardTitle,
+                            color: AppColors.onImageTertiary,
+                          ),
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                          counterText: '',
+                        ),
+                        // Enter (web/desktop action key) sends; the explicit
+                        // send button covers mobile where the action key is a
+                        // send/newline key.
+                        onSubmitted: (_) => _send(),
                       ),
-                      isCollapsed: true,
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                      counterText: '',
                     ),
-                    // Enter (web/desktop action key) sends; the explicit
-                    // send button covers mobile where the action key is a
-                    // send/newline key.
-                    onSubmitted: (_) => _send(),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
+                    const SizedBox(width: AppSpacing.xs),
 
-                // ── Raise hand (viewers only) ───────────────────
-                if (isViewer) ...[
-                  _RaiseHandButton(roomId: widget.roomId),
-                  const SizedBox(width: AppSpacing.xs),
-                ],
+                    // ── Raise hand (viewers only) ───────────────────
+                    if (isViewer) ...[
+                      _RaiseHandButton(roomId: widget.roomId),
+                      const SizedBox(width: AppSpacing.xs),
+                    ],
 
-                // ── Gift ────────────────────────────────────────
-                _ComposerIconButton(
-                  tooltip: 'Send a gift',
-                  icon: Icons.card_giftcard_rounded,
-                  onTap: () => showGiftSheet(
-                    context,
-                    roomId: widget.roomId,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
+                    // ── Gift ────────────────────────────────────────
+                    _ComposerIconButton(
+                      tooltip: 'Send a gift',
+                      icon: Icons.card_giftcard_rounded,
+                      onTap: () =>
+                          showGiftSheet(context, roomId: widget.roomId),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
 
-                // ── Send ────────────────────────────────────────
-                _SendButton(
-                  active: _hasText && !_sending,
-                  sending: _sending,
-                  onTap: _send,
+                    // ── Send ────────────────────────────────────────
+                    _SendButton(
+                      active: _hasText && !_sending,
+                      sending: _sending,
+                      onTap: _send,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -335,8 +348,8 @@ class _HeartReactionButtonState extends State<_HeartReactionButton> {
           duration: const Duration(milliseconds: 90),
           curve: Curves.easeOut,
           child: Container(
-            width: 36,
-            height: 36,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: _pressed
@@ -409,17 +422,15 @@ class _ComposerIconButton extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          width: 36,
-          height: 36,
+          width: 40,
+          height: 40,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: highlight
                 ? AppColors.accent.withValues(alpha: 0.22)
                 : Colors.transparent,
-            border: highlight
-                ? Border.all(color: AppColors.accentLine)
-                : null,
+            border: highlight ? Border.all(color: AppColors.accentLine) : null,
           ),
           child: Icon(
             icon,
@@ -460,8 +471,8 @@ class _SendButton extends StatelessWidget {
           key: const ValueKey('composer-send'),
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
-          width: 36,
-          height: 36,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: active
@@ -586,11 +597,7 @@ class _ChipAction extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: Padding(
           padding: const EdgeInsets.all(6),
-          child: Icon(
-            icon,
-            size: 15,
-            color: AppColors.onImageSecondary,
-          ),
+          child: Icon(icon, size: 15, color: AppColors.onImageSecondary),
         ),
       ),
     );
