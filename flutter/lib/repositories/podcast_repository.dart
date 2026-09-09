@@ -1138,7 +1138,7 @@ class SupabasePodcastRepository implements PodcastRepository {
       return Podcast(
         id: (row['PublicId'] as num).toInt(),
         title: row['Title'] as String? ?? '',
-        creator: creator?['display_name'] as String? ?? 'EchoCast Creator',
+        creator: creator?['display_name'] as String? ?? 'EcoCast Creator',
         creatorAvatar: photoIdFromUrl(creator?['avatar_url'] as String? ?? ''),
         cover: photoIdFromUrl(row['CoverImageUrl'] as String? ?? ''),
         duration: _formatMinutes(durations[pid] ?? 0),

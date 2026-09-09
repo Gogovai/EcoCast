@@ -50,7 +50,7 @@ Future<void> pumpAt(WidgetTester tester, Size size) async {
         MockAuthenticationRepository(
           initialUser: const AppUser(
             id: 'demo-user',
-            email: 'demo@echocast.app',
+            email: 'demo@ecocast.app',
             fullName: 'Demo Creator',
           ),
         ),

@@ -169,7 +169,7 @@ class EcoCastAudioEngine {
         builder: EcoCastAudioHandler.new,
         config: const AudioServiceConfig(
           androidNotificationChannelId: 'com.ecocast.app.channel.audio',
-          androidNotificationChannelName: 'EchoCast playback',
+          androidNotificationChannelName: 'EcoCast playback',
           androidNotificationOngoing: true,
           androidStopForegroundOnPause: true,
           androidNotificationIcon: 'mipmap/ic_launcher',
@@ -230,7 +230,7 @@ class EcoCastAudioEngine {
       id: audioUrl,
       title: title,
       artist: artist,
-      album: 'EchoCast',
+      album: 'EcoCast',
       duration: durationSeconds != null
           ? Duration(seconds: durationSeconds)
           : null,

@@ -118,7 +118,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
         return;
       }
       final ok = await auth.authenticate(
-        localizedReason: 'Unlock EchoCast',
+        localizedReason: 'Unlock EcoCast',
         biometricOnly: true,
         persistAcrossBackgrounding: true,
       );

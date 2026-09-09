@@ -6,7 +6,7 @@ import 'providers/theme_mode_provider.dart';
 import 'repositories/authentication_repository.dart';
 import 'theme/app_theme.dart';
 
-/// Root application widget — hosts the new EchoCast UI on top of the shared
+/// Root application widget — hosts the new EcoCast UI on top of the shared
 /// Supabase data layer.
 ///
 /// Uses a [GoRouter] so the new screens get deep-linkable routes while the
@@ -43,7 +43,7 @@ class EcocastApp extends ConsumerWidget {
     AppColors.setBrightness(effectiveBrightness);
 
     return MaterialApp.router(
-      title: 'EchoCast',
+      title: 'EcoCast',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

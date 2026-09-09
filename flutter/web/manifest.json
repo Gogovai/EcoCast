@@ -1,11 +1,11 @@
 {
-    "name": "EchoCast",
-    "short_name": "EchoCast",
+    "name": "EcoCast",
+    "short_name": "EcoCast",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0D0D0D",
     "theme_color": "#FFC400",
-    "description": "EchoCast - premium podcast and live audio streaming platform.",
+    "description": "EcoCast - premium podcast and live audio streaming platform.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

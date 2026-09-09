@@ -80,7 +80,7 @@ class AppUser {
   }
 }
 
-/// User role in EchoCast.
+/// User role in EcoCast.
 ///
 /// Everyone starts as [listener]. Creator onboarding happens later from
 /// Settings → Creator Center; admin / moderator are granted by admins

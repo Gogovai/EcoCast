@@ -176,7 +176,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     ),
                     const Spacer(),
                     Text(
-                      'EchoCast',
+                      'EcoCast',
                       style: TextStyle(
                         fontFamily: AppFonts.display,
                         fontSize: 16,
@@ -210,8 +210,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     const SizedBox(height: 8),
                     Text(
                       isSignIn
-                          ? 'Sign in to continue listening to EchoCast'
-                          : 'Join EchoCast and never miss an episode',
+                          ? 'Sign in to continue listening to EcoCast'
+                          : 'Join EcoCast and never miss an episode',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,

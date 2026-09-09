@@ -65,13 +65,17 @@ class _MiniControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Full-height hit area: 64dp bar − 2×4dp padding = 56dp, comfortably
+    // above the 48dp minimum touch target while the glyph stays at [size].
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: SizedBox(
-        width: 26,
-        height: 26,
-        child: Icon(icon, size: size, color: AppColors.zinc300),
+        width: 48,
+        height: double.infinity,
+        child: Center(
+          child: Icon(icon, size: size, color: AppColors.zinc300),
+        ),
       ),
     );
   }
@@ -102,14 +106,17 @@ class MiniPlayer extends ConsumerWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onTap ??
+        onTap:
+            onTap ??
             () {
               if (player.episode != null) context.push(AppRoutes.player);
             },
         borderRadius: BorderRadius.circular(16),
         child: Container(
           height: 64,
-          padding: const EdgeInsets.all(12),
+          // Tighter vertical padding so the full-height transport controls
+          // keep a ≥48dp hit area (bar height 64 − 2×4 = 56dp).
+          padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
           decoration: BoxDecoration(
             color: AppColors.surfaceElevated,
             borderRadius: BorderRadius.circular(16),
@@ -166,29 +173,32 @@ class MiniPlayer extends ConsumerWidget {
                   _MiniControl(
                     icon: Icons.skip_previous_rounded,
                     size: 16,
-                    onTap: () =>
-                        ref.read(playerProvider.notifier).skipBack(),
+                    onTap: () => ref.read(playerProvider.notifier).skipBack(),
                   ),
                   const SizedBox(width: 6),
                   GestureDetector(
-                    onTap: () =>
-                        ref.read(playerProvider.notifier).togglePlay(),
-                    child: Icon(
-                      player.isPlaying
-                          ? Icons.pause_circle_filled
-                          : Icons.play_circle_filled,
-                      size: 28,
-                      color: AppColors.textPrimary,
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => ref.read(playerProvider.notifier).togglePlay(),
+                    child: SizedBox(
+                      width: 48,
+                      height: double.infinity,
+                      child: Center(
+                        child: Icon(
+                          player.isPlaying
+                              ? Icons.pause_circle_filled
+                              : Icons.play_circle_filled,
+                          size: 28,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 6),
                   _MiniControl(
                     icon: Icons.skip_next_rounded,
                     size: 16,
                     onTap: () =>
                         ref.read(playerProvider.notifier).skipForward(),
                   ),
-                  const SizedBox(width: 10),
                   // Close: stops playback and hides the mini player.
                   _MiniControl(
                     icon: Icons.close_rounded,

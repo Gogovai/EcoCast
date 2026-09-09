@@ -160,7 +160,7 @@ class MockAdminRepository implements AdminRepository {
   final List<Announcement> _announcements = [
     const Announcement(
       id: 'a1',
-      title: 'Welcome to EchoCast',
+      title: 'Welcome to EcoCast',
       body: 'New features every week.',
       createdAt: null,
     ),

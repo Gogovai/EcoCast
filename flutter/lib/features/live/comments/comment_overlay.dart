@@ -390,7 +390,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
                     ..hideCurrentSnackBar()
                     ..showSnackBar(
                       const SnackBar(
-                        content: Text('Report submitted — thanks for keeping EchoCast safe'),
+                        content: Text('Report submitted — thanks for keeping EcoCast safe'),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );

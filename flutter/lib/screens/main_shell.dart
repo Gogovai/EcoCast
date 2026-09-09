@@ -59,7 +59,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: MiniPlayer(
                         title: player.episode!.title,
-                        subtitle: player.podcast?.title ?? 'EchoCast',
+                        subtitle: player.podcast?.title ?? 'EcoCast',
                         artworkUrl: artworkUrl(
                           player.podcast?.cover ?? '',
                           width: 100,

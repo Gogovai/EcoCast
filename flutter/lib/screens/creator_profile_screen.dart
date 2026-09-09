@@ -223,7 +223,7 @@ class _CreatorHero extends StatelessWidget {
             width: 280,
             child: Text(
               profile.bio.isEmpty
-                  ? '@${profile.username} on EchoCast'
+                  ? '@${profile.username} on EcoCast'
                   : profile.bio,
               textAlign: TextAlign.center,
               maxLines: 3,

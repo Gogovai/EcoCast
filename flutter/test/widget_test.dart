@@ -31,7 +31,7 @@ import 'package:ecocast/widgets/mini_player.dart';
 /// The demo user used to simulate a restored session.
 const AppUser _demoUser = AppUser(
   id: 'demo-user',
-  email: 'demo@echocast.app',
+  email: 'demo@ecocast.app',
   fullName: 'Demo Creator',
 );
 
@@ -143,7 +143,7 @@ void main() {
     await _pumpNavigation(tester);
 
     // Flash screen first (the splash is the app's initial route and holds
-    // for 3 s with the EchoCast brand), then no session → the router lands
+    // for 3 s with the EcoCast brand), then no session → the router lands
     // on the new auth screen.
     expect(find.byType(AuthScreen), findsOneWidget);
     expect(find.text('Welcome back'), findsOneWidget);
@@ -263,7 +263,7 @@ void main() {
     expect(find.byType(AuthScreen), findsOneWidget);
 
     // Fill the email + password fields.
-    await tester.enterText(find.byType(TextField).at(0), 'alex@echocast.app');
+    await tester.enterText(find.byType(TextField).at(0), 'alex@ecocast.app');
     await tester.enterText(find.byType(TextField).at(1), 'password123');
 
     // Submit (the primary CTA shares its label with the mode pill — the CTA
@@ -276,7 +276,7 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
     final user = container.read(currentUserProvider);
     expect(user, isNotNull);
-    expect(user!.email, 'alex@echocast.app');
+    expect(user!.email, 'alex@ecocast.app');
     expect(tester.takeException(), isNull);
   });
 
@@ -297,7 +297,7 @@ void main() {
 
     // Fill and submit.
     await tester.enterText(find.byType(TextField).at(0), 'Alex Rivera');
-    await tester.enterText(find.byType(TextField).at(1), 'alex@echocast.app');
+    await tester.enterText(find.byType(TextField).at(1), 'alex@ecocast.app');
     await tester.enterText(find.byType(TextField).at(2), 'password123');
     await tester.enterText(find.byType(TextField).at(3), 'password123');
     await tester.tap(find.text('Create Account').last);

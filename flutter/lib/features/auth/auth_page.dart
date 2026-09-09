@@ -146,7 +146,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
 
                     // ── Headline ───────────────────────────────────
                     Text(
-                      'Welcome to EchoCast',
+                      'Welcome to EcoCast',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,

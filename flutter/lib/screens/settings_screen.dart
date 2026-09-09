@@ -275,7 +275,7 @@ class _LogoutRow extends StatelessWidget {
         children: [
           _SettingRow(
             title: 'Logout',
-            subtitle: 'Sign out of EchoCast on this device',
+            subtitle: 'Sign out of EcoCast on this device',
             trailing: const Icon(
               Icons.logout_rounded,
               size: 18,
@@ -434,7 +434,7 @@ class _AccountCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      email.isEmpty ? 'Signed in on EchoCast' : email,
+                      email.isEmpty ? 'Signed in on EcoCast' : email,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

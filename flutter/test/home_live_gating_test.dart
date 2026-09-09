@@ -21,7 +21,7 @@ import 'package:ecocast/screens/settings_screen.dart';
 /// Demo user matching the mock authentication repository's restored session.
 const AppUser _demoUser = AppUser(
   id: 'demo-user',
-  email: 'demo@echocast.app',
+  email: 'demo@ecocast.app',
   fullName: 'Demo Creator',
 );
 
@@ -167,7 +167,7 @@ void main() {
     // Creator role → the dashboard card appears and opens the studio.
     final creatorUser = const AppUser(
       id: 'demo-user',
-      email: 'demo@echocast.app',
+      email: 'demo@ecocast.app',
       fullName: 'Demo Creator',
       role: UserRole.creator,
     );

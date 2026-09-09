@@ -997,7 +997,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             color: AppColors.accent,
             label: 'Version',
             value: '1.0.0',
-            onTap: () => _toast(context, 'EchoCast 1.0.0'),
+            onTap: () => _toast(context, 'EcoCast 1.0.0'),
           ),
           _row(
             icon: Icons.description_outlined,
@@ -1020,7 +1020,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _row(
             icon: Icons.star_outline_rounded,
             color: AppColors.amber,
-            label: 'Rate EchoCast',
+            label: 'Rate EcoCast',
             onTap: () => _openUrl(
               'https://play.google.com/store/apps/details?id=com.ecocast.ecocast',
             ),
@@ -1028,7 +1028,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _row(
             icon: Icons.ios_share_rounded,
             color: AppColors.accent,
-            label: 'Share EchoCast',
+            label: 'Share EcoCast',
             onTap: () => _toast(context, 'Share link copied'),
           ),
         ]),
@@ -1703,7 +1703,7 @@ class _CreatePinDialogState extends State<_CreatePinDialog> {
           Text(
             _confirming
                 ? 'Enter the same PIN again to confirm.'
-                : 'This PIN is required to open EchoCast whenever you return.'
+                : 'This PIN is required to open EcoCast whenever you return.'
                     ' It is stored securely on this device only.',
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,

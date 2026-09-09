@@ -17,7 +17,7 @@ MockSettingsRepository _settingsRepo() => MockSettingsRepository();
 /// The demo user used to simulate a restored session.
 const AppUser _demoUser = AppUser(
   id: 'demo-user',
-  email: 'demo@echocast.app',
+  email: 'demo@ecocast.app',
   fullName: 'Demo Creator',
 );
 

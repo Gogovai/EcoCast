@@ -295,7 +295,7 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
           const SizedBox(height: AppSpacing.l),
           Text(
             'Two-factor authentication is available on your identity '
-            'provider. EchoCast uses secure sign-in and does not store '
+            'provider. EcoCast uses secure sign-in and does not store '
             'passwords.',
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,

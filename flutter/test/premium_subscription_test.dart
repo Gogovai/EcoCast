@@ -42,7 +42,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 /// The demo user used to simulate a restored session.
 const AppUser _demoUser = AppUser(
   id: 'demo-user',
-  email: 'demo@echocast.app',
+  email: 'demo@ecocast.app',
   fullName: 'Demo Creator',
 );
 

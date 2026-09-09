@@ -347,7 +347,7 @@ class _PlaylistDescription extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final description =
-        playlist?.description ?? 'A collection of episodes curated on EchoCast.';
+        playlist?.description ?? 'A collection of episodes curated on EcoCast.';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(

@@ -173,7 +173,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   const SizedBox(height: AppSpacing.s),
 
                   Text(
-                    'Join EchoCast and start your journey.',
+                    'Join EcoCast and start your journey.',
                     style: TextStyle(
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.bodyL,

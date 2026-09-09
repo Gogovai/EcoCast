@@ -71,7 +71,7 @@ class MockShareRepository implements ShareRepository {
   ) async {
     final link = await getShareLink(roomId);
     final encoded = Uri.encodeComponent(link);
-    final title = Uri.encodeComponent('Join $roomTitle on EchoCast!');
+    final title = Uri.encodeComponent('Join $roomTitle on EcoCast!');
 
     return switch (platform) {
       SharePlatform.whatsapp => 'https://wa.me/?text=$title%20$link',

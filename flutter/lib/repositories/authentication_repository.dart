@@ -294,7 +294,7 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
   AppUser _demoSignIn({String? email, String? fullName}) {
     final user = AppUser(
       id: 'demo-user',
-      email: email ?? 'demo@echocast.app',
+      email: email ?? 'demo@ecocast.app',
       fullName: (fullName != null && fullName.trim().isNotEmpty)
           ? fullName.trim()
           : 'Demo Creator',
@@ -388,7 +388,7 @@ class MockAuthenticationRepository implements AuthenticationRepository {
   Future<AppUser> _demoSignIn({String? email, String? fullName}) async {
     final user = AppUser(
       id: 'demo-user',
-      email: email ?? 'demo@echocast.app',
+      email: email ?? 'demo@ecocast.app',
       fullName: (fullName != null && fullName.trim().isNotEmpty)
           ? fullName.trim()
           : 'Demo Creator',

@@ -394,8 +394,8 @@ class _FeaturedCollections extends ConsumerWidget {
                 final imageUrl =
                     cover.isEmpty ? '' : artworkUrl(cover, width: 480);
                 final count = c.podcasts.isEmpty
-                    ? 'Curated by EchoCast'
-                    : '${c.podcasts.length} Episodes • Curated by EchoCast';
+                    ? 'Curated by EcoCast'
+                    : '${c.podcasts.length} Episodes • Curated by EcoCast';
                 return Container(
                   width: 240,
                   decoration: BoxDecoration(

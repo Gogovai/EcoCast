@@ -105,7 +105,7 @@ class _HubBody extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.s),
         Text(
-          'Operate EchoCast: users, moderation, money and content.',
+          'Operate EcoCast: users, moderation, money and content.',
           style: TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.body,

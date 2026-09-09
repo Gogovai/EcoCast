@@ -1264,7 +1264,7 @@ class _CreatorVerificationPageState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'EchoCast Premium',
+                      'EcoCast Premium',
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.body,

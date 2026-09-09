@@ -55,7 +55,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final podcast = player.podcast;
 
     final title = episode?.title ?? 'Nothing playing';
-    final creator = podcast?.creator ?? 'EchoCast';
+    final creator = podcast?.creator ?? 'EcoCast';
     final artwork = artworkUrl(podcast?.cover ?? '', width: 496);
 
     return Scaffold(
@@ -119,7 +119,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                'EchoCast',
+                'EcoCast',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -580,7 +580,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             podcast?.description.isNotEmpty == true
                 ? podcast!.description
                 : 'In this episode, $creator takes you through the story behind '
-                    '$title — available now on EchoCast.',
+                    '$title — available now on EcoCast.',
             style: TextStyle(
               fontSize: 14,
               height: 1.6,
@@ -709,8 +709,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   void _shareEpisode(Episode? episode, Podcast? podcast) {
     if (episode == null) return;
-    final podcastTitle = podcast?.title ?? 'EchoCast';
-    final text = 'Listen to "${episode.title}" on $podcastTitle — EchoCast';
+    final podcastTitle = podcast?.title ?? 'EcoCast';
+    final text = 'Listen to "${episode.title}" on $podcastTitle — EcoCast';
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(

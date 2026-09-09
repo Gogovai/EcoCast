@@ -158,7 +158,7 @@ class HomeScreen extends ConsumerWidget {
   Podcast _placeholderPodcast(ContinueEntry entry) => Podcast(
         id: 0,
         title: '',
-        creator: 'EchoCast',
+        creator: 'EcoCast',
         creatorAvatar: '',
         cover: '',
         duration: '',
@@ -671,7 +671,7 @@ class _SlideshowHeroState extends State<_SlideshowHero> {
     if (slides.isEmpty) {
       slides.add(
         _HeroSlide(
-          badge: 'EchoCast',
+          badge: 'EcoCast',
           badgeColor: AppColors.evergreen,
           title: 'Discover your next favorite show',
           subtitle: 'Podcasts, live rooms and creators — all in one place.',
@@ -1201,7 +1201,7 @@ class _EpisodeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showLabel = (entry.podcast?.title ?? 'EchoCast').toUpperCase();
+    final showLabel = (entry.podcast?.title ?? 'EcoCast').toUpperCase();
     final title = entry.episode.title;
     final remainingMinutes =
         ((entry.duration - entry.position).inMinutes).clamp(0, 1 << 30);
