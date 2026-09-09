@@ -251,9 +251,12 @@ class _SystemMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // LEFT-aligned on the same content edge as normal comments so the feed
+    // reads as one continuous conversation stream (never centered).
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Center(
+      child: Align(
+        alignment: Alignment.centerLeft,
         child: Text(
           text,
           style: const TextStyle(
@@ -270,10 +273,12 @@ class _SystemMessage extends StatelessWidget {
 
 // ── Presence message (listener joined / left) ────────────────────────
 
-/// Small centered pill announcing a listener joining (green) or leaving
+/// Small LEFT-aligned pill announcing a listener joining (green) or leaving
 /// (neutral) the room, e.g. `"Aya Nakamura joined"` / `"Emma Clarke left"`.
 /// Leads with the listener's avatar so joins/leaves are scannable at a
 /// glance (the join/leave icon is the fallback when no avatar is known).
+/// Shares the same left content edge as normal comments so the activity
+/// feed and chat feel like one continuous conversation stream.
 class _PresenceMessage extends StatelessWidget {
   const _PresenceMessage({
     required this.text,
@@ -300,7 +305,8 @@ class _PresenceMessage extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Center(
+      child: Align(
+        alignment: Alignment.centerLeft,
         child: Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sPlus,

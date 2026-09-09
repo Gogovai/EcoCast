@@ -92,8 +92,10 @@ abstract class CreatorRepository {
 /// Mock implementation backed by [mockProfileCreator] / [mockCreatorBenefits] etc.
 class MockCreatorRepository implements CreatorRepository {
   @override
-  Future<Creator> getProfile() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockProfileCreator);
+  Future<Creator> getProfile() async => Future.delayed(
+    const Duration(milliseconds: 30),
+    () => mockProfileCreator,
+  );
 
   @override
   Future<void> updateProfile(Creator creator) async {
@@ -118,56 +120,45 @@ class MockCreatorRepository implements CreatorRepository {
   }
 
   @override
-  Future<List<ProfileActivity>> getActivity() async =>
-      Future.delayed(
-        const Duration(milliseconds: 40),
-        () => mockProfileActivity,
-      );
+  Future<List<ProfileActivity>> getActivity() async => Future.delayed(
+    const Duration(milliseconds: 40),
+    () => mockProfileActivity,
+  );
 
   @override
   bool isVerified() => mockProfileCreator.verified;
 
   @override
-  Future<List<CreatorBenefit>> getBenefits() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockCreatorBenefits,
-      );
+  Future<List<CreatorBenefit>> getBenefits() async => Future.delayed(
+    const Duration(milliseconds: 30),
+    () => mockCreatorBenefits,
+  );
 
   @override
-  Future<List<String>> getRequirements() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockCreatorRequirements,
-      );
+  Future<List<String>> getRequirements() async => Future.delayed(
+    const Duration(milliseconds: 20),
+    () => mockCreatorRequirements,
+  );
 
   @override
-  Future<List<String>> getCreatorCategories() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockCreatorCategories,
-      );
+  Future<List<String>> getCreatorCategories() async => Future.delayed(
+    const Duration(milliseconds: 20),
+    () => mockCreatorCategories,
+  );
 
   @override
-  Future<List<String>> getVerificationSteps() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockVerificationSteps,
-      );
+  Future<List<String>> getVerificationSteps() async => Future.delayed(
+    const Duration(milliseconds: 20),
+    () => mockVerificationSteps,
+  );
 
   @override
   Future<List<EconomyStat>> getEconomyStats() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockEconomyStats,
-      );
+      Future.delayed(const Duration(milliseconds: 30), () => mockEconomyStats);
 
   @override
   Future<List<EarningsRow>> getEarningsRows() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockEarningsRows,
-      );
+      Future.delayed(const Duration(milliseconds: 30), () => mockEarningsRows);
 
   @override
   String getEarningsTotal() => mockEarningsTotal;
@@ -188,10 +179,7 @@ class MockCreatorRepository implements CreatorRepository {
 
   @override
   Future<List<DocumentSlot>> getDocumentSlots() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockDocumentSlots,
-      );
+      Future.delayed(const Duration(milliseconds: 20), () => mockDocumentSlots);
 
   @override
   Future<List<VerificationBenefit>> getVerificationBenefits() async =>
@@ -202,10 +190,7 @@ class MockCreatorRepository implements CreatorRepository {
 
   @override
   Future<List<CreatorTier>> getCreatorTiers() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockCreatorTiers,
-      );
+      Future.delayed(const Duration(milliseconds: 20), () => mockCreatorTiers);
 
   @override
   int getCurrentTierLevel() => mockCurrentTierLevel;
@@ -231,7 +216,7 @@ class MockCreatorRepository implements CreatorRepository {
 /// presentation copy with no backing table — it stays on the mock constants.
 class SupabaseCreatorRepository implements CreatorRepository {
   SupabaseCreatorRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
@@ -287,13 +272,15 @@ class SupabaseCreatorRepository implements CreatorRepository {
       podcasts = int.tryParse(stats['episodes'] ?? '') ?? 0;
     } catch (_) {}
 
-    final dbAvatar = (user?['avatar_url'] as String?) ??
+    final dbAvatar =
+        (user?['avatar_url'] as String?) ??
         (profile?['avatar_url'] as String?) ??
         '';
 
     final fullName = (user?['full_name'] as String?) ?? '';
     final displayName = (profile?['display_name'] as String?) ?? '';
-    final dbUsername = (user?['username'] as String?) ??
+    final dbUsername =
+        (user?['username'] as String?) ??
         (profile?['username'] as String?) ??
         '';
 
@@ -336,10 +323,10 @@ class SupabaseCreatorRepository implements CreatorRepository {
       'display_name': name,
       'username': username,
     });
-    await _client.from('users').update({
-      'full_name': name,
-      'username': username,
-    }).eq('id', _userId);
+    await _client
+        .from('users')
+        .update({'full_name': name, 'username': username})
+        .eq('id', _userId);
   }
 
   @override
@@ -390,14 +377,14 @@ class SupabaseCreatorRepository implements CreatorRepository {
     final (icon, color) = switch (type) {
       'follow' => (Icons.person_add_rounded, AppColors.eco),
       'like' || 'reaction' => (Icons.favorite_rounded, AppColors.coral),
-      'comment' || 'reply' || 'mention' =>
-        (Icons.comment_rounded, AppColors.indigo),
+      'comment' ||
+      'reply' ||
+      'mention' => (Icons.comment_rounded, AppColors.indigo),
       'gift' || 'tip' => (Icons.card_giftcard_rounded, AppColors.amber),
       'live' => (Icons.radio_button_checked_rounded, AppColors.coral),
-      'withdrawal' =>
-        (Icons.account_balance_wallet_rounded, AppColors.sky),
-      'verified' || 'verification' =>
-        (Icons.verified_rounded, AppColors.indigo),
+      'withdrawal' => (Icons.account_balance_wallet_rounded, AppColors.sky),
+      'verified' ||
+      'verification' => (Icons.verified_rounded, AppColors.indigo),
       _ => (Icons.trending_up_rounded, AppColors.eco),
     };
     return ProfileActivity(
@@ -424,50 +411,41 @@ class SupabaseCreatorRepository implements CreatorRepository {
     if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}K';
     return '$count';
   }
+
   @override
   bool isVerified() => _isVerified;
 
   @override
-  Future<List<CreatorBenefit>> getBenefits() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockCreatorBenefits,
-      );
+  Future<List<CreatorBenefit>> getBenefits() async => Future.delayed(
+    const Duration(milliseconds: 30),
+    () => mockCreatorBenefits,
+  );
 
   @override
-  Future<List<String>> getRequirements() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockCreatorRequirements,
-      );
+  Future<List<String>> getRequirements() async => Future.delayed(
+    const Duration(milliseconds: 20),
+    () => mockCreatorRequirements,
+  );
 
   @override
-  Future<List<String>> getCreatorCategories() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockCreatorCategories,
-      );
+  Future<List<String>> getCreatorCategories() async => Future.delayed(
+    const Duration(milliseconds: 20),
+    () => mockCreatorCategories,
+  );
 
   @override
-  Future<List<String>> getVerificationSteps() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockVerificationSteps,
-      );
+  Future<List<String>> getVerificationSteps() async => Future.delayed(
+    const Duration(milliseconds: 20),
+    () => mockVerificationSteps,
+  );
 
   @override
   Future<List<EconomyStat>> getEconomyStats() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockEconomyStats,
-      );
+      Future.delayed(const Duration(milliseconds: 30), () => mockEconomyStats);
 
   @override
   Future<List<EarningsRow>> getEarningsRows() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockEarningsRows,
-      );
+      Future.delayed(const Duration(milliseconds: 30), () => mockEarningsRows);
 
   @override
   String getEarningsTotal() => mockEarningsTotal;
@@ -488,10 +466,7 @@ class SupabaseCreatorRepository implements CreatorRepository {
 
   @override
   Future<List<DocumentSlot>> getDocumentSlots() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockDocumentSlots,
-      );
+      Future.delayed(const Duration(milliseconds: 20), () => mockDocumentSlots);
 
   @override
   Future<List<VerificationBenefit>> getVerificationBenefits() async =>
@@ -502,10 +477,7 @@ class SupabaseCreatorRepository implements CreatorRepository {
 
   @override
   Future<List<CreatorTier>> getCreatorTiers() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockCreatorTiers,
-      );
+      Future.delayed(const Duration(milliseconds: 20), () => mockCreatorTiers);
 
   @override
   int getCurrentTierLevel() => mockCurrentTierLevel;
@@ -518,7 +490,13 @@ class SupabaseCreatorRepository implements CreatorRepository {
     // `become_creator` returns a jsonb object — any non-null response is
     // success; errors surface as thrown [PostgrestException]s.
     final result = await _client.rpc('become_creator');
-    return result != null;
+    if (result == null) return false;
+
+    // Trust but verify: re-read `users.role` and only report success when
+    // the promotion actually persisted. This guards against pre-migration
+    // databases still running the old RPC that silently no-oped when the
+    // user's `users` row was missing.
+    return await isCreator();
   }
 }
 

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'
-    show HapticFeedback, MaxLengthEnforcement;
+import 'package:flutter/services.dart' show MaxLengthEnforcement;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_blur.dart';
@@ -12,9 +11,8 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/glass_container.dart';
 import '../../../repositories/live_host_repository.dart';
 import '../live_host_data.dart' show StageStatus;
-import '../live_reaction.dart';
-import '../live_reaction_provider.dart';
 import '../live_stage_provider.dart';
+import '../live_voice_service.dart';
 import '../widgets/gift_sheet.dart';
 import 'comment_models.dart';
 import 'comment_provider.dart';
@@ -23,11 +21,15 @@ import 'comment_provider.dart';
 /// live room, inspired by modern live-stream chat inputs (TikTok / YouTube /
 /// Podbean).
 ///
-/// One rounded bar holds everything: a reaction (heart) button, the
-/// "Say something..." field, a raise-hand control (viewers), the gift
-/// button and a send button that activates once there is text. Reply and
-/// send-error context chips attach above the bar, and a single safe-area
-/// inset keeps it clear of the home indicator / keyboard.
+/// ONE horizontal interaction row: the "Say something..." field (with the
+/// send icon living INSIDE the field, iMessage-style, only while there is
+/// text), then raise-hand (viewers), mic (host/speakers) and gift controls.
+/// The floating heart reaction is NOT part of this row — it renders beside
+/// it via [LiveReactionFloatingButton] so the row stays clean.
+///
+/// Reply and send-error context chips attach above the bar, and the whole
+/// interaction area rides the keyboard via the viewInsets-aware padding the
+/// room screen provides — text always stays visible while typing.
 ///
 /// Sends through the existing [liveCommentProvider] (server-authoritative
 /// `send_live_message` RPC in production); the field is only cleared after
@@ -231,15 +233,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                 padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
                 child: Row(
                   children: [
-                    // ── Reaction (heart) ────────────────────────────
-                    _HeartReactionButton(
-                      onHeart: () => ref
-                          .read(liveReactionProvider.notifier)
-                          .send(ReactionType.heart),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-
-                    // ── Text field ──────────────────────────────────
+                    // ── Text field (send icon lives INSIDE, iMessage-)
+                    // Expanded field; the send button only occupies space
+                    // once there is text, so the empty state never reserves
+                    // a dead slot.
                     Expanded(
                       child: TextField(
                         controller: _controller,
@@ -268,34 +265,50 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                           contentPadding: EdgeInsets.zero,
                           counterText: '',
                         ),
-                        // Enter (web/desktop action key) sends; the explicit
-                        // send button covers mobile where the action key is a
-                        // send/newline key.
+                        // Enter (web/desktop action key) sends; the inline
+                        // send button covers mobile where the action key is
+                        // a send/newline key.
                         onSubmitted: (_) => _send(),
                       ),
                     ),
+
+                    // ── Send — iMessage-style, INSIDE the field; hidden
+                    // while empty so no space is reserved for it.
+                    // AnimatedSwitcher/SizedBox keeps the field width stable
+                    // as it appears.
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.centerLeft,
+                      child: _hasText || _sending
+                          ? Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: _SendButton(
+                                active: _hasText && !_sending,
+                                sending: _sending,
+                                onTap: _send,
+                              ),
+                            )
+                          : const SizedBox(width: 0, height: 40),
+                    ),
                     const SizedBox(width: AppSpacing.xs),
 
-                    // ── Raise hand (viewers only) ───────────────────
+                    // ── Microphone (host / approved speakers only) ────
+                    if (!isViewer) const _MicToggleButton(),
+                    if (!isViewer) const SizedBox(width: AppSpacing.xs),
+
+                    // ── Raise hand (viewers only) ──────────────
                     if (isViewer) ...[
                       _RaiseHandButton(roomId: widget.roomId),
                       const SizedBox(width: AppSpacing.xs),
                     ],
 
-                    // ── Gift ────────────────────────────────────────
+                    // ── Gift ────────────────────────────────────
                     _ComposerIconButton(
                       tooltip: 'Send a gift',
                       icon: Icons.card_giftcard_rounded,
                       onTap: () =>
                           showGiftSheet(context, roomId: widget.roomId),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-
-                    // ── Send ────────────────────────────────────────
-                    _SendButton(
-                      active: _hasText && !_sending,
-                      sending: _sending,
-                      onTap: _send,
                     ),
                   ],
                 ),
@@ -308,62 +321,52 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
   }
 }
 
-// ── Heart tap-to-react button (TikTok-style) ─────────────────────────
+// ── Microphone toggle (host / approved speakers) ───────────────────────
 //
-// Each tap sends exactly one heart that floats upward. No holding, no
-// long-press — tap repeatedly to keep hearts flowing. The button is red
-// (EcoCast design system) so it reads as a reaction control at a glance.
-class _HeartReactionButton extends StatefulWidget {
-  const _HeartReactionButton({required this.onHeart});
-
-  final VoidCallback onHeart;
-
-  @override
-  State<_HeartReactionButton> createState() => _HeartReactionButtonState();
-}
-
-class _HeartReactionButtonState extends State<_HeartReactionButton> {
-  bool _pressed = false;
-
-  void _tap() {
-    HapticFeedback.selectionClick();
-    widget.onHeart();
-  }
+// Lives IN the bottom interaction row (Comment → Raise Hand → Mic → Gift).
+// Only rendered for non-viewers (host / speakers / moderators): viewers get
+// the raise-hand control instead and must never see a mic they cannot use.
+// Toggles the existing [liveVoiceProvider] — no new audio path.
+class _MicToggleButton extends ConsumerWidget {
+  const _MicToggleButton();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final voice = ref.watch(liveVoiceProvider);
+    final canPublish = voice.canPublish || voice.micEnabled;
+    final muted = !voice.micEnabled;
+
     return Semantics(
-      label: 'Send a heart reaction',
+      label: muted ? 'Unmute microphone' : 'Mute microphone',
       button: true,
       child: GestureDetector(
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) {
-          setState(() => _pressed = false);
-          _tap();
-        },
-        onTapCancel: () => setState(() => _pressed = false),
+        onTap: canPublish
+            ? () => ref
+                  .read(liveVoiceProvider.notifier)
+                  .setMicrophoneEnabled(muted)
+            : null,
         behavior: HitTestBehavior.opaque,
-        child: AnimatedScale(
-          scale: _pressed ? 0.82 : 1,
-          duration: const Duration(milliseconds: 90),
-          curve: Curves.easeOut,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _pressed
-                  ? AppColors.coralHot.withValues(alpha: 0.28)
-                  : AppColors.coral.withValues(alpha: 0.16),
-              border: Border.all(
-                color: AppColors.coral.withValues(alpha: 0.45),
-              ),
-            ),
-            child: Icon(
-              Icons.favorite_rounded,
-              size: 19,
-              color: _pressed ? AppColors.coralHot : AppColors.coral,
-            ),
+        child: Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: canPublish && !muted
+                ? AppColors.eco.withValues(alpha: 0.22)
+                : Colors.transparent,
+            border: canPublish && !muted
+                ? Border.all(color: AppColors.eco.withValues(alpha: 0.45))
+                : null,
+          ),
+          child: Icon(
+            muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+            size: 20,
+            color: !canPublish
+                ? AppColors.onImageTertiary
+                : muted
+                ? AppColors.coral
+                : AppColors.eco,
           ),
         ),
       ),

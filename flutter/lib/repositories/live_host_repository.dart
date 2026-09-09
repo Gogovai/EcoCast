@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -22,11 +23,17 @@ abstract class LiveHostRepository {
   /// Creates a new live room owned by the current user and starts it live
   /// immediately. Returns the created room with its app-facing id
   /// ([LiveRoom.id] = the DB `PublicId`) ready for the host panel.
+  ///
+  /// When [coverImageBytes] is provided it is uploaded to the public
+  /// `covers` bucket and its URL is persisted on the room record
+  /// (`live_audio_rooms."CoverImageUrl"`) so discovery can show the banner.
   Future<LiveRoom> createRoom({
     required String title,
     required String category,
     String description = '',
     List<String> tags = const [],
+    Uint8List? coverImageBytes,
+    String? coverImageExt,
   });
 
   /// Stream of host state snapshots (live, mic, recording, lock, title,
@@ -103,7 +110,8 @@ class MockLiveHostRepository implements LiveHostRepository {
   /// seed room ids 1..N so host sims never collide with catalog rooms).
   int _nextRoomId = 100;
 
-  _HostSim _sim(int roomId, {String? title, String? category}) => _sims.putIfAbsent(
+  _HostSim _sim(int roomId, {String? title, String? category}) =>
+      _sims.putIfAbsent(
         roomId,
         () => _HostSim(roomId: roomId, title: title, category: category),
       );
@@ -114,6 +122,8 @@ class MockLiveHostRepository implements LiveHostRepository {
     required String category,
     String description = '',
     List<String> tags = const [],
+    Uint8List? coverImageBytes,
+    String? coverImageExt,
   }) async {
     final id = _nextRoomId++;
     _sim(id, title: title, category: category);
@@ -311,7 +321,11 @@ class MockLiveHostRepository implements LiveHostRepository {
   }
 
   @override
-  Future<LiveHostState> setMemberRole(int roomId, String userId, String role) async {
+  Future<LiveHostState> setMemberRole(
+    int roomId,
+    String userId,
+    String role,
+  ) async {
     final sim = _sim(roomId);
     if (role == 'listener') {
       sim.removeSpeaker(userId);
@@ -354,7 +368,10 @@ class MockLiveHostRepository implements LiveHostRepository {
   }
 
   @override
-  Future<LiveHostState> setStageRequestsEnabled(int roomId, bool enabled) async {
+  Future<LiveHostState> setStageRequestsEnabled(
+    int roomId,
+    bool enabled,
+  ) async {
     final sim = _sim(roomId)..setStageRequestsEnabled(enabled);
     _emitState(roomId);
     return sim.snapshot;
@@ -391,7 +408,8 @@ class MockLiveHostRepository implements LiveHostRepository {
   void _emitStage(int roomId, [LiveStageStatus? explicit]) {
     final controller = _stageControllers[roomId];
     if (controller == null || !controller.hasListener) return;
-    final status = explicit ??
+    final status =
+        explicit ??
         LiveStageStatus(_stageStatus[roomId] ?? StageStatus.listener);
     controller.add(status);
   }
@@ -460,30 +478,34 @@ class _HostSim {
     // Roster: stage speakers first, then a few audience-only members.
     var i = 0;
     for (final sp in _stage) {
-      _audience.add(AudienceMember(
-        id: sp.id,
-        name: sp.name,
-        avatar: sp.avatar,
-        role: i == 0 ? 'host' : 'speaker',
-        onStage: true,
-        following: i == 0,
-        isVerified: i <= 1, // host + first guest are verified
-        isCreator: i == 0, // only the host is a creator
-        joinedAt: DateTime.now().subtract(Duration(minutes: 12 + i * 4)),
-      ));
+      _audience.add(
+        AudienceMember(
+          id: sp.id,
+          name: sp.name,
+          avatar: sp.avatar,
+          role: i == 0 ? 'host' : 'speaker',
+          onStage: true,
+          following: i == 0,
+          isVerified: i <= 1, // host + first guest are verified
+          isCreator: i == 0, // only the host is a creator
+          joinedAt: DateTime.now().subtract(Duration(minutes: 12 + i * 4)),
+        ),
+      );
       i++;
     }
     for (var k = 0; k < _poolNames.length; k++) {
-      _audience.add(AudienceMember(
-        id: 'aud-$k',
-        name: _poolNames[k],
-        avatar: _poolAvatars[k % _poolAvatars.length],
-        role: 'listener',
-        following: k % 3 == 0,
-        isVerified: _poolVerified[k % _poolVerified.length],
-        isCreator: _poolCreator[k % _poolCreator.length],
-        joinedAt: DateTime.now().subtract(Duration(minutes: 2 + k * 7)),
-      ));
+      _audience.add(
+        AudienceMember(
+          id: 'aud-$k',
+          name: _poolNames[k],
+          avatar: _poolAvatars[k % _poolAvatars.length],
+          role: 'listener',
+          following: k % 3 == 0,
+          isVerified: _poolVerified[k % _poolVerified.length],
+          isCreator: _poolCreator[k % _poolCreator.length],
+          joinedAt: DateTime.now().subtract(Duration(minutes: 2 + k * 7)),
+        ),
+      );
     }
 
     // Seed the queue with two pending requests (staggered timestamps so the
@@ -491,16 +513,20 @@ class _HostSim {
     final now = DateTime.now();
     final candidates = _audience.where((m) => !m.onStage).toList();
     if (candidates.isNotEmpty) {
-      _pendingRequests.add(createRequestForMember(
-        candidates[0],
-        timestamp: now.subtract(const Duration(seconds: 95)),
-      ));
+      _pendingRequests.add(
+        createRequestForMember(
+          candidates[0],
+          timestamp: now.subtract(const Duration(seconds: 95)),
+        ),
+      );
     }
     if (candidates.length > 1) {
-      _pendingRequests.add(createRequestForMember(
-        candidates[1],
-        timestamp: now.subtract(const Duration(seconds: 26)),
-      ));
+      _pendingRequests.add(
+        createRequestForMember(
+          candidates[1],
+          timestamp: now.subtract(const Duration(seconds: 26)),
+        ),
+      );
     }
   }
 
@@ -508,8 +534,14 @@ class _HostSim {
   final math.Random _rng = math.Random();
 
   static const List<String> _poolNames = [
-    'Aya Nakamura', 'Sam Wilson', 'Emma Clarke', 'Carlos Ruiz',
-    'Lena Schmidt', 'Mike Okafor', 'Nina Volkov', 'Tom Becker',
+    'Aya Nakamura',
+    'Sam Wilson',
+    'Emma Clarke',
+    'Carlos Ruiz',
+    'Lena Schmidt',
+    'Mike Okafor',
+    'Nina Volkov',
+    'Tom Becker',
   ];
 
   static const List<String> _poolAvatars = [
@@ -524,11 +556,25 @@ class _HostSim {
   ];
 
   static const List<bool> _poolVerified = [
-    true, false, true, false, true, false, false, true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    false,
+    true,
   ];
 
   static const List<bool> _poolCreator = [
-    true, false, false, false, true, false, false, false,
+    true,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
   ];
 
   late bool _isLive;
@@ -546,17 +592,17 @@ class _HostSim {
   int _requestSeq = 0;
 
   LiveHostState get snapshot => LiveHostState(
-        isLive: _isLive,
-        micMuted: _micMuted,
-        isRecording: _isRecording,
-        locked: _locked,
-        title: _title,
-        category: _category,
-        stage: List.unmodifiable(_stage),
-        giftsEnabled: _giftsEnabled,
-        stageRequestsEnabled: _stageRequestsEnabled,
-        maxSpeakers: _maxSpeakers,
-      );
+    isLive: _isLive,
+    micMuted: _micMuted,
+    isRecording: _isRecording,
+    locked: _locked,
+    title: _title,
+    category: _category,
+    stage: List.unmodifiable(_stage),
+    giftsEnabled: _giftsEnabled,
+    stageRequestsEnabled: _stageRequestsEnabled,
+    maxSpeakers: _maxSpeakers,
+  );
 
   LiveRoomAnalytics get analytics {
     final seed = fallbackRoomStats(
@@ -638,13 +684,15 @@ class _HostSim {
   void inviteSpeaker(String userId) {
     final member = _findMember(userId);
     if (member == null) return;
-    _stage.add(LiveSpeaker(
-      id: member.id,
-      name: member.name,
-      avatar: member.avatar,
-      isHost: false,
-      speaking: false,
-    ));
+    _stage.add(
+      LiveSpeaker(
+        id: member.id,
+        name: member.name,
+        avatar: member.avatar,
+        isHost: false,
+        speaking: false,
+      ),
+    );
     _replaceMember(member.copyWith(onStage: true));
   }
 
@@ -705,7 +753,7 @@ class _HostSim {
 /// `reject_speaker_request`, `invite_speaker`, `request_to_speak`).
 class SupabaseLiveHostRepository implements LiveHostRepository {
   SupabaseLiveHostRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
@@ -728,7 +776,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   Future<LiveHostState> _fetchHostState(int roomId, String uuid) async {
     final room = await _client
         .from('live_audio_rooms')
-        .select('"Status","Title","Category","HostMicMuted","IsRecording","IsLocked","GiftsEnabled","StageRequestsEnabled","MaxSpeakers"')
+        .select(
+          '"Status","Title","Category","HostMicMuted","IsRecording","IsLocked","GiftsEnabled","StageRequestsEnabled","MaxSpeakers"',
+        )
         .eq('"Id"', uuid)
         .maybeSingle();
     if (room == null) {
@@ -742,8 +792,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         .isFilter('"LeftAt"', null);
 
     final stageUuids = members
-        .where((m) =>
-            m['Role'] == 'host' || m['Role'] == 'co_host' || m['Role'] == 'speaker')
+        .where(
+          (m) =>
+              m['Role'] == 'host' ||
+              m['Role'] == 'co_host' ||
+              m['Role'] == 'speaker',
+        )
         .map((m) => m['UserId'] as String)
         .toList();
     final stage = <LiveSpeaker>[];
@@ -756,8 +810,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       final byId = {for (final u in profileRows) u['id'] as String: u};
       // Host first, then co-hosts, then speakers — matching the panel order.
       const roleOrder = ['host', 'co_host', 'speaker'];
-      final sorted = members.where((m) =>
-          m['Role'] == 'host' || m['Role'] == 'co_host' || m['Role'] == 'speaker');
+      final sorted = members.where(
+        (m) =>
+            m['Role'] == 'host' ||
+            m['Role'] == 'co_host' ||
+            m['Role'] == 'speaker',
+      );
       final ordered = sorted.toList()
         ..sort((a, b) {
           final ra = roleOrder.indexOf(a['Role'] as String);
@@ -768,13 +826,15 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       for (final m in ordered) {
         final uid = m['UserId'] as String;
         final u = byId[uid];
-        stage.add(LiveSpeaker(
-          id: uid,
-          name: u?['display_name'] as String? ?? 'Speaker',
-          avatar: photoIdFromUrl(u?['avatar_url'] as String? ?? ''),
-          isHost: m['Role'] == 'host',
-          speaking: !(m['IsMuted'] as bool? ?? false),
-        ));
+        stage.add(
+          LiveSpeaker(
+            id: uid,
+            name: u?['display_name'] as String? ?? 'Speaker',
+            avatar: photoIdFromUrl(u?['avatar_url'] as String? ?? ''),
+            isHost: m['Role'] == 'host',
+            speaking: !(m['IsMuted'] as bool? ?? false),
+          ),
+        );
       }
     }
 
@@ -810,19 +870,54 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     required String category,
     String description = '',
     List<String> tags = const [],
+    Uint8List? coverImageBytes,
+    String? coverImageExt,
   }) async {
     final user = _client.auth.currentUser;
     if (user == null) {
       throw StateError('Sign in to go live.');
     }
+
+    // Upload the optional banner/flyer first so its URL can ride into the
+    // `start_live_room` RPC and be persisted on the room record itself.
+    String? coverUrl;
+    if (coverImageBytes != null) {
+      final ext = (coverImageExt ?? 'jpg').toLowerCase();
+      final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      try {
+        await _client.storage
+            .from('covers')
+            .uploadBinary(
+              path,
+              coverImageBytes,
+              fileOptions: FileOptions(
+                contentType: ext == 'png'
+                    ? 'image/png'
+                    : ext == 'webp'
+                    ? 'image/webp'
+                    : 'image/jpeg',
+              ),
+            );
+        coverUrl = _client.storage.from('covers').getPublicUrl(path);
+      } catch (_) {
+        // Banner upload is best-effort: a failed image must never block
+        // going live. The room is created without a cover instead.
+        coverUrl = null;
+      }
+    }
+
     // Delegate to the start_live_room RPC which creates the room, inserts
     // the host member row, and seeds the analytics — a direct INSERT skips
     // those side-effects.
-    final result = await _client.rpc('start_live_room', params: {
-      'p_title': title,
-      'p_category': category,
-      'p_description': description,
-    });
+    final result = await _client.rpc(
+      'start_live_room',
+      params: {
+        'p_title': title,
+        'p_category': category,
+        'p_description': description,
+        'p_cover_image_url': coverUrl,
+      },
+    );
     final publicId = (result['public_id'] as num).toInt();
 
     final profile = await _client
@@ -1032,15 +1127,17 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         .select('display_name,avatar_url')
         .eq('id', userId)
         .maybeSingle();
-    controller.add(SpeakerRequest(
-      id: record['id'] as String? ?? '',
-      userId: userId,
-      name: profile?['display_name'] as String? ?? 'Listener',
-      avatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
-      timestamp: dbDateTime(record['created_at']) ?? DateTime.now(),
-      isVerified: false,
-      isCreator: false,
-    ));
+    controller.add(
+      SpeakerRequest(
+        id: record['id'] as String? ?? '',
+        userId: userId,
+        name: profile?['display_name'] as String? ?? 'Listener',
+        avatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
+        timestamp: dbDateTime(record['created_at']) ?? DateTime.now(),
+        isVerified: false,
+        isCreator: false,
+      ),
+    );
   }
 
   // ── Audience + analytics ─────────────────────────────────────────────
@@ -1118,7 +1215,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     }
     final row = await _client
         .from('live_room_analytics')
-        .select('"PeakListeners","CurrentListeners","TotalMessages","TotalReactions","AverageWatchTime"')
+        .select(
+          '"PeakListeners","CurrentListeners","TotalMessages","TotalReactions","AverageWatchTime"',
+        )
         .eq('RoomId', uuid)
         .maybeSingle();
     final peak = (row?['PeakListeners'] as num?)?.toInt() ?? 0;
@@ -1127,8 +1226,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       totalListeners: peak,
       chatMessages: (row?['TotalMessages'] as num?)?.toInt() ?? 0,
       reactions: (row?['TotalReactions'] as num?)?.toInt() ?? 0,
-      averageListenSeconds:
-          (row?['AverageWatchTime'] as num?)?.toInt() ?? 0,
+      averageListenSeconds: (row?['AverageWatchTime'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -1138,10 +1236,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   Future<LiveHostState> startLive(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.from('live_audio_rooms').update({
-      'Status': 'live',
-      'StartedAt': DateTime.now().toUtc(),
-    }).eq('"Id"', uuid);
+    await _client
+        .from('live_audio_rooms')
+        .update({'Status': 'live', 'StartedAt': DateTime.now().toUtc()})
+        .eq('"Id"', uuid);
     return _fetchHostState(roomId, uuid);
   }
 
@@ -1179,10 +1277,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   Future<LiveHostState> inviteSpeaker(int roomId, String userId) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.rpc('invite_speaker', params: {
-      'p_room_id': uuid,
-      'p_user_id': userId,
-    });
+    await _client.rpc(
+      'invite_speaker',
+      params: {'p_room_id': uuid, 'p_user_id': userId},
+    );
     return _fetchHostState(roomId, uuid);
   }
 
@@ -1192,11 +1290,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (uuid == null) throw StateError('Live room $roomId not found.');
     // Use set_member_role which decrements SpeakerCount — a direct UPDATE
     // on the member row would leave the room's SpeakerCount stale.
-    await _client.rpc('set_member_role', params: {
-      'p_room_id': uuid,
-      'p_user_id': userId,
-      'p_role': 'listener',
-    });
+    await _client.rpc(
+      'set_member_role',
+      params: {'p_room_id': uuid, 'p_user_id': userId, 'p_role': 'listener'},
+    );
     return _fetchHostState(roomId, uuid);
   }
 
@@ -1207,10 +1304,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.rpc('approve_speaker_request', params: {
-      'p_room_id': uuid,
-      'p_request_id': requestId,
-    });
+    await _client.rpc(
+      'approve_speaker_request',
+      params: {'p_room_id': uuid, 'p_request_id': requestId},
+    );
     return _fetchHostState(roomId, uuid);
   }
 
@@ -1221,10 +1318,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.rpc('reject_speaker_request', params: {
-      'p_room_id': uuid,
-      'p_request_id': requestId,
-    });
+    await _client.rpc(
+      'reject_speaker_request',
+      params: {'p_room_id': uuid, 'p_request_id': requestId},
+    );
     return _fetchHostState(roomId, uuid);
   }
 
@@ -1256,14 +1353,17 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   }
 
   @override
-  Future<LiveHostState> setMemberRole(int roomId, String userId, String role) async {
+  Future<LiveHostState> setMemberRole(
+    int roomId,
+    String userId,
+    String role,
+  ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.rpc('set_member_role', params: {
-      'p_room_id': uuid,
-      'p_user_id': userId,
-      'p_role': role,
-    });
+    await _client.rpc(
+      'set_member_role',
+      params: {'p_room_id': uuid, 'p_user_id': userId, 'p_role': role},
+    );
     return _fetchHostState(roomId, uuid);
   }
 

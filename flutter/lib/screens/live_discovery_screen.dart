@@ -55,7 +55,7 @@ class LiveDiscoveryScreen extends ConsumerWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => GoLiveSheet(
-        onGoLive: (title, description, category, tags) async {
+        onGoLive: (title, description, category, tags, coverBytes, coverExt) async {
           Navigator.of(sheetContext).pop();
           try {
             final repo = ref.read(liveHostRepositoryProvider);
@@ -64,6 +64,8 @@ class LiveDiscoveryScreen extends ConsumerWidget {
               category: category,
               description: description,
               tags: tags,
+              coverImageBytes: coverBytes,
+              coverImageExt: coverExt,
             );
             if (!context.mounted) return;
             ref.read(liveHostProvider.notifier).startListening(room.id);

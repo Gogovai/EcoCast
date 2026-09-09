@@ -22,6 +22,7 @@ import 'widgets/creator_live_control_panel.dart';
 import 'widgets/floating_reactions_layer.dart';
 import 'widgets/gift_animation_overlay.dart';
 import 'widgets/live_room_hud.dart';
+import 'widgets/reaction_fab.dart';
 
 /// Arguments for the `/live-room` route (GoRouter `extra`).
 class LiveRoomRouteArgs {
@@ -489,17 +490,36 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
           ),
         ),
 
-        // ── Input bar pinned to the bottom ───────────────────────
-        CommentInputWidget(
-          roomId: widget.room.id,
-          currentUserId: currentUserId,
-          currentUserName: currentUserName,
-          currentUserAvatar: currentUserAvatar,
-          currentUserRole: isHost
-              ? CommentAuthorRole.host
-              : CommentAuthorRole.viewer,
-          replyToComment: _replyToComment,
-          onCancelReply: _cancelReply,
+        // ── Bottom interaction area ──────────────────────────────
+        // ONE row (comment field → raise hand → mic → gift) with the
+        // floating heart reaction riding the right edge beside it —
+        // Podbean/TikTok-live style, never inside the row itself.
+        Stack(
+          alignment: Alignment.bottomRight,
+          children: [
+            CommentInputWidget(
+              roomId: widget.room.id,
+              currentUserId: currentUserId,
+              currentUserName: currentUserName,
+              currentUserAvatar: currentUserAvatar,
+              currentUserRole: isHost
+                  ? CommentAuthorRole.host
+                  : CommentAuthorRole.viewer,
+              replyToComment: _replyToComment,
+              onCancelReply: _cancelReply,
+            ),
+            // Right-edge floating reaction, raised above the composer row
+            // and inset from the screen edge so it never covers the gift
+            // control (which ends at the row's right padding).
+            Positioned(
+              right: AppSpacing.xs,
+              bottom: AppSpacing.s + AppSpacing.xxl,
+              child: LiveReactionFloatingButton(
+                key: const ValueKey('live-reaction-fab'),
+                roomId: widget.room.id,
+              ),
+            ),
+          ],
         ),
       ],
     );
