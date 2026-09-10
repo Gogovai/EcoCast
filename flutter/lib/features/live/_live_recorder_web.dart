@@ -1,9 +1,9 @@
-import 'dart:js_interop';
+import 'dart:js_util' as js_util;
 
 import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
 
-/// Web-only recording implementation using dart:js_interop.
+/// Web-only recording implementation using dart:js_util.
 /// Only imported when dart.library.js is available (web platform).
 
 Future<bool> startRecording(LocalParticipant local) async {
@@ -29,14 +29,14 @@ Future<bool> startRecording(LocalParticipant local) async {
     }
 
     // Call JS helper: window.__ecocast_rec.start(jsTrack)
-    final recObj = js_util.getProperty(js_util.context, '__ecocast_rec'.toJS);
-    if (recObj == null || recObj == undefined) {
+    final recObj = js_util.getProperty(js_util.context, '__ecocast_rec');
+    if (recObj == null) {
       debugPrint('[live_recorder_web] JS helper not loaded');
       return false;
     }
 
     final result = await js_util.promiseToFuture<bool>(
-      js_util.callMethod(recObj, 'start'.toJS, [jsTrack]),
+      js_util.callMethod(recObj, 'start', [jsTrack]),
     );
 
     return result == true;
@@ -48,27 +48,27 @@ Future<bool> startRecording(LocalParticipant local) async {
 
 Future<Map<String, dynamic>?> stopRecording() async {
   try {
-    final recObj = js_util.getProperty(js_util.context, '__ecocast_rec'.toJS);
-    if (recObj == null || recObj == undefined) return null;
+    final recObj = js_util.getProperty(js_util.context, '__ecocast_rec');
+    if (recObj == null) return null;
 
     final result = await js_util.promiseToFuture(
-      js_util.callMethod(recObj, 'stop'.toJS, []),
+      js_util.callMethod(recObj, 'stop', []),
     );
 
-    if (result == null || result == undefined) return null;
+    if (result == null) return null;
 
     // Extract fields from JS object: { bytes: number[], duration: number, mimeType: string }
-    final bytesJs = js_util.getProperty(result, 'bytes'.toJS);
-    final duration = js_util.getProperty(result, 'duration'.toJS);
-    final mimeType = js_util.getProperty(result, 'mimeType'.toJS);
+    final bytesJs = js_util.getProperty(result, 'bytes');
+    final duration = js_util.getProperty(result, 'duration');
+    final mimeType = js_util.getProperty(result, 'mimeType');
 
-    if (bytesJs == null || bytesJs == undefined) return null;
+    if (bytesJs == null) return null;
 
     // Convert JS array to Dart List<int>.
-    final length = js_util.getProperty(bytesJs, 'length'.toJS) as int;
+    final length = js_util.getProperty(bytesJs, 'length') as int;
     final bytes = <int>[];
     for (var i = 0; i < length; i++) {
-      bytes.add(js_util.getProperty(bytesJs, i.toString().toJS) as int);
+      bytes.add(js_util.getProperty(bytesJs, '$i') as int);
     }
 
     return {
