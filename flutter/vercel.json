@@ -2,7 +2,7 @@
   "buildCommand": "bash build.sh",
   "outputDirectory": "build/web",
   "framework": null,
-  "installCommand": "npm install --ignore-scripts",
+  "installCommand": "echo 'no-op'",
   "rewrites": [
     {
       "source": "/(.*)",
