@@ -1055,7 +1055,9 @@ class SupabaseLiveRepository implements LiveRepository {
           name: u?['display_name'] as String? ?? 'Speaker',
           avatar: photoIdFromUrl(u?['avatar_url'] as String? ?? ''),
           isHost: m['Role'] == 'host',
-          speaking: !((room?['HostMicMuted'] as bool?) ?? false),
+          speaking: m['Role'] == 'host'
+              ? !((room?['HostMicMuted'] as bool?) ?? false)
+              : !(m['IsMuted'] as bool? ?? false),
         ));
       }
     }

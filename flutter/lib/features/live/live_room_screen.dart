@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/supabase_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
@@ -16,6 +19,7 @@ import 'live_data.dart';
 import 'live_host_data.dart';
 import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
+import 'live_recorder.dart';
 import 'live_stage_provider.dart';
 import 'live_voice_service.dart';
 import 'widgets/creator_live_control_panel.dart';
@@ -158,10 +162,68 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         builder: (dialogContext) => const _EndRoomDialog(),
       );
       if (!mounted || confirmed != true) return;
+
+      // Stop recording and upload if recording was active.
+      if (kIsWeb && LiveRecorder.instance.isRecording) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Saving recording...')),
+          );
+        }
+        final recording = await LiveRecorder.instance.stop();
+        if (recording != null) {
+          await _uploadRecording(recording.bytes, recording.durationSeconds, recording.mimeType);
+        }
+      }
+
       await ref.read(liveHostProvider.notifier).endLive();
       if (!mounted) return;
     }
     Navigator.of(context).pop();
+  }
+
+  /// Upload recorded audio and auto-create episode.
+  Future<void> _uploadRecording(List<int> bytes, int duration, String mimeType) async {
+    try {
+      final client = SupabaseConfig.tryResolveClient();
+      if (client == null) return;
+
+      // Convert bytes to base64.
+      final base64Data = base64Encode(bytes);
+
+      final result = await client.functions.invoke(
+        'finalize-live-recording',
+        body: {
+          'room_id': widget.room!.id,
+          'audio': base64Data,
+          'duration': duration,
+          'mime_type': mimeType,
+        },
+      );
+
+      if (result.data != null && result.data['ok'] == true) {
+        debugPrint('[live_room] Recording uploaded, episode: ${result.data['episode_public_id']}');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Episode published: ${result.data['episode_public_id']}')),
+          );
+        }
+      } else {
+        debugPrint('[live_room] Recording upload failed: ${result.data}');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Recording saved but episode creation failed')),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('[live_room] Recording upload error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Recording upload failed')),
+        );
+      }
+    }
   }
 
   @override
@@ -368,7 +430,24 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
     if (user == null) return;
     ref
         .read(liveVoiceProvider.notifier)
-        .connect(widget.room.id, canPublish: widget.isHost, user: user);
+        .connect(widget.room.id, canPublish: widget.isHost, user: user)
+        .then((_) {
+      // Start recording after voice connection is established (host only, web only).
+      if (widget.isHost && kIsWeb && mounted) {
+        _startRecording();
+      }
+    });
+  }
+
+  /// Start capturing host audio for live-to-podcast recording.
+  void _startRecording() {
+    final voiceState = ref.read(liveVoiceProvider);
+    if (voiceState.status != LiveVoiceStatus.connected) return;
+    final room = ref.read(liveVoiceProvider.notifier).room;
+    if (room == null) return;
+    LiveRecorder.instance.start(room).then((ok) {
+      if (ok) debugPrint('[live_room] Recording started');
+    });
   }
 
   /// Keeps the room alive while the host is streaming — the backend auto-ends

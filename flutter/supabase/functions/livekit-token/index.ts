@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
 
   let canPublish = requestedPublish;
   if (requestedPublish && !(await mayPublish(roomName, user.id))) {
-    canPublish = false;
+    return json(403, { error: 'You are not allowed to publish in this room' });
   }
 
   // Identity metadata for the audience HUD (display name + avatar).
@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
 
   const at = new AccessToken(livekitApiKey, livekitApiSecret, {
     identity: user.id,
-    name: (profile?.full_name as string) || user.email || 'Listener',
+    name: (profile?.full_name as string) || 'Listener',
     metadata: JSON.stringify({
       avatar: profile?.avatar_url ?? '',
       role: canPublish ? 'speaker' : 'listener',
@@ -141,7 +141,7 @@ Deno.serve(async (req) => {
     room: roomName,
     canPublish,
     canSubscribe: true,
-    canPublishData: true,
+    canPublishData: canPublish,
   });
 
   const token = await at.toJwt();

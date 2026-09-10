@@ -242,6 +242,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     required EpisodeUploadStatus status,
     String message = 'Uploading...',
   }) async {
+    if (bytes.isEmpty) {
+      throw StateError('The selected file is empty.');
+    }
     final uid = _userId;
     final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
@@ -325,7 +328,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
         bytes,
         ext,
         'audio',
-        contentType: 'audio/mpeg',
+      contentType: _audioContentType(ext),
         status: EpisodeUploadStatus.uploadingAudio,
         message: 'Uploading audio...',
       );
@@ -368,6 +371,10 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   @override
   Future<EpisodePublishResult> publish(EpisodeDraft draft) async {
     final (:status, :scheduledFor) = _statusFor(draft);
+    if ((status == 'published' || status == 'scheduled') &&
+        (draft.audioFileBytes == null || draft.audioFileBytes!.isEmpty)) {
+      throw StateError('An audio file is required before publishing.');
+    }
     final podcastUuid = await _resolvePodcastUuid(draft.podcastId);
 
     String? audioUrl;
@@ -430,6 +437,25 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       title: draft.title,
       publishedAt: DateTime.now(),
     );
+  }
+
+  String _audioContentType(String extension) {
+    switch (extension.toLowerCase().replaceFirst('.', '')) {
+      case 'm4a':
+        return 'audio/mp4';
+      case 'aac':
+        return 'audio/aac';
+      case 'wav':
+        return 'audio/wav';
+      case 'ogg':
+        return 'audio/ogg';
+      case 'webm':
+        return 'audio/webm';
+      case 'flac':
+        return 'audio/flac';
+      default:
+        return 'audio/mpeg';
+    }
   }
 
   @override

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kReleaseMode, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -162,6 +162,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   final Future<PermissionStatus> Function()? permissionRequestSource;
 
   Room? _room;
+
+  /// The current LiveKit room (if connected). Used by the recorder.
+  Room? get room => _room;
   CancelListenFunc? _cancelEvents;
   StreamSubscription<LiveRoomStats>? _fallbackSub;
   StreamSubscription<List<MediaDevice>>? _deviceSub;
@@ -306,10 +309,11 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
 
       if (client == null) {
-        if (SupabaseConfig.isConfigured) {
-          // Production: Supabase is configured but the client failed — fail loudly.
+        if (SupabaseConfig.env.label == 'production' || kReleaseMode) {
+          // Never present a successful simulated room in a production build.
           state = LiveVoiceState(
             status: LiveVoiceStatus.error,
+            error: 'Live audio service is not configured.',
             micEnabled: false,
             canPublish: canPublish,
           );
@@ -394,9 +398,16 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       // Force reconnection to trigger the mic permission check.
       final targetRoomId = _roomId;
       _roomId = 0; // ensures connect() won't early-return
-      await connect(targetRoomId, canPublish: true, user: user);
+      try {
+        await connect(targetRoomId, canPublish: true, user: user);
+      } catch (e) {
+        // Restore room ID so subsequent calls don't target room 0.
+        _roomId = targetRoomId;
+        rethrow;
+      }
     } else {
-      await connect(_roomId, canPublish: false, user: user);
+      final targetRoomId = _roomId;
+      await connect(targetRoomId, canPublish: false, user: user);
     }
   }
 

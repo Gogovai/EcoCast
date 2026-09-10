@@ -412,6 +412,10 @@ verify_jwt = false
 [functions.livekit-token]
 verify_jwt = true
 
+# Finalizes a live room recording: uploads audio to Storage, creates episode.
+[functions.finalize-live-recording]
+verify_jwt = true
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 

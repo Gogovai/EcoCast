@@ -55,6 +55,7 @@ class EpisodeUploadState {
     if (draft.title.trim().length > 200) e['title'] = 'Title must be 200 characters or less';
     if (draft.description.trim().isEmpty) e['description'] = 'Description is required';
     if (draft.description.trim().length > 5000) e['description'] = 'Description must be 5000 characters or less';
+    if (!draft.hasAudio) e['audio'] = 'Select a non-empty audio file before publishing';
     if (draft.tags.length > 30) e['tags'] = 'Maximum 30 tags';
     return e;
   }
@@ -194,6 +195,12 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     final file = await openFile(acceptedTypeGroups: const [_audioTypes]);
     if (file == null) return;
     final bytes = await file.readAsBytes();
+
+    // Validate file size (max 200MB).
+    const maxSize = 200 * 1024 * 1024;
+    if (bytes.length > maxSize) return;
+    if (bytes.isEmpty) return;
+
     state = state.copyWith(draft: state.draft.copyWith(
       audioFilePath: file.path,
       audioFileBytes: bytes,
