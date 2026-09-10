@@ -648,5 +648,11 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
   if (client != null) {
     return SupabaseWalletRepository(client: client);
   }
-  return MockWalletRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockWalletRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

@@ -726,5 +726,11 @@ final studioRepositoryProvider = Provider<StudioRepository>((ref) {
   if (client != null) {
     return SupabaseStudioRepository(client: client);
   }
-  return MockStudioRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockStudioRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

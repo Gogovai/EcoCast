@@ -256,5 +256,11 @@ final verificationRepositoryProvider = Provider<VerificationRepository>((ref) {
   if (client != null) {
     return SupabaseVerificationRepository(client: client);
   }
-  return MockVerificationRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockVerificationRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

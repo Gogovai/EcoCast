@@ -430,5 +430,11 @@ final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
   if (client != null) {
     return SupabaseNotificationRepository(client: client);
   }
-  return MockNotificationRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockNotificationRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

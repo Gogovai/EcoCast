@@ -1591,7 +1591,14 @@ final liveHostRepositoryProvider = Provider<LiveHostRepository>((ref) {
   if (client != null) {
     return SupabaseLiveHostRepository(client: client);
   }
-  final repo = MockLiveHostRepository();
-  ref.onDispose(repo.dispose);
-  return repo;
+  if (!SupabaseConfig.isConfigured) {
+    // Development / demo mode — use the mock.
+    final repo = MockLiveHostRepository();
+    ref.onDispose(repo.dispose);
+    return repo;
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

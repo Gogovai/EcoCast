@@ -141,5 +141,11 @@ final creatorCommentsRepositoryProvider =
   if (client != null) {
     return SupabaseCreatorCommentsRepository(client: client);
   }
-  return MockCreatorCommentsRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockCreatorCommentsRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

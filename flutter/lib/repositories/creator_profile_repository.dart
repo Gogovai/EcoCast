@@ -564,5 +564,11 @@ final creatorProfileRepositoryProvider = Provider<CreatorProfileRepository>((ref
   if (client != null) {
     return SupabaseCreatorProfileRepository(client: client);
   }
-  return MockCreatorProfileRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockCreatorProfileRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

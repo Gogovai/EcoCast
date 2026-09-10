@@ -112,5 +112,11 @@ final paymentRepositoryProvider = Provider<PaymentRepository>((ref) {
   if (client != null) {
     return SupabasePaymentRepository(client: client);
   }
-  return MockPaymentRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockPaymentRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

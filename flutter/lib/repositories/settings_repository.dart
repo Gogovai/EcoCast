@@ -962,5 +962,11 @@ final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   if (client != null) {
     return SupabaseSettingsRepository(client: client);
   }
-  return MockSettingsRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockSettingsRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

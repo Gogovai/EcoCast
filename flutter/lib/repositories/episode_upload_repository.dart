@@ -480,5 +480,11 @@ final episodeUploadRepositoryProvider = Provider<EpisodeUploadRepository>((ref) 
   if (client != null) {
     return SupabaseEpisodeUploadRepository(client: client);
   }
-  return MockEpisodeUploadRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockEpisodeUploadRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

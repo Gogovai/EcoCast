@@ -197,5 +197,11 @@ final creatorAnalyticsRepositoryProvider =
   if (client != null) {
     return SupabaseCreatorAnalyticsRepository(client: client);
   }
-  return MockCreatorAnalyticsRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockCreatorAnalyticsRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

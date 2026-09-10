@@ -2398,5 +2398,11 @@ final podcastRepositoryProvider = Provider<PodcastRepository>((ref) {
   if (client != null) {
     return SupabasePodcastRepository(client: client);
   }
-  return MockPodcastRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockPodcastRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

@@ -366,5 +366,11 @@ final followRepositoryProvider = Provider<FollowRepository>((ref) {
   if (client != null) {
     return SupabaseFollowRepository(client: client);
   }
-  return MockFollowRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockFollowRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

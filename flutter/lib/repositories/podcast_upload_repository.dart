@@ -465,5 +465,11 @@ final podcastUploadRepositoryProvider = Provider<PodcastUploadRepository>((ref) 
   if (client != null) {
     return SupabasePodcastUploadRepository(client: client);
   }
-  return MockPodcastUploadRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockPodcastUploadRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

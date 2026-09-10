@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -633,8 +634,8 @@ class SupabaseLiveRepository implements LiveRepository {
     if (uuid == null) return;
     try {
       await _client.rpc('heartbeat_live_room', params: {'p_room_id': uuid});
-    } catch (_) {
-      // Best effort — a genuinely dead host is handled by end_stale_rooms.
+    } catch (e) {
+      debugPrint('[live] heartbeat failed: $e');
     }
   }
 
@@ -741,8 +742,8 @@ class SupabaseLiveRepository implements LiveRepository {
           .where((n) => n.isNotEmpty)
           .toList();
       if (names.isNotEmpty) return names;
-    } catch (_) {
-      // Fall through to the canonical list when the RPC is unavailable.
+    } catch (e) {
+      debugPrint('[live] getCategories RPC failed, using defaults: $e');
     }
     return liveCategories;
   }
@@ -796,8 +797,8 @@ class SupabaseLiveRepository implements LiveRepository {
         'p_message': text,
         'p_message_type': 'chat',
       });
-    } catch (_) {
-      // Best effort — a missed chat message is not fatal.
+    } catch (e) {
+      debugPrint('[live] sendMessage failed: $e');
     }
   }
 
@@ -876,8 +877,8 @@ class SupabaseLiveRepository implements LiveRepository {
         'p_room_id': uuid,
         'p_reaction_type': type,
       });
-    } catch (_) {
-      // Best effort — a missed reaction is cosmetic, never fatal.
+    } catch (e) {
+      debugPrint('[live] sendReaction failed: $e');
     }
   }
 
@@ -1194,7 +1195,15 @@ final liveRepositoryProvider = Provider<LiveRepository>((ref) {
   if (client != null) {
     return SupabaseLiveRepository(client: client);
   }
-  final repo = MockLiveRepository();
-  ref.onDispose(repo.dispose);
-  return repo;
+  if (!SupabaseConfig.isConfigured) {
+    // Development / demo mode — use the mock.
+    final repo = MockLiveRepository();
+    ref.onDispose(repo.dispose);
+    return repo;
+  }
+  // Production: Supabase is configured but the client is unavailable.
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

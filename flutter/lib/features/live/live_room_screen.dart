@@ -348,14 +348,18 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       reaction.stopListening();
       voice.disconnect();
-      repo.leaveRoom(roomId).catchError((_) {});
+      repo.leaveRoom(roomId).catchError((e) {
+        debugPrint('[live_room] leaveRoom failed: $e');
+      });
     });
     super.dispose();
   }
 
   /// Registers presence + bumps listener counters on the backend.
   void _joinRoom() {
-    _liveRepo.joinRoom(widget.room.id).catchError((_) {});
+    _liveRepo.joinRoom(widget.room.id).catchError((e) {
+      debugPrint('[live_room] joinRoom failed: $e');
+    });
   }
 
   /// Connects the LiveKit voice room (hosts publish, listeners listen).
@@ -372,16 +376,18 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
   void _startHeartbeat() {
     // Initial heartbeat — catch errors so a transient network issue does not
     // crash the host on entry.
-    _liveRepo.heartbeatRoom(widget.room.id).catchError((_) {});
+    _liveRepo.heartbeatRoom(widget.room.id).catchError((e) {
+      debugPrint('[live_room] initial heartbeat failed: $e');
+    });
     _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
-      // Guard: do not heartbeat after the widget has been disposed or the
-      // room has ended.
       if (!mounted || _roomEnded) {
         _heartbeat?.cancel();
         _heartbeat = null;
         return;
       }
-      _liveRepo.heartbeatRoom(widget.room.id).catchError((_) {});
+      _liveRepo.heartbeatRoom(widget.room.id).catchError((e) {
+        debugPrint('[live_room] heartbeat failed: $e');
+      });
     });
   }
 

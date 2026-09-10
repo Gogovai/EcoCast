@@ -236,7 +236,13 @@ final reactionRepositoryProvider = Provider<ReactionRepository>((ref) {
   if (client != null) {
     return SupabaseReactionRepository(client: client);
   }
-  final repo = MockReactionRepository();
-  ref.onDispose(repo.dispose);
-  return repo;
+  if (!SupabaseConfig.isConfigured) {
+    final repo = MockReactionRepository();
+    ref.onDispose(repo.dispose);
+    return repo;
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

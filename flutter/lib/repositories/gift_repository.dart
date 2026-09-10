@@ -781,7 +781,13 @@ final giftRepositoryProvider = Provider<GiftRepository>((ref) {
     ref.onDispose(repo.dispose);
     return repo;
   }
-  final repo = MockGiftRepository();
-  ref.onDispose(repo.dispose);
-  return repo;
+  if (!SupabaseConfig.isConfigured) {
+    final repo = MockGiftRepository();
+    ref.onDispose(repo.dispose);
+    return repo;
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

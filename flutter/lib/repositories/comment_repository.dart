@@ -263,5 +263,11 @@ final commentRepositoryProvider = Provider<CommentRepository>((ref) {
   if (client != null) {
     return SupabaseCommentRepository(client: client);
   }
-  return MockCommentRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockCommentRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

@@ -633,5 +633,11 @@ final playlistRepositoryProvider = Provider<PlaylistRepository>((ref) {
   if (client != null) {
     return SupabasePlaylistRepository(client: client);
   }
-  return MockPlaylistRepository();
+  if (!SupabaseConfig.isConfigured) {
+    return MockPlaylistRepository();
+  }
+  throw StateError(
+    'Supabase is configured but the client could not be resolved. '
+    'Ensure Supabase.init() completed successfully.',
+  );
 });

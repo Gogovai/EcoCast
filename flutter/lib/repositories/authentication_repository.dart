@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -119,8 +120,8 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
         'moderator' => UserRole.moderator,
         _ => UserRole.listener,
       };
-    } catch (_) {
-      // Keep the default role if the lookup fails (offline, unprovisioned).
+    } catch (e) {
+      debugPrint('[auth] role lookup failed, keeping default: $e');
     }
     return AppUser.fromSupabaseUser(user).copyWith(role: role);
   }
@@ -139,8 +140,8 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     try {
       await resolved.rpc('ensure_user_profile');
       return;
-    } catch (_) {
-      // RPC not deployed yet — fall back to direct upserts below.
+    } catch (e) {
+      debugPrint('[auth] ensure_user_profile RPC failed, using manual upserts: $e');
     }
     final user = resolved.auth.currentUser;
     if (user == null) return;
@@ -169,8 +170,8 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
       }, onConflict: 'id');
       await resolved.from('settings').upsert({'user_id': user.id},
           onConflict: 'user_id');
-    } catch (_) {
-      // Non-fatal — the app keeps working; next session restore retries.
+    } catch (e) {
+      debugPrint('[auth] manual user profile upsert failed: $e');
     }
   }
 
@@ -405,11 +406,10 @@ class MockAuthenticationRepository implements AuthenticationRepository {
 
 final authenticationRepositoryProvider =
     Provider<AuthenticationRepository>((ref) {
-  // Real Supabase when credentials are configured; in-memory demo otherwise
-  // (also the fallback used by widget tests, which override this provider).
   if (SupabaseConfig.isConfigured) {
     return SupabaseAuthenticationRepository();
   }
+  // Development / demo mode — use the mock.
   return MockAuthenticationRepository();
 });
 
