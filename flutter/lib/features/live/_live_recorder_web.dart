@@ -1,9 +1,23 @@
-import 'dart:js_util' as js_util;
+import 'dart:js_interop';
 
 import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
 
-/// Web-only recording implementation using dart:js_util.
+@JS('__ecocast_rec')
+external JSObject? get _recorder;
+
+extension type _Recorder(JSObject _) implements JSObject {
+  external JSPromise<JSAny?> start(JSAny track);
+  external JSPromise<JSAny?> stop();
+}
+
+extension type _RecordingResult(JSObject _) implements JSObject {
+  external JSArray<JSNumber> get bytes;
+  external JSNumber get duration;
+  external JSString get mimeType;
+}
+
+/// Web-only recording implementation using static JS interop.
 /// Only imported when dart.library.js is available (web platform).
 
 Future<bool> startRecording(LocalParticipant local) async {
@@ -22,24 +36,18 @@ Future<bool> startRecording(LocalParticipant local) async {
       return false;
     }
 
-    final jsTrack = track.mediaStreamTrack;
-    if (jsTrack == null) {
-      debugPrint('[live_recorder_web] mediaStreamTrack is null');
-      return false;
-    }
+    final jsTrack = (track as dynamic).mediaStreamTrack as JSAny;
 
     // Call JS helper: window.__ecocast_rec.start(jsTrack)
-    final recObj = js_util.getProperty(js_util.context, '__ecocast_rec');
+    final recObj = _recorder;
     if (recObj == null) {
       debugPrint('[live_recorder_web] JS helper not loaded');
       return false;
     }
 
-    final result = await js_util.promiseToFuture<bool>(
-      js_util.callMethod(recObj, 'start', [jsTrack]),
-    );
+    final result = await _Recorder(recObj).start(jsTrack).toDart;
 
-    return result == true;
+    return result?.isA<JSBoolean>() == true && (result as JSBoolean).toDart;
   } catch (e) {
     debugPrint('[live_recorder_web] start error: $e');
     return false;
@@ -48,33 +56,22 @@ Future<bool> startRecording(LocalParticipant local) async {
 
 Future<Map<String, dynamic>?> stopRecording() async {
   try {
-    final recObj = js_util.getProperty(js_util.context, '__ecocast_rec');
+    final recObj = _recorder;
     if (recObj == null) return null;
 
-    final result = await js_util.promiseToFuture(
-      js_util.callMethod(recObj, 'stop', []),
-    );
+    final result = await _Recorder(recObj).stop().toDart;
 
     if (result == null) return null;
 
-    // Extract fields from JS object: { bytes: number[], duration: number, mimeType: string }
-    final bytesJs = js_util.getProperty(result, 'bytes');
-    final duration = js_util.getProperty(result, 'duration');
-    final mimeType = js_util.getProperty(result, 'mimeType');
-
-    if (bytesJs == null) return null;
-
-    // Convert JS array to Dart List<int>.
-    final length = js_util.getProperty(bytesJs, 'length') as int;
-    final bytes = <int>[];
-    for (var i = 0; i < length; i++) {
-      bytes.add(js_util.getProperty(bytesJs, '$i') as int);
-    }
+    final recording = _RecordingResult(result as JSObject);
+    final bytes = recording.bytes.toDart
+      .map((value) => value.toDartDouble.toInt())
+      .toList();
 
     return {
       'bytes': bytes,
-      'duration': duration as int? ?? 0,
-      'mimeType': mimeType as String? ?? 'audio/webm',
+      'duration': recording.duration.toDartDouble.toInt(),
+      'mimeType': recording.mimeType.toDart,
     };
   } catch (e) {
     debugPrint('[live_recorder_web] stop error: $e');
