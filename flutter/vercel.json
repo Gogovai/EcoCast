@@ -1,5 +1,8 @@
 {
+  "installCommand": "bash -c 'git clone https://github.com/flutter/flutter.git -b stable --depth 1 /tmp/flutter && export PATH=\"/tmp/flutter/bin:$PATH\" && flutter pub get && echo \"Flutter ready\"'",
+  "buildCommand": "bash -c 'export PATH=\"/tmp/flutter/bin:$PATH\" && flutter build web --release'",
   "outputDirectory": "build/web",
+  "framework": null,
   "rewrites": [
     {
       "source": "/(.*)",
