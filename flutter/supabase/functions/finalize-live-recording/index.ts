@@ -68,7 +68,7 @@ serve(async (req: Request) => {
     const { data: room, error: roomError } = await serviceClient
       .from("live_audio_rooms")
       .select('"Id", "HostCreatorId", "Title", "Description", "CoverImageUrl", "Category", "StartedAt", "EndedAt"')
-      .eq('"Id"', room_id)
+      .eq('"PublicId"', room_id)
       .single();
 
     if (roomError || !room) {
@@ -172,6 +172,8 @@ serve(async (req: Request) => {
       (endedAt.getTime() - startedAt.getTime()) / 1000
     );
 
+    const nowIso = new Date().toISOString();
+
     const { data: episode, error: episodeError } = await serviceClient
       .from("episodes")
       .insert({
@@ -182,6 +184,8 @@ serve(async (req: Request) => {
         '"Duration"': duration || roomDurationSeconds,
         '"ThumbnailUrl"': room["CoverImageUrl"],
         '"IsPublished"': true,
+        '"Status"': "published",
+        '"PublishedAt"': nowIso,
         '"Guid"': audioUrl,
       })
       .select('"PublicId"')
@@ -206,7 +210,7 @@ serve(async (req: Request) => {
           duration: duration || roomDurationSeconds,
         }),
       })
-      .eq('"Id"', room_id);
+      .eq('"PublicId"', room_id);
 
     console.log(
       `[finalize-live] Episode created: ${episode["PublicId"]}, audio: ${audioUrl}`
