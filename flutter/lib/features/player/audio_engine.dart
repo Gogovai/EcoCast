@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart' as ja;
 
@@ -165,16 +166,23 @@ class EcoCastAudioEngine {
     if (_initialized || _initializing) return;
     _initializing = true;
     try {
-      _handler = await AudioService.init(
-        builder: EcoCastAudioHandler.new,
-        config: const AudioServiceConfig(
-          androidNotificationChannelId: 'com.ecocast.app.channel.audio',
-          androidNotificationChannelName: 'EcoCast playback',
-          androidNotificationOngoing: true,
-          androidStopForegroundOnPause: true,
-          androidNotificationIcon: 'mipmap/ic_launcher',
-        ),
-      );
+      if (kIsWeb) {
+        // Web: create the handler directly (audio_service doesn't support web).
+        _handler = EcoCastAudioHandler();
+      } else {
+        // Mobile: register with audio_service for notification/lockscreen.
+        _handler = await AudioService.init(
+          builder: EcoCastAudioHandler.new,
+          config: const AudioServiceConfig(
+            androidNotificationChannelId: 'com.ecocast.app.channel.audio',
+            androidNotificationChannelName: 'EcoCast playback',
+            androidNotificationOngoing: true,
+            androidStopForegroundOnPause: true,
+            androidNotificationIcon: 'mipmap/ic_launcher',
+          ),
+        );
+      }
+      // Pipe player streams to broadcast streams.
       _handler!.player.positionStream.listen(_position.add);
       _handler!.player.durationStream.listen((d) {
         if (d != null) _duration.add(d);
@@ -184,9 +192,8 @@ class EcoCastAudioEngine {
         if (s == ja.ProcessingState.completed) _completed.add(null);
       });
       _initialized = true;
-    } catch (_) {
-      // audio_service is unavailable (widget tests, web previews) — the
-      // engine stays disabled and the provider simulates transport.
+    } catch (e) {
+      debugPrint('[audio_engine] init failed: $e');
       _initialized = false;
     } finally {
       _initializing = false;

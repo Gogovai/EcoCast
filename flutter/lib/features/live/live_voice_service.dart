@@ -306,6 +306,15 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
 
       if (client == null) {
+        if (SupabaseConfig.isConfigured) {
+          // Production: Supabase is configured but the client failed — fail loudly.
+          state = LiveVoiceState(
+            status: LiveVoiceStatus.error,
+            micEnabled: false,
+            canPublish: canPublish,
+          );
+          return;
+        }
         await _simulateConnection(canPublish, stale: stale);
         return;
       }

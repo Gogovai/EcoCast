@@ -353,7 +353,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
         .insert(_toRow(
           draft,
           podcastUuid: podcastUuid,
-          status: 'Draft',
+          status: 'draft',
         ))
         .select('"PublicId"')
         .single();

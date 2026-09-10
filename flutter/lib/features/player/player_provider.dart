@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart' as ja;
 
@@ -503,8 +504,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
       if (resume >= 30) {
         await engine.seek(Duration(seconds: resume));
       }
-    } catch (_) {
-      // Any engine failure degrades to the simulated transport.
+    } catch (e) {
+      debugPrint('[player] engine load failed: $e');
       _engineActive = false;
     }
     _syncSimTicker();
