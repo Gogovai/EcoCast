@@ -1,8 +1,6 @@
 #!/bin/bash
 set -e
 
-cd flutter
-
 # Install Flutter
 git clone https://github.com/flutter/flutter.git -b stable --depth 1 /tmp/flutter
 export PATH="/tmp/flutter/bin:$PATH"
@@ -10,10 +8,11 @@ export PATH="/tmp/flutter/bin:$PATH"
 # Disable analytics
 flutter config --no-analytics
 
-# Get dependencies
+# Get dependencies in flutter subdirectory
+cd flutter
 flutter pub get
 
-# Build for web (production env, explicit Supabase credentials)
+# Build for web
 flutter build web --release \
   --dart-define=APP_ENV=production \
   --dart-define=SUPABASE_URL="https://rxhtbajuimtfnjbqhfji.supabase.co" \

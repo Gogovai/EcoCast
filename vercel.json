@@ -1,8 +1,8 @@
 {
-  "buildCommand": "bash build.sh",
+  "installCommand": "bash build.sh",
+  "buildCommand": "echo done",
   "outputDirectory": "flutter/build/web",
-  "framework": "flutter",
-  "installCommand": "echo 'no-op'",
+  "framework": null,
   "rewrites": [
     {
       "source": "/(.*)",
