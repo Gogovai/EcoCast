@@ -67,7 +67,7 @@ serve(async (req: Request) => {
 
     const { data: room, error: roomError } = await serviceClient
       .from("live_audio_rooms")
-      .select('"Id", "HostCreatorId", "Title", "Description", "CoverImageUrl", "Category", "StartedAt", "EndedAt"')
+      .select('"Id", "HostCreatorId", "Title", "Description", "CoverImageUrl", "Category", "StartedAt", "EndedAt", "RecordingMetadata"')
       .eq('"PublicId"', room_id)
       .single();
 
@@ -83,6 +83,31 @@ serve(async (req: Request) => {
         JSON.stringify({ ok: false, error: "Not the room host" }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
+    // ── Idempotency guard ──────────────────────────────────────────────
+    // A retried end-live (network blip, double tap) must never create a
+    // duplicate episode. If this room already produced one, return it.
+    const existingMeta = (room["RecordingMetadata"] ?? {}) as Record<string, unknown>;
+    const existingEpisodeId = existingMeta["episode_public_id"];
+    if (existingEpisodeId != null) {
+      const { data: existingEpisode } = await serviceClient
+        .from("episodes")
+        .select('"PublicId", "AudioUrl"')
+        .eq('"PublicId"', Number(existingEpisodeId))
+        .maybeSingle();
+      if (existingEpisode) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            idempotent: true,
+            episode_public_id: existingEpisode["PublicId"],
+            audio_url: existingEpisode["AudioUrl"],
+          }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      // The referenced episode was deleted — fall through and recreate.
     }
 
     // Decode base64 audio to bytes.
@@ -168,9 +193,18 @@ serve(async (req: Request) => {
     // Create episode from the live recording.
     const startedAt = room["StartedAt"] ? new Date(room["StartedAt"]) : new Date();
     const endedAt = room["EndedAt"] ? new Date(room["EndedAt"]) : new Date();
-    const roomDurationSeconds = Math.round(
-      (endedAt.getTime() - startedAt.getTime()) / 1000
+    const roomDurationSeconds = Math.max(
+      0,
+      Math.round((endedAt.getTime() - startedAt.getTime()) / 1000)
     );
+    const durationSeconds = Number(duration) > 0 ? Number(duration) : roomDurationSeconds;
+
+    // episodes."Duration" is a Postgres interval — PostgREST accepts ISO
+    // 8601 interval strings (the Flutter repository writes the same shape).
+    const h = Math.floor(durationSeconds / 3600);
+    const m = Math.floor((durationSeconds % 3600) / 60);
+    const s = durationSeconds % 60;
+    const durationIso = `PT${h}H${m}M${s}S`;
 
     const nowIso = new Date().toISOString();
 
@@ -181,7 +215,7 @@ serve(async (req: Request) => {
         '"Title"': room["Title"] || "Live Recording",
         '"Description"': room["Description"] || "Recorded from a live session",
         '"AudioUrl"': audioUrl,
-        '"Duration"': duration || roomDurationSeconds,
+        '"Duration"': durationIso,
         '"ThumbnailUrl"': room["CoverImageUrl"],
         '"IsPublished"': true,
         '"Status"': "published",
@@ -199,16 +233,18 @@ serve(async (req: Request) => {
       );
     }
 
-    // Update room recording metadata.
+    // Update room recording metadata — as a jsonb object (not a string) and
+    // write the room's END STATE so the state machine is observable.
     await serviceClient
       .from("live_audio_rooms")
       .update({
-        '"RecordingMetadata"': JSON.stringify({
+        '"RecordingMetadata"': {
           storage_path: storagePath,
           audio_url: audioUrl,
           episode_public_id: episode["PublicId"],
-          duration: duration || roomDurationSeconds,
-        }),
+          duration: durationSeconds,
+          finalized_at: nowIso,
+        },
       })
       .eq('"PublicId"', room_id);
 

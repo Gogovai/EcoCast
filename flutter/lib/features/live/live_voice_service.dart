@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kReleaseMode, visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb, kReleaseMode, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -40,6 +40,10 @@ class LiveVoiceState {
     this.micRestricted = false,
     this.inputDevices = const <MediaDevice>[],
     this.selectedInputDevice,
+    this.remoteAudioPlaying = false,
+    this.remoteAudioFailed = false,
+    this.needsAudioUnlock = false,
+    this.localAudioPublished = false,
   });
 
   final LiveVoiceStatus status;
@@ -56,6 +60,24 @@ class LiveVoiceState {
   /// Identities (user uuids) of participants currently speaking, derived from
   /// real LiveKit audio levels.
   final Set<String> speaking;
+
+  /// True once at least one remote audio track has been received AND browser
+  /// playback has started (autoplay unlocked). A connected room without
+  /// audible remote audio is NOT a successful live session.
+  final bool remoteAudioPlaying;
+
+  /// True when a remote audio track subscription failed (LiveKit reported a
+  /// subscription exception or the track never arrived). Surfaces a real
+  /// error instead of a silent dead room.
+  final bool remoteAudioFailed;
+
+  /// True when browser autoplay policy blocked remote audio playback and the
+  /// listener must tap "Enable audio" to unlock it.
+  final bool needsAudioUnlock;
+
+  /// Real local-audio publication state, derived from LiveKit's publication
+  /// objects — not an optimistic flag set after `setMicrophoneEnabled`.
+  final bool localAudioPublished;
 
   /// LiveKit connection quality of the local participant, mapped to the
   /// audience HUD's network scale.
@@ -91,6 +113,12 @@ class LiveVoiceState {
   static const MediaDevice clearInputDevice =
       MediaDevice('', '', '', null);
 
+  /// Sentinel for [copyWith] to explicitly clear [error] back to null.
+  static const String clearError = '\u0000';
+
+  /// Clears every remote-audio flag (used on disconnect and reconnect).
+  static const bool resetRemoteAudio = false;
+
   LiveVoiceState copyWith({
     LiveVoiceStatus? status,
     String? error,
@@ -103,10 +131,14 @@ class LiveVoiceState {
     bool? micRestricted,
     List<MediaDevice>? inputDevices,
     MediaDevice? selectedInputDevice,
+    bool? remoteAudioPlaying,
+    bool? remoteAudioFailed,
+    bool? needsAudioUnlock,
+    bool? localAudioPublished,
   }) {
     return LiveVoiceState(
       status: status ?? this.status,
-      error: error ?? this.error,
+      error: error == clearError ? null : (error ?? this.error),
       micEnabled: micEnabled ?? this.micEnabled,
       canPublish: canPublish ?? this.canPublish,
       speaking: speaking ?? this.speaking,
@@ -118,6 +150,10 @@ class LiveVoiceState {
       selectedInputDevice: identical(selectedInputDevice, clearInputDevice)
           ? null
           : (selectedInputDevice ?? this.selectedInputDevice),
+      remoteAudioPlaying: remoteAudioPlaying ?? this.remoteAudioPlaying,
+      remoteAudioFailed: remoteAudioFailed ?? this.remoteAudioFailed,
+      needsAudioUnlock: needsAudioUnlock ?? this.needsAudioUnlock,
+      localAudioPublished: localAudioPublished ?? this.localAudioPublished,
     );
   }
 }
@@ -298,36 +334,56 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
     final client = SupabaseConfig.tryResolveClient();
 
-    // Microphone permission is checked BEFORE the Supabase/LiveKit path
-    // so the user gets immediate feedback even when no backend is
-    // configured (demo mode, tests, offline).
-    try {
-      if (canPublish) {
+    // Native platforms pre-check the mic permission through the injected/
+    // real handler. On web the browser surfaces its own prompt from
+    // getUserMedia (inside setMicrophoneEnabled) — permission_handler has no
+    // reliable web implementation and would block the connection flow.
+    if (canPublish && !kIsWeb) {
+      try {
         final micOk = await ensureMicPermission();
         if (stale()) return;
         if (!micOk) return; // state already set by ensureMicPermission
+      } catch (e) {
+        // A platform-channel failure while asking for permission must not
+        // crash the connect flow — surface it as a real error instead.
+        _log('mic permission check failed: $e');
+        if (stale()) return;
+        state = LiveVoiceState(
+          status: LiveVoiceStatus.error,
+          error: 'Microphone access failed. Please allow microphone access '
+              'and try again.',
+          canPublish: canPublish,
+        );
+        return;
       }
+    }
 
-      if (client == null) {
-        if (SupabaseConfig.env.label == 'production' || kReleaseMode) {
-          // Never present a successful simulated room in a production build.
-          state = LiveVoiceState(
-            status: LiveVoiceStatus.error,
-            error: 'Live audio service is not configured.',
-            micEnabled: false,
-            canPublish: canPublish,
-          );
-          return;
-        }
-        await _simulateConnection(canPublish, stale: stale);
+    if (client == null) {
+      if (SupabaseConfig.env.label == 'production' || kReleaseMode) {
+        // Never present a successful simulated room in a production build.
+        state = LiveVoiceState(
+          status: LiveVoiceStatus.error,
+          error: 'Live audio service is not configured.',
+          micEnabled: false,
+          canPublish: canPublish,
+        );
+        return;
+      }
+      await _simulateConnection(canPublish, stale: stale);
+      return;
+    }
+
+    try {
+      final uuid = await ref.read(liveRepositoryProvider).roomUuid(roomId);
+      if (stale() || uuid == null) {
+        _fail('Live room not found. It may have already ended.');
         return;
       }
 
-      final uuid = await ref.read(liveRepositoryProvider).roomUuid(roomId);
-      if (stale() || uuid == null) return;
-
       final token = await _fetchToken(uuid, canPublish: canPublish);
       if (stale()) return;
+      _log('connecting url=${_sanitizeUrl(token.$1)} room=$uuid '
+          'identity=${user.id} canPublish=$canPublish');
 
       final room = Room(
         roomOptions: const RoomOptions(
@@ -355,13 +411,42 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         return;
       }
 
+      // Publish the local microphone when allowed. The browser permission
+      // prompt fires inside setMicrophoneEnabled on web; a denial throws and
+      // is surfaced as a real error below.
       if (canPublish) {
-        await room.localParticipant?.setMicrophoneEnabled(
-          true,
-          audioCaptureOptions: selected != null
-              ? AudioCaptureOptions(deviceId: selected.deviceId)
-              : null,
-        );
+        try {
+          await room.localParticipant?.setMicrophoneEnabled(
+            true,
+            audioCaptureOptions: selected != null
+                ? AudioCaptureOptions(deviceId: selected.deviceId)
+                : null,
+          );
+        } catch (e) {
+          _log('mic publish failed: $e');
+          if (stale()) return;
+          state = LiveVoiceState(
+            status: LiveVoiceStatus.error,
+            error: kIsWeb
+                ? 'Microphone access failed. Please allow microphone access '
+                    'in your browser and try again.'
+                : 'Microphone access failed. Please allow microphone access '
+                    'and try again.',
+            canPublish: canPublish,
+          );
+          await room.disconnect();
+          room.dispose();
+          return;
+        }
+      }
+      if (stale()) return;
+
+      // Browser autoplay policy: remote audio elements may start paused. If
+      // playback is blocked, flip needsAudioUnlock so the UI shows an
+      // explicit "Enable audio" control instead of a silently dead room.
+      final hasRemoteAudio = _hasRemoteAudioTrack(room);
+      if (hasRemoteAudio && !room.canPlaybackAudio) {
+        await room.startAudio();
       }
 
       state = LiveVoiceState(
@@ -372,13 +457,82 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         connectionQuality: NetworkQuality.excellent,
         inputDevices: state.inputDevices,
         selectedInputDevice: state.selectedInputDevice,
+        localAudioPublished: _localAudioPublished(room, canPublish),
+        remoteAudioPlaying: hasRemoteAudio && room.canPlaybackAudio,
+        needsAudioUnlock: hasRemoteAudio && !room.canPlaybackAudio,
       );
+      _log('connected room=$uuid publish=$_localAudioPublished(room, canPublish) '
+          'remoteAudio=$hasRemoteAudio playback=${room.canPlaybackAudio} '
+          'remotes=${room.remoteParticipants.length}');
     } catch (e) {
       if (stale()) return;
+      _log('connect failed: $e');
       state = LiveVoiceState(
         status: LiveVoiceStatus.error,
-        error: e.toString(),
+        error: 'Unable to connect to the live audio service.',
         canPublish: canPublish,
+      );
+    }
+  }
+
+  /// Sets the friendly end-state after a late async failure inside connect.
+  void _fail(String message) {
+    state = LiveVoiceState(
+      status: LiveVoiceStatus.error,
+      error: message,
+      canPublish: _canPublish,
+    );
+  }
+
+  /// Whether at least one remote participant is publishing audio.
+  bool _hasRemoteAudioTrack(Room room) {
+    for (final p in room.remoteParticipants.values) {
+      for (final pub in p.audioTrackPublications) {
+        if (pub.subscribed && pub.track != null) return true;
+      }
+    }
+    return false;
+  }
+
+  /// Real publication state from LiveKit publication objects — an optimistic
+  /// `micEnabled` flag must never stand in for an actual published track.
+  bool _localAudioPublished(Room room, bool canPublish) {
+    if (!canPublish) return false;
+    final pubs = room.localParticipant?.audioTrackPublications ?? const [];
+    return pubs.isNotEmpty &&
+        pubs.any((p) => p.track != null && p.muted == false);
+  }
+
+  /// Production-safe diagnostics: never logs tokens or secrets.
+  void _log(String message) {
+    debugPrint('[live_voice] $message');
+  }
+
+  /// Strips query parameters (they can carry access tokens in some setups).
+  String _sanitizeUrl(String url) {
+    final q = url.indexOf('?');
+    return q == -1 ? url : url.substring(0, q);
+  }
+
+  /// Unlocks remote-audio playback after the browser blocked autoplay. Must
+  /// be invoked from a user gesture (the "Enable audio" button).
+  Future<void> unlockAudio() async {
+    final room = _room;
+    if (room == null) return;
+    try {
+      await room.startAudio();
+      final hasRemote = _hasRemoteAudioTrack(room);
+      final playing = room.canPlaybackAudio;
+      state = state.copyWith(
+        remoteAudioPlaying: hasRemote && playing,
+        needsAudioUnlock: !playing,
+        remoteAudioFailed: !playing && hasRemote,
+      );
+    } catch (e) {
+      _log('unlockAudio failed: $e');
+      state = state.copyWith(
+        needsAudioUnlock: true,
+        remoteAudioFailed: true,
       );
     }
   }
@@ -440,7 +594,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }
 
   /// Toggles the local microphone (hosts / speakers). When a specific mic
-  /// device was chosen, unmuting re-publishes on that device.
+  /// device was chosen, unmuting re-publishes on that device. State is
+  /// re-derived from the real publication objects — LiveKit also emits
+  /// TrackMuted/TrackUnmuted events which converge on the same value.
   Future<void> setMicrophoneEnabled(bool enabled) async {
     final room = _room;
     final local = room?.localParticipant;
@@ -458,9 +614,20 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             ? AudioCaptureOptions(deviceId: selected.deviceId)
             : null,
       );
-      state = state.copyWith(micEnabled: enabled);
-    } catch (_) {
-      // Keep the last known state on failure.
+      state = state.copyWith(
+        micEnabled: enabled,
+        localAudioPublished: _localAudioPublished(room!, state.canPublish),
+      );
+    } catch (e) {
+      _log('setMicrophoneEnabled($enabled) failed: $e');
+      state = state.copyWith(
+        micEnabled: !enabled && state.canPublish
+            ? _localAudioPublished(room!, state.canPublish)
+            : state.micEnabled,
+        error: enabled
+            ? 'Your microphone could not be turned on. Please try again.'
+            : LiveVoiceState.clearError,
+      );
     }
   }
   /// Checks the current microphone permission status and requests access
@@ -602,6 +769,60 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     switch (event) {
       case ActiveSpeakersChangedEvent _:
         state = state.copyWith(speaking: _speakingFrom(_room!));
+      case TrackSubscribedEvent e:
+        // A remote audio track arrived — recording whether it is actually
+        // playing (autoplay may still be blocked) and surfacing real
+        // subscription failures instead of a silently dead room.
+        if (e.track.kind == TrackType.AUDIO) {
+          final room = _room;
+          final hasRemote = room != null && _hasRemoteAudioTrack(room);
+          state = state.copyWith(
+            remoteAudioPlaying: hasRemote && (room.canPlaybackAudio),
+            needsAudioUnlock: hasRemote && !(room.canPlaybackAudio),
+            remoteAudioFailed: false,
+          );
+          _log('remote audio subscribed from=${e.participant.identity}');
+        }
+      case TrackUnsubscribedEvent e:
+        if (e.track.kind == TrackType.AUDIO) {
+          final room = _room;
+          final hasRemote = room != null && _hasRemoteAudioTrack(room);
+          state = state.copyWith(
+            remoteAudioPlaying: hasRemote && (room.canPlaybackAudio),
+            needsAudioUnlock: hasRemote && !(room.canPlaybackAudio),
+            remoteAudioFailed: !hasRemote,
+          );
+        }
+      case TrackSubscriptionExceptionEvent e:
+        _log('subscription failed sid=${e.sid} reason=${e.reason}');
+        state = state.copyWith(
+          remoteAudioFailed: true,
+          error: 'Connected to the live room, but audio could not be '
+              'received. Please rejoin the room.',
+        );
+      case LocalTrackPublishedEvent _:
+      case LocalTrackUnpublishedEvent _:
+      case TrackMutedEvent _:
+      case TrackUnmutedEvent _:
+        // Keep micEnabled in sync with the REAL publication state — an
+        // optimistic flag would let the UI show "live" with no audio.
+        final room = _room;
+        if (room != null) {
+          final published = _localAudioPublished(room, state.canPublish);
+          state = state.copyWith(
+            localAudioPublished: published,
+            micEnabled: state.canPublish ? published : state.micEnabled,
+          );
+        }
+      case AudioPlaybackStatusChanged e:
+        // Browser autoplay: reflects whether remote audio is actually playing.
+        final room = _room;
+        final hasRemote = room != null && _hasRemoteAudioTrack(room);
+        state = state.copyWith(
+          remoteAudioPlaying: e.isPlaying && hasRemote,
+          needsAudioUnlock: !e.isPlaying && hasRemote,
+          remoteAudioFailed: false,
+        );
       case ParticipantConnectionQualityUpdatedEvent e:
         if (e.participant.identity ==
             _room?.localParticipant?.identity) {

@@ -88,6 +88,83 @@ void main() {
     expect(state.micEnabled, true);
   });
 
+  test('copyWith remote-audio flags update independently', () async {
+    const state = LiveVoiceState();
+    expect(state.remoteAudioPlaying, isFalse);
+    expect(state.needsAudioUnlock, isFalse);
+    expect(state.remoteAudioFailed, isFalse);
+    expect(state.localAudioPublished, isFalse);
+
+    final unlocked = state.copyWith(
+      remoteAudioPlaying: true,
+      needsAudioUnlock: false,
+      localAudioPublished: true,
+    );
+    expect(unlocked.remoteAudioPlaying, isTrue);
+    expect(unlocked.needsAudioUnlock, isFalse);
+    expect(unlocked.localAudioPublished, isTrue);
+
+    // Failure flips playing off and failure on.
+    final failed = unlocked.copyWith(
+      remoteAudioPlaying: false,
+      remoteAudioFailed: true,
+    );
+    expect(failed.remoteAudioPlaying, isFalse);
+    expect(failed.remoteAudioFailed, isTrue);
+    // Unspecified flags are preserved.
+    expect(failed.localAudioPublished, isTrue);
+  });
+
+  test('clearError sentinel clears the error field', () async {
+    const state = LiveVoiceState(error: 'boom');
+    final cleared = state.copyWith(error: LiveVoiceState.clearError);
+    expect(cleared.error, isNull);
+    // A normal error replaces the old one.
+    final replaced = state.copyWith(error: 'new failure');
+    expect(replaced.error, 'new failure');
+  });
+
+  test('native permanently-denied mic permission blocks publish connect',
+      () async {
+    final container = ProviderContainer(overrides: [
+      liveVoiceProvider.overrideWith(
+        () => LiveVoiceNotifier(
+          permissionStatusSource: () async => PermissionStatus.permanentlyDenied,
+        ),
+      ),
+    ]);
+    addTearDown(container.dispose);
+    await container
+        .read(liveVoiceProvider.notifier)
+        .connect(1, canPublish: true, user: _demoUser);
+    final state = container.read(liveVoiceProvider);
+    expect(state.status, LiveVoiceStatus.error);
+    expect(state.error, 'microphone_denied');
+    expect(state.micPermanentlyDenied, isTrue);
+    expect(state.micEnabled, isFalse);
+  });
+
+  test('listener connect with denied mic still connects (no mic needed)',
+      () async {
+    final container = ProviderContainer(overrides: [
+      liveVoiceProvider.overrideWith(
+        () => LiveVoiceNotifier(
+          permissionStatusSource: () async => PermissionStatus.permanentlyDenied,
+        ),
+      ),
+    ]);
+    addTearDown(container.dispose);
+    await container
+        .read(liveVoiceProvider.notifier)
+        .connect(1, canPublish: false, user: _demoUser);
+    final state = container.read(liveVoiceProvider);
+    // Listeners never touch the mic path.
+    expect(state.isConnected, true);
+    expect(state.isSimulated, true);
+    expect(state.micEnabled, isFalse);
+    expect(state.canPublish, isFalse);
+  });
+
   testWidgets('mic device sheet lists mics and selects one', (tester) async {
     var selectedId = '';
     final container = ProviderContainer(overrides: [

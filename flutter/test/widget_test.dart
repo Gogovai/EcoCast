@@ -355,9 +355,10 @@ void main() {
     // No reactions yet — the counter pill is hidden.
     expect(find.text('1'), findsNothing);
 
-    // Tapping the heart button in the input bar sends a reaction: a
-    // floating heart spawns and the counter appears.
-    await tester.tap(find.byIcon(Icons.favorite_rounded));
+    // Tapping the floating reaction FAB sends a reaction: a floating heart
+    // spawns and the counter appears. (The HUD's heart-count icon also uses
+    // the heart glyph, so the FAB is located by its key, not the icon.)
+    await tester.tap(find.byKey(const ValueKey('live-reaction-fab')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 800)); // animation settle
     expect(find.text('1'), findsOneWidget);

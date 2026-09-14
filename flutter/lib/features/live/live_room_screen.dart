@@ -20,11 +20,14 @@ import 'live_host_data.dart';
 import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
 import 'live_recorder.dart';
+import 'live_room_telemetry_provider.dart';
 import 'live_stage_provider.dart';
 import 'live_voice_service.dart';
 import 'widgets/creator_live_control_panel.dart';
 import 'widgets/floating_reactions_layer.dart';
 import 'widgets/gift_animation_overlay.dart';
+import 'widgets/live_host_stage.dart';
+import 'widgets/live_participant_grid.dart';
 import 'widgets/live_room_hud.dart';
 import 'widgets/reaction_fab.dart';
 
@@ -161,20 +164,18 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         context: context,
         builder: (dialogContext) => const _EndRoomDialog(),
       );
-      if (!mounted || confirmed != true) return;
-
-      // Stop recording and upload if recording was active.
-      if (kIsWeb && LiveRecorder.instance.isRecording) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Saving recording...')),
-          );
+      if (!mounted || confirmed != true) return;        // Stop recording and upload if recording was active.
+        if (kIsWeb && LiveRecorder.instance.isRecording) {
+          if (mounted) {
+            _screenToast('Ending live — processing recording...');
+          }
+          final recording = await LiveRecorder.instance.stop();
+          if (recording != null) {
+            await _uploadRecording(recording.bytes, recording.durationSeconds, recording.mimeType);
+          } else if (mounted) {
+            _screenToast('The live session ended, but the recording could not be finalized.');
+          }
         }
-        final recording = await LiveRecorder.instance.stop();
-        if (recording != null) {
-          await _uploadRecording(recording.bytes, recording.durationSeconds, recording.mimeType);
-        }
-      }
 
       await ref.read(liveHostProvider.notifier).endLive();
       if (!mounted) return;
@@ -182,11 +183,32 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     Navigator.of(context).pop();
   }
 
+  /// Toast from the screen-level state (before the room body exists).
+  void _screenToast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.m),
+          ),
+        ),
+      );
+  }
+
   /// Upload recorded audio and auto-create episode.
   Future<void> _uploadRecording(List<int> bytes, int duration, String mimeType) async {
+    if (!mounted) return;
+    _screenToast('Processing recording...');
     try {
       final client = SupabaseConfig.tryResolveClient();
-      if (client == null) return;
+      if (client == null) {
+        _screenToast('The live session ended, but the recording could not be finalized.');
+        return;
+      }
 
       // Convert bytes to base64.
       final base64Data = base64Encode(bytes);
@@ -201,27 +223,22 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         },
       );
 
-      if (result.data != null && result.data['ok'] == true) {
-        debugPrint('[live_room] Recording uploaded, episode: ${result.data['episode_public_id']}');
+      final data = (result.data as Map?)?.cast<String, dynamic>() ?? const {};
+      if (data['ok'] == true) {
+        debugPrint('[live_room] Recording uploaded, episode: ${data['episode_public_id']}');
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Episode published: ${result.data['episode_public_id']}')),
-          );
+          _screenToast('Recording saved — episode published.');
         }
       } else {
-        debugPrint('[live_room] Recording upload failed: ${result.data}');
+        debugPrint('[live_room] Recording upload failed: $data');
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Recording saved but episode creation failed')),
-          );
+          _screenToast('The live session ended, but the recording could not be finalized.');
         }
       }
     } catch (e) {
       debugPrint('[live_room] Recording upload error: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Recording upload failed')),
-        );
+        _screenToast('The live session ended, but the recording could not be finalized.');
       }
     }
   }
@@ -600,10 +617,26 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
         ? '1494790108377-be9c29b29330'
         : photoIdFromUrl(rawAvatar);
 
-    // ── Full-bleed room: HUD top, chat middle, composer bottom ──
+    // ── Full-bleed room: HUD top, stage, grid, chat middle, composer bottom
+    // Merge real LiveKit speaking events with the telemetry.
+    final voice = ref.watch(liveVoiceProvider);
+    final voiceSpeaking = voice.speaking;
+    final telemetry = ref.watch(liveRoomTelemetryProvider);
+    final LiveRoomStats stats = telemetry.stats ?? fallbackRoomStats(widget.room);
+    final enrichedSpeakers = [
+      for (final s in stats.speakers)
+        s.copyWith(speaking: s.speaking || voiceSpeaking.contains(s.id)),
+    ];
+    final hostSpeaking = stats.hostSpeaking ||
+        voiceSpeaking.contains(
+          stats.speakers.any((s) => s.isHost)
+              ? stats.speakers.firstWhere((s) => s.isHost).id
+              : '',
+        );
+
     return Column(
       children: [
-        // ── Room header: room info, stage, listeners ─────────────
+        // ── Room header: host identity, listeners, ranking/gift ──
         LiveRoomHud(
           room: widget.room,
           showStats: _showStats,
@@ -614,7 +647,57 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
           onExitRequest: widget.onExitRequest,
         ),
 
-        // ── Statistics panel (glass overlay, animated) ────────────
+        // ── Host stage: large centered avatar ────────────────────
+        // Listeners see real audio states: an explicit Enable-audio control
+        // when autoplay is blocked, or a waiting/error line until the host's
+        // audio actually plays. Never a fake "live" with dead audio.
+        Stack(
+          children: [
+            LiveHostStageSection(
+              host: widget.room.host,
+              speaking: hostSpeaking,
+              micActive: hostSpeaking,
+            ),
+            if (!isHost &&
+                voice.status == LiveVoiceStatus.connected &&
+                voice.needsAudioUnlock)
+              Positioned.fill(
+                child: Center(
+                  child: _AudioGateButton(
+                    label: 'Tap to enable audio',
+                    icon: Icons.volume_up_rounded,
+                    onTap: () => ref.read(liveVoiceProvider.notifier).unlockAudio(),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (!isHost &&
+            voice.status == LiveVoiceStatus.connected &&
+            !voice.remoteAudioPlaying &&
+            !voice.needsAudioUnlock)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Center(
+              child: Text(
+                voice.remoteAudioFailed
+                    ? 'Connected to the live room, but audio is not currently available.'
+                    : 'Waiting for the host\'s audio…',
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.meta,
+                  color: AppColors.onImageSecondary,
+                ),
+              ),
+            ),
+          ),
+
+        // ── Participant grid: 4-column speaker layout ───────────
+        LiveParticipantGrid(speakers: enrichedSpeakers),
+
+        const SizedBox(height: AppSpacing.s),
+
+        // ── Chat feed (fills remaining space, scrolls) ──────────
         Expanded(
           child: Stack(
             children: [
@@ -874,6 +957,65 @@ class _EndRoomDialog extends StatelessWidget {
           child: const Text('End room'),
         ),
       ],
+    );
+  }
+}
+
+/// Autoplay-unlock gate: the browser blocked remote-audio playback, so the
+/// listener must tap to unlock. Rendered over the host stage, styled to the
+/// EcoCast dark live palette.
+class _AudioGateButton extends StatelessWidget {
+  const _AudioGateButton({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(32),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.l,
+            vertical: AppSpacing.m,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.evergreen.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.volume_up_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: AppSpacing.s),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.body,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

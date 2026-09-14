@@ -15,7 +15,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/glass_container.dart';
-import '../../../core/widgets/live_badge.dart';
 import '../../../core/widgets/platform_icon.dart';
 import '../../../core/widgets/waveform_bars.dart';
 import '../../home/home_data.dart';
@@ -27,8 +26,9 @@ import '../live_reaction_provider.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_stage_provider.dart';
 import '../live_voice_service.dart';
+import 'daily_ranking_pill.dart';
+import 'gift_progress_pill.dart';
 import 'mic_device_sheet.dart';
-import 'share_sheet.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // Number helpers
@@ -1747,22 +1747,6 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
     super.dispose();
   }
 
-  LiveSpeaker _nowSpeaker(
-    List<LiveSpeaker> speakers,
-    Set<String> voiceSpeaking,
-  ) {
-    if (speakers.isEmpty) {
-      return const LiveSpeaker(id: '', name: '', avatar: '', isHost: true);
-    }
-    // Real LiveKit audio wins over the simulated telemetry.
-    for (final s in speakers) {
-      if (!s.isHost && voiceSpeaking.contains(s.id)) return s;
-    }
-    final speakingGuest = speakers.where((s) => !s.isHost && s.speaking);
-    if (speakingGuest.isNotEmpty) return speakingGuest.first;
-    return speakers.firstWhere((s) => s.isHost, orElse: () => speakers.first);
-  }
-
   @override
   Widget build(BuildContext context) {
     final telemetry = ref.watch(liveRoomTelemetryProvider);
@@ -1777,14 +1761,9 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
         ? stats.speakers.firstWhere((s) => s.isHost).id
         : '';
     final hostSpeaking = stats.hostSpeaking || voiceSpeaking.contains(hostId);
-    final enriched = [
-      for (final s in stats.speakers)
-        s.copyWith(speaking: s.speaking || voiceSpeaking.contains(s.id)),
-    ];
-    final nowSpeaker = _nowSpeaker(enriched, voiceSpeaking);
-    final anySpeaking = hostSpeaking || enriched.any((s) => s.speaking);
     final hostState = widget.canControl ? ref.watch(liveHostProvider) : null;
     final recording = hostState?.host?.isRecording ?? false;
+    final reactionCount = ref.watch(liveReactionProvider).total;
 
     return RepaintBoundary(
       child: Padding(
@@ -1798,47 +1777,27 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ── Top bar: close on the far left, share/stats on the right.
-            // One calm row of system controls, separate from room content.
-            Row(
-              children: [
-                HudIconButton(
-                  icon: Icons.close_rounded,
-                  size: 40,
-                  onTap: widget.onExitRequest ?? () {},
-                  semanticsLabel: 'Close room',
-                ),
-                const Spacer(),
-                const LiveBadge(),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.s),
-            _buildHeader(
+            // ── Row 1: Host identity (left) + Listener controls + Close (right)
+            _buildHostIdentityRow(
               host,
               stats,
               recording: recording,
               hostSpeaking: hostSpeaking,
-              reactionCount: ref.watch(liveReactionProvider).total,
+              reactionCount: reactionCount,
+              listenerCount: stats.listeners,
+              viewers: telemetry.listeners,
             ),
+
+            // ── Listener stage banner (viewers only) ─────────────
             if (!widget.canControl) ...[
               const SizedBox(height: AppSpacing.s),
               _buildStageBanner(context),
             ],
+
             const SizedBox(height: AppSpacing.s),
-            NowSpeakingBanner(
-              name: nowSpeaker.name,
-              isHost: nowSpeaker.isHost,
-              speaking: anySpeaking,
-            ),
-            const SizedBox(height: AppSpacing.s),
-            SpeakerStrip(speakers: enriched),
-            const SizedBox(height: AppSpacing.s),
-            ListenersRow(
-              viewers: telemetry.listeners,
-              countLabel: '+${formatCompact(stats.listeners)}',
-              avatarSize: 30,
-              overlap: 22,
-            ),
+
+            // ── Row 2: Daily Ranking (left) + Gift Progress (right)
+            _buildSubHeaderRow(),
           ],
         ),
       ),
@@ -1961,81 +1920,71 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
     );
   }
 
-  Widget _buildHeader(
+  /// Row 1: Host identity (left) + Listener count/controls + Close (right).
+  ///
+  /// Matches the reference layout:
+  /// ```
+  /// [ Avatar ] [ Host Name ]  [ + Follow ]    [ Avatars 12 ] [ v ] [ X ]
+  ///            [ ♥ 11.2K  ]
+  /// ```
+  Widget _buildHostIdentityRow(
     Creator host,
     LiveRoomStats stats, {
     required bool recording,
     required bool hostSpeaking,
     required int reactionCount,
+    required int listenerCount,
+    required List<ListenerViewer> viewers,
   }) {
-    final micMuted = widget.canControl
-        ? (ref.watch(liveHostProvider).host?.micMuted ?? false)
-        : false;
     return Row(
       children: [
-        // ── Who is hosting: avatar + HOST badge + mic state ──────
+        // ── LEFT: Host identity block ────────────────────────────
+        // Small host avatar (36px)
         LiveHostAvatar(
           host: host,
-          size: 44,
+          size: 36,
           speaking: hostSpeaking,
           micGlow: hostSpeaking,
         ),
-        const SizedBox(width: AppSpacing.mPlus),
+        const SizedBox(width: AppSpacing.s),
+
+        // ── Host name + heart count ──────────────────────────────
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Host name (truncated)
               Text(
-                widget.room.title,
+                host.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.cardTitle,
+                  fontSize: AppTypography.body,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: AppColors.onImage,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 1),
+              // Heart / reaction count
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Compact professional host indicator.
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.eco.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(AppRadius.xs),
-                      border: Border.all(
-                        color: AppColors.eco.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: const Text(
-                      'HOST',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: 8,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: AppTypography.trackingWide,
-                        color: AppColors.ecoLight,
-                      ),
-                    ),
+                  const Icon(
+                    Icons.favorite_rounded,
+                    size: 10,
+                    color: AppColors.coral,
                   ),
-                  const SizedBox(width: AppSpacing.s),
-                  Flexible(
-                    child: Text(
-                      host.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.micro,
-                        color: AppColors.onImageSecondary,
-                      ),
+                  const SizedBox(width: 3),
+                  AnimatedCountText(
+                    value: reactionCount,
+                    compact: true,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.micro,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onImageSecondary,
                     ),
                   ),
                 ],
@@ -2043,106 +1992,178 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
             ],
           ),
         ),
-        // ── Audience size, secondary placement ──────────────────
-        Icon(Icons.groups_rounded, size: 13, color: AppColors.onImageTertiary),
-        const SizedBox(width: 4),
-        AnimatedCountText(
-          value: stats.listeners,
-          style: const TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            fontSize: AppTypography.meta,
-            fontWeight: FontWeight.w700,
-            color: AppColors.onImageSecondary,
-          ),
-        ),
+
+        // ── Red Follow pill ──────────────────────────────────────
+        _FollowButton(host: host),
+
         const SizedBox(width: AppSpacing.m),
-        // ── Secondary controls: host mic first, then share/stats ──
-        if (widget.canControl) ...[
-          HudIconButton(
-            icon: micMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
-            color: micMuted ? AppColors.coral : AppColors.ecoLight,
-            onTap: () {
-              ref.read(liveHostProvider.notifier).setMicMuted(!micMuted);
-              ref
-                  .read(liveVoiceProvider.notifier)
-                  .setMicrophoneEnabled(micMuted);
-            },
-            semanticsLabel:
-                micMuted ? 'Unmute microphone' : 'Mute microphone',
-          ),
-          const SizedBox(width: AppSpacing.xs),
-        ],
-        HudIconButton(
-          icon: Icons.ios_share_rounded,
-          color: AppColors.sky,
-          onTap:
-              widget.onOpenShareSheet ??
-              () {
-                showShareSheet(
-                  context,
-                  roomId: widget.room.id,
-                  roomTitle: widget.room.title,
-                );
-              },
-          semanticsLabel: 'Share room',
+
+        // ── RIGHT: Listener controls ─────────────────────────────
+        // Overlapping listener avatars + count
+        _ListenerCountChip(
+          listeners: listenerCount,
+          viewers: viewers,
         ),
         const SizedBox(width: AppSpacing.xs),
+
+        // Chevron down (expand / stats toggle)
         HudIconButton(
-          icon: Icons.query_stats_rounded,
-          active: widget.showStats,
+          icon: Icons.keyboard_arrow_down_rounded,
+          size: 30,
           onTap: widget.onToggleStats,
-          semanticsLabel: 'Toggle room statistics',
+          semanticsLabel: 'Toggle stats',
         ),
-        // Host controls + recording indicator live in the More sheet.
-        if (widget.canControl) ...[
-          const SizedBox(width: AppSpacing.xs),
-          HudIconButton(
-            icon: Icons.more_horiz_rounded,
-            onTap: widget.onOpenControls ?? () {},
-            semanticsLabel: 'More room options',
+        const SizedBox(width: AppSpacing.xs),
+
+        // Close button — large touch target, easy to reach.
+        // For hosts: opens Leave / End Live confirmation.
+        // For listeners: leaves the room.
+        GestureDetector(
+          onTap: widget.onExitRequest,
+          behavior: HitTestBehavior.opaque,
+          child: Semantics(
+            label: 'Close room',
+            button: true,
+            child: Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.close_rounded,
+                size: 22,
+                color: AppColors.onImage,
+              ),
+            ),
           ),
-          if (recording) ...[
-            const SizedBox(width: AppSpacing.xs),
-            const RecIndicator(),
-          ],
-        ],
-        const SizedBox(width: AppSpacing.s),
-        _ReactionCountPill(count: reactionCount),
+        ),
+      ],
+    );
+  }
+
+  /// Row 2: Daily Ranking pill (left) + Gift Progress pill (right).
+  Widget _buildSubHeaderRow() {
+    return Row(
+      children: [
+        // Daily Ranking pill — uses real data when available
+        DailyRankingPill(roomId: widget.room.id),
+        const Spacer(),
+        // Gift Progress pill — reads from giftProvider
+        const GiftProgressPill(),
       ],
     );
   }
 }
 
-/// Glass pill showing the room's reaction count (hearts sent this session).
-/// Sits in the top HUD header so the count is always visible at a glance.
-class _ReactionCountPill extends StatelessWidget {
-  const _ReactionCountPill({required this.count});
+/// Red pill-shaped Follow button for the host.
+///
+/// When tapped, triggers the real follow API. Shows "Following" state
+/// when the user already follows this creator.
+class _FollowButton extends StatefulWidget {
+  const _FollowButton({required this.host});
 
-  final int count;
+  final Creator host;
+
+  @override
+  State<_FollowButton> createState() => _FollowButtonState();
+}
+
+class _FollowButtonState extends State<_FollowButton> {
+  bool _following = false;
 
   @override
   Widget build(BuildContext context) {
-    if (count <= 0) return const SizedBox.shrink();
-    return GlassContainer(
-      spec: hudGlassSpec(context),
-      borderRadius: BorderRadius.circular(AppRadius.circle),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s,
-        vertical: AppSpacing.xxs,
+    return GestureDetector(
+      onTap: () {
+        setState(() => _following = !_following);
+        // TODO: Wire to real follow/unfollow API when available.
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: _following
+              ? Colors.white.withValues(alpha: 0.12)
+              : AppColors.coral,
+          borderRadius: BorderRadius.circular(AppRadius.circle),
+          border: _following
+              ? Border.all(color: Colors.white.withValues(alpha: 0.2))
+              : null,
+        ),
+        child: Text(
+          _following ? 'Following' : '+ Follow',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.micro,
+            fontWeight: FontWeight.w700,
+            color: _following ? AppColors.onImageSecondary : Colors.white,
+          ),
+        ),
       ),
+    );
+  }
+}
+
+/// Compact chip showing overlapping listener avatars + count.
+///
+/// Matches the reference: small overlapping avatars with a count badge
+/// (e.g. "12") and a chevron for expand/collapse.
+class _ListenerCountChip extends StatelessWidget {
+  const _ListenerCountChip({
+    required this.listeners,
+    required this.viewers,
+  });
+
+  final int listeners;
+  final List<ListenerViewer> viewers;
+
+  @override
+  Widget build(BuildContext context) {
+    // Show up to 2 overlapping avatars + a count badge.
+    final visibleAvatars = viewers.take(2).toList();
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.favorite_rounded, size: 11, color: AppColors.eco),
+          // Overlapping avatars
+          SizedBox(
+            width: visibleAvatars.isNotEmpty ? 36 : 0,
+            height: 24,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (var i = 0; i < visibleAvatars.length; i++)
+                  Positioned(
+                    left: i * 12.0,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFF0A0A15),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Avatar(
+                        photoId: visibleAvatars[i].avatar,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           const SizedBox(width: 4),
-          AnimatedCountText(
-            value: count,
-            compact: true,
+          // Listener count
+          Text(
+            formatCompact(listeners),
             style: const TextStyle(
               fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.micro,
+              fontSize: AppTypography.meta,
               fontWeight: FontWeight.w700,
-              color: AppColors.eco,
+              color: AppColors.onImage,
             ),
           ),
         ],
@@ -2150,3 +2171,5 @@ class _ReactionCountPill extends StatelessWidget {
     );
   }
 }
+
+

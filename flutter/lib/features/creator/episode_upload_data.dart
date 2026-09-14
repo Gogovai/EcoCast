@@ -137,7 +137,7 @@ class EpisodeDraft {
   final DateTime? scheduledDate;
   final DateTime? createdAt;
 
-  bool get hasAudio => audioFilePath != null;
+  bool get hasAudio => audioFileBytes != null && audioFileBytes!.isNotEmpty;
 
   bool get isValid => title.trim().isNotEmpty && description.trim().isNotEmpty;
 

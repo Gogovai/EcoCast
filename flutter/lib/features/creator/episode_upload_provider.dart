@@ -196,10 +196,23 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     if (file == null) return;
     final bytes = await file.readAsBytes();
 
-    // Validate file size (max 200MB).
-    const maxSize = 200 * 1024 * 1024;
-    if (bytes.length > maxSize) return;
-    if (bytes.isEmpty) return;
+    // Validation failures are surfaced as real errors — a silent return
+    // would leave the creator thinking the pick failed for no reason.
+    const maxSize = 200 * 1024 * 1024; // 200 MB (bucket limit is 300 MB)
+    if (bytes.isEmpty) {
+      state = state.copyWith(progress: const EpisodeUploadProgress(
+        status: EpisodeUploadStatus.error,
+        error: 'The selected audio file is empty. Please choose a different file.',
+      ));
+      return;
+    }
+    if (bytes.length > maxSize) {
+      state = state.copyWith(progress: const EpisodeUploadProgress(
+        status: EpisodeUploadStatus.error,
+        error: 'Audio file is too large. Maximum size is 200 MB.',
+      ));
+      return;
+    }
 
     state = state.copyWith(draft: state.draft.copyWith(
       audioFilePath: file.path,
@@ -340,18 +353,43 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
   }
 
   Future<void> publish() async {
-    if (state.isPublishing || state.hasErrors) return;
+    if (state.isPublishing) return;
+    if (state.hasErrors) {
+      // Surface the first validation error so the creator knows exactly
+      // what is missing instead of a dead button.
+      state = state.copyWith(progress: EpisodeUploadProgress(
+        status: EpisodeUploadStatus.error,
+        error: state.errors.values.first,
+      ));
+      return;
+    }
     try {
       final result = await _repo.publish(state.draft);
       state = state.copyWith(publishResult: result);
     } catch (e) {
       state = state.copyWith(
-        progress: const EpisodeUploadProgress(
+        progress: EpisodeUploadProgress(
           status: EpisodeUploadStatus.error,
-          error: 'Failed to publish episode',
+          // Real backend message when available (e.g. "Create a podcast
+          // before publishing episodes."), generic fallback otherwise.
+          error: _friendlyPublishError(e),
         ),
       );
     }
+  }
+
+  /// Maps repository failures onto clear, actionable messages. StateError
+  /// messages come from real validation in the repository layer.
+  String _friendlyPublishError(Object e) {
+    final raw = e.toString();
+    final stateError = raw.startsWith('Bad state: ')
+        ? raw.substring('Bad state: '.length).replaceFirst(RegExp(r'$'), '')
+        : null;
+    if (stateError != null && stateError.isNotEmpty) return stateError;
+    if (raw.contains('StorageApiException') || raw.contains('upload')) {
+      return 'Audio upload failed. Please check your connection and try again.';
+    }
+    return 'Publishing failed. Please try again.';
   }
 
   void reset() {
