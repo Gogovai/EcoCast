@@ -918,6 +918,14 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         'p_cover_image_url': coverUrl,
       },
     );
+    if (result is! Map || result['ok'] != true) {
+      final reason = result is Map ? result['reason'] : null;
+      throw StateError(
+        reason == 'not_creator'
+            ? 'Only approved creators can go live.'
+            : 'The live room could not be started.',
+      );
+    }
     final publicId = (result['public_id'] as num).toInt();
 
     final profile = await _client

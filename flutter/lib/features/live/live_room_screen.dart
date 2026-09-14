@@ -402,11 +402,15 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
     _voice = ref.read(liveVoiceProvider.notifier);
     _liveRepo = ref.read(liveRepositoryProvider);
     _reactionNotifier.startListening(widget.room.id);
-    _joinRoom();
     // Deferred: `connect` writes notifier state, which Riverpod forbids
     // while the widget tree is building.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _connectVoice();
+      _joinRoom().then((_) {
+        if (mounted) _connectVoice();
+      }).catchError((error) {
+        debugPrint('[live_room] joinRoom failed: $error');
+        if (mounted) _toast('Could not join this live room.');
+      });
     });
     if (widget.isHost) _startHeartbeat();
   }
@@ -435,10 +439,8 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
   }
 
   /// Registers presence + bumps listener counters on the backend.
-  void _joinRoom() {
-    _liveRepo.joinRoom(widget.room.id).catchError((e) {
-      debugPrint('[live_room] joinRoom failed: $e');
-    });
+  Future<void> _joinRoom() {
+    return _liveRepo.joinRoom(widget.room.id);
   }
 
   /// Connects the LiveKit voice room (hosts publish, listeners listen).
