@@ -114,3 +114,6 @@ backend/**/*.pdb
 *.html.bak
 *.orig
 *.rej
+
+.vercel
+.env*
