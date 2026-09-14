@@ -1,0 +1,16 @@
+flutter/build/
+flutter/.dart_tool/
+flutter/.flutter-plugins
+flutter/.flutter-plugins-dependencies
+flutter/.packages
+flutter/.idea/
+flutter/android/.gradle/
+flutter/android/app/build/
+flutter/ios/Pods/
+flutter/ios/.symlinks/
+flutter/linux/flutter/ephemeral/
+flutter/macos/Pods/
+flutter/macos/Flutter/ephemeral/
+flutter/windows/flutter/ephemeral/
+node_modules/
+.git/
