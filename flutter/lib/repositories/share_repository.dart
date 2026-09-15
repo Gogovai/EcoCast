@@ -35,7 +35,7 @@ class MockShareRepository implements ShareRepository {
 
   @override
   Future<String> getShareLink(int roomId) async {
-    return 'https://ecocast.app/live/$roomId';
+    return 'https://ecocast.vercel.app/live-room/$roomId';
   }
 
   @override

@@ -2017,6 +2017,16 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
         ),
         const SizedBox(width: AppSpacing.xs),
 
+        // Share button — opens the premium share sheet.
+        if (widget.onOpenShareSheet != null)
+          HudIconButton(
+            icon: Icons.share_rounded,
+            size: 30,
+            onTap: widget.onOpenShareSheet!,
+            semanticsLabel: 'Share room',
+          ),
+        const SizedBox(width: AppSpacing.xs),
+
         // Close button — large touch target, easy to reach.
         // For hosts: opens Leave / End Live confirmation.
         // For listeners: leaves the room.

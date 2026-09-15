@@ -24,6 +24,7 @@ import 'room_gift_totals_provider.dart';
 import 'live_stage_provider.dart';
 import 'live_voice_service.dart';
 import 'widgets/creator_live_control_panel.dart';
+import 'widgets/share_sheet.dart';
 import 'widgets/floating_reactions_layer.dart';
 import 'widgets/gift_animation_overlay.dart';
 import 'widgets/live_host_stage.dart';
@@ -699,6 +700,11 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
           canControl: isHost,
           onOpenControls: () =>
               showCreatorLiveControlPanel(context, room: widget.room),
+          onOpenShareSheet: () => showShareSheet(
+            context,
+            roomId: widget.room.id,
+            roomTitle: widget.room.title,
+          ),
           onExitRequest: widget.onExitRequest,
         ),
 

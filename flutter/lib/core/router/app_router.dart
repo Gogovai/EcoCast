@@ -61,6 +61,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   // role changes without a full sign-out.
   var isCreator = ref.read(authUserProvider).value?.isCreator ?? false;
 
+  // When an unauthenticated user hits a protected route (e.g. a deep link to
+  // /live-room/123), store the path so we can redirect them there after login
+  // instead of always dumping them on /home.
+  String? pendingRedirectPath;
+
   // Password-recovery sessions (user arrived via a reset-email link) must be
   // forced onto `/reset-password` until a new password is chosen.
   final recoveryRefresh = ValueNotifier<bool>(ref.read(passwordRecoveryProvider));
@@ -115,9 +120,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (location == AppRoutes.resetPassword) {
         return isAuthenticated ? AppRoutes.home : AppRoutes.login;
       }
-      if (!isAuthenticated && !isAuthRoute) return AppRoutes.login;
+      if (!isAuthenticated && !isAuthRoute) {
+        // Preserve the deep link path so we can redirect after login.
+        pendingRedirectPath = location;
+        return AppRoutes.login;
+      }
       if (isAuthenticated && isAuthRoute && location != AppRoutes.splash) {
-        return AppRoutes.home;
+        // After login, redirect to the preserved deep link path if available.
+        final redirect = pendingRedirectPath;
+        pendingRedirectPath = null;
+        return redirect ?? AppRoutes.home;
       }
       // Creator-only routes: Studio, Analytics, Withdrawals, Uploads, and
       // creator comment/follower management. Listeners are bounced home (the
