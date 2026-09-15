@@ -826,6 +826,11 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
                     showCreatorLiveControlPanel(context, room: widget.room),
                 onEndRoom: widget.onExitRequest,
                 onUploadRecording: widget.onUploadRecording,
+                onOpenShareSheet: () => showShareSheet(
+                  context,
+                  roomId: widget.room.id,
+                  roomTitle: widget.room.title,
+                ),
               ),
               CommentInputWidget(
                 roomId: widget.room.id,
@@ -898,12 +903,14 @@ class _CreatorRoomActionRail extends ConsumerWidget {
     required this.onOpenControls,
     required this.onEndRoom,
     required this.onUploadRecording,
+    this.onOpenShareSheet,
   });
 
   final LiveRoom room;
   final VoidCallback onOpenControls;
   final VoidCallback onEndRoom;
   final Future<void> Function(List<int> bytes, int duration, String mimeType)? onUploadRecording;
+  final VoidCallback? onOpenShareSheet;
 
   Future<void> _toggleRecording(WidgetRef ref, bool currentlyRecording) async {
     final recorder = LiveRecorder.instance;
@@ -952,7 +959,7 @@ class _CreatorRoomActionRail extends ConsumerWidget {
               child: FilledButton.icon(
                 onPressed: () => _toggleRecording(ref, isRecording),
                 icon: Icon(
-                  isRecording ? Icons.stop_circle_outlined : Icons.fiber_manual_record,
+                  isRecording ? Icons.stop_circle_outlined : Icons.fiber_manual_record_rounded,
                   size: 18,
                 ),
                 label: Text(isRecording ? 'Recording' : 'Record live'),
@@ -969,6 +976,13 @@ class _CreatorRoomActionRail extends ConsumerWidget {
               label: 'Controls',
               onTap: onOpenControls,
             ),
+            const SizedBox(width: AppSpacing.s),
+            if (onOpenShareSheet != null)
+              _CreatorRailButton(
+                icon: Icons.ios_share_rounded,
+                label: 'Share',
+                onTap: onOpenShareSheet!,
+              ),
             const SizedBox(width: AppSpacing.s),
             _CreatorRailButton(
               icon: Icons.stop_rounded,

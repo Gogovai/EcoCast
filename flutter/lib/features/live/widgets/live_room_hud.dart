@@ -1898,7 +1898,7 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
               onTap: () => showMicDeviceSheet(context),
               behavior: HitTestBehavior.opaque,
               child: const Icon(
-                Icons.settings_input_hdmi_rounded,
+                Icons.settings_rounded,
                 size: 15,
                 color: AppColors.sky,
               ),

@@ -419,7 +419,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
                 child: Row(
                   children: [
                     const Icon(
-                      Icons.report_gmailerrorred_rounded,
+                      Icons.flag_rounded,
                       size: 18,
                       color: AppColors.coral,
                     ),

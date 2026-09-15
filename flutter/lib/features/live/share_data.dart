@@ -38,7 +38,7 @@ enum SharePlatform {
         SharePlatform.copyLink => Icons.link_rounded,
         SharePlatform.whatsapp => Icons.chat_rounded,
         SharePlatform.facebook => Icons.facebook_rounded,
-        SharePlatform.x => Icons.close_fullscreen_rounded,
+        SharePlatform.x => Icons.alternate_email_rounded,
         SharePlatform.telegram => Icons.send_rounded,
         SharePlatform.instagram => Icons.camera_alt_rounded,
         SharePlatform.inviteFriends => Icons.person_add_rounded,

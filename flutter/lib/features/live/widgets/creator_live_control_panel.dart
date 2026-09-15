@@ -254,7 +254,7 @@ class _StatusCard extends ConsumerWidget {
     final notifier = ref.read(liveHostProvider.notifier);
     return _GlassCard(
       title: 'Status',
-      icon: Icons.sensors_rounded,
+      icon: Icons.power_settings_new_rounded,
       iconColor: AppColors.ecoLight,
       children: [
         // ── Start / End Live ────────────────────────────────────
@@ -290,7 +290,7 @@ class _StatusCard extends ConsumerWidget {
             child: const Padding(
               padding: EdgeInsets.all(AppSpacing.xs),
               child: Icon(
-                Icons.settings_input_hdmi_rounded,
+                Icons.settings_rounded,
                 size: 18,
                 color: AppColors.sky,
               ),
@@ -413,7 +413,7 @@ class _SpeakersCard extends ConsumerWidget {
 
     return _GlassCard(
       title: 'Speakers',
-      icon: Icons.record_voice_over_rounded,
+      icon: Icons.mic_rounded,
       iconColor: AppColors.eco,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -660,7 +660,7 @@ class _SpeakerQueueState extends State<_SpeakerQueue> {
             child: Row(
               children: [
                 Icon(
-                  Icons.hourglass_empty_rounded,
+                  Icons.hourglass_top_rounded,
                   size: 13,
                   color: AppColors.onImageTertiary,
                 ),
@@ -1008,7 +1008,7 @@ class _StageCapPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            Icons.record_voice_over_rounded,
+            Icons.mic_rounded,
             size: 10,
             color: color,
           ),
