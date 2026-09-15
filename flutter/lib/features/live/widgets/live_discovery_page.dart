@@ -156,6 +156,7 @@ DiscoveryRoom _toDiscoveryRoom(LiveRoom room) {
     listeners: listeners,
     duration: 'Live',
     isVerified: room.host.verified,
+    coverUrl: room.coverUrl,
   );
 }
 

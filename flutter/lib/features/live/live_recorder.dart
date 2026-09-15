@@ -61,7 +61,9 @@ class LiveRecorder {
       if (result == null) return null;
 
       final bytes = result['bytes'] as List<int>?;
-      final duration = result['duration'] as int? ?? 0;
+      // Use the client-side timer duration, not the platform-reported one
+      // (which is always 0 on native).
+      final duration = _durationSeconds;
       final mime = result['mimeType'] as String? ?? 'audio/webm';
 
       if (bytes == null || bytes.isEmpty) return null;

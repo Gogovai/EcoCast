@@ -249,10 +249,11 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                         keyboardType: TextInputType.multiline,
                         textInputAction: TextInputAction.send,
                         minLines: 1,
-                        maxLines: 4,
+                        maxLines: 3,
                         maxLength: 2000,
                         maxLengthEnforcement: MaxLengthEnforcement.enforced,
                         cursorColor: AppColors.eco,
+                        textAlignVertical: TextAlignVertical.center,
                         style: const TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.cardTitle,
@@ -267,7 +268,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                           ),
                           isCollapsed: true,
                           border: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 10,
+                          ),
                           counterText: '',
                         ),
                         // Enter (web/desktop action key) sends; the inline

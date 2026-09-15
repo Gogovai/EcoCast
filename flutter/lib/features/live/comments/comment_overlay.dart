@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -332,7 +333,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
         onBlock: () => ref.read(liveCommentProvider.notifier).blockUser(comment.authorId),
         onReply: () => widget.onReplyToComment?.call(comment),
         onCopy: () {
-          // Copy to clipboard
+          Clipboard.setData(ClipboardData(text: comment.text));
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(

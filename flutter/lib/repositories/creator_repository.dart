@@ -251,6 +251,7 @@ class SupabaseCreatorRepository implements CreatorRepository {
         .from('notifications')
         .select('type,body,avatar,created_at')
         .eq('user_id', _userId)
+        .eq('is_archived', false)
         .order('created_at', ascending: false)
         .limit(50);
     return rows.map(_activityFromRow).toList();

@@ -587,6 +587,7 @@ class SupabaseLiveRepository implements LiveRepository {
         category: row['Category'] as String? ?? '',
         listeners: _formatListeners((row['ListenerCount'] as num?)?.toInt() ?? 0),
         pinnedMessage: '',
+        coverUrl: row['CoverImageUrl'] as String?,
       );
     }).toList();
   }

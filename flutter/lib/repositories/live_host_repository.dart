@@ -134,6 +134,7 @@ class MockLiveHostRepository implements LiveHostRepository {
       category: category,
       listeners: '1',
       pinnedMessage: 'Welcome to $title — say hi in the chat!',
+      coverUrl: null,
     );
   }
 

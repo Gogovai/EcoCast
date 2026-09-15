@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -131,7 +133,14 @@ class _LivePageState extends ConsumerState<LivePage> {
       builder: (sheetContext) => _GoLiveSetupSheet(
         initialCategory: initialCategory,
         categories: liveCategories,
-        onGoLive: (title, description, category, tags) async {
+        onGoLive: (
+          title,
+          description,
+          category,
+          tags,
+          coverImageBytes,
+          coverImageExt,
+        ) async {
           Navigator.of(sheetContext).pop();
           try {
             final repo = ref.read(liveHostRepositoryProvider);
@@ -140,6 +149,8 @@ class _LivePageState extends ConsumerState<LivePage> {
               category: category,
               description: description,
               tags: tags,
+              coverImageBytes: coverImageBytes,
+              coverImageExt: coverImageExt,
             );
             if (!mounted) return;
             // Subscribe the host panel to the new room before navigating.
@@ -531,6 +542,8 @@ class _GoLiveSetupSheet extends StatefulWidget {
     String description,
     String category,
     List<String> tags,
+    Uint8List? coverImageBytes,
+    String? coverImageExt,
   ) onGoLive;
 
   @override
@@ -543,6 +556,8 @@ class _GoLiveSetupSheetState extends State<_GoLiveSetupSheet> {
   final _tagsController = TextEditingController();
   late String _category;
   bool _saving = false;
+  Uint8List? _coverBytes;
+  String? _coverExt;
 
   @override
   void initState() {
@@ -576,8 +591,30 @@ class _GoLiveSetupSheetState extends State<_GoLiveSetupSheet> {
       _descriptionController.text.trim(),
       _category,
       _tags,
+      _coverBytes,
+      _coverExt,
     );
     if (mounted) setState(() => _saving = false);
+  }
+
+  Future<void> _pickCover() async {
+    const types = XTypeGroup(
+      label: 'Live room artwork',
+      extensions: ['jpg', 'jpeg', 'png', 'webp'],
+    );
+    final file = await openFile(acceptedTypeGroups: const [types]);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _coverBytes = bytes;
+      final name = file.name.toLowerCase();
+      _coverExt = name.endsWith('.png')
+          ? 'png'
+          : name.endsWith('.webp')
+              ? 'webp'
+              : 'jpg';
+    });
   }
 
   @override
@@ -640,6 +677,19 @@ class _GoLiveSetupSheetState extends State<_GoLiveSetupSheet> {
               ),
             ),
             const SizedBox(height: AppSpacing.l),
+
+            OutlinedButton.icon(
+              onPressed: _pickCover,
+              icon: Icon(
+                _coverBytes == null
+                    ? Icons.image_outlined
+                    : Icons.check_circle_outline_rounded,
+              ),
+              label: Text(
+                _coverBytes == null ? 'Add room cover' : 'Room cover selected',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.m),
 
             // ── Topic ────────────────────────────────────────────
             TextField(

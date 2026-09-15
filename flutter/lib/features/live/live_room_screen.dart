@@ -271,10 +271,29 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           bottom: false,
           child: Stack(
             children: [
-              // ── Flat backdrop tint ──────────────────────────────
+              if (_room?.coverUrl?.isNotEmpty == true)
+                Positioned.fill(
+                  child: Image.network(
+                    _room!.coverUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              // Keep creator artwork visible while ensuring every HUD and
+              // chat label remains readable on bright or busy images.
               Positioned.fill(
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: const Color(0x08FFFFFF)),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x99000000),
+                        Color(0xB8000000),
+                        Color(0xE6000000),
+                      ],
+                    ),
+                  ),
                 ),
               ),
 
@@ -356,6 +375,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                     room: _room!,
                     isHost: widget.isHost,
                     onExitRequest: _handleExitRequest,
+                    onUploadRecording: _uploadRecording,
                   ),
                 ),
             ],
@@ -373,6 +393,7 @@ class _LiveRoomBody extends ConsumerStatefulWidget {
     required this.room,
     required this.isHost,
     required this.onExitRequest,
+    required this.onUploadRecording,
   });
 
   final LiveRoom room;
@@ -381,6 +402,10 @@ class _LiveRoomBody extends ConsumerStatefulWidget {
   /// Role-aware exit flow (leave / end-room) owned by the screen so the
   /// close button and system back behave identically.
   final VoidCallback onExitRequest;
+
+  /// Upload recording callback — used by the host action rail when manually
+  /// stopping a recording.
+  final Future<void> Function(List<int> bytes, int duration, String mimeType)? onUploadRecording;
 
   @override
   ConsumerState<_LiveRoomBody> createState() => _LiveRoomBodyState();
@@ -444,7 +469,11 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
     final roomId = widget.room.id;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       reaction.stopListening();
-      voice.disconnect();
+      try {
+        voice.disconnect();
+      } catch (_) {
+        // Provider may already be disposed — safe to ignore.
+      }
       repo.leaveRoom(roomId).catchError((e) {
         debugPrint('[live_room] leaveRoom failed: $e');
       });
@@ -778,12 +807,30 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
           ),
         ),
 
+        // ── Bottom interaction area ──────────────────────────────
+        // Hosts get the creator action rail + a compact chat input.
+        // Listeners get the full comment input + floating reaction.
         if (isHost)
-          _CreatorRoomActionRail(
-            room: widget.room,
-            onOpenControls: () =>
-                showCreatorLiveControlPanel(context, room: widget.room),
-            onEndRoom: widget.onExitRequest,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _CreatorRoomActionRail(
+                room: widget.room,
+                onOpenControls: () =>
+                    showCreatorLiveControlPanel(context, room: widget.room),
+                onEndRoom: widget.onExitRequest,
+                onUploadRecording: widget.onUploadRecording,
+              ),
+              CommentInputWidget(
+                roomId: widget.room.id,
+                currentUserId: currentUserId,
+                currentUserName: currentUserName,
+                currentUserAvatar: currentUserAvatar,
+                currentUserRole: CommentAuthorRole.host,
+                replyToComment: _replyToComment,
+                onCancelReply: _cancelReply,
+              ),
+            ],
           )
         else
           Stack(
@@ -800,7 +847,7 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
               ),
               Positioned(
                 right: AppSpacing.xs,
-                bottom: AppSpacing.s + AppSpacing.xxl,
+                bottom: AppSpacing.s + 72,
                 child: LiveReactionFloatingButton(
                   key: const ValueKey('live-reaction-fab'),
                   roomId: widget.room.id,
@@ -844,16 +891,22 @@ class _CreatorRoomActionRail extends ConsumerWidget {
     required this.room,
     required this.onOpenControls,
     required this.onEndRoom,
+    required this.onUploadRecording,
   });
 
   final LiveRoom room;
   final VoidCallback onOpenControls;
   final VoidCallback onEndRoom;
+  final Future<void> Function(List<int> bytes, int duration, String mimeType)? onUploadRecording;
 
   Future<void> _toggleRecording(WidgetRef ref, bool currentlyRecording) async {
     final recorder = LiveRecorder.instance;
     if (currentlyRecording) {
-      await recorder.stop();
+      final result = await recorder.stop();
+      // Upload the recording if we got bytes back.
+      if (result != null && onUploadRecording != null) {
+        await onUploadRecording!(result.bytes, result.durationSeconds, result.mimeType);
+      }
     } else {
       final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
       if (liveKitRoom == null) return;

@@ -19,6 +19,7 @@ import '../comments/comments.dart';
 import '../live_data.dart';
 import '../live_host_data.dart';
 import '../live_host_provider.dart';
+import '../live_recorder.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_voice_service.dart';
 import 'live_room_hud.dart';
@@ -302,7 +303,19 @@ class _StatusCard extends ConsumerWidget {
           title: 'Recording',
           trailingLeading: const RecIndicator(),
           value: host.isRecording,
-          onChanged: (v) => notifier.setRecording(v),
+          onChanged: (v) async {
+            // Also start/stop the actual recorder, not just the DB flag.
+            final recorder = LiveRecorder.instance;
+            if (v) {
+              final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
+              if (liveKitRoom != null) {
+                await recorder.start(liveKitRoom);
+              }
+            } else {
+              await recorder.stop();
+            }
+            await notifier.setRecording(v);
+          },
         ),
         _InfoRow(
           icon: Icons.signal_cellular_alt_rounded,

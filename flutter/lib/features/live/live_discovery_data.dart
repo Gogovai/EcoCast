@@ -45,6 +45,7 @@ class DiscoveryRoom {
     required this.listeners,
     required this.duration,
     required this.isVerified,
+    this.coverUrl,
     this.isTrending = false,
     this.isFollowing = false,
     this.gradient,
@@ -57,6 +58,7 @@ class DiscoveryRoom {
   final int listeners;
   final String duration; // e.g. "42m", "1h 12m"
   final bool isVerified;
+  final String? coverUrl;
   final bool isTrending;
   final bool isFollowing;
 
@@ -71,6 +73,7 @@ class DiscoveryRoom {
         category: category,
         listeners: listeners.toString(),
         pinnedMessage: '',
+        coverUrl: coverUrl,
       );
 }
 

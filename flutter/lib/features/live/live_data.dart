@@ -16,6 +16,7 @@ class LiveRoom {
     required this.category,
     required this.listeners,
     required this.pinnedMessage,
+    this.coverUrl,
   });
 
   final int id;
@@ -27,6 +28,9 @@ class LiveRoom {
   final String listeners;
 
   final String pinnedMessage;
+
+  /// Public Supabase Storage cover image for discovery and the room header.
+  final String? coverUrl;
 }
 
 /// Category filter chips for the Live tab.

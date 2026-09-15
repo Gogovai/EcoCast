@@ -84,6 +84,10 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (room.coverUrl?.isNotEmpty == true) ...[
+                  _RoomCover(url: room.coverUrl!),
+                  const SizedBox(height: AppSpacing.s),
+                ],
                 // ── Top row: avatar + LIVE badge ───────────────
                 _buildHeader(room),
                 const SizedBox(height: AppSpacing.s),
@@ -304,6 +308,10 @@ class _LiveRoomGridCardState extends State<LiveRoomGridCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (room.coverUrl?.isNotEmpty == true) ...[
+                _RoomCover(url: room.coverUrl!),
+                const SizedBox(height: AppSpacing.s),
+              ],
               // ── Header: avatar + LIVE ───────────────────────
               Row(
                 children: [
@@ -448,6 +456,33 @@ class _LiveRoomGridCardState extends State<LiveRoomGridCard> {
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoomCover extends StatelessWidget {
+  const _RoomCover({required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.m),
+      child: AspectRatio(
+        aspectRatio: 16 / 7,
+        child: Image.network(
+          url,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => ColoredBox(
+            color: AppColors.surfaceSubtle,
+            child: Center(
+              child: Icon(Icons.image_not_supported_outlined,
+                  color: AppColors.textTertiary),
+            ),
           ),
         ),
       ),
