@@ -89,122 +89,6 @@ abstract class CreatorRepository {
   Future<bool> activateCreator();
 }
 
-/// Mock implementation backed by [mockProfileCreator] / [mockCreatorBenefits] etc.
-class MockCreatorRepository implements CreatorRepository {
-  @override
-  Future<Creator> getProfile() async => Future.delayed(
-    const Duration(milliseconds: 30),
-    () => mockProfileCreator,
-  );
-
-  @override
-  Future<void> updateProfile(Creator creator) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-  }
-
-  @override
-  String getBio() => mockProfileBio;
-
-  @override
-  Future<bool> isCreator() async => true; // demo identity is a creator
-
-  @override
-  Future<Map<String, String>> getStats() async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    return {
-      'followers': mockProfileCreator.followers,
-      'following': mockProfileFollowing,
-      'episodes': '$mockProfileEpisodes',
-      'plays': mockProfilePlays,
-    };
-  }
-
-  @override
-  Future<List<ProfileActivity>> getActivity() async => Future.delayed(
-    const Duration(milliseconds: 40),
-    () => mockProfileActivity,
-  );
-
-  @override
-  bool isVerified() => mockProfileCreator.verified;
-
-  @override
-  Future<List<CreatorBenefit>> getBenefits() async => Future.delayed(
-    const Duration(milliseconds: 30),
-    () => mockCreatorBenefits,
-  );
-
-  @override
-  Future<List<String>> getRequirements() async => Future.delayed(
-    const Duration(milliseconds: 20),
-    () => mockCreatorRequirements,
-  );
-
-  @override
-  Future<List<String>> getCreatorCategories() async => Future.delayed(
-    const Duration(milliseconds: 20),
-    () => mockCreatorCategories,
-  );
-
-  @override
-  Future<List<String>> getVerificationSteps() async => Future.delayed(
-    const Duration(milliseconds: 20),
-    () => mockVerificationSteps,
-  );
-
-  @override
-  Future<List<EconomyStat>> getEconomyStats() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockEconomyStats);
-
-  @override
-  Future<List<EarningsRow>> getEarningsRows() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockEarningsRows);
-
-  @override
-  String getEarningsTotal() => mockEarningsTotal;
-
-  @override
-  Future<List<VerificationLevel>> getVerificationLevels() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockVerificationLevels,
-      );
-
-  @override
-  Future<List<VerificationStep>> getVerificationProgress() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockVerificationChecklist,
-      );
-
-  @override
-  Future<List<DocumentSlot>> getDocumentSlots() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => mockDocumentSlots);
-
-  @override
-  Future<List<VerificationBenefit>> getVerificationBenefits() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockVerificationBenefits,
-      );
-
-  @override
-  Future<List<CreatorTier>> getCreatorTiers() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => mockCreatorTiers);
-
-  @override
-  int getCurrentTierLevel() => mockCurrentTierLevel;
-
-  @override
-  double getCurrentXp() => mockCurrentXp;
-
-  @override
-  Future<bool> activateCreator() async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    return true;
-  }
-}
-
 // ── Supabase implementation ────────────────────────────────────────────
 
 /// Supabase-backed implementation.
@@ -504,14 +388,10 @@ class SupabaseCreatorRepository implements CreatorRepository {
 
 final creatorRepositoryProvider = Provider<CreatorRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
-  if (client != null) {
-    return SupabaseCreatorRepository(client: client);
+  if (client == null) {
+    throw StateError(
+      'CreatorRepository requires Supabase. Ensure Supabase.init() completed.',
+    );
   }
-  if (!SupabaseConfig.isConfigured) {
-    return MockCreatorRepository();
-  }
-  throw StateError(
-    'Supabase is configured but the client could not be resolved. '
-    'Ensure Supabase.init() completed successfully.',
-  );
+  return SupabaseCreatorRepository(client: client);
 });

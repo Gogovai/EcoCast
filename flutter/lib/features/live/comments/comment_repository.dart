@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,194 +53,6 @@ abstract class LiveCommentRepository {
 
   /// Get the current chat mode.
   Future<ChatMode> getChatMode(int roomId);
-}
-
-/// Mock implementation backed by an in-memory list with a simulated stream.
-class MockLiveCommentRepository implements LiveCommentRepository {
-  final Map<int, List<LiveComment>> _comments = {};
-  final Map<int, StreamController<LiveComment>> _controllers = {};
-  final Map<int, List<MutedUser>> _muted = {};
-  final List<BlockedUser> _blocked = [];
-  final Map<int, ChatMode> _modes = {};
-  int _commentIdCounter = 0;
-
-  // ── Mock data ──────────────────────────────────────────────────────
-  static const List<String> _mockNames = [
-    'Priya Nair', 'Kenji Tanaka', 'Mike Okafor', 'Emma Clarke',
-    'Carlos Ruiz', 'Lena Schmidt', 'Aya Nakamura', 'Sam Wilson',
-  ];
-
-  static const List<String> _mockAvatars = [
-    '1438761681033-6461ffad8d80', '1472099645785-5658abf4ff4e',
-    '1507003211169-0a1dd7228f2d', '1494790108377-be9c29b29330',
-    '1500648767791-00dcc994a43e', '1619895862022-09114b41f16f',
-    '1534528741775-53994a69daeb', '1517841905240-472988babdf9',
-  ];
-
-  static const List<String> _mockMessages = [
-    'This is incredible! 🎉',
-    'Great insights, thank you!',
-    'Can you share the slides?',
-    'I have a question about the AI model...',
-    'Love this content! 🔥',
-    'Coming from the previous episode — so good!',
-    'What platform did you use to build this?',
-    'The waveform looks amazing!',
-    'How do I get started with this?',
-    'Mind blown 🤯',
-    'Sharing this with my team!',
-    'When is the next live session?',
-  ];
-
-  @override
-  Stream<LiveComment> commentStream(int roomId) {
-    _controllers.putIfAbsent(roomId, () {
-      // Seed on first listen, not at controller creation — broadcast
-      // controllers drop events emitted before a listener attaches.
-      return StreamController<LiveComment>.broadcast(
-        onListen: () => _seedComments(roomId, _controllers[roomId]!),
-      );
-    });
-    return _controllers[roomId]!.stream;
-  }
-
-  void _seedComments(int roomId, StreamController<LiveComment> ctrl) {
-    // Join messages
-    for (var i = 0; i < 3; i++) {
-      final name = _mockNames[i];
-      final comment = LiveComment(
-        id: 'seed-join-$i',
-        roomId: roomId,
-        authorId: 'seed-user-$i',
-        authorName: name,
-        authorAvatar: _mockAvatars[i],
-        authorRole: CommentAuthorRole.viewer,
-        text: '$name joined',
-        timestamp: DateTime.now().subtract(Duration(seconds: 30 - i * 8)),
-        isJoin: true,
-      );
-      _comments.putIfAbsent(roomId, () => []).add(comment);
-      ctrl.add(comment);
-    }
-
-    // Normal comments
-    for (var i = 0; i < 5; i++) {
-      final comment = LiveComment(
-        id: 'seed-${_commentIdCounter++}',
-        roomId: roomId,
-        authorId: 'seed-user-${i + 3}',
-        authorName: _mockNames[(i + 3) % _mockNames.length],
-        authorAvatar: _mockAvatars[(i + 3) % _mockAvatars.length],
-        authorRole: i == 0 ? CommentAuthorRole.host : CommentAuthorRole.viewer,
-        text: _mockMessages[i % _mockMessages.length],
-        timestamp: DateTime.now().subtract(Duration(seconds: 25 - i * 5)),
-      );
-      _comments.putIfAbsent(roomId, () => []).add(comment);
-      ctrl.add(comment);
-    }
-  }
-
-  @override
-  Future<void> sendComment(int roomId, LiveComment comment) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _comments.putIfAbsent(roomId, () => []).add(comment);
-    _controllers[roomId]?.add(comment);
-  }
-
-  @override
-  Future<void> setPinned(int roomId, String commentId, bool pinned) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    final list = _comments[roomId];
-    if (list == null) return;
-    final index = list.indexWhere((c) => c.id == commentId);
-    if (index == -1) return;
-    list[index] = list[index].copyWith(isPinned: pinned);
-  }
-
-  @override
-  Future<void> deleteComment(int roomId, String commentId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _comments[roomId]?.removeWhere((c) => c.id == commentId);
-  }
-
-  @override
-  Future<void> muteUser(int roomId, String userId, {String? reason}) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _muted.putIfAbsent(roomId, () => []).add(
-      MutedUser(
-        userId: userId,
-        mutedBy: 'host',
-        mutedAt: DateTime.now(),
-        reason: reason,
-      ),
-    );
-  }
-
-  @override
-  Future<void> unmuteUser(int roomId, String userId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _muted[roomId]?.removeWhere((m) => m.userId == userId);
-  }
-
-  @override
-  Future<void> blockUser(String userId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _blocked.add(BlockedUser(
-      userId: userId,
-      blockedBy: 'host',
-      blockedAt: DateTime.now(),
-    ));
-  }
-
-  @override
-  Future<void> unblockUser(String userId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _blocked.removeWhere((b) => b.userId == userId);
-  }
-
-  @override
-  Future<List<MutedUser>> getMutedUsers(int roomId) async =>
-      Future.delayed(const Duration(milliseconds: 20), () => _muted[roomId] ?? []);
-
-  @override
-  Future<List<BlockedUser>> getBlockedUsers() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => List.of(_blocked));
-
-  @override
-  Future<void> setChatMode(int roomId, ChatMode mode) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _modes[roomId] = mode;
-  }
-
-  @override
-  Future<ChatMode> getChatMode(int roomId) async =>
-      Future.delayed(const Duration(milliseconds: 20), () => _modes[roomId] ?? ChatMode.normal);
-
-  /// Simulate a new incoming comment from a random viewer.
-  void simulateViewerComment(int roomId) {
-    final rng = math.Random();
-    final name = _mockNames[rng.nextInt(_mockNames.length)];
-    final avatar = _mockAvatars[rng.nextInt(_mockAvatars.length)];
-    final text = _mockMessages[rng.nextInt(_mockMessages.length)];
-    final comment = LiveComment(
-      id: 'mock-${_commentIdCounter++}',
-      roomId: roomId,
-      authorId: 'mock-user-${rng.nextInt(100)}',
-      authorName: name,
-      authorAvatar: avatar,
-      authorRole: CommentAuthorRole.viewer,
-      text: text,
-      timestamp: DateTime.now(),
-    );
-    _comments.putIfAbsent(roomId, () => []).add(comment);
-    _controllers[roomId]?.add(comment);
-  }
-
-  void dispose() {
-    for (final ctrl in _controllers.values) {
-      ctrl.close();
-    }
-  }
 }
 
 // ── Supabase implementation ────────────────────────────────────────────
@@ -610,10 +421,12 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
 
 final liveCommentRepositoryProvider = Provider<LiveCommentRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
-  if (client != null) {
-    return SupabaseLiveCommentRepository(client: client);
+  if (client == null) {
+    throw StateError(
+      'LiveCommentRepository requires Supabase. Ensure Supabase.init() completed.',
+    );
   }
-  return MockLiveCommentRepository();
+  return SupabaseLiveCommentRepository(client: client);
 });
 
 /// Stream of comments for a specific room.

@@ -12,8 +12,11 @@ import 'package:ecocast/core/router/app_router.dart';
 import 'package:ecocast/core/services/app_user.dart';
 import 'package:ecocast/features/creator/creator_studio_page.dart';
 import 'package:ecocast/repositories/authentication_repository.dart';
+import 'package:ecocast/features/live/comments/comment_repository.dart';
 import 'package:ecocast/screens/auth_screen.dart';
-import 'package:ecocast/screens/home_screen.dart';
+
+import 'test_helpers.dart';
+import 'package:ecocast/screens/discover_screen.dart';
 import 'package:ecocast/screens/live_discovery_screen.dart';
 import 'package:ecocast/screens/profile_screen.dart';
 import 'package:ecocast/screens/settings_screen.dart';
@@ -65,6 +68,9 @@ Future<ProviderContainer> _pumpApp(
           initialUser: authenticated ? (user ?? _demoUser) : null,
         ),
       ),
+      liveCommentRepositoryProvider.overrideWithValue(
+        MockLiveCommentRepository(),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -105,28 +111,22 @@ void main() {
     } catch (_) {}
   });
 
-  testWidgets('home shows a slideshow hero instead of a single featured card',
+  testWidgets('signed-in users land on Discover',
       (tester) async {
     await _pumpApp(tester, authenticated: true);
     await _pumpNavigation(tester);
-    expect(find.byType(HomeScreen), findsOneWidget);
-
-    // The slideshow auto-rotates — the trending / live slides exist and the
-    // PageView advances after the 5 s timer.
-    expect(find.byType(PageView), findsWidgets);
-    expect(find.text('Popular Creators'), findsOneWidget);
-    expect(find.text('Trending Podcasts'), findsOneWidget);
+    expect(find.byType(DiscoverScreen), findsOneWidget);
+    expect(find.text('Discover'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('home avatar opens the signed-in user profile (not the tab)',
+  testWidgets('Discover profile navigation opens the signed-in profile',
       (tester) async {
     await _pumpApp(tester, authenticated: true);
     await _pumpNavigation(tester);
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(DiscoverScreen), findsOneWidget);
 
-    // Tapping the avatar pushes the profile screen.
-    await tester.tap(find.byIcon(Icons.person_outline_rounded).first);
+    await tester.tap(find.text('Profile').last);
     await _pumpNavigation(tester);
     expect(find.byType(ProfileScreen), findsWidgets);
     expect(tester.takeException(), isNull);

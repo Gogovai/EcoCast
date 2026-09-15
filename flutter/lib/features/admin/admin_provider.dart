@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../repositories/admin_repository.dart';
 import 'admin_data.dart';
 
-/// The admin repository singleton (override with the mock in tests).
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
   return SupabaseAdminRepository();
 });

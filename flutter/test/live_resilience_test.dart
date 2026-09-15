@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,6 +14,80 @@ import 'package:ecocast/features/live/live_reaction_provider.dart';
 import 'package:ecocast/repositories/gift_repository.dart';
 import 'package:ecocast/repositories/live_host_repository.dart';
 import 'package:ecocast/repositories/reaction_repository.dart';
+
+class MockLiveCommentRepository implements LiveCommentRepository {
+  final _comments = <LiveComment>[];
+  final _controller = StreamController<LiveComment>.broadcast();
+  final _chatModes = <int, ChatMode>{};
+  final _mutedUsers = <int, List<MutedUser>>{};
+
+  @override
+  Stream<LiveComment> commentStream(int roomId) async* {
+    yield* _controller.stream.where((c) => c.roomId == roomId);
+  }
+
+  @override
+  Future<void> sendComment(int roomId, LiveComment comment) async {
+    _comments.add(comment);
+    _controller.add(comment);
+  }
+
+  @override
+  Future<void> setPinned(int roomId, String commentId, bool pinned) async {
+    final index = _comments.indexWhere((c) => c.id == commentId);
+    if (index != -1) {
+      _comments[index] = _comments[index].copyWith(isPinned: pinned);
+      _controller.add(_comments[index]);
+    }
+  }
+
+  @override
+  Future<void> deleteComment(int roomId, String commentId) async {
+    _comments.removeWhere((c) => c.id == commentId);
+  }
+
+  @override
+  Future<void> muteUser(int roomId, String userId, {String? reason}) async {
+    _mutedUsers.putIfAbsent(roomId, () => []);
+    _mutedUsers[roomId]!.add(MutedUser(
+      userId: userId,
+      mutedBy: 'mock-moderator',
+      mutedAt: DateTime.now(),
+      reason: reason,
+    ));
+  }
+
+  @override
+  Future<void> unmuteUser(int roomId, String userId) async {
+    _mutedUsers[roomId]?.removeWhere((m) => m.userId == userId);
+  }
+
+  @override
+  Future<void> blockUser(String userId) async {}
+
+  @override
+  Future<void> unblockUser(String userId) async {}
+
+  @override
+  Future<List<MutedUser>> getMutedUsers(int roomId) async =>
+      _mutedUsers[roomId] ?? [];
+
+  @override
+  Future<List<BlockedUser>> getBlockedUsers() async => const [];
+
+  @override
+  Future<void> setChatMode(int roomId, ChatMode mode) async {
+    _chatModes[roomId] = mode;
+  }
+
+  @override
+  Future<ChatMode> getChatMode(int roomId) async =>
+      _chatModes[roomId] ?? ChatMode.normal;
+
+  void dispose() {
+    _controller.close();
+  }
+}
 
 void main() {
   // ═══════════════════════════════════════════════════════════════════

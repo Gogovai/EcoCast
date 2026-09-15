@@ -53,8 +53,8 @@ class LivePage extends ConsumerStatefulWidget {
 }
 
 class _LivePageState extends ConsumerState<LivePage> {
-  /// This tab's branch index inside the shell (Home=0, Discover=1, Live=2, …).
-  static const int _tabIndex = 2;
+  /// This tab's branch index inside the shell (Discover=0, Live=1, …).
+  static const int _tabIndex = 1;
 
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();

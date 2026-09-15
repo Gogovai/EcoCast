@@ -11,7 +11,10 @@ import 'package:ecocast/app.dart';
 import 'package:ecocast/core/router/app_router.dart';
 import 'package:ecocast/core/services/app_user.dart';
 import 'package:ecocast/features/home/home_data.dart' show mockPodcasts;
+import 'package:ecocast/features/live/comments/comment_repository.dart';
 import 'package:ecocast/features/live/live_data.dart' show mockLiveRooms;
+
+import 'test_helpers.dart';
 import 'package:ecocast/features/live/live_room_screen.dart';
 import 'package:ecocast/features/player/player_provider.dart';
 import 'package:ecocast/features/podcast/podcast_data.dart' show mockEpisodes;
@@ -88,6 +91,9 @@ Future<ProviderContainer> _pumpApp(
         MockAuthenticationRepository(
           initialUser: authenticated ? (user ?? _demoUser) : null,
         ),
+      ),
+      liveCommentRepositoryProvider.overrideWithValue(
+        MockLiveCommentRepository(),
       ),
     ],
   );

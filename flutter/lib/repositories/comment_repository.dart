@@ -50,68 +50,6 @@ abstract class CommentRepository {
   });
 }
 
-/// Mock implementation.
-class MockCommentRepository implements CommentRepository {
-  @override
-  Future<List<Comment>> getComments(int episodeId) async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    return [
-      Comment(
-        id: 1,
-        episodeId: episodeId,
-        authorName: 'Priya Nair',
-        authorAvatar: '1438761681033-6461ffad8d80',
-        text: 'This episode completely changed my perspective on AI!',
-        timeAgo: '2h',
-        likes: 24,
-      ),
-      Comment(
-        id: 2,
-        episodeId: episodeId,
-        authorName: 'Kenji Tanaka',
-        authorAvatar: '1472099645785-5658abf4ff4e',
-        text: 'Great discussion. Would love to hear more about the ethical implications.',
-        timeAgo: '5h',
-        likes: 18,
-      ),
-      Comment(
-        id: 3,
-        episodeId: episodeId,
-        authorName: 'James Wilson',
-        authorAvatar: '1507003211169-0a1dd7228f2d',
-        text: 'I shared this with my team. So valuable!',
-        timeAgo: '1d',
-        likes: 12,
-      ),
-    ];
-  }
-
-  @override
-  Future<void> postComment(int episodeId, String text) async {
-    await Future.delayed(const Duration(milliseconds: 50));
-  }
-
-  @override
-  Future<void> likeComment(int commentId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-
-  @override
-  Future<void> unlikeComment(int commentId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-
-  @override
-  Future<void> reportComment({
-    required String contentId,
-    required String contentType,
-    String? authorId,
-    required String reason,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-  }
-}
-
 // ── Supabase implementation ────────────────────────────────────────────
 
 /// Supabase-backed implementation reading from the `comments` table (joined
@@ -260,14 +198,10 @@ String _timeAgo(DateTime? date) {
 
 final commentRepositoryProvider = Provider<CommentRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
-  if (client != null) {
-    return SupabaseCommentRepository(client: client);
+  if (client == null) {
+    throw StateError(
+      'CommentRepository requires Supabase. Ensure Supabase.init() completed.',
+    );
   }
-  if (!SupabaseConfig.isConfigured) {
-    return MockCommentRepository();
-  }
-  throw StateError(
-    'Supabase is configured but the client could not be resolved. '
-    'Ensure Supabase.init() completed successfully.',
-  );
+  return SupabaseCommentRepository(client: client);
 });

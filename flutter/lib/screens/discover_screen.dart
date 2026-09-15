@@ -7,6 +7,7 @@ import '../data/ecocast.dart';
 import '../features/discover/discover_filtered_view.dart';
 import '../features/discover/discover_models.dart';
 import '../features/home/home_data.dart';
+import '../features/home/home_provider.dart';
 import '../features/podcast/podcast_data.dart';
 import '../repositories/follow_repository.dart';
 import '../repositories/podcast_repository.dart';
@@ -70,10 +71,11 @@ class DiscoverScreen extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 132),
                 children: [
+                  const _DiscoverHero(),
+                  const _TrendingEpisodes(),
+                  const _TrendingCreators(),
                   const _Categories(),
                   const _FeaturedCollections(),
-                  const _TrendingCreators(),
-                  const _TrendingEpisodes(),
                 ],
               ),
             ),
@@ -92,25 +94,67 @@ class _DiscoverHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(homeUserProvider).value;
+    final unread = ref.watch(unreadNotificationsProvider).value ?? 0;
     final trendChips = ref.watch(_trendingHashtagsProvider).value ?? const [];
-    final fallback = ['#AI Ethics', '#MarketMeltdown', '#HealthTech'];
-    final labels = trendChips.isEmpty
-        ? fallback
-        : trendChips.map((h) => '#${h.tag}').toList();
+    final labels = trendChips.map((h) => '#${h.tag}').toList();
+    final avatar = user?.avatarUrl.trim() ?? '';
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Discover',
-            style: TextStyle(
-              fontFamily: AppFonts.display,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
-              color: AppColors.textPrimary,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Discover',
+                  style: TextStyle(
+                    fontFamily: AppFonts.display,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  IconButton(
+                    tooltip: 'Notifications',
+                    onPressed: () => context.push(AppRoutes.notifications),
+                    icon: const Icon(Icons.notifications_none_rounded),
+                  ),
+                  if (unread > 0)
+                    Positioned(
+                      right: 4,
+                      top: 4,
+                      child: CircleAvatar(
+                        radius: 7,
+                        backgroundColor: AppColors.red,
+                        child: Text(
+                          unread > 9 ? '9+' : '$unread',
+                          style: const TextStyle(fontSize: 8, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              GestureDetector(
+                onTap: () => context.push(AppRoutes.profile),
+                child: CircleAvatar(
+                  radius: 19,
+                  backgroundColor: AppColors.surfaceSubtle,
+                  backgroundImage: avatar.isEmpty
+                      ? null
+                      : NetworkImage(avatarUrl(avatar, width: 100)),
+                  child: avatar.isEmpty
+                      ? const Icon(Icons.person_outline_rounded, size: 19)
+                      : null,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
           GestureDetector(
@@ -133,14 +177,14 @@ class _DiscoverHeader extends ConsumerWidget {
                       style: TextStyle(fontSize: 14, color: AppColors.textTertiary),
                     ),
                   ),
-                  Icon(Icons.mic_none, size: 18, color: AppColors.textTertiary),
                   SizedBox(width: 16),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 20),
-          Row(
+          if (labels.isNotEmpty)
+            Row(
             children: [
               Padding(
                 padding: EdgeInsets.only(top: 8),
@@ -169,6 +213,78 @@ class _DiscoverHeader extends ConsumerWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DiscoverHero extends ConsumerWidget {
+  const _DiscoverHero();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = ref.watch(homeHeroProvider).value ?? const <HeroItem>[];
+    if (items.isEmpty) return const SizedBox.shrink();
+    final item = items.first;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+      child: GestureDetector(
+        onTap: () => context.push(AppRoutes.podcast.replaceFirst(':id', '${item.id}')),
+        child: AspectRatio(
+          aspectRatio: 1.75,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.network(
+                  artworkUrl(item.cover, width: 800),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => ColoredBox(
+                    color: AppColors.surfaceSubtle,
+                  ),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0xDD101413)],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 18,
+                  right: 18,
+                  bottom: 16,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.badge.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: AppColors.ecoLight)),
+                            const SizedBox(height: 5),
+                            Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
+                            const SizedBox(height: 3),
+                            Text(item.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const CircleAvatar(
+                        radius: 22,
+                        backgroundColor: AppColors.eco,
+                        child: Icon(Icons.play_arrow_rounded, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -210,34 +326,11 @@ class _TrendChip extends StatelessWidget {
 class _Categories extends ConsumerWidget {
   const _Categories();
 
-  /// Fallback grid when the backend has no categories yet (e.g. demo mode).
-  static const _categories = [
-    (Icons.memory, Color(0xFFB45309), Color(0xFF14532D), 'Technology', '1.2k shows'),
-    (Icons.business_center_outlined, Color(0xFF60A5FA), Color(0xFF60A5FA), 'Business', '842 shows'),
-    (Icons.sentiment_satisfied_alt, Color(0xFFFF8C00), Color(0xFFFF8C00), 'Comedy', '2.1k shows'),
-    (Icons.monitor_heart_outlined, Color(0xFF22C55E), Color(0xFF22C55E), 'Health', '630 shows'),
-  ];
-
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final backend = ref.watch(_categoriesProvider).value ?? const [];
-    final cards = backend.isEmpty
-        ? [
-            for (final c in _categories)
-              _CategoryCard(
-                icon: c.$1,
-                iconColor: c.$2,
-                hoverColor: c.$3,
-                title: c.$4,
-                subtitle: c.$5,
-                onTap: () => context.push(
-                  AppRoutes.search,
-                  extra: c.$4,
-                ),
-              ),
-          ]
-        : [
+    final cards = [
             for (final c in backend)
               _CategoryCard(
                 icon: _categoryIcon(c.icon),
@@ -262,17 +355,21 @@ class _Categories extends ConsumerWidget {
             padding: EdgeInsets.only(bottom: 16),
             child: SectionHeader(title: 'Categories'),
           ),
-          GridView(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 220,
-              mainAxisExtent: 124,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
+          if (cards.isEmpty)
+            Text(
+              'No categories available yet.',
+              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+            )
+          else
+            SizedBox(
+              height: 88,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: cards.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (_, index) => SizedBox(width: 142, child: cards[index]),
+              ),
             ),
-            children: cards,
-          ),
         ],
       ),
     );
@@ -320,37 +417,43 @@ class _CategoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: GlassPanel(
-      radius: 24,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(icon, size: 20, color: iconColor),
+      child: SizedBox(
+        height: 84,
+        child: GlassPanel(
+          radius: 12,
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: iconColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 9, color: AppColors.textTertiary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const Spacer(),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: TextStyle(fontSize: 10, color: AppColors.textTertiary),
-          ),
-        ],
-      ),
+        ),
       ),
     );
   }
@@ -419,16 +522,16 @@ class _FeaturedCollections extends ConsumerWidget {
                           bottom: 0,
                           child: Container(
                             height: 110,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
                                 colors: [
                                   Colors.transparent,
-                                  Color(0x33000000),
-                                  Colors.black,
+                                  const Color(0x33000000),
+                                  AppColors.surface,
                                 ],
-                                stops: [0.0, 0.4, 1.0],
+                                stops: const [0.0, 0.4, 1.0],
                               ),
                             ),
                           ),
@@ -758,7 +861,7 @@ class _TrendingEpisodes extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              podcast.title.toUpperCase(),
+                              podcast.category.toUpperCase(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

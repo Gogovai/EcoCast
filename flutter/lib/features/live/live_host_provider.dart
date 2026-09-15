@@ -109,10 +109,14 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
     _stateSub = null;
     _requestSub?.cancel();
     _requestSub = null;
-    if (state.host != null ||
-        state.requests.isNotEmpty ||
-        state.audience.isNotEmpty) {
-      state = const LiveHostPanelState();
+    try {
+      if (state.host != null ||
+          state.requests.isNotEmpty ||
+          state.audience.isNotEmpty) {
+        state = const LiveHostPanelState();
+      }
+    } catch (_) {
+      // Provider already disposed — subscriptions are cancelled, nothing to do.
     }
   }
 

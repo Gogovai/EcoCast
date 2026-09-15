@@ -416,12 +416,19 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       // is surfaced as a real error below.
       if (canPublish) {
         try {
-          await room.localParticipant?.setMicrophoneEnabled(
+          final local = room.localParticipant;
+          if (local == null) {
+            throw StateError('LiveKit local participant is unavailable.');
+          }
+          await local.setMicrophoneEnabled(
             true,
             audioCaptureOptions: selected != null
                 ? AudioCaptureOptions(deviceId: selected.deviceId)
                 : null,
           );
+          if (!_localAudioPublished(room, canPublish)) {
+            throw StateError('LiveKit did not publish the microphone track.');
+          }
         } catch (e) {
           _log('mic publish failed: $e');
           if (stale()) return;
@@ -469,10 +476,16 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       _log('connect failed: $e');
       state = LiveVoiceState(
         status: LiveVoiceStatus.error,
-        error: 'Unable to connect to the live audio service.',
+        error: _voiceErrorMessage(e),
         canPublish: canPublish,
       );
     }
+  }
+
+  String _voiceErrorMessage(Object error) {
+    final message = error.toString().replaceFirst('Exception: ', '').trim();
+    if (message.isEmpty) return 'Unable to connect to the live audio service.';
+    return 'Live audio failed: $message';
   }
 
   /// Sets the friendly end-state after a late async failure inside connect.

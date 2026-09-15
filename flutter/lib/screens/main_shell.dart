@@ -7,12 +7,11 @@ import '../responsive/responsive.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/mini_player.dart';
 import 'discover_screen.dart';
-import 'home_screen.dart';
 import 'library_screen.dart';
 import 'live_discovery_screen.dart';
 import 'profile_screen.dart';
 
-/// Root shell: hosts the five main tabs, the bottom navigation and the
+/// Root shell: hosts the four main tabs, the bottom navigation and the
 /// floating mini player that sits directly above it. The mini player mirrors
 /// the shared playback provider (hidden while nothing is loaded).
 class MainShell extends ConsumerStatefulWidget {
@@ -26,7 +25,6 @@ class _MainShellState extends ConsumerState<MainShell> {
   int _index = 0;
 
   late final List<Widget> _tabs = [
-    const HomeScreen(),
     const DiscoverScreen(),
     const LiveDiscoveryScreen(),
     const LibraryScreen(),

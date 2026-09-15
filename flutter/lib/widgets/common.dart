@@ -269,16 +269,19 @@ class AvatarStack extends StatelessWidget {
         ),
       if (extraCount != null || extraLabel != null)
         Container(
-          width: size,
           height: size,
+          padding: EdgeInsets.symmetric(horizontal: size * 0.28),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
             color: AppColors.zinc800,
+            borderRadius: BorderRadius.circular(size / 2),
             border: Border.all(color: border, width: 2),
           ),
           child: Text(
             extraLabel ?? '+$extraCount',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.visible,
             style: TextStyle(
               fontSize: size * 0.31,
               fontWeight: FontWeight.w700,

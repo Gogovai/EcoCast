@@ -79,8 +79,12 @@ class LiveRoomTelemetryNotifier extends Notifier<LiveRoomTelemetryState> {
     _statsSub = null;
     _eventsSub?.cancel();
     _eventsSub = null;
-    if (state.stats != null || state.listeners.isNotEmpty) {
-      state = const LiveRoomTelemetryState();
+    try {
+      if (state.stats != null || state.listeners.isNotEmpty) {
+        state = const LiveRoomTelemetryState();
+      }
+    } catch (_) {
+      // Provider already disposed — subscriptions are cancelled, nothing to do.
     }
   }
 

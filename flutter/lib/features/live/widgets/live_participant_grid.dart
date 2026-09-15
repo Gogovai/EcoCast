@@ -6,65 +6,68 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/avatar.dart';
 import '../live_data.dart';
 
-/// A compact 4-column grid of live room participants (speakers on stage).
+/// Podbean-style 4-column speaker grid.
 ///
-/// Each participant shows a circular avatar, truncated name, microphone
-/// state indicator, and optional gift count. Replaces the horizontal
-/// SpeakerStrip with a grid layout matching the reference composition.
-///
-/// Uses real [LiveSpeaker] data from the telemetry provider — no mock data.
+/// Shows filled speaker slots (avatar + name + mic badge + gift count)
+/// and empty co-host invite slots ("+ #N Co-host"). Matches Podbean's
+/// exact layout from the reference screenshots.
 class LiveParticipantGrid extends StatelessWidget {
   const LiveParticipantGrid({
     super.key,
     required this.speakers,
-    this.maxVisible = 8,
+    this.maxSlots = 8,
   });
 
-  /// The speakers on stage (host first, then guests).
   final List<LiveSpeaker> speakers;
-
-  /// Maximum number of participants visible in the grid.
-  final int maxVisible;
+  final int maxSlots;
 
   @override
   Widget build(BuildContext context) {
-    if (speakers.isEmpty) return const SizedBox.shrink();
-
-    final visible = speakers.take(maxVisible).toList();
     final screenWidth = MediaQuery.sizeOf(context).width;
-
-    // Responsive column width: 4 columns with consistent spacing.
-    // On wider screens, cap the cell width so the grid doesn't stretch.
     final cellWidth = ((screenWidth - AppSpacing.xl * 2) / 4)
         .clamp(70.0, 90.0);
+
+    // Build the grid cells: filled slots for speakers, empty for the rest.
+    final cells = <Widget>[];
+    for (var i = 0; i < maxSlots; i++) {
+      if (i < speakers.length) {
+        cells.add(
+          SizedBox(
+            width: cellWidth,
+            child: _FilledSpeakerCell(speaker: speakers[i]),
+          ),
+        );
+      } else {
+        cells.add(
+          SizedBox(
+            width: cellWidth,
+            child: _EmptyCoHostCell(position: i + 1),
+          ),
+        );
+      }
+    }
 
     return RepaintBoundary(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m),
         child: Wrap(
           spacing: AppSpacing.m,
-          runSpacing: AppSpacing.mPlus,
+          runSpacing: AppSpacing.s,
           alignment: WrapAlignment.center,
-          children: [
-            for (final speaker in visible)
-              SizedBox(
-                width: cellWidth,
-                child: _ParticipantCell(speaker: speaker),
-              ),
-          ],
+          children: cells,
         ),
       ),
     );
   }
 }
 
-/// A single participant cell: avatar + name + mic badge + gift count.
-class _ParticipantCell extends StatelessWidget {
-  const _ParticipantCell({required this.speaker});
+/// A filled speaker cell: circular avatar with mic badge, name, and gift count.
+class _FilledSpeakerCell extends StatelessWidget {
+  const _FilledSpeakerCell({required this.speaker});
 
   final LiveSpeaker speaker;
 
-  static const double _avatarSize = 56;
+  static const double _avatarSize = 64;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +82,7 @@ class _ParticipantCell extends StatelessWidget {
             clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
-              // Circular avatar with subtle border
+              // Circular avatar with border
               Container(
                 width: _avatarSize,
                 height: _avatarSize,
@@ -88,9 +91,9 @@ class _ParticipantCell extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: speaker.speaking
-                        ? AppColors.eco.withValues(alpha: 0.6)
-                        : Colors.white.withValues(alpha: 0.15),
-                    width: speaker.speaking ? 2 : 1,
+                        ? AppColors.eco.withValues(alpha: 0.7)
+                        : Colors.white.withValues(alpha: 0.12),
+                    width: speaker.speaking ? 2.5 : 1,
                   ),
                 ),
                 child: Avatar(photoId: speaker.avatar, size: _avatarSize),
@@ -118,7 +121,7 @@ class _ParticipantCell extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.caption,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: speaker.speaking
                   ? AppColors.onImage
@@ -129,35 +132,90 @@ class _ParticipantCell extends StatelessWidget {
 
         const SizedBox(height: 2),
 
-        // ── Gift count row (real count; hidden when zero, as the
-        // reference only shows the badge for users who have gifted) ──
-        if (speaker.giftCount > 0)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const _OnlineDot(),
-              const SizedBox(width: 3),
-              Text(
-                '${speaker.giftCount}',
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.micro,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.onImageTertiary,
-                ),
+        // ── Gift count (gem icon + count) ────────────────────────
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.diamond_rounded,
+              size: 10,
+              color: AppColors.sky.withValues(alpha: 0.8),
+            ),
+            const SizedBox(width: 2),
+            Text(
+              '${speaker.giftCount}',
+              style: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: AppColors.onImageTertiary,
               ),
-            ],
-          ),
+            ),
+          ],
+        ),
       ],
     );
   }
 
-  /// Width constraint for the name text — matches the cell width.
   double get cellWidth => 76;
 }
 
+/// An empty co-host slot: gray circle with "+" icon and position label.
+class _EmptyCoHostCell extends StatelessWidget {
+  const _EmptyCoHostCell({required this.position});
+
+  final int position;
+
+  static const double _avatarSize = 64;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // ── Empty slot circle with + icon ────────────────────────
+        Container(
+          width: _avatarSize,
+          height: _avatarSize,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: 0.08),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.12),
+              width: 1,
+            ),
+          ),
+          child: Icon(
+            Icons.person_outline_rounded,
+            size: 24,
+            color: Colors.white.withValues(alpha: 0.35),
+          ),
+        ),
+
+        const SizedBox(height: 5),
+
+        // ── "#N Co-host" label ──────────────────────────────────
+        SizedBox(
+          width: 76,
+          child: Text(
+            '#$position Co-host',
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.4),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Small circular badge indicating microphone state.
-/// Blue background with mic-off icon when muted.
 class _MicBadge extends StatelessWidget {
   const _MicBadge({required this.muted});
 
@@ -171,7 +229,7 @@ class _MicBadge extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: muted
-            ? AppColors.sky.withValues(alpha: 0.9)
+            ? AppColors.coral.withValues(alpha: 0.9)
             : AppColors.eco.withValues(alpha: 0.9),
         border: Border.all(
           color: const Color(0xFF0A0A15),
@@ -182,29 +240,6 @@ class _MicBadge extends StatelessWidget {
         muted ? Icons.mic_off_rounded : Icons.mic_rounded,
         size: 11,
         color: Colors.white,
-      ),
-    );
-  }
-}
-
-/// Softly glowing green dot — the online/status cue.
-class _OnlineDot extends StatelessWidget {
-  const _OnlineDot();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 6,
-      height: 6,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: AppColors.sky,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.sky.withValues(alpha: 0.4),
-            blurRadius: 3,
-          ),
-        ],
       ),
     );
   }

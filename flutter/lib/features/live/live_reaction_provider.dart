@@ -67,8 +67,12 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
   void stopListening() {
     _sub?.cancel();
     _sub = null;
-    if (state.counts.isNotEmpty || state.pending.isNotEmpty) {
-      state = const LiveReactionState();
+    try {
+      if (state.counts.isNotEmpty || state.pending.isNotEmpty) {
+        state = const LiveReactionState();
+      }
+    } catch (_) {
+      // Provider already disposed — subscription is cancelled, nothing to do.
     }
   }
 

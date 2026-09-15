@@ -214,13 +214,17 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
 
   @override
   Future<AppUser> signInWithGoogle() async {
-    if (_isDemo) return _demoSignIn();
+    if (_isDemo) {
+      throw StateError('Authentication service is not configured.');
+    }
     return AppUser.fromSupabaseUser(await _service.signInWithGoogle());
   }
 
   @override
   Future<AppUser> signInWithApple() async {
-    if (_isDemo) return _demoSignIn();
+    if (_isDemo) {
+      throw StateError('Authentication service is not configured.');
+    }
     return AppUser.fromSupabaseUser(await _service.signInWithApple());
   }
 
@@ -230,7 +234,9 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     required String password,
     String? fullName,
   }) async {
-    if (_isDemo) return _demoSignIn(email: email, fullName: fullName);
+    if (_isDemo) {
+      throw StateError('Authentication service is not configured.');
+    }
     final user = await _service.signUpWithEmail(
       email: email,
       password: password,
@@ -244,7 +250,9 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     required String email,
     required String password,
   }) async {
-    if (_isDemo) return _demoSignIn(email: email);
+    if (_isDemo) {
+      throw StateError('Authentication service is not configured.');
+    }
     return AppUser.fromSupabaseUser(
       await _service.signInWithEmail(email: email, password: password),
     );
@@ -252,20 +260,26 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
 
   @override
   Future<void> resetPassword(String email) async {
-    if (_isDemo) return;
+    if (_isDemo) {
+      throw StateError('Authentication service is not configured.');
+    }
     await _service.resetPassword(email);
   }
 
   @override
   Future<void> updatePassword(String newPassword) async {
-    if (_isDemo) return;
+    if (_isDemo) {
+      throw StateError('Authentication service is not configured.');
+    }
     await _service.updatePassword(newPassword);
     _passwordRecoveryPending = false;
   }
 
   @override
   Future<void> resendEmailVerification() async {
-    if (_isDemo) return;
+    if (_isDemo) {
+      throw StateError('Authentication service is not configured.');
+    }
     await _service.resendEmailVerification();
   }
 
@@ -275,10 +289,7 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
   @override
   Future<void> signOut() async {
     _passwordRecoveryPending = false;
-    if (_isDemo) {
-      _service.emitDemoUser(null);
-      return;
-    }
+    if (_isDemo) return;
     await _service.signOut();
   }
 
@@ -286,23 +297,11 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
   Future<void> deleteAccount() async {
     _passwordRecoveryPending = false;
     if (_isDemo) {
-      _service.emitDemoUser(null);
-      return;
+      throw StateError('Authentication service is not configured.');
     }
     await _service.deleteAccount();
   }
 
-  AppUser _demoSignIn({String? email, String? fullName}) {
-    final user = AppUser(
-      id: 'demo-user',
-      email: email ?? 'demo@ecocast.app',
-      fullName: (fullName != null && fullName.trim().isNotEmpty)
-          ? fullName.trim()
-          : 'Demo Creator',
-    );
-    _service.emitDemoUser(user);
-    return user;
-  }
 }
 
 /// Mock implementation — returns the demo user instantly.
@@ -406,11 +405,13 @@ class MockAuthenticationRepository implements AuthenticationRepository {
 
 final authenticationRepositoryProvider =
     Provider<AuthenticationRepository>((ref) {
-  if (SupabaseConfig.isConfigured) {
-    return SupabaseAuthenticationRepository();
+  if (!SupabaseConfig.isConfigured) {
+    throw StateError(
+      'Supabase authentication is not configured. Build with production '
+      'Supabase credentials before starting the app.',
+    );
   }
-  // Development / demo mode — use the mock.
-  return MockAuthenticationRepository();
+  return SupabaseAuthenticationRepository();
 });
 
 final authUserProvider = StreamNotifierProvider<AuthUserNotifier, AppUser?>(

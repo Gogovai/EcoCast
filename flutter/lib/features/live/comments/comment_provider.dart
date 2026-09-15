@@ -87,7 +87,11 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     _subscription?.cancel();
     _subscription = null;
     _roomId = 0;
-    state = const LiveCommentState();
+    try {
+      state = const LiveCommentState();
+    } catch (_) {
+      // Provider already disposed — subscription is cancelled, nothing to do.
+    }
   }
 
   /// Provider-disposal teardown: cancel the realtime subscription without

@@ -4,7 +4,7 @@ import 'package:ecocast/app.dart';
 import 'package:ecocast/core/services/app_user.dart';
 import 'package:ecocast/repositories/authentication_repository.dart';
 import 'package:ecocast/screens/auth_screen.dart';
-import 'package:ecocast/screens/home_screen.dart';
+import 'package:ecocast/screens/discover_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,11 +126,10 @@ void main() {
 
   for (final entry in sizes.entries) {
     group('at ${entry.key} size (${entry.value.width.toInt()}px)', () {
-      testWidgets('home shell renders', (tester) async {
+      testWidgets('discover shell renders', (tester) async {
         await pumpAt(tester, entry.value);
-        expect(find.byType(HomeScreen), findsOneWidget);
-        expect(find.text('Demo Creator'), findsOneWidget);
-        expect(find.text('Trending Podcasts'), findsOneWidget);
+        expect(find.byType(DiscoverScreen), findsOneWidget);
+        expect(find.text('Discover'), findsWidgets);
         expectClean(tester);
       });
 

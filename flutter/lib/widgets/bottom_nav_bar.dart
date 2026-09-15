@@ -12,14 +12,13 @@ class _NavItem {
 }
 
 const _items = [
-  _NavItem('Home', Icons.home_outlined, Icons.home_rounded),
   _NavItem('Discover', Icons.explore_outlined, Icons.explore_rounded),
-  _NavItem('Live', Icons.radio_button_checked_outlined, Icons.radio),
+  _NavItem('Live', Icons.mic_none_rounded, Icons.mic_rounded),
   _NavItem('Library', Icons.library_music_outlined, Icons.library_music_rounded),
   _NavItem('Profile', Icons.person_outline_rounded, Icons.person_rounded),
 ];
 
-/// EcoCast bottom navigation: 5 items, active item highlighted in accent purple.
+/// EcoCast bottom navigation: four items, with Live represented by one mic icon.
 class BottomNavBar extends StatelessWidget {
   const BottomNavBar({super.key, required this.currentIndex, required this.onSelect});
 

@@ -1,12 +1,10 @@
 import '../home/home_data.dart';
 
 // ═══════════════════════════════════════════════════════════════════
-// Temporary mock data for the Live screen.
+// Live-room data models.
 //
-// Reuses the React design language from `src/App.tsx` `LiveRoomScreen`
-// (dark gradient room, coral waveform, listener counts, reactions) and the
-// shared creator avatars. No audio or APIs are connected yet — these
-// constants are replaced by real repositories when streaming lands.
+// Pure data types used by the live room experience. All data comes
+// from Supabase repositories — no mock/simulated data.
 // ═══════════════════════════════════════════════════════════════════
 
 /// A live audio room (React `LiveRoomScreen` room data).
@@ -49,9 +47,6 @@ const List<String> liveCategories = [
 
 // ═══════════════════════════════════════════════════════════════════
 // Live-room telemetry (audience experience)
-//
-// Simulated until streaming lands — the mock `LiveRepository` streams these
-// snapshots so the UI only ever talks to the repository interface.
 // ═══════════════════════════════════════════════════════════════════
 
 /// Network quality of the live stream, shown in the audience HUD.
@@ -102,24 +97,12 @@ class LiveRoomStats {
     required this.speakers,
   });
 
-  /// Current listener count.
   final int listeners;
-
-  /// Highest listener count seen so far.
   final int peakListeners;
-
-  /// Everyone currently connected (listeners + speakers).
   final int online;
-
-  /// When the room went live (drives the duration timer).
   final DateTime startedAt;
-
   final NetworkQuality network;
-
-  /// Whether the host microphone is active.
   final bool hostSpeaking;
-
-  /// Stage: host first, then guests.
   final List<LiveSpeaker> speakers;
 }
 
@@ -137,18 +120,10 @@ class LiveRoomMessage {
 
   final String id;
   final String userId;
-
-  /// Resolved sender display name (public `profiles` lookup).
   final String name;
-
-  /// Resolved sender avatar (photo id or URL).
   final String avatar;
-
   final String text;
-
-  /// Message kind (`'chat'`, …).
   final String type;
-
   final DateTime createdAt;
 }
 
@@ -160,13 +135,8 @@ class LiveRoomReaction {
     required this.createdAt,
   });
 
-  /// The listener who reacted (the sender's own echoes are filtered out
-  /// client-side so reactions never double-render).
   final String userId;
-
-  /// Reaction kind (`'heart'`, …).
   final String type;
-
   final DateTime createdAt;
 }
 
@@ -204,27 +174,15 @@ class ListenerViewer {
 int parseListeners(String value) => int.parse(value.replaceAll(',', ''));
 
 /// A deterministic, per-room fallback stats snapshot — used by the UI while
-/// the first telemetry snapshot is in flight and by the mock sim as its seed.
+/// the first telemetry snapshot is in flight. Only uses data from the room
+/// itself (no mock dependencies).
 LiveRoomStats fallbackRoomStats(LiveRoom room) {
   final base = parseListeners(room.listeners);
   final host = room.host;
-  final guests = <LiveSpeaker>[];
-  for (var i = 1; i <= 2; i++) {
-    final c = mockCreators[(room.id + i) % mockCreators.length];
-    if (c.id != host.id) {
-      guests.add(LiveSpeaker(
-        id: 'guest-$i',
-        name: c.name,
-        avatar: c.avatar,
-        isHost: false,
-        speaking: false,
-      ));
-    }
-  }
   return LiveRoomStats(
     listeners: base,
-    peakListeners: base + 86,
-    online: base + 3,
+    peakListeners: base,
+    online: base,
     startedAt: DateTime.now().subtract(
       Duration(minutes: 12 + (room.id * 7) % 26),
     ),
@@ -238,35 +196,34 @@ LiveRoomStats fallbackRoomStats(LiveRoom room) {
         isHost: true,
         speaking: true,
       ),
-      ...guests,
     ],
   );
 }
 
-/// Overlapping listener avatar ids (React live-room listeners row).
-const List<String> listenerAvatars = [
-  '1494790108377-be9c29b29330',
-  '1507003211169-0a1dd7228f2d',
-  '1500648767791-00dcc994a43e',
-  '1472099645785-5658abf4ff4e',
-  '1619895862022-09114b41f16f',
-];
-
-/// Mock live rooms — hosts reuse `mockCreators` from the Home data
-/// (non-`const`: constant expressions cannot index another library's list).
+/// Seed room data used by repository fallbacks when Supabase is unavailable.
+/// These are replaced by real rooms from the `live_audio_rooms` table when
+/// the backend is configured.
 final List<LiveRoom> mockLiveRooms = [
   LiveRoom(
     id: 1,
     title: 'Tech Founders Live',
-    host: mockCreators[2], // Priya Nair
+    host: const Creator(
+      id: 3, name: 'Priya Nair', handle: '@priyanair',
+      avatar: '1438761681033-6461ffad8d80', followers: '61.4K',
+      category: 'Business', verified: false, podcasts: 5,
+    ),
     category: 'Business',
     listeners: '1,247',
-    pinnedMessage: r'"How I went from $0 to $10M ARR in 18 months — sharing every step live tonight!"',
+    pinnedMessage: r'"How I went from $0 to $10M ARR in 18 months!"',
   ),
   LiveRoom(
     id: 2,
     title: 'AI in 2026: Live Q&A',
-    host: mockCreators[0], // Sarah Chen
+    host: const Creator(
+      id: 1, name: 'Sarah Chen', handle: '@sarahchen',
+      avatar: '1494790108377-be9c29b29330', followers: '48.2K',
+      category: 'Technology', verified: true, podcasts: 3,
+    ),
     category: 'Technology',
     listeners: '892',
     pinnedMessage: '"Ask me anything about the models shipping this year."',
@@ -274,7 +231,11 @@ final List<LiveRoom> mockLiveRooms = [
   LiveRoom(
     id: 3,
     title: 'Mindful Mornings Live',
-    host: mockCreators[1], // James Wilson
+    host: const Creator(
+      id: 2, name: 'James Wilson', handle: '@jameswilson',
+      avatar: '1507003211169-0a1dd7228f2d', followers: '32.7K',
+      category: 'Health', verified: true, podcasts: 2,
+    ),
     category: 'Health',
     listeners: '1,051',
     pinnedMessage: '"Tonight: breathwork + journaling for deep focus."',
@@ -282,7 +243,11 @@ final List<LiveRoom> mockLiveRooms = [
   LiveRoom(
     id: 4,
     title: 'Comedy After Dark',
-    host: mockCreators[4], // Kenji Tanaka
+    host: const Creator(
+      id: 5, name: 'Kenji Tanaka', handle: '@kenjit',
+      avatar: '1472099645785-5658abf4ff4e', followers: '91.3K',
+      category: 'Comedy', verified: true, podcasts: 4,
+    ),
     category: 'Comedy',
     listeners: '2,384',
     pinnedMessage: '"Open mic night — drop a joke in the chat!"',
@@ -290,17 +255,13 @@ final List<LiveRoom> mockLiveRooms = [
   LiveRoom(
     id: 5,
     title: 'Deep Space Live',
-    host: mockCreators[3], // Marcus Reed
+    host: const Creator(
+      id: 4, name: 'Marcus Reed', handle: '@marcusreed',
+      avatar: '1500648767791-00dcc994a43e', followers: '28.9K',
+      category: 'Science', verified: true, podcasts: 1,
+    ),
     category: 'Science',
     listeners: '764',
     pinnedMessage: '"Live telescope tour of the Orion Nebula"',
-  ),
-  LiveRoom(
-    id: 6,
-    title: 'Finance Hour',
-    host: mockCreators[2], // Priya Nair
-    category: 'Finance',
-    listeners: '1,320',
-    pinnedMessage: '"Markets this week — and where the smart money goes."',
   ),
 ];

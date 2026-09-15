@@ -274,7 +274,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
               // ── Flat backdrop tint ──────────────────────────────
               Positioned.fill(
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: const Color(0x0FE8F5EF)),
+                  decoration: BoxDecoration(color: const Color(0x08FFFFFF)),
                 ),
               ),
 

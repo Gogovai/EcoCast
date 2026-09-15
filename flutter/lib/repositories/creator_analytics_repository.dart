@@ -23,21 +23,6 @@ abstract class CreatorAnalyticsRepository {
   Future<CreatorAnalyticsDashboard> getDashboardForRange(String range);
 }
 
-/// Mock implementation (demo mode / widget tests).
-class MockCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
-  @override
-  Future<CreatorAnalyticsDashboard> getDashboard() async {
-    await Future.delayed(const Duration(milliseconds: 80));
-    return mockAnalyticsDashboard();
-  }
-
-  @override
-  Future<CreatorAnalyticsDashboard> getDashboardForRange(String range) async {
-    await Future.delayed(const Duration(milliseconds: 60));
-    return mockAnalyticsDashboard();
-  }
-}
-
 // ── Supabase implementation ────────────────────────────────────────────
 
 /// Supabase-backed implementation.
@@ -194,14 +179,10 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
 final creatorAnalyticsRepositoryProvider =
     Provider<CreatorAnalyticsRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
-  if (client != null) {
-    return SupabaseCreatorAnalyticsRepository(client: client);
+  if (client == null) {
+    throw StateError(
+      'CreatorAnalyticsRepository requires Supabase. Ensure Supabase.init() completed.',
+    );
   }
-  if (!SupabaseConfig.isConfigured) {
-    return MockCreatorAnalyticsRepository();
-  }
-  throw StateError(
-    'Supabase is configured but the client could not be resolved. '
-    'Ensure Supabase.init() completed successfully.',
-  );
+  return SupabaseCreatorAnalyticsRepository(client: client);
 });
