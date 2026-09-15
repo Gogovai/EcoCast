@@ -413,7 +413,13 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
     // Deferred: `connect` writes notifier state, which Riverpod forbids
     // while the widget tree is building.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _joinRoom().then((_) {
+      // Hosts skip joinRoom — start_live_room already created their membership
+      // and the heartbeat handles their presence. Listeners call joinRoom to
+      // register presence and bump the listener count.
+      final future = widget.isHost
+          ? Future.value()
+          : _joinRoom();
+      future.then((_) {
         if (mounted) _connectVoice();
       }).catchError((error) {
         debugPrint('[live_room] joinRoom failed: $error');
@@ -772,37 +778,36 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
           ),
         ),
 
-        // ── Bottom interaction area ──────────────────────────────
-        // ONE row (comment field → raise hand → mic → gift) with the
-        // floating heart reaction riding the right edge beside it —
-        // Podbean/TikTok-live style, never inside the row itself.
-        Stack(
-          alignment: Alignment.bottomRight,
-          children: [
-            CommentInputWidget(
-              roomId: widget.room.id,
-              currentUserId: currentUserId,
-              currentUserName: currentUserName,
-              currentUserAvatar: currentUserAvatar,
-              currentUserRole: isHost
-                  ? CommentAuthorRole.host
-                  : CommentAuthorRole.viewer,
-              replyToComment: _replyToComment,
-              onCancelReply: _cancelReply,
-            ),
-            // Right-edge floating reaction, raised above the composer row
-            // and inset from the screen edge so it never covers the gift
-            // control (which ends at the row's right padding).
-            Positioned(
-              right: AppSpacing.xs,
-              bottom: AppSpacing.s + AppSpacing.xxl,
-              child: LiveReactionFloatingButton(
-                key: const ValueKey('live-reaction-fab'),
+        if (isHost)
+          _CreatorRoomActionRail(
+            room: widget.room,
+            onOpenControls: () =>
+                showCreatorLiveControlPanel(context, room: widget.room),
+            onEndRoom: widget.onExitRequest,
+          )
+        else
+          Stack(
+            alignment: Alignment.bottomRight,
+            children: [
+              CommentInputWidget(
                 roomId: widget.room.id,
+                currentUserId: currentUserId,
+                currentUserName: currentUserName,
+                currentUserAvatar: currentUserAvatar,
+                currentUserRole: CommentAuthorRole.viewer,
+                replyToComment: _replyToComment,
+                onCancelReply: _cancelReply,
               ),
-            ),
-          ],
-        ),
+              Positioned(
+                right: AppSpacing.xs,
+                bottom: AppSpacing.s + AppSpacing.xxl,
+                child: LiveReactionFloatingButton(
+                  key: const ValueKey('live-reaction-fab'),
+                  roomId: widget.room.id,
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -831,6 +836,125 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
           ),
         ),
       );
+  }
+}
+
+class _CreatorRoomActionRail extends ConsumerWidget {
+  const _CreatorRoomActionRail({
+    required this.room,
+    required this.onOpenControls,
+    required this.onEndRoom,
+  });
+
+  final LiveRoom room;
+  final VoidCallback onOpenControls;
+  final VoidCallback onEndRoom;
+
+  Future<void> _toggleRecording(WidgetRef ref, bool currentlyRecording) async {
+    final recorder = LiveRecorder.instance;
+    if (currentlyRecording) {
+      await recorder.stop();
+    } else {
+      final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
+      if (liveKitRoom == null) return;
+      final started = await recorder.start(liveKitRoom);
+      if (!started) return;
+    }
+    await ref
+      .read(liveHostProvider.notifier)
+      .setRecording(!currentlyRecording);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final voice = ref.watch(liveVoiceProvider);
+    final host = ref.watch(liveHostProvider).host;
+    final isRecording = host?.isRecording ?? LiveRecorder.instance.isRecording;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.m,
+          AppSpacing.s,
+          AppSpacing.m,
+          AppSpacing.m,
+        ),
+        child: Row(
+          children: [
+            _CreatorRailButton(
+              icon: voice.micEnabled ? Icons.mic_rounded : Icons.mic_off_rounded,
+              label: voice.micEnabled ? 'Mic on' : 'Mic off',
+              onTap: () => ref
+                  .read(liveVoiceProvider.notifier)
+                  .setMicrophoneEnabled(!voice.micEnabled),
+            ),
+            const SizedBox(width: AppSpacing.s),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => _toggleRecording(ref, isRecording),
+                icon: Icon(
+                  isRecording ? Icons.stop_circle_outlined : Icons.fiber_manual_record,
+                  size: 18,
+                ),
+                label: Text(isRecording ? 'Recording' : 'Record live'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: isRecording ? AppColors.red : AppColors.eco,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(48),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.s),
+            _CreatorRailButton(
+              icon: Icons.tune_rounded,
+              label: 'Controls',
+              onTap: onOpenControls,
+            ),
+            const SizedBox(width: AppSpacing.s),
+            _CreatorRailButton(
+              icon: Icons.stop_rounded,
+              label: 'End',
+              destructive: true,
+              onTap: onEndRoom,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CreatorRailButton extends StatelessWidget {
+  const _CreatorRailButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: IconButton.filledTonal(
+        onPressed: onTap,
+        tooltip: label,
+        icon: Icon(icon),
+        style: IconButton.styleFrom(
+          foregroundColor: destructive ? Colors.white : AppColors.onImage,
+          backgroundColor: destructive
+              ? AppColors.red.withValues(alpha: 0.8)
+              : Colors.white.withValues(alpha: 0.1),
+          minimumSize: const Size(48, 48),
+        ),
+      ),
+    );
   }
 }
 

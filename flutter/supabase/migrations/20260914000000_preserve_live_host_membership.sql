@@ -40,21 +40,21 @@ BEGIN
   UPDATE public.live_audio_rooms
   SET "ListenerCount" = (
     SELECT count(*) FROM public.live_room_presence
-    WHERE "RoomId" = p_room_id AND "Status" = 'online'
+    WHERE "RoomId" = p_room_id AND "Status" = 'online' AND "Role" = 'listener'
   )
   WHERE "Id" = p_room_id;
 
   INSERT INTO public.live_room_analytics ("RoomId", "CurrentListeners", "PeakListeners")
   VALUES (
     p_room_id,
-    (SELECT count(*) FROM public.live_room_presence WHERE "RoomId" = p_room_id AND "Status" = 'online'),
-    (SELECT count(*) FROM public.live_room_presence WHERE "RoomId" = p_room_id AND "Status" = 'online')
+    (SELECT count(*) FROM public.live_room_presence WHERE "RoomId" = p_room_id AND "Status" = 'online' AND "Role" = 'listener'),
+    (SELECT count(*) FROM public.live_room_presence WHERE "RoomId" = p_room_id AND "Status" = 'online' AND "Role" = 'listener')
   )
   ON CONFLICT ("RoomId") DO UPDATE SET
-    "CurrentListeners" = (SELECT count(*) FROM public.live_room_presence WHERE "RoomId" = p_room_id AND "Status" = 'online'),
+    "CurrentListeners" = (SELECT count(*) FROM public.live_room_presence WHERE "RoomId" = p_room_id AND "Status" = 'online' AND "Role" = 'listener'),
     "PeakListeners" = GREATEST(
       public.live_room_analytics."PeakListeners",
-      (SELECT count(*) FROM public.live_room_presence WHERE "RoomId" = p_room_id AND "Status" = 'online')
+      (SELECT count(*) FROM public.live_room_presence WHERE "RoomId" = p_room_id AND "Status" = 'online' AND "Role" = 'listener')
     ),
     "UpdatedAt" = now();
 
