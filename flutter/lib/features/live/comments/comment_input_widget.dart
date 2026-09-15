@@ -155,7 +155,12 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
   @override
   Widget build(BuildContext context) {
     // The room surface is always dark — never switch to dark-app text.
-    final isViewer = widget.currentUserRole == CommentAuthorRole.viewer;
+    final voice = ref.watch(liveVoiceProvider);
+    // A listener approved onto the stage remains a viewer for chat styling,
+    // but LiveKit grants microphone publishing independently of that role.
+    final canSpeak = voice.canPublish || voice.micEnabled;
+    final isViewer = widget.currentUserRole == CommentAuthorRole.viewer &&
+        !canSpeak;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     // Padding + insets wrap the composer so the keyboard never covers the
