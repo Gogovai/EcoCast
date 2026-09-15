@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -168,7 +167,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       if (!mounted || confirmed != true) return;
 
       // Stop recording and upload if recording was active.
-      if (kIsWeb && LiveRecorder.instance.isRecording) {
+      if (LiveRecorder.instance.isRecording) {
         if (mounted) {
           _screenToast('Ending live — processing recording...');
         }
@@ -460,8 +459,8 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
         .read(liveVoiceProvider.notifier)
         .connect(widget.room.id, canPublish: widget.isHost, user: user)
         .then((_) {
-      // Start recording after voice connection is established (host only, web only).
-      if (widget.isHost && kIsWeb && mounted) {
+      // Start recording after voice connection is established for hosts.
+      if (widget.isHost && mounted) {
         _startRecording();
       }
     });
@@ -475,6 +474,9 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
     if (room == null) return;
     LiveRecorder.instance.start(room).then((ok) {
       if (ok) debugPrint('[live_room] Recording started');
+      if (!ok && mounted) {
+        _toast('Live audio is active, but recording could not be started.');
+      }
     });
   }
 
