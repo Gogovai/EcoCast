@@ -27,6 +27,9 @@ abstract class LiveRepository {
   /// A single live room by id.
   Future<LiveRoom> getLiveRoom(int id);
 
+  /// Resolves the host's auth/profile UUID from the room's public id.
+  Future<String?> hostUserId(int roomId);
+
   /// Available live categories (derived from real live rooms).
   Future<List<String>> getCategories();
 
@@ -138,6 +141,9 @@ class MockLiveRepository implements LiveRepository {
       orElse: () => mockLiveRooms.first,
     );
   }
+
+  @override
+  Future<String?> hostUserId(int roomId) async => null;
 
   @override
   Future<String?> roomUuid(int publicId) async => 'room-$publicId';
@@ -623,6 +629,16 @@ class SupabaseLiveRepository implements LiveRepository {
         .maybeSingle();
     if (row == null) throw StateError('Live room $id not found.');
     return (await _mapRooms([row])).first;
+  }
+
+  @override
+  Future<String?> hostUserId(int roomId) async {
+    final row = await _client
+        .from('live_audio_rooms')
+        .select('"HostCreatorId"')
+        .eq('PublicId', roomId)
+        .maybeSingle();
+    return row?['HostCreatorId'] as String?;
   }
 
   @override

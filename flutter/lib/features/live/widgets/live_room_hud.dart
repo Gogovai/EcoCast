@@ -19,6 +19,8 @@ import '../../../core/widgets/platform_icon.dart';
 import '../../../core/widgets/waveform_bars.dart';
 import '../../home/home_data.dart';
 import '../../../repositories/live_host_repository.dart';
+import '../../../repositories/follow_repository.dart';
+import '../../../repositories/live_repository.dart';
 import '../live_data.dart';
 import '../live_host_data.dart';
 import '../live_host_provider.dart';
@@ -2058,29 +2060,95 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
 ///
 /// When tapped, triggers the real follow API. Shows "Following" state
 /// when the user already follows this creator.
-class _FollowButton extends StatefulWidget {
+class _FollowButton extends ConsumerStatefulWidget {
   const _FollowButton({required this.host});
 
   final Creator host;
 
   @override
-  State<_FollowButton> createState() => _FollowButtonState();
+  ConsumerState<_FollowButton> createState() => _FollowButtonState();
 }
 
-class _FollowButtonState extends State<_FollowButton> {
+class _FollowButtonState extends ConsumerState<_FollowButton> {
+  String? _hostUserId;
   bool _following = false;
+  bool _loading = true;
+  bool _busy = false;
+  StreamSubscription<bool>? _followSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFollowState();
+  }
+
+  @override
+  void dispose() {
+    _followSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadFollowState() async {
+    try {
+      final hostUserId = await ref
+          .read(liveRepositoryProvider)
+          .hostUserId(widget.host.id);
+      if (!mounted) return;
+      if (hostUserId == null || hostUserId.isEmpty) {
+        setState(() => _loading = false);
+        return;
+      }
+      _hostUserId = hostUserId;
+      final repo = ref.read(followRepositoryProvider);
+      final following = await repo.isFollowingUser(hostUserId);
+      if (!mounted) return;
+      setState(() {
+        _following = following;
+        _loading = false;
+      });
+      _followSub = repo.followStatusStream(hostUserId).listen((following) {
+        if (mounted && !_busy) setState(() => _following = following);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _toggleFollow() async {
+    final hostUserId = _hostUserId;
+    if (_busy || _loading || hostUserId == null) return;
+    final repo = ref.read(followRepositoryProvider);
+    final next = !_following;
+    setState(() {
+      _following = next;
+      _busy = true;
+    });
+    try {
+      if (next) {
+        await repo.followUser(hostUserId);
+      } else {
+        await repo.unfollowUser(hostUserId);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _following = !next);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        setState(() => _following = !_following);
-        // TODO: Wire to real follow/unfollow API when available.
-      },
+    return Semantics(
+      label: _following ? 'Unfollow ${widget.host.name}' : 'Follow ${widget.host.name}',
+      button: true,
+      child: GestureDetector(
+        onTap: _toggleFollow,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
-          color: _following
+            color: _loading
+              ? Colors.white.withValues(alpha: 0.12)
+              : _following
               ? Colors.white.withValues(alpha: 0.12)
               : AppColors.coral,
           borderRadius: BorderRadius.circular(AppRadius.circle),
@@ -2088,16 +2156,25 @@ class _FollowButtonState extends State<_FollowButton> {
               ? Border.all(color: Colors.white.withValues(alpha: 0.2))
               : null,
         ),
-        child: Text(
-          _following ? 'Following' : '+ Follow',
-          style: TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            fontSize: AppTypography.micro,
-            fontWeight: FontWeight.w700,
-            color: _following ? AppColors.onImageSecondary : Colors.white,
+        child: _loading
+            ? const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 1.5),
+              )
+            : Text(
+                _following ? 'Following' : '+ Follow',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.micro,
+                  fontWeight: FontWeight.w700,
+                  color: _following
+                      ? AppColors.onImageSecondary
+                      : Colors.white,
+                ),
+              ),
           ),
-        ),
-      ),
+          ),
     );
   }
 }
