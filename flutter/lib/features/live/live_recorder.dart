@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
 
-import '_live_recorder_stub.dart'
-    if (dart.library.js) '_live_recorder_web.dart' as web;
+import '_live_recorder_native.dart'
+  if (dart.library.js) '_live_recorder_web.dart' as platform;
 
-/// Client-side audio recorder for live rooms (web only).
+/// Client-side audio recorder for live rooms.
 ///
-/// Uses a JavaScript MediaRecorder helper (`live_recorder.js`) loaded in
-/// `index.html`. The host's local microphone track is captured and recorded
-/// as a webm/opus blob, then uploaded to Supabase Storage when the room ends.
+/// Web uses the JavaScript MediaRecorder helper loaded in `index.html`.
+/// Native platforms record the host microphone through the platform recorder.
+/// Both paths return the same bytes to the live-recording finalizer.
 class LiveRecorder {
   LiveRecorder._();
 
@@ -25,16 +25,10 @@ class LiveRecorder {
 
   /// Start recording the host's local microphone from a LiveKit [Room].
   Future<bool> start(Room room) async {
-    if (!kIsWeb || _recording) return false;
+    if (_recording) return false;
 
     try {
-      final local = room.localParticipant;
-      if (local == null) {
-        debugPrint('[live_recorder] No local participant');
-        return false;
-      }
-
-      final ok = await web.startRecording(local);
+      final ok = await platform.startRecording(room);
       if (!ok) {
         debugPrint('[live_recorder] JS start returned false');
         return false;
@@ -56,14 +50,14 @@ class LiveRecorder {
 
   /// Stop recording and return the audio bytes + duration.
   Future<({List<int> bytes, int durationSeconds, String mimeType})?> stop() async {
-    if (!kIsWeb || !_recording) return null;
+    if (!_recording) return null;
 
     _durationTimer?.cancel();
     _durationTimer = null;
     _recording = false;
 
     try {
-      final result = await web.stopRecording();
+      final result = await platform.stopRecording();
       if (result == null) return null;
 
       final bytes = result['bytes'] as List<int>?;

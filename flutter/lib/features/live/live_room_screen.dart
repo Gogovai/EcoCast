@@ -21,6 +21,7 @@ import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
 import 'live_recorder.dart';
 import 'live_room_telemetry_provider.dart';
+import 'room_gift_totals_provider.dart';
 import 'live_stage_provider.dart';
 import 'live_voice_service.dart';
 import 'widgets/creator_live_control_panel.dart';
@@ -164,18 +165,26 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         context: context,
         builder: (dialogContext) => const _EndRoomDialog(),
       );
-      if (!mounted || confirmed != true) return;        // Stop recording and upload if recording was active.
-        if (kIsWeb && LiveRecorder.instance.isRecording) {
-          if (mounted) {
-            _screenToast('Ending live — processing recording...');
-          }
-          final recording = await LiveRecorder.instance.stop();
-          if (recording != null) {
-            await _uploadRecording(recording.bytes, recording.durationSeconds, recording.mimeType);
-          } else if (mounted) {
-            _screenToast('The live session ended, but the recording could not be finalized.');
-          }
+      if (!mounted || confirmed != true) return;
+
+      // Stop recording and upload if recording was active.
+      if (kIsWeb && LiveRecorder.instance.isRecording) {
+        if (mounted) {
+          _screenToast('Ending live — processing recording...');
         }
+        final recording = await LiveRecorder.instance.stop();
+        if (recording != null) {
+          await _uploadRecording(
+            recording.bytes,
+            recording.durationSeconds,
+            recording.mimeType,
+          );
+        } else if (mounted) {
+          _screenToast(
+            'The live session ended, but the recording could not be finalized.',
+          );
+        }
+      }
 
       await ref.read(liveHostProvider.notifier).endLive();
       if (!mounted) return;
@@ -216,7 +225,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       final result = await client.functions.invoke(
         'finalize-live-recording',
         body: {
-          'room_id': widget.room!.id,
+          'room_id': _room?.id ?? widget.roomId,
           'audio': base64Data,
           'duration': duration,
           'mime_type': mimeType,
@@ -625,9 +634,16 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
     final voiceSpeaking = voice.speaking;
     final telemetry = ref.watch(liveRoomTelemetryProvider);
     final LiveRoomStats stats = telemetry.stats ?? fallbackRoomStats(widget.room);
+    // Real per-participant gift totals from the room's gift stream.
+    final giftTotals =
+        ref.watch(roomGiftTotalsProvider(widget.room.id)).value ??
+            const <String, int>{};
     final enrichedSpeakers = [
       for (final s in stats.speakers)
-        s.copyWith(speaking: s.speaking || voiceSpeaking.contains(s.id)),
+        s.copyWith(
+          speaking: s.speaking || voiceSpeaking.contains(s.id),
+          giftCount: giftTotals[s.id] ?? 0,
+        ),
     ];
     final hostSpeaking = stats.hostSpeaking ||
         voiceSpeaking.contains(

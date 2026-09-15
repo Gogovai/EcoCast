@@ -20,7 +20,7 @@ extension type _RecordingResult(JSObject _) implements JSObject {
 /// Web-only recording implementation using static JS interop.
 /// Only imported when dart.library.js is available (web platform).
 
-Future<bool> startRecording(LocalParticipant local) async {
+Future<bool> _startRecordingParticipant(LocalParticipant local) async {
   try {
     // Get the raw MediaStreamTrack from LiveKit's audio publications.
     final audioPubs = local.audioTrackPublications;
@@ -52,6 +52,12 @@ Future<bool> startRecording(LocalParticipant local) async {
     debugPrint('[live_recorder_web] start error: $e');
     return false;
   }
+}
+
+Future<bool> startRecording(Room room) async {
+  final local = room.localParticipant;
+  if (local == null) return false;
+  return _startRecordingParticipant(local);
 }
 
 Future<Map<String, dynamic>?> stopRecording() async {

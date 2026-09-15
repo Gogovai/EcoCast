@@ -67,6 +67,7 @@ class GiftEvent {
     required this.recipientName,
     required this.quantity,
     required this.timestamp,
+    this.senderId,
     this.streakDays,
     this.comboMultiplier,
   });
@@ -78,6 +79,10 @@ class GiftEvent {
   final String recipientName;
   final int quantity;
   final DateTime timestamp;
+
+  /// Sender's user uuid when known — used to attribute gift counts to
+  /// room participants (whose ids are user uuids).
+  final String? senderId;
   final int? streakDays;
   final double? comboMultiplier;
 }
@@ -753,6 +758,7 @@ Gift _giftFromRow(Map<String, dynamic> row) {
       gift: gift,
       senderName: senderName,
       senderAvatar: senderAvatar,
+      senderId: fromUserId,
       recipientName: 'Host',
       quantity: 1,
       timestamp: _parseDate(row['CreatedAt']) ?? DateTime.now(),

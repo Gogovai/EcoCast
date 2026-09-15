@@ -129,23 +129,25 @@ class _ParticipantCell extends StatelessWidget {
 
         const SizedBox(height: 2),
 
-        // ── Gift count row ───────────────────────────────────────
-        const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _OnlineDot(),
-            SizedBox(width: 3),
-            Text(
-              '0',
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.micro,
-                fontWeight: FontWeight.w600,
-                color: AppColors.onImageTertiary,
+        // ── Gift count row (real count; hidden when zero, as the
+        // reference only shows the badge for users who have gifted) ──
+        if (speaker.giftCount > 0)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const _OnlineDot(),
+              const SizedBox(width: 3),
+              Text(
+                '${speaker.giftCount}',
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.micro,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.onImageTertiary,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
       ],
     );
   }

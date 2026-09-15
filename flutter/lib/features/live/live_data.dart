@@ -65,6 +65,7 @@ class LiveSpeaker {
     required this.avatar,
     required this.isHost,
     this.speaking = false,
+    this.giftCount = 0,
   });
 
   final String id;
@@ -73,13 +74,18 @@ class LiveSpeaker {
   final bool isHost;
   final bool speaking;
 
-  LiveSpeaker copyWith({bool? speaking}) {
+  /// Gifts this participant has sent in the current room session — real
+  /// count derived from `gift_transactions` (no fabricated numbers).
+  final int giftCount;
+
+  LiveSpeaker copyWith({bool? speaking, int? giftCount}) {
     return LiveSpeaker(
       id: id,
       name: name,
       avatar: avatar,
       isHost: isHost,
       speaking: speaking ?? this.speaking,
+      giftCount: giftCount ?? this.giftCount,
     );
   }
 }
