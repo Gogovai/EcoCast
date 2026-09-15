@@ -8,25 +8,46 @@
 -- ============================================================================
 
 -- ── 1. Storage buckets ──────────────────────────────────────────────────────
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('audio', 'audio', true)
-ON CONFLICT (id) DO NOTHING;
+-- Use DO blocks with IF NOT EXISTS so these are truly idempotent.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'audio') THEN
+    INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    VALUES ('audio', 'audio', true, 104857600,
+            ARRAY['audio/mpeg','audio/mp3','audio/mp4','audio/x-m4a','audio/ogg','audio/wav','audio/webm']);
+  END IF;
+END $$;
 
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('covers', 'covers', true)
-ON CONFLICT (id) DO NOTHING;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'covers') THEN
+    INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    VALUES ('covers', 'covers', true, 5242880,
+            ARRAY['image/jpeg','image/png','image/webp']);
+  END IF;
+END $$;
 
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('thumbnails', 'thumbnails', true)
-ON CONFLICT (id) DO NOTHING;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'thumbnails') THEN
+    INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    VALUES ('thumbnails', 'thumbnails', true, 5242880,
+            ARRAY['image/jpeg','image/png','image/webp']);
+  END IF;
+END $$;
 
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('banners', 'banners', true)
-ON CONFLICT (id) DO NOTHING;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'banners') THEN
+    INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    VALUES ('banners', 'banners', true, 5242880,
+            ARRAY['image/jpeg','image/png','image/webp']);
+  END IF;
+END $$;
 
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('avatars', 'avatars', true)
-ON CONFLICT (id) DO NOTHING;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'avatars') THEN
+    INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    VALUES ('avatars', 'avatars', true, 5242880,
+            ARRAY['image/jpeg','image/png','image/webp']);
+  END IF;
+END $$;
 
 -- ── 2. Storage RLS policies (idempotent) ───────────────────────────────────
 -- audio: public read, creator writes to own folder
@@ -192,3 +213,49 @@ GRANT EXECUTE ON FUNCTION public.get_personal_feed(integer, boolean) TO authenti
 
 -- Comment likes
 GRANT EXECUTE ON FUNCTION public.toggle_comment_like(bigint) TO authenticated;
+
+-- ── 4. Fix end_stale_rooms UUID LIKE bug ────────────────────────────────────
+-- production_hardening.sql (20260904) rewrote end_stale_rooms with the same
+-- uuid !~~ text bug that was fixed in fix_end_stale_rooms.sql (20260819).
+-- "HostCreatorId" is uuid; NOT LIKE on uuid fails. Cast to text.
+CREATE OR REPLACE FUNCTION public.end_stale_rooms(p_max_age interval DEFAULT interval '30 minutes')
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_count integer := 0;
+  v_demo boolean := false;
+  v_room record;
+BEGIN
+  IF to_regclass('public.app_secrets') IS NOT NULL THEN
+    SELECT EXISTS (
+      SELECT 1 FROM public.app_secrets WHERE name = 'demo_mode' AND value = 'true'
+    ) INTO v_demo;
+  END IF;
+
+  FOR v_room IN
+    SELECT "Id" FROM public.live_audio_rooms
+    WHERE "Status" = 'live'
+      AND "LastHeartbeatAt" < now() - p_max_age
+      AND ("HostCreatorId")::text NOT LIKE '20000000-%'
+  LOOP
+    UPDATE public.live_audio_rooms
+    SET "Status" = 'ended', "EndedAt" = now(), "UpdatedAt" = now()
+    WHERE "Id" = v_room."Id";
+
+    DELETE FROM public.live_room_presence WHERE "RoomId" = v_room."Id";
+
+    UPDATE public.live_room_analytics
+    SET "CurrentListeners" = 0, "UpdatedAt" = now()
+    WHERE "RoomId" = v_room."Id";
+
+    v_count := v_count + 1;
+  END LOOP;
+
+  RETURN v_count;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.end_stale_rooms(interval) TO authenticated, service_role;
