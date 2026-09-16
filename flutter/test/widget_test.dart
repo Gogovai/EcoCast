@@ -512,6 +512,12 @@ void main() {
     expect(find.byType(CreatorLiveRoomView), findsOneWidget);
     expect(find.byIcon(Icons.power_settings_new_rounded), findsOneWidget);
     expect(find.text('Record'), findsOneWidget);
+    // Studio-only controls: mark a moment, sound check, call-in gate,
+    // guests queue. None of these exist on the audience screen.
+    expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
+    expect(find.text('Sound check'), findsOneWidget);
+    expect(find.textContaining('Call-ins'), findsOneWidget);
+    expect(find.text('Guests & call-ins'), findsOneWidget);
     // …and none of the audience-only chrome.
     expect(find.byKey(const ValueKey('live-reaction-fab')), findsNothing);
     expect(find.byType(CommentInputWidget), findsNothing);
@@ -536,6 +542,8 @@ void main() {
     expect(find.byType(CreatorLiveRoomView), findsNothing);
     expect(find.byIcon(Icons.power_settings_new_rounded), findsNothing);
     expect(find.text('Record'), findsNothing);
+    expect(find.byIcon(Icons.flag_rounded), findsNothing);
+    expect(find.text('Sound check'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
