@@ -857,8 +857,8 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
                 onCancelReply: _cancelReply,
               ),
               Positioned(
-                right: AppSpacing.xs,
-                bottom: AppSpacing.s + 72,
+                right: AppSpacing.m,
+                bottom: AppSpacing.s + 112,
                 child: LiveReactionFloatingButton(
                   key: const ValueKey('live-reaction-fab'),
                   roomId: widget.room.id,

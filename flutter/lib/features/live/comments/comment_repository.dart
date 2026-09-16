@@ -297,19 +297,29 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) return;
     // Resolve reply parent UUID if the comment is a reply.
+    // Only pass real UUIDs — local IDs (e.g. 'local-...') would crash the
+    // UUID cast inside the RPC.
     String? replyToUuid;
-    if (comment.replyToId != null && comment.replyToId!.isNotEmpty) {
+    if (comment.replyToId != null &&
+        comment.replyToId!.isNotEmpty &&
+        !comment.replyToId!.startsWith('local-')) {
       replyToUuid = comment.replyToId;
     }
     // The RPC enforces bans / slow mode / followers-only / reply validation
     // and inserts the row; Realtime then delivers it back through
     // [commentStream].
-    await _client.rpc('send_live_message', params: {
+    final result = await _client.rpc('send_live_message', params: {
       'p_room_id': uuid,
       'p_message': comment.text,
       'p_message_type': 'chat',
       'p_reply_to_id': ?replyToUuid,
     });
+    // The RPC returns {ok: true} on success or {ok: false, reason: '...'}
+    // on failure. Surface the reason as an exception so the UI can show it.
+    if (result is Map && result['ok'] == false) {
+      final reason = result['reason'] as String? ?? 'unknown';
+      throw LiveSendException(reason);
+    }
   }
 
   @override
@@ -434,3 +444,26 @@ final roomCommentStreamProvider = StreamProvider.family<LiveComment, int>((ref, 
   final repo = ref.watch(liveCommentRepositoryProvider);
   return repo.commentStream(roomId);
 });
+
+/// Exception thrown when the send_live_message RPC returns an error reason.
+class LiveSendException implements Exception {
+  const LiveSendException(this.reason);
+  final String reason;
+
+  String get message => switch (reason) {
+        'not_authenticated' => 'You must be logged in to send messages.',
+        'empty_message' => 'Message cannot be empty.',
+        'message_too_long' => 'Message exceeds the 2000 character limit.',
+        'room_not_found' => 'This live room no longer exists.',
+        'not_live' => 'The live room is no longer active.',
+        'not_member' => 'You must join the room before sending messages.',
+        'banned' => 'You have been banned from this room.',
+        'slow_mode' => 'Slow mode is active. Please wait before sending another message.',
+        'followers_only' => 'This room is followers-only. Follow the host to send messages.',
+        'reply_cross_room' => 'The message you are replying to was not found.',
+        _ => 'Could not send: $reason',
+      };
+
+  @override
+  String toString() => 'LiveSendException($reason): $message';
+}

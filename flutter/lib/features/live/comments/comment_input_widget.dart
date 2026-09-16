@@ -16,6 +16,7 @@ import '../live_voice_service.dart';
 import '../widgets/gift_sheet.dart';
 import 'comment_models.dart';
 import 'comment_provider.dart';
+import 'comment_repository.dart' show LiveSendException;
 
 /// Compact pill-shaped live-chat composer that sits at the bottom of the
 /// live room, inspired by modern live-stream chat inputs (TikTok / YouTube /
@@ -143,6 +144,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
       // mode. The message itself arrives back through Realtime.
       _controller.clear();
       widget.onCancelReply?.call();
+    } on LiveSendException catch (e) {
+      if (!mounted) return;
+      setState(() => _sendError = e.message);
+      widget.onSendError?.call(e.message);
     } catch (_) {
       if (!mounted) return;
       setState(() => _sendError = _sendErrorMessage);
