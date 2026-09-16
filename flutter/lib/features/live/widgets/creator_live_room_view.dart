@@ -12,7 +12,6 @@ import '../../../repositories/authentication_repository.dart';
 import '../../../repositories/podcast_repository.dart' show photoIdFromUrl;
 import '../comments/comments.dart';
 import '../live_data.dart';
-import '../live_host_data.dart' show AudienceMember;
 import '../live_host_provider.dart';
 import '../live_recorder.dart';
 import '../live_room_telemetry_provider.dart';
@@ -138,9 +137,7 @@ class _CreatorLiveRoomViewState extends ConsumerState<CreatorLiveRoomView> {
   Future<void> _openSpeakerModeration(LiveSpeaker speaker) async {
     if (speaker.isHost) return;
     final hostState = ref.read(liveHostProvider);
-    final member = hostState.audience
-        .cast<AudienceMember?>()
-        .firstWhere((m) => m?.id == speaker.id, orElse: () => null);
+    final member = hostState.audience.where((m) => m.id == speaker.id).firstOrNull;
     final muted = member?.muted ?? !speaker.speaking;
 
     await showModalBottomSheet<void>(

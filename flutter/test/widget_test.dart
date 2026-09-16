@@ -15,7 +15,9 @@ import 'package:ecocast/features/live/comments/comment_repository.dart';
 import 'package:ecocast/features/live/live_data.dart' show mockLiveRooms;
 
 import 'test_helpers.dart';
+import 'package:ecocast/features/live/comments/comment_input_widget.dart';
 import 'package:ecocast/features/live/live_room_screen.dart';
+import 'package:ecocast/features/live/widgets/creator_live_room_view.dart';
 import 'package:ecocast/features/player/player_provider.dart';
 import 'package:ecocast/features/podcast/podcast_data.dart' show mockEpisodes;
 import 'package:ecocast/repositories/authentication_repository.dart';
@@ -469,6 +471,52 @@ void main() {
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('You joined'), findsOneWidget);
     expect(find.text('${_demoUser.fullName} joined'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('creator and audience get different live room interfaces',
+      (tester) async {
+    // The creator's studio screen and the audience's social screen must not
+    // be the same interface: the creator gets the end-live power control, the
+    // co-host grid and the recording dock, and never the audience chrome
+    // (follow + floating reaction). The audience gets the reverse.
+    await _pumpApp(
+      tester,
+      authenticated: true,
+      home: LiveRoomScreen(room: mockLiveRooms.first, isHost: true),
+      size: const Size(800, 1400),
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Creator interface: studio view, power control, recording dock.
+    expect(find.byType(CreatorLiveRoomView), findsOneWidget);
+    expect(find.byIcon(Icons.power_settings_new_rounded), findsOneWidget);
+    expect(find.text('Record'), findsOneWidget);
+    // …and none of the audience-only chrome.
+    expect(find.byKey(const ValueKey('live-reaction-fab')), findsNothing);
+    expect(find.byType(CommentInputWidget), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('audience live room shows the social interface, not the studio',
+      (tester) async {
+    await _pumpApp(
+      tester,
+      authenticated: true,
+      home: LiveRoomScreen(room: mockLiveRooms.first),
+      size: const Size(800, 1400),
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Audience interface: the one-row composer + the floating reaction FAB.
+    expect(find.byType(CommentInputWidget), findsOneWidget);
+    expect(find.byKey(const ValueKey('live-reaction-fab')), findsOneWidget);
+    // …and no creator studio chrome.
+    expect(find.byType(CreatorLiveRoomView), findsNothing);
+    expect(find.byIcon(Icons.power_settings_new_rounded), findsNothing);
+    expect(find.text('Record'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
