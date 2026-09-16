@@ -295,7 +295,9 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
   @override
   Future<void> sendComment(int roomId, LiveComment comment) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
+    if (uuid == null) {
+      throw LiveSendException('room_not_found');
+    }
     // Resolve reply parent UUID if the comment is a reply.
     // Only pass real UUIDs — local IDs (e.g. 'local-...') would crash the
     // UUID cast inside the RPC.
@@ -319,6 +321,10 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
     if (result is Map && result['ok'] == false) {
       final reason = result['reason'] as String? ?? 'unknown';
       throw LiveSendException(reason);
+    }
+    // If result is not a Map with ok=true, something unexpected happened.
+    if (result is! Map || result['ok'] != true) {
+      throw LiveSendException('unexpected_response');
     }
   }
 
