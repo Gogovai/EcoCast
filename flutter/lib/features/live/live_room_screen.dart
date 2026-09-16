@@ -796,6 +796,14 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
               speaking: hostSpeaking,
               micActive: hostSpeaking,
             ),
+            Positioned(
+              top: AppSpacing.s,
+              right: AppSpacing.m,
+              child: LiveReactionFloatingButton(
+                key: const ValueKey('live-reaction-fab'),
+                roomId: widget.room.id,
+              ),
+            ),
           ],
         ),
         if (!isHost &&
@@ -873,14 +881,6 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
               // ── Floating reactions ────────────────────────────
               Positioned.fill(
                 child: FloatingReactionsLayer(roomId: widget.room.id),
-              ),
-              Positioned(
-                top: AppSpacing.s,
-                right: AppSpacing.m,
-                child: LiveReactionFloatingButton(
-                  key: const ValueKey('live-reaction-fab'),
-                  roomId: widget.room.id,
-                ),
               ),
             ],
           ),

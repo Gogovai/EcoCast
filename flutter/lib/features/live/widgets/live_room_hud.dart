@@ -28,6 +28,7 @@ import '../live_reaction_provider.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_stage_provider.dart';
 import '../live_voice_service.dart';
+import 'reaction_fab.dart' show showReactionPicker;
 import 'daily_ranking_pill.dart';
 import 'gift_progress_pill.dart';
 import 'mic_device_sheet.dart';
@@ -1952,9 +1953,7 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
           decoration: BoxDecoration(
             color: AppColors.coral.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(AppRadius.xs),
-            border: Border.all(
-              color: AppColors.coral.withValues(alpha: 0.5),
-            ),
+            border: Border.all(color: AppColors.coral.withValues(alpha: 0.5)),
           ),
           child: const Text(
             'LIVE',
@@ -2031,10 +2030,7 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
 
         // ── RIGHT: Listener controls ─────────────────────────────
         // Overlapping listener avatars + count
-        _ListenerCountChip(
-          listeners: listenerCount,
-          viewers: viewers,
-        ),
+        _ListenerCountChip(listeners: listenerCount, viewers: viewers),
         const SizedBox(width: AppSpacing.xs),
 
         // Recording status indicator — pulsing red dot + elapsed timer.
@@ -2186,42 +2182,44 @@ class _FollowButtonState extends ConsumerState<_FollowButton> {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: _following ? 'Unfollow ${widget.host.name}' : 'Follow ${widget.host.name}',
+      label: _following
+          ? 'Unfollow ${widget.host.name}'
+          : 'Follow ${widget.host.name}',
       button: true,
       child: GestureDetector(
         onTap: _toggleFollow,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        decoration: BoxDecoration(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
             color: _loading
-              ? Colors.white.withValues(alpha: 0.12)
-              : _following
-              ? Colors.white.withValues(alpha: 0.12)
-              : AppColors.coral,
-          borderRadius: BorderRadius.circular(AppRadius.circle),
-          border: _following
-              ? Border.all(color: Colors.white.withValues(alpha: 0.2))
-              : null,
-        ),
-        child: _loading
-            ? const SizedBox(
-                width: 12,
-                height: 12,
-                child: CircularProgressIndicator(strokeWidth: 1.5),
-              )
-            : Text(
-                _following ? 'Following' : '+ Follow',
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.micro,
-                  fontWeight: FontWeight.w700,
-                  color: _following
-                      ? AppColors.onImageSecondary
-                      : Colors.white,
+                ? Colors.white.withValues(alpha: 0.12)
+                : _following
+                ? Colors.white.withValues(alpha: 0.12)
+                : AppColors.coral,
+            borderRadius: BorderRadius.circular(AppRadius.circle),
+            border: _following
+                ? Border.all(color: Colors.white.withValues(alpha: 0.2))
+                : null,
+          ),
+          child: _loading
+              ? const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 1.5),
+                )
+              : Text(
+                  _following ? 'Following' : '+ Follow',
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.micro,
+                    fontWeight: FontWeight.w700,
+                    color: _following
+                        ? AppColors.onImageSecondary
+                        : Colors.white,
+                  ),
                 ),
-              ),
-          ),
-          ),
+        ),
+      ),
     );
   }
 }
@@ -2231,10 +2229,7 @@ class _FollowButtonState extends ConsumerState<_FollowButton> {
 /// Matches the reference: small overlapping avatars with a count badge
 /// (e.g. "12") and a chevron for expand/collapse.
 class _ListenerCountChip extends StatelessWidget {
-  const _ListenerCountChip({
-    required this.listeners,
-    required this.viewers,
-  });
+  const _ListenerCountChip({required this.listeners, required this.viewers});
 
   final int listeners;
   final List<ListenerViewer> viewers;
@@ -2296,14 +2291,10 @@ class _ListenerCountChip extends StatelessWidget {
   }
 }
 
-
 /// Recording status chip — pulsing red dot + elapsed timer.
 /// Placed in the HUD header when recording is active.
 class _RecordingStatusChip extends StatefulWidget {
-  const _RecordingStatusChip({
-    required this.recording,
-    required this.duration,
-  });
+  const _RecordingStatusChip({required this.recording, required this.duration});
 
   final bool recording;
   final Duration duration;
@@ -2345,9 +2336,7 @@ class _RecordingStatusChipState extends State<_RecordingStatusChip>
           decoration: BoxDecoration(
             color: AppColors.red.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(AppRadius.xs),
-            border: Border.all(
-              color: AppColors.red.withValues(alpha: 0.4),
-            ),
+            border: Border.all(color: AppColors.red.withValues(alpha: 0.4)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -2391,5 +2380,3 @@ class _RecordingStatusChipState extends State<_RecordingStatusChip>
     return '$minutes:$seconds';
   }
 }
-
-
