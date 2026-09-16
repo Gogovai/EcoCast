@@ -1942,6 +1942,33 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
   }) {
     return Row(
       children: [
+        // The live badge above the host block keeps the viewer HUD clearly
+        // framed as a live room instead of a generic social card.
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.xxs,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.coral.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(AppRadius.xs),
+            border: Border.all(
+              color: AppColors.coral.withValues(alpha: 0.5),
+            ),
+          ),
+          child: const Text(
+            'LIVE',
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.micro,
+              fontWeight: FontWeight.w800,
+              letterSpacing: AppTypography.trackingWide,
+              color: AppColors.coral,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.s),
+
         // ── LEFT: Host identity block ────────────────────────────
         // Small host avatar (36px)
         LiveHostAvatar(

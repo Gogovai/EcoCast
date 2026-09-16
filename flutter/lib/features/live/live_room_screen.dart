@@ -223,6 +223,12 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       // Convert bytes to base64.
       final base64Data = base64Encode(bytes);
 
+      // Moments the host flagged during the session travel with the audio so
+      // the published episode keeps its edit markers.
+      final markers = LiveRecorder.instance.markers
+          .map((m) => m.toJson())
+          .toList(growable: false);
+
       final result = await client.functions.invoke(
         'finalize-live-recording',
         body: {
@@ -230,6 +236,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           'audio': base64Data,
           'duration': duration,
           'mime_type': mimeType,
+          'markers': markers,
         },
       );
 

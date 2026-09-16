@@ -16,6 +16,8 @@ import '../../../repositories/authentication_repository.dart';
 import '../../../repositories/podcast_repository.dart' show photoIdFromUrl;
 import '../gift_data.dart';
 import '../gift_provider.dart';
+import '../live_data.dart';
+import '../live_room_telemetry_provider.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // Premium gift sheet — the heart of the gifting experience.
@@ -81,6 +83,14 @@ class _GiftSheetHost extends ConsumerStatefulWidget {
 class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
+
+  /// Recipient chosen in the sheet — the host by default, but every speaker on
+  /// stage can be gifted individually. Null means "use the room host".
+  String? _recipientId;
+  String? _recipientName;
+
+  String get _activeRecipientName => _recipientName ?? widget.recipientName;
+  String? get _activeRecipientId => _recipientId ?? widget.recipientId;
 
   @override
   void initState() {
@@ -163,6 +173,95 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
     );
   }
 
+  /// Recipient picker: host by default, plus everyone currently on stage.
+  /// Hidden when the host is the only possible recipient.
+  Widget _buildRecipientRow() {
+    final speakers = ref.watch(liveRoomTelemetryProvider).stats?.speakers ??
+        const <LiveSpeaker>[];
+    final others = [
+      for (final s in speakers)
+        if (s.id != widget.recipientId) s,
+    ];
+    if (others.isEmpty) return const SizedBox.shrink();
+
+    final entries = <({String? id, String name})>[
+      (id: widget.recipientId, name: widget.recipientName),
+      for (final s in others) (id: s.id, name: s.name),
+    ];
+
+    return SizedBox(
+      height: 34,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: entries.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.s),
+        itemBuilder: (context, index) {
+          final entry = entries[index];
+          final selected = index == 0 ? _recipientId == null : _recipientId == entry.id;
+          return GestureDetector(
+            onTap: () => setState(() {
+              if (index == 0) {
+                _recipientId = null;
+                _recipientName = null;
+              } else {
+                _recipientId = entry.id;
+                _recipientName = entry.name;
+              }
+            }),
+            behavior: HitTestBehavior.opaque,
+            child: Semantics(
+              button: true,
+              selected: selected,
+              label: 'Send gift to ${entry.name}',
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.mPlus,
+                  vertical: AppSpacing.xsPlus,
+                ),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.eco.withValues(alpha: 0.18)
+                      : Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(AppRadius.circle),
+                  border: Border.all(
+                    color: selected
+                        ? AppColors.eco.withValues(alpha: 0.5)
+                        : Colors.white.withValues(alpha: 0.12),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (index == 0)
+                      const Padding(
+                        padding: EdgeInsets.only(right: AppSpacing.xs),
+                        child: Icon(
+                          Icons.star_rounded,
+                          size: 11,
+                          color: AppColors.amber,
+                        ),
+                      ),
+                    Text(
+                      entry.name,
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.caption,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? AppColors.onImage
+                            : AppColors.onImageSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildHeader(GiftSheetState state) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -189,6 +288,9 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
               _BalancePill(balance: state.balance),
             ],
           ),
+          const SizedBox(height: AppSpacing.m),
+          // ── Recipient picker ────────────────────────────────
+          _buildRecipientRow(),
           const SizedBox(height: AppSpacing.m),
           // ── Search bar ──────────────────────────────────────
           _SearchBar(
@@ -242,8 +344,8 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
                   widget.roomId,
                   quantity: bundle.quantity,
                   senderAvatar: _myAvatar(ref),
-                  recipientName: widget.recipientName,
-                  recipientId: widget.recipientId,
+                  recipientName: _activeRecipientName,
+                  recipientId: _activeRecipientId,
                 );
               },
             ),
@@ -424,8 +526,8 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
                       widget.roomId,
                       quantity: 1,
                       senderAvatar: _myAvatar(ref),
-                      recipientName: widget.recipientName,
-                      recipientId: widget.recipientId,
+                      recipientName: _activeRecipientName,
+                      recipientId: _activeRecipientId,
                     )
                 : null,
             onTopUp: () {

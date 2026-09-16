@@ -19,8 +19,8 @@ import 'comment_provider.dart';
 import 'comment_repository.dart' show LiveSendException;
 
 /// Compact pill-shaped live-chat composer that sits at the bottom of the
-/// live room, inspired by modern live-stream chat inputs (TikTok / YouTube /
-/// Podbean).
+/// live room, following the modern live-stream chat composer pattern used by
+/// social audio rooms.
 ///
 /// ONE horizontal interaction row: the "Say something..." field (with the
 /// send icon living INSIDE the field, iMessage-style, only while there is

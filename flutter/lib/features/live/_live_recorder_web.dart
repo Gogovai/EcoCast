@@ -9,6 +9,8 @@ external JSObject? get _recorder;
 extension type _Recorder(JSObject _) implements JSObject {
   external JSPromise<JSAny?> start(JSAny track);
   external JSPromise<JSAny?> stop();
+  external JSBoolean pause();
+  external JSBoolean resume();
 }
 
 extension type _RecordingResult(JSObject _) implements JSObject {
@@ -58,6 +60,30 @@ Future<bool> startRecording(Room room) async {
   final local = room.localParticipant;
   if (local == null) return false;
   return _startRecordingParticipant(local);
+}
+
+/// Pauses the in-flight capture (audio recorded while paused is dropped).
+Future<bool> pauseRecording() async {
+  try {
+    final recObj = _recorder;
+    if (recObj == null) return false;
+    return _Recorder(recObj).pause().toDart;
+  } catch (e) {
+    debugPrint('[live_recorder_web] pause error: $e');
+    return false;
+  }
+}
+
+/// Resumes a paused capture.
+Future<bool> resumeRecording() async {
+  try {
+    final recObj = _recorder;
+    if (recObj == null) return false;
+    return _Recorder(recObj).resume().toDart;
+  } catch (e) {
+    debugPrint('[live_recorder_web] resume error: $e');
+    return false;
+  }
 }
 
 Future<Map<String, dynamic>?> stopRecording() async {

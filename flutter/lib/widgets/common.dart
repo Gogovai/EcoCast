@@ -4,7 +4,7 @@ import '../theme/app_theme.dart';
 
 /// Clean card container — the primary surface widget used throughout the app.
 ///
-/// On light mode renders as a white card with subtle shadow (Podbean style).
+/// On light mode renders as a white card with subtle shadow.
 /// On dark mode renders as a subtle dark surface with faint border.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({

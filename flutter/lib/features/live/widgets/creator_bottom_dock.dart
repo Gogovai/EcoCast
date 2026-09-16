@@ -12,7 +12,7 @@ import '../live_host_provider.dart';
 import '../live_recorder.dart';
 import '../live_voice_service.dart';
 
-/// The creator's bottom control dock — the Podbean live-studio row:
+/// The creator's bottom control dock — the live-studio control row:
 ///
 /// ```text
 /// [ mic ]   [ ● Record / ■ Stop ]   [ call-ins (2) ]   [ chat ]
@@ -138,12 +138,63 @@ class CreatorBottomDock extends ConsumerWidget {
     await ref.read(liveHostProvider.notifier).setRecording(true);
   }
 
+  /// Pauses / resumes the capture without ending the session.
+  Future<void> _togglePause(BuildContext context, WidgetRef ref) async {
+    final recorder = LiveRecorder.instance;
+    final messenger = ScaffoldMessenger.of(context);
+    if (recorder.isPaused) {
+      final ok = await recorder.resume();
+      if (!ok) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Recording could not be resumed.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+      return;
+    }
+    final ok = await recorder.pause();
+    if (!ok) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Recording could not be paused.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
+  /// Flags the current position so the host can find it while editing the
+  /// published episode.
+  void _markMoment(BuildContext context) {
+    final marker = LiveRecorder.instance.addMarker('Marked moment');
+    final seconds = marker.offset.inSeconds;
+    final stamp = '${(seconds ~/ 60).toString().padLeft(2, '0')}:'
+        '${(seconds % 60).toString().padLeft(2, '0')}';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Moment marked at $stamp'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(milliseconds: 1400),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final voice = ref.watch(liveVoiceProvider);
     final hostState = ref.watch(liveHostProvider);
     final isRecording =
         hostState.host?.isRecording ?? LiveRecorder.instance.isRecording;
+    final isPaused = LiveRecorder.instance.isPaused;
+    final markerCount = LiveRecorder.instance.markers.length;
     final pendingRequests = hostState.requests.length;
     final micOn = voice.micEnabled;
 
@@ -167,7 +218,7 @@ class CreatorBottomDock extends ConsumerWidget {
               idleColor: AppColors.coral,
               onTap: () => _toggleMic(context, ref),
             ),
-            const SizedBox(width: AppSpacing.m),
+            const SizedBox(width: AppSpacing.s),
 
             // ── 2. Primary pill: Record / Stop ──────────────────────
             Expanded(
@@ -180,9 +231,34 @@ class CreatorBottomDock extends ConsumerWidget {
                 onTap: () => _toggleRecording(context, ref, isRecording),
               ),
             ),
-            const SizedBox(width: AppSpacing.m),
 
-            // ── 3. Call-in / spotlight queue ────────────────────────
+            // ── 3. Pause / resume (only while capturing) ────────────
+            if (isRecording) ...[
+              const SizedBox(width: AppSpacing.s),
+              _DockCircleButton(
+                icon: isPaused
+                    ? Icons.play_arrow_rounded
+                    : Icons.pause_rounded,
+                label: isPaused ? 'Resume recording' : 'Pause recording',
+                active: isPaused,
+                activeColor: AppColors.amber,
+                onTap: () => _togglePause(context, ref),
+              ),
+            ],
+            const SizedBox(width: AppSpacing.s),
+
+            // ── 4. Mark a moment for editing ────────────────────────
+            _DockCircleButton(
+              icon: Icons.flag_rounded,
+              label: 'Mark this moment',
+              active: markerCount > 0,
+              activeColor: AppColors.ecoLight,
+              badge: markerCount,
+              onTap: () => _markMoment(context),
+            ),
+            const SizedBox(width: AppSpacing.s),
+
+            // ── 5. Call-in / spotlight queue ────────────────────────
             _DockCircleButton(
               icon: Icons.groups_rounded,
               label: pendingRequests > 0
@@ -195,7 +271,7 @@ class CreatorBottomDock extends ConsumerWidget {
             ),
             const SizedBox(width: AppSpacing.s),
 
-            // ── 4. Chat toggle ──────────────────────────────────────
+            // ── 6. Chat toggle ──────────────────────────────────────
             _DockCircleButton(
               icon: chatOpen
                   ? Icons.forum_rounded
@@ -222,6 +298,7 @@ class _DockCircleButton extends StatelessWidget {
     required this.activeColor,
     this.idleColor,
     this.badge = 0,
+
   });
 
   final IconData icon;
@@ -231,6 +308,8 @@ class _DockCircleButton extends StatelessWidget {
   final Color activeColor;
   final Color? idleColor;
   final int badge;
+  /// Diameter of the circular control.
+  static const double size = 46;
 
   @override
   Widget build(BuildContext context) {
@@ -244,8 +323,8 @@ class _DockCircleButton extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
-          width: 52,
-          height: 52,
+          width: size,
+          height: size,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -262,9 +341,9 @@ class _DockCircleButton extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(AppRadius.circle),
                 child: SizedBox(
-                  width: 52,
-                  height: 52,
-                  child: Icon(icon, size: 22, color: color),
+                  width: size,
+                  height: size,
+                  child: Icon(icon, size: 20, color: color),
                 ),
               ),
               if (badge > 0)
@@ -305,7 +384,7 @@ class _DockCircleButton extends StatelessWidget {
   }
 }
 
-/// The big primary pill — Podbean's Stop/Pause shape in EcoCast colors.
+/// The big primary pill — the wide stop/pause control in EcoCast colors.
 class _DockPrimaryPill extends StatelessWidget {
   const _DockPrimaryPill({
     required this.label,
@@ -329,14 +408,14 @@ class _DockPrimaryPill extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          height: 52,
+          height: 56,
           decoration: BoxDecoration(
             color: color,
             borderRadius: BorderRadius.circular(AppRadius.circle),
             boxShadow: [
               BoxShadow(
-                color: color.withValues(alpha: 0.35),
-                blurRadius: 14,
+                color: color.withValues(alpha: 0.28),
+                blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
             ],

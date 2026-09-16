@@ -50,7 +50,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Parse request body.
-    const { room_id, audio, duration, mime_type } = await req.json();
+    const { room_id, audio, duration, mime_type, markers } = await req.json();
 
     if (!room_id || !audio) {
       return new Response(
@@ -244,6 +244,8 @@ Deno.serve(async (req: Request) => {
           episode_public_id: episode["PublicId"],
           duration: durationSeconds,
           finalized_at: nowIso,
+          // Moments the host flagged while recording (edit markers).
+          markers: Array.isArray(markers) ? markers : [],
         },
       })
       .eq('"PublicId"', room_id);

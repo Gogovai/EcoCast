@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,13 +21,15 @@ import '../live_voice_service.dart';
 import '../room_gift_totals_provider.dart';
 import 'creator_bottom_dock.dart';
 import 'floating_reactions_layer.dart';
+import 'live_invite_sheet.dart';
 import 'live_participant_grid.dart';
 import 'live_room_hud.dart';
+import 'live_sound_check_sheet.dart';
 
 /// The **creator** live-room interface — deliberately a different screen from
 /// the audience experience.
 ///
-/// Layout (Podbean live-studio reference):
+/// Layout:
 /// ```text
 /// [share]        Room title          [12] [⏻]
 ///                 ● 00:11:46
@@ -76,6 +80,64 @@ class CreatorLiveRoomView extends ConsumerStatefulWidget {
 
 class _CreatorLiveRoomViewState extends ConsumerState<CreatorLiveRoomView> {
   bool _chatOpen = false;
+
+  /// Session-cap events from the recorder (final warning + hard stop).
+  StreamSubscription<LiveRecordingEvent>? _recordingEvents;
+
+  @override
+  void initState() {
+    super.initState();
+    _recordingEvents = LiveRecorder.instance.events.listen(_onRecordingEvent);
+  }
+
+  @override
+  void dispose() {
+    _recordingEvents?.cancel();
+    super.dispose();
+  }
+
+  /// A session may not run past the platform cap: warn the host near the end,
+  /// then stop, publish and tell them plainly what happened.
+  void _onRecordingEvent(LiveRecordingEvent event) {
+    if (!mounted) return;
+    switch (event.kind) {
+      case LiveRecordingEventKind.warning:
+        final left = event.remaining ?? Duration.zero;
+        _toast(
+          '${left.inMinutes} minutes left in this session — it will end and '
+          'publish automatically.',
+        );
+      case LiveRecordingEventKind.maxDurationReached:
+        _finalizeAtCap();
+    }
+  }
+
+  Future<void> _finalizeAtCap() async {
+    _toast('Session limit reached — publishing the recording…');
+    final recording = await LiveRecorder.instance.stop();
+    await ref.read(liveHostProvider.notifier).setRecording(false);
+    if (!mounted) return;
+    if (recording == null) {
+      _toast('The live session ended, but the recording could not be finalized.');
+      return;
+    }
+    await widget.onUploadRecording?.call(
+      recording.bytes,
+      recording.durationSeconds,
+      recording.mimeType,
+    );
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
 
   Future<void> _renameRoom() async {
     final controller = TextEditingController(text: widget.room.title);
@@ -297,6 +359,17 @@ class _CreatorLiveRoomViewState extends ConsumerState<CreatorLiveRoomView> {
         // ── Honest audio/recording state (no fake "LIVE") ──────────
         _CreatorAudioStatusStrip(voice: voice, isRecording: isRecording),
 
+        const SizedBox(height: AppSpacing.xs),
+
+        // ── Session controls: call-ins gate, sound check ───────────
+        _CreatorSessionRow(
+          onOpenControls: widget.onOpenControls,
+          onSoundCheck: () => showLiveSoundCheckSheet(
+            context,
+            room: widget.room,
+          ),
+        ),
+
         // ── Call-in queue banner ──────────────────────────────────
         if (pendingRequests > 0)
           Padding(
@@ -358,6 +431,11 @@ class _CreatorLiveRoomViewState extends ConsumerState<CreatorLiveRoomView> {
           child: LiveParticipantGrid(
             speakers: speakers,
             onTapSpeaker: _openSpeakerModeration,
+            onTapEmptySlot: () => showLiveInviteSheet(
+              context,
+              room: widget.room,
+              audience: ref.read(liveHostProvider).audience,
+            ),
           ),
         ),
 
@@ -411,7 +489,7 @@ class _CreatorLiveRoomViewState extends ConsumerState<CreatorLiveRoomView> {
   }
 }
 
-/// Creator header — the Podbean studio top bar:
+/// Creator header — the studio top bar:
 /// `[share] title (tap to rename) [● timer] [listeners] [power]`.
 class _CreatorRoomHeader extends StatelessWidget {
   const _CreatorRoomHeader({
@@ -463,6 +541,30 @@ class _CreatorRoomHeader extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                          vertical: AppSpacing.xxs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.coral.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(AppRadius.xs),
+                          border: Border.all(
+                            color: AppColors.coral.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: const Text(
+                          'LIVE',
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: AppTypography.micro,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: AppTypography.trackingWide,
+                            color: AppColors.coral,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
                       Flexible(
                         child: Text(
                           title,
@@ -650,6 +752,129 @@ class _CreatorAudioStatusStrip extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Session-level creator controls that sit under the status strip: the
+/// call-in gate and the pre-flight sound check.
+class _CreatorSessionRow extends ConsumerWidget {
+  const _CreatorSessionRow({
+    required this.onOpenControls,
+    required this.onSoundCheck,
+  });
+
+  final VoidCallback onOpenControls;
+  final VoidCallback onSoundCheck;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled =
+        ref.watch(liveHostProvider).host?.stageRequestsEnabled ?? true;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _SessionChip(
+          icon: enabled
+              ? Icons.pan_tool_alt_rounded
+              : Icons.pan_tool_alt_outlined,
+          label: enabled ? 'Call-ins on' : 'Call-ins off',
+          active: enabled,
+          onTap: () async {
+            await ref
+                .read(liveHostProvider.notifier)
+                .setStageRequestsEnabled(!enabled);
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    enabled
+                        ? 'Call-ins disabled — listeners can no longer request '
+                            'the stage.'
+                        : 'Call-ins enabled — listeners can request the stage.',
+                  ),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          },
+        ),
+        const SizedBox(width: AppSpacing.s),
+        _SessionChip(
+          icon: Icons.graphic_eq_rounded,
+          label: 'Sound check',
+          active: false,
+          onTap: onSoundCheck,
+        ),
+        const SizedBox(width: AppSpacing.s),
+        _SessionChip(
+          icon: Icons.tune_rounded,
+          label: 'Guests & call-ins',
+          active: false,
+          onTap: onOpenControls,
+        ),
+      ],
+    );
+  }
+}
+
+class _SessionChip extends StatelessWidget {
+  const _SessionChip({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = active ? AppColors.ecoLight : AppColors.onImageSecondary;
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: GlassContainer(
+          spec: GlassSpec(
+            background: active
+                ? AppColors.eco.withValues(alpha: 0.16)
+                : Colors.white.withValues(alpha: 0.07),
+            blurSigma: 18,
+            saturation: 1.4,
+            borderColor: active
+                ? AppColors.eco.withValues(alpha: 0.4)
+                : Colors.white.withValues(alpha: 0.12),
+          ),
+          borderRadius: BorderRadius.circular(AppRadius.circle),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sPlus,
+            vertical: AppSpacing.xxsPlus,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: color),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.caption,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

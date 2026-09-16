@@ -28,6 +28,30 @@ Future<bool> startRecording(Room room) async {
   }
 }
 
+/// Pauses the native capture (audio recorded while paused is dropped).
+Future<bool> pauseRecording() async {
+  try {
+    if (!await _recorder.isRecording()) return false;
+    await _recorder.pause();
+    return true;
+  } catch (e) {
+    debugPrint('[live_recorder_native] pause error: $e');
+    return false;
+  }
+}
+
+/// Resumes a paused native capture.
+Future<bool> resumeRecording() async {
+  try {
+    if (!await _recorder.isRecording()) return false;
+    await _recorder.resume();
+    return true;
+  } catch (e) {
+    debugPrint('[live_recorder_native] resume error: $e');
+    return false;
+  }
+}
+
 Future<Map<String, dynamic>?> stopRecording() async {
   final path = _path;
   _path = null;

@@ -474,6 +474,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('creator room header uses a Podbean-style live badge and controls',
+      (tester) async {
+    await _pumpApp(
+      tester,
+      authenticated: true,
+      home: LiveRoomScreen(room: mockLiveRooms.first, isHost: true),
+      size: const Size(800, 1400),
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(CreatorLiveRoomView), findsOneWidget);
+    expect(find.text('LIVE'), findsOneWidget);
+    expect(find.byIcon(Icons.ios_share_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.power_settings_new_rounded), findsOneWidget);
+    expect(find.text('Record'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('creator and audience get different live room interfaces',
       (tester) async {
     // The creator's studio screen and the audience's social screen must not

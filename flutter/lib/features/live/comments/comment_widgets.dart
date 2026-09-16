@@ -100,16 +100,18 @@ class CommentBubble extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 4),
+        margin: const EdgeInsets.only(bottom: 3),
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.sPlus,
           AppSpacing.s,
-          AppSpacing.sPlus,
+          AppSpacing.xs,
           AppSpacing.s,
+          AppSpacing.xs,
         ),
         decoration: BoxDecoration(
-          color: _bgColor,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          color: comment.authorRole == CommentAuthorRole.viewer
+              ? Colors.black.withValues(alpha: 0.28)
+              : _bgColor,
+          borderRadius: BorderRadius.circular(AppRadius.l),
           border: Border.all(
             color: _borderColor,
             width: comment.isPinned ? 1.5 : 1,

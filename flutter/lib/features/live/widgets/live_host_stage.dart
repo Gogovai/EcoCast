@@ -7,12 +7,11 @@ import '../../../core/theme/app_typography.dart';
 import '../../home/home_data.dart';
 import 'live_room_hud.dart';
 
-/// Podbean-style centered host stage — large circular avatar (~110px)
-/// with yellow "HOST" badge at top-left, green mic badge at bottom-right,
-/// host name below, and a "Host" pill label.
+/// Centered host stage — large circular avatar (~110px) with yellow "HOST"
+/// badge at top-left, green mic badge at bottom-right, host name below, and a
+/// "Host" pill label.
 ///
-/// Matches the Podbean reference layout (image-1.png) where the host
-/// occupies the visual center with a prominent avatar, yellow HOST badge
+/// The host occupies the visual center with a prominent avatar, the HOST badge
 /// overlaid at top-left, and clear identification.
 class LiveHostStageSection extends StatelessWidget {
   const LiveHostStageSection({
@@ -26,7 +25,7 @@ class LiveHostStageSection extends StatelessWidget {
   final bool speaking;
   final bool micActive;
 
-  static const double _avatarSize = 110;
+  static const double _avatarSize = 112;
 
   @override
   Widget build(BuildContext context) {
@@ -36,15 +35,16 @@ class LiveHostStageSection extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ── Large centered host avatar with badges ──────────
+            // The host stage is a centered avatar with strong on-image
+            // contrast and a compact corner badge; the room remains visually
+            // stable while the mic state shifts across active / muted.
             SizedBox(
-              width: _avatarSize + 16,
-              height: _avatarSize + 16,
+              width: _avatarSize + 18,
+              height: _avatarSize + 18,
               child: Stack(
                 clipBehavior: Clip.none,
                 alignment: Alignment.center,
                 children: [
-                  // Speaking glow ring
                   if (speaking)
                     Positioned.fill(
                       child: Container(
@@ -53,14 +53,13 @@ class LiveHostStageSection extends StatelessWidget {
                           boxShadow: [
                             BoxShadow(
                               color: AppColors.eco.withValues(alpha: 0.35),
-                              blurRadius: 16,
+                              blurRadius: 18,
                               spreadRadius: 2,
                             ),
                           ],
                         ),
                       ),
                     ),
-                  // Circular avatar with border
                   Container(
                     width: _avatarSize,
                     height: _avatarSize,
@@ -70,7 +69,7 @@ class LiveHostStageSection extends StatelessWidget {
                       border: Border.all(
                         color: speaking
                             ? AppColors.eco
-                            : Colors.white.withValues(alpha: 0.2),
+                            : Colors.white.withValues(alpha: 0.22),
                         width: speaking ? 3 : 2,
                       ),
                     ),
@@ -78,13 +77,12 @@ class LiveHostStageSection extends StatelessWidget {
                       host: host,
                       size: _avatarSize,
                       speaking: speaking,
-                      micGlow: false,
+                      micGlow: micActive,
                     ),
                   ),
-                  // ── Yellow "HOST" badge (top-left, Podbean style) ──
                   Positioned(
-                    left: 0,
-                    top: 0,
+                    left: 2,
+                    top: 2,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -95,7 +93,7 @@ class LiveHostStageSection extends StatelessWidget {
                         borderRadius: BorderRadius.circular(4),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.3),
+                            color: Colors.black.withValues(alpha: 0.28),
                             blurRadius: 4,
                             offset: const Offset(0, 1),
                           ),
@@ -113,18 +111,17 @@ class LiveHostStageSection extends StatelessWidget {
                       ),
                     ),
                   ),
-                  // ── Mic badge (bottom-right) ──────────────────
                   Positioned(
-                    right: 4,
-                    bottom: 4,
+                    right: 6,
+                    bottom: 6,
                     child: Container(
                       width: 24,
                       height: 24,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: micActive
-                            ? AppColors.eco.withValues(alpha: 0.9)
-                            : AppColors.coral.withValues(alpha: 0.9),
+                            ? AppColors.eco.withValues(alpha: 0.92)
+                            : AppColors.coral.withValues(alpha: 0.92),
                         border: Border.all(
                           color: const Color(0xFF15151A),
                           width: 2,
@@ -141,8 +138,6 @@ class LiveHostStageSection extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.s),
-
-            // ── Host name (truncated) ─────────────────────────────
             SizedBox(
               width: 180,
               child: Text(
@@ -159,8 +154,6 @@ class LiveHostStageSection extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-
-            // ── "Host" role label ─────────────────────────────────
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(

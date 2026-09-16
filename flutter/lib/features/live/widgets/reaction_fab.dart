@@ -10,7 +10,7 @@ import '../live_reaction_provider.dart';
 ///
 /// Deliberately OUTSIDE the bottom interaction row (Comment → Raise Hand →
 /// Mic → Gift): it floats on the right edge, vertically beside the composer,
-/// Podbean/TikTok-live style. Each tap sends exactly one heart through the
+/// live-stream style. Each tap sends exactly one heart through the
 /// existing [liveReactionProvider] (server-authoritative `send_live_reaction`
 /// RPC) and spawns a floating heart — no new backend path.
 class LiveReactionFloatingButton extends ConsumerStatefulWidget {

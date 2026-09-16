@@ -7,17 +7,18 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/avatar.dart';
 import '../live_data.dart';
 
-/// Podbean-style 4-column speaker grid.
+/// Four-column speaker grid.
 ///
-/// Shows filled speaker slots (avatar + name + mic badge + gift count)
-/// and empty co-host invite slots ("+ #N Co-host"). Matches Podbean's
-/// exact layout from the reference screenshots.
+/// Shows filled speaker slots (avatar + name + mic badge + gift count) and
+/// free co-host slots ("#N Co-host") the creator can tap to invite someone
+/// onto the stage.
 class LiveParticipantGrid extends StatelessWidget {
   const LiveParticipantGrid({
     super.key,
     required this.speakers,
     this.maxSlots = 8,
     this.onTapSpeaker,
+    this.onTapEmptySlot,
   });
 
   final List<LiveSpeaker> speakers;
@@ -26,6 +27,10 @@ class LiveParticipantGrid extends StatelessWidget {
   /// Optional tap handler for filled cells — the creator uses it to open
   /// per-speaker moderation (mute / remove / promote).
   final ValueChanged<LiveSpeaker>? onTapSpeaker;
+
+  /// Optional tap handler for the free co-host slots — the creator uses it to
+  /// invite someone onto the stage.
+  final VoidCallback? onTapEmptySlot;
 
   @override
   Widget build(BuildContext context) {
@@ -49,11 +54,22 @@ class LiveParticipantGrid extends StatelessWidget {
           ),
         );
       } else {
+        final slot = SizedBox(
+          width: cellWidth,
+          child: _EmptyCoHostCell(position: i + 1),
+        );
         cells.add(
-          SizedBox(
-            width: cellWidth,
-            child: _EmptyCoHostCell(position: i + 1),
-          ),
+          onTapEmptySlot == null
+              ? slot
+              : Semantics(
+                  button: true,
+                  label: 'Invite a co-host into slot ${i + 1}',
+                  child: GestureDetector(
+                    onTap: onTapEmptySlot,
+                    behavior: HitTestBehavior.opaque,
+                    child: slot,
+                  ),
+                ),
         );
       }
     }
@@ -111,7 +127,7 @@ class _FilledSpeakerCell extends StatelessWidget {
                 child: Avatar(photoId: speaker.avatar, size: _avatarSize),
               ),
 
-              // ── Host badge (top-left, Podbean style) ────────────
+              // ── Host badge (top-left) ───────────────────────────
               if (speaker.isHost)
                 Positioned(
                   left: 0,
@@ -224,7 +240,7 @@ class _FilledSpeakerCell extends StatelessWidget {
 
 /// An empty co-host slot: gray circle with "+" icon and position label.
 /// Includes a dark vignette behind the label for WCAG contrast against
-/// busy background artwork (Podbean-style).
+/// busy background artwork.
 class _EmptyCoHostCell extends StatelessWidget {
   const _EmptyCoHostCell({required this.position});
 

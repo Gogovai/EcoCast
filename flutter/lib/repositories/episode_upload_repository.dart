@@ -266,8 +266,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       message: 'Uploaded!',
     ));
 
-    // The audio bucket is public (Podbean model: podcast media is publicly
-    // streamable and RSS directories must fetch enclosures without auth), so
+    // The audio bucket is public (podcast media is publicly streamable and
+    // RSS directories must fetch enclosures without auth), so
     // published episodes store a permanent public URL.
     return _client.storage.from(bucket).getPublicUrl(path);
   }

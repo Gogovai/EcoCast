@@ -8,6 +8,8 @@
   var chunks = [];
   var mimeType = '';
   var startTime = 0;
+  var pausedAt = 0;
+  var pausedTotal = 0;
 
   // Expose to Dart via window.__ecocast_rec.
   window.__ecocast_rec = {
@@ -29,6 +31,8 @@
         }
 
         chunks = [];
+        pausedAt = 0;
+        pausedTotal = 0;
         recorder = new MediaRecorder(stream, { mimeType: mimeType });
 
         recorder.ondataavailable = function(e) {
@@ -60,7 +64,9 @@
         }
 
         recorder.onstop = function() {
-          var duration = Math.round((Date.now() - startTime) / 1000);
+          var duration = Math.round(
+            (Date.now() - startTime - pausedTotal) / 1000
+          );
           console.log('[LiveRecorder] Stopped, chunks=' + chunks.length + ', duration=' + duration + 's');
 
           if (chunks.length === 0) {
@@ -95,15 +101,52 @@
       });
     },
 
+    // Pause an in-flight recording. Audio recorded while paused is dropped
+    // and the recording resumes exactly where it left off.
+    pause: function() {
+      try {
+        if (!recorder || recorder.state !== 'recording') return false;
+        recorder.pause();
+        pausedAt = Date.now();
+        console.log('[LiveRecorder] Paused');
+        return true;
+      } catch (err) {
+        console.error('[LiveRecorder] Pause failed:', err);
+        return false;
+      }
+    },
+
+    // Resume after pause.
+    resume: function() {
+      try {
+        if (!recorder || recorder.state !== 'paused') return false;
+        recorder.resume();
+        // Paused time must not count toward the recording duration.
+        if (pausedAt > 0) {
+          pausedTotal += Date.now() - pausedAt;
+          pausedAt = 0;
+        }
+        console.log('[LiveRecorder] Resumed');
+        return true;
+      } catch (err) {
+        console.error('[LiveRecorder] Resume failed:', err);
+        return false;
+      }
+    },
+
     // Check if recording is supported.
     isSupported: function() {
       return typeof MediaRecorder !== 'undefined';
     },
 
-    // Get current recording duration in seconds.
+    // Get current recording duration in seconds (paused time excluded).
     getDuration: function() {
-      if (!recorder || recorder.state !== 'recording') return 0;
-      return Math.round((Date.now() - startTime) / 1000);
+      if (!recorder || recorder.state === 'inactive') return 0;
+      var paused = pausedTotal;
+      if (recorder.state === 'paused' && pausedAt > 0) {
+        paused += Date.now() - pausedAt;
+      }
+      return Math.round((Date.now() - startTime - paused) / 1000);
     }
   };
 
