@@ -242,7 +242,13 @@ class MockLiveHostRepository implements LiveHostRepository {
 
   @override
   Future<LiveHostState> setRecording(int roomId, bool recording) async {
-    final sim = _sim(roomId)..setRecording(recording);
+    final sim = _sim(roomId);
+    if (recording && !sim._isRecording) {
+      sim._recordingStartedAt = DateTime.now();
+    } else if (!recording) {
+      sim._recordingStartedAt = null;
+    }
+    sim.setRecording(recording);
     _emitState(roomId);
     return sim.snapshot;
   }
@@ -591,6 +597,7 @@ class _HostSim {
   final List<AudienceMember> _audience = [];
   final List<SpeakerRequest> _pendingRequests = [];
   int _requestSeq = 0;
+  DateTime? _recordingStartedAt;
 
   LiveHostState get snapshot => LiveHostState(
     isLive: _isLive,
@@ -603,6 +610,7 @@ class _HostSim {
     giftsEnabled: _giftsEnabled,
     stageRequestsEnabled: _stageRequestsEnabled,
     maxSpeakers: _maxSpeakers,
+    recordingStartedAt: _recordingStartedAt,
   );
 
   LiveRoomAnalytics get analytics {
@@ -672,7 +680,14 @@ class _HostSim {
   void startLive() => _isLive = true;
   void endLive() => _isLive = false;
   void setMicMuted(bool muted) => _micMuted = muted;
-  void setRecording(bool recording) => _isRecording = recording;
+  void setRecording(bool recording) {
+    if (recording && !_isRecording) {
+      _recordingStartedAt = DateTime.now();
+    } else if (!recording) {
+      _recordingStartedAt = null;
+    }
+    _isRecording = recording;
+  }
   void setRoomLocked(bool locked) => _locked = locked;
   void setRoomTitle(String title) => _title = title;
   void setRoomCategory(String category) => _category = category;
@@ -763,6 +778,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   /// (raise hand → pending, cancel/leave → listener) the moment the RPC
   /// succeeds, instead of waiting for a realtime round-trip.
   final Map<int, StreamController<LiveStageStatus>> _stageControllers = {};
+
+  /// In-memory tracking of recording start times per room.
+  /// Since the database doesn't have a recording_started_at column yet,
+  /// we track this in memory. For production, add a column to
+  /// live_audio_rooms to persist this across restarts.
+  final Map<int, DateTime?> _recordingStartedAt = {};
 
   /// Resolves the app-facing PublicId to the DB uuid used by the live tables.
   Future<String?> _roomUuidByPublicId(int publicId) async {
@@ -860,6 +881,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
     await _client.from('live_audio_rooms').update(values).eq('"Id"', uuid);
+    // If this is a recording change, use the method that includes in-memory recording start time
+    if (values.containsKey('IsRecording')) {
+      return _fetchHostStateWithRecordingStart(roomId);
+    }
     return _fetchHostState(roomId, uuid);
   }
 
@@ -1267,8 +1292,25 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       _patchRoom(roomId, {'HostMicMuted': muted});
 
   @override
-  Future<LiveHostState> setRecording(int roomId, bool recording) =>
-      _patchRoom(roomId, {'IsRecording': recording});
+  Future<LiveHostState> setRecording(int roomId, bool recording) async {
+    if (recording && _recordingStartedAt[roomId] == null) {
+      _recordingStartedAt[roomId] = DateTime.now();
+    } else if (!recording) {
+      _recordingStartedAt[roomId] = null;
+    }
+    await _patchRoom(roomId, {'IsRecording': recording});
+    return _fetchHostStateWithRecordingStart(roomId);
+  }
+
+  /// Fetches host state and includes the in-memory recording start time.
+  Future<LiveHostState> _fetchHostStateWithRecordingStart(int roomId) async {
+    final uuid = await _roomUuidByPublicId(roomId);
+    if (uuid == null) throw StateError('Live room $roomId not found.');
+    final state = await _fetchHostState(roomId, uuid);
+    return state.copyWith(
+      recordingStartedAt: _recordingStartedAt[roomId],
+    );
+  }
 
   @override
   Future<LiveHostState> setRoomLocked(int roomId, bool locked) =>

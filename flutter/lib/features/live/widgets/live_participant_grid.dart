@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/avatar.dart';
@@ -111,9 +112,14 @@ class _FilledSpeakerCell extends StatelessWidget {
 
         const SizedBox(height: 5),
 
-        // ── Name (truncated) ─────────────────────────────────────
-        SizedBox(
+        // ── Name (truncated) with dark vignette for contrast ───────
+        Container(
           width: cellWidth,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(AppRadius.xs),
+          ),
           child: Text(
             speaker.name,
             textAlign: TextAlign.center,
@@ -132,26 +138,33 @@ class _FilledSpeakerCell extends StatelessWidget {
 
         const SizedBox(height: 2),
 
-        // ── Gift count (gem icon + count) ────────────────────────
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.diamond_rounded,
-              size: 10,
-              color: AppColors.sky.withValues(alpha: 0.8),
-            ),
-            const SizedBox(width: 2),
-            Text(
-              '${speaker.giftCount}',
-              style: const TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: AppColors.onImageTertiary,
+        // ── Gift count (gem icon + count) with dark vignette ───────
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(AppRadius.xs),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.diamond_rounded,
+                size: 10,
+                color: AppColors.sky.withValues(alpha: 0.8),
               ),
-            ),
-          ],
+              const SizedBox(width: 2),
+              Text(
+                '${speaker.giftCount}',
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.onImageTertiary,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -161,6 +174,8 @@ class _FilledSpeakerCell extends StatelessWidget {
 }
 
 /// An empty co-host slot: gray circle with "+" icon and position label.
+/// Includes a dark vignette behind the label for WCAG contrast against
+/// busy background artwork (Podbean-style).
 class _EmptyCoHostCell extends StatelessWidget {
   const _EmptyCoHostCell({required this.position});
 
@@ -194,9 +209,14 @@ class _EmptyCoHostCell extends StatelessWidget {
 
         const SizedBox(height: 5),
 
-        // ── "#N Co-host" label ──────────────────────────────────
-        SizedBox(
-          width: 76,
+        // ── "#N Co-host" label with dark vignette for contrast ────
+        Container(
+          width: 80,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(AppRadius.xs),
+          ),
           child: Text(
             '#$position Co-host',
             textAlign: TextAlign.center,
@@ -205,8 +225,8 @@ class _EmptyCoHostCell extends StatelessWidget {
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
               fontSize: 10,
-              fontWeight: FontWeight.w500,
-              color: Colors.white.withValues(alpha: 0.4),
+              fontWeight: FontWeight.w600,
+              color: Colors.white.withValues(alpha: 0.9),
             ),
           ),
         ),

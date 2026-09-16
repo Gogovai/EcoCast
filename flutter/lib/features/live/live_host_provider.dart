@@ -30,6 +30,9 @@ class LiveHostPanelState {
   /// True while a control action is in flight.
   final bool busy;
 
+  /// Recording duration from the host state (zero if not recording or no host).
+  Duration get recordingDuration => host?.recordingDuration ?? Duration.zero;
+
   LiveHostPanelState copyWith({
     LiveHostState? host,
     List<SpeakerRequest>? requests,

@@ -1788,6 +1788,7 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
               reactionCount: reactionCount,
               listenerCount: stats.listeners,
               viewers: telemetry.listeners,
+              hostState: hostState,
             ),
 
             // ── Listener stage banner (viewers only) ─────────────
@@ -1937,6 +1938,7 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
     required int reactionCount,
     required int listenerCount,
     required List<ListenerViewer> viewers,
+    required LiveHostPanelState? hostState,
   }) {
     return Row(
       children: [
@@ -2006,6 +2008,14 @@ class _LiveRoomHudState extends ConsumerState<LiveRoomHud> {
           listeners: listenerCount,
           viewers: viewers,
         ),
+        const SizedBox(width: AppSpacing.xs),
+
+        // Recording status indicator — pulsing red dot + elapsed timer.
+        if (recording)
+          _RecordingStatusChip(
+            recording: recording,
+            duration: hostState?.recordingDuration ?? Duration.zero,
+          ),
         const SizedBox(width: AppSpacing.xs),
 
         // Chevron down (expand / stats toggle)
@@ -2256,6 +2266,102 @@ class _ListenerCountChip extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+
+/// Recording status chip — pulsing red dot + elapsed timer.
+/// Placed in the HUD header when recording is active.
+class _RecordingStatusChip extends StatefulWidget {
+  const _RecordingStatusChip({
+    required this.recording,
+    required this.duration,
+  });
+
+  final bool recording;
+  final Duration duration;
+
+  @override
+  State<_RecordingStatusChip> createState() => _RecordingStatusChipState();
+}
+
+class _RecordingStatusChipState extends State<_RecordingStatusChip>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.recording) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, child) {
+        return Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s,
+            vertical: 3,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.red.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(AppRadius.xs),
+            border: Border.all(
+              color: AppColors.red.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Pulsing red dot
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 800),
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.red.withValues(
+                    alpha: 0.4 + (_pulse.value * 0.6),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'REC ${_formatDuration(widget.duration)}',
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.red,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _formatDuration(Duration d) {
+    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = d.inHours;
+    if (hours > 0) {
+      return '$hours:$minutes:$seconds';
+    }
+    return '$minutes:$seconds';
   }
 }
 

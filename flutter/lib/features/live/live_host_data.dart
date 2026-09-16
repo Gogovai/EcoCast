@@ -149,6 +149,7 @@ class LiveHostState {
     this.giftsEnabled = true,
     this.stageRequestsEnabled = true,
     this.maxSpeakers = 8,
+    this.recordingStartedAt,
   });
 
   final bool isLive;
@@ -170,6 +171,18 @@ class LiveHostState {
   /// Hard cap on speakers (host + co-hosts + guests) enforced by the RPCs.
   final int maxSpeakers;
 
+  /// When the current recording started (null when not recording).
+  /// Used for the REC timer in the header.
+  final DateTime? recordingStartedAt;
+
+  /// Computed recording duration from [recordingStartedAt] (or zero if not recording).
+  Duration get recordingDuration {
+    if (isRecording && recordingStartedAt != null) {
+      return DateTime.now().difference(recordingStartedAt!);
+    }
+    return Duration.zero;
+  }
+
   LiveHostState copyWith({
     bool? isLive,
     bool? micMuted,
@@ -181,6 +194,8 @@ class LiveHostState {
     bool? giftsEnabled,
     bool? stageRequestsEnabled,
     int? maxSpeakers,
+    DateTime? recordingStartedAt,
+    bool clearRecordingStartedAt = false,
   }) {
     return LiveHostState(
       isLive: isLive ?? this.isLive,
@@ -193,6 +208,8 @@ class LiveHostState {
       giftsEnabled: giftsEnabled ?? this.giftsEnabled,
       stageRequestsEnabled: stageRequestsEnabled ?? this.stageRequestsEnabled,
       maxSpeakers: maxSpeakers ?? this.maxSpeakers,
+      recordingStartedAt:
+          clearRecordingStartedAt ? null : (recordingStartedAt ?? this.recordingStartedAt),
     );
   }
 }
