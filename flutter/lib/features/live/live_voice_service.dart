@@ -204,6 +204,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   CancelListenFunc? _cancelEvents;
   StreamSubscription<LiveRoomStats>? _fallbackSub;
   StreamSubscription<List<MediaDevice>>? _deviceSub;
+  Timer? _micHealthTimer;
   int _roomId = 0;
   bool _canPublish = false;
   AppUser? _lastUser;
@@ -219,6 +220,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       _fallbackSub = null;
       _deviceSub?.cancel();
       _deviceSub = null;
+      _micHealthTimer?.cancel();
+      _micHealthTimer = null;
       final room = _room;
       _room = null;
       if (room != null) {
@@ -471,6 +474,27 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       _log('connected room=$uuid publish=$_localAudioPublished(room, canPublish) '
           'remoteAudio=$hasRemoteAudio playback=${room.canPlaybackAudio} '
           'remotes=${room.remoteParticipants.length}');
+
+      // Start microphone health check: ensure the mic track stays published.
+      // On web, browsers may stop silent tracks or suspend audio context.
+      if (canPublish && kIsWeb) {
+        _micHealthTimer?.cancel();
+        _micHealthTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+          if (_disposed || _room == null) {
+            _micHealthTimer?.cancel();
+            return;
+          }
+          final published = _localAudioPublished(_room!, true);
+          if (!published) {
+            _log('Mic track lost — attempting to re-publish');
+            _republishMicrophone();
+          }
+          // Also resume audio context if suspended (browser autoplay policy).
+          if (!_room!.canPlaybackAudio) {
+            _room!.startAudio();
+          }
+        });
+      }
     } catch (e) {
       if (stale()) return;
       _log('connect failed: $e');
@@ -514,6 +538,26 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     final pubs = room.localParticipant?.audioTrackPublications ?? const [];
     return pubs.isNotEmpty &&
         pubs.any((p) => p.track != null && p.muted == false);
+  }
+
+  /// Attempts to re-publish the microphone track if it was lost.
+  /// Called by the periodic health check on web when the track is detected as lost.
+  Future<void> _republishMicrophone() async {
+    final room = _room;
+    final local = room?.localParticipant;
+    if (local == null || _disposed || !state.canPublish) return;
+    try {
+      final selected = state.selectedInputDevice;
+      await local.setMicrophoneEnabled(
+        true,
+        audioCaptureOptions: selected != null
+            ? AudioCaptureOptions(deviceId: selected.deviceId)
+            : null,
+      );
+      _log('Mic track re-published successfully');
+    } catch (e) {
+      _log('Failed to re-publish microphone: $e');
+    }
   }
 
   /// Production-safe diagnostics: never logs tokens or secrets.
@@ -815,6 +859,25 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         );
       case LocalTrackPublishedEvent _:
       case LocalTrackUnpublishedEvent _:
+        // If the local mic track was unpublished unexpectedly (browser stopped
+        // the track, user revoked permission, etc.), attempt to re-publish
+        // immediately when we have publish permissions.
+        final room = _room;
+        if (room != null) {
+          // Keep the UI in sync with the REAL publication state — never an
+          // optimistic flag that would show "live" with no audio.
+          final published = _localAudioPublished(room, state.canPublish);
+          state = state.copyWith(
+            localAudioPublished: published,
+            micEnabled: state.canPublish ? published : state.micEnabled,
+          );
+          // If the local mic track was unpublished unexpectedly (browser
+          // stopped the track, permission revoked, ...), re-publish it.
+          if (state.canPublish && !published) {
+            _log('Local audio track unpublished — attempting to re-publish');
+            unawaited(_republishMicrophone());
+          }
+        }
       case TrackMutedEvent _:
       case TrackUnmutedEvent _:
         // Keep micEnabled in sync with the REAL publication state — an

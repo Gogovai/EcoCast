@@ -24,6 +24,7 @@ import 'room_gift_totals_provider.dart';
 import 'live_stage_provider.dart';
 import 'live_voice_service.dart';
 import 'widgets/creator_live_control_panel.dart';
+import 'widgets/creator_live_room_view.dart';
 import 'widgets/share_sheet.dart';
 import 'widgets/floating_reactions_layer.dart';
 import 'widgets/gift_animation_overlay.dart';
@@ -654,6 +655,31 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
 
     final isHost = widget.isHost;
 
+    // ── Role split ─────────────────────────────────────────────
+    // The creator and the audience get deliberately different interfaces.
+    // Creators get the studio layout (room title + live timer + end-live
+    // power control, co-host grid with per-speaker moderation, spotlight
+    // queue, recording dock). The audience gets the social listening layout
+    // below (host identity + follow, listener count, spotlight stage, chat
+    // bubbles and the comment → raise-hand → mic → gift composer).
+    if (isHost) {
+      return CreatorLiveRoomView(
+        room: widget.room,
+        onExitRequest: widget.onExitRequest,
+        onOpenControls: () =>
+            showCreatorLiveControlPanel(context, room: widget.room),
+        onOpenShareSheet: () => showShareSheet(
+          context,
+          roomId: widget.room.id,
+          roomTitle: widget.room.title,
+        ),
+        onUploadRecording: widget.onUploadRecording,
+        replyToComment: _replyToComment,
+        onReplyToComment: _onReplyToComment,
+        onCancelReply: _cancelReply,
+      );
+    }
+
     // ── Real authenticated identity ────────────────────────────
     final user = ref.watch(currentUserProvider);
     final myRole =
@@ -813,38 +839,10 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
           ),
         ),
 
-        // ── Bottom interaction area ──────────────────────────────
-        // Hosts get the creator action rail + a compact chat input.
-        // Listeners get the full comment input + floating reaction.
-        if (isHost)
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _CreatorRoomActionRail(
-                room: widget.room,
-                onOpenControls: () =>
-                    showCreatorLiveControlPanel(context, room: widget.room),
-                onEndRoom: widget.onExitRequest,
-                onUploadRecording: widget.onUploadRecording,
-                onOpenShareSheet: () => showShareSheet(
-                  context,
-                  roomId: widget.room.id,
-                  roomTitle: widget.room.title,
-                ),
-              ),
-              CommentInputWidget(
-                roomId: widget.room.id,
-                currentUserId: currentUserId,
-                currentUserName: currentUserName,
-                currentUserAvatar: currentUserAvatar,
-                currentUserRole: CommentAuthorRole.host,
-                replyToComment: _replyToComment,
-                onCancelReply: _cancelReply,
-              ),
-            ],
-          )
-        else
-          Stack(
+        // ── Bottom interaction area (audience) ───────────────────
+        // One flow — comment → raise hand → mic → gift — with the floating
+        // reaction button deliberately kept outside that row.
+        Stack(
             alignment: Alignment.bottomRight,
             children: [
               CommentInputWidget(
@@ -894,140 +892,6 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
           ),
         ),
       );
-  }
-}
-
-class _CreatorRoomActionRail extends ConsumerWidget {
-  const _CreatorRoomActionRail({
-    required this.room,
-    required this.onOpenControls,
-    required this.onEndRoom,
-    required this.onUploadRecording,
-    this.onOpenShareSheet,
-  });
-
-  final LiveRoom room;
-  final VoidCallback onOpenControls;
-  final VoidCallback onEndRoom;
-  final Future<void> Function(List<int> bytes, int duration, String mimeType)? onUploadRecording;
-  final VoidCallback? onOpenShareSheet;
-
-  Future<void> _toggleRecording(WidgetRef ref, bool currentlyRecording) async {
-    final recorder = LiveRecorder.instance;
-    if (currentlyRecording) {
-      final result = await recorder.stop();
-      // Upload the recording if we got bytes back.
-      if (result != null && onUploadRecording != null) {
-        await onUploadRecording!(result.bytes, result.durationSeconds, result.mimeType);
-      }
-    } else {
-      final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
-      if (liveKitRoom == null) return;
-      final started = await recorder.start(liveKitRoom);
-      if (!started) return;
-    }
-    await ref
-      .read(liveHostProvider.notifier)
-      .setRecording(!currentlyRecording);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final voice = ref.watch(liveVoiceProvider);
-    final host = ref.watch(liveHostProvider).host;
-    final isRecording = host?.isRecording ?? LiveRecorder.instance.isRecording;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.m,
-          AppSpacing.s,
-          AppSpacing.m,
-          AppSpacing.m,
-        ),
-        child: Row(
-          children: [
-            _CreatorRailButton(
-              icon: voice.micEnabled ? Icons.mic_rounded : Icons.mic_off_rounded,
-              label: voice.micEnabled ? 'Mic on' : 'Mic off',
-              onTap: () => ref
-                  .read(liveVoiceProvider.notifier)
-                  .setMicrophoneEnabled(!voice.micEnabled),
-            ),
-            const SizedBox(width: AppSpacing.s),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => _toggleRecording(ref, isRecording),
-                icon: Icon(
-                  isRecording ? Icons.stop_circle_outlined : Icons.fiber_manual_record_rounded,
-                  size: 18,
-                ),
-                label: Text(isRecording ? 'Recording' : 'Record live'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: isRecording ? AppColors.red : AppColors.eco,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(48),
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.s),
-            _CreatorRailButton(
-              icon: Icons.tune_rounded,
-              label: 'Controls',
-              onTap: onOpenControls,
-            ),
-            const SizedBox(width: AppSpacing.s),
-            if (onOpenShareSheet != null)
-              _CreatorRailButton(
-                icon: Icons.ios_share_rounded,
-                label: 'Share',
-                onTap: onOpenShareSheet!,
-              ),
-            const SizedBox(width: AppSpacing.s),
-            _CreatorRailButton(
-              icon: Icons.stop_rounded,
-              label: 'End',
-              destructive: true,
-              onTap: onEndRoom,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CreatorRailButton extends StatelessWidget {
-  const _CreatorRailButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.destructive = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool destructive;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: IconButton.filledTonal(
-        onPressed: onTap,
-        tooltip: label,
-        icon: Icon(icon),
-        style: IconButton.styleFrom(
-          foregroundColor: destructive ? Colors.white : AppColors.onImage,
-          backgroundColor: destructive
-              ? AppColors.red.withValues(alpha: 0.8)
-              : Colors.white.withValues(alpha: 0.1),
-          minimumSize: const Size(48, 48),
-        ),
-      ),
-    );
   }
 }
 

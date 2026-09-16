@@ -17,10 +17,15 @@ class LiveParticipantGrid extends StatelessWidget {
     super.key,
     required this.speakers,
     this.maxSlots = 8,
+    this.onTapSpeaker,
   });
 
   final List<LiveSpeaker> speakers;
   final int maxSlots;
+
+  /// Optional tap handler for filled cells — the creator uses it to open
+  /// per-speaker moderation (mute / remove / promote).
+  final ValueChanged<LiveSpeaker>? onTapSpeaker;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +40,12 @@ class LiveParticipantGrid extends StatelessWidget {
         cells.add(
           SizedBox(
             width: cellWidth,
-            child: _FilledSpeakerCell(speaker: speakers[i]),
+            child: _FilledSpeakerCell(
+              speaker: speakers[i],
+              onTap: onTapSpeaker == null
+                  ? null
+                  : () => onTapSpeaker!(speakers[i]),
+            ),
           ),
         );
       } else {
@@ -64,15 +74,16 @@ class LiveParticipantGrid extends StatelessWidget {
 
 /// A filled speaker cell: circular avatar with mic badge, name, and gift count.
 class _FilledSpeakerCell extends StatelessWidget {
-  const _FilledSpeakerCell({required this.speaker});
+  const _FilledSpeakerCell({required this.speaker, this.onTap});
 
   final LiveSpeaker speaker;
+  final VoidCallback? onTap;
 
   static const double _avatarSize = 64;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final cell = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         // ── Avatar with mic badge ────────────────────────────────
@@ -99,6 +110,33 @@ class _FilledSpeakerCell extends StatelessWidget {
                 ),
                 child: Avatar(photoId: speaker.avatar, size: _avatarSize),
               ),
+
+              // ── Host badge (top-left, Podbean style) ────────────
+              if (speaker.isHost)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.amber,
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
+                    ),
+                    child: const Text(
+                      'HOST',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
 
               // ── Mic state badge (bottom-right) ──────────────────
               Positioned(
@@ -167,6 +205,17 @@ class _FilledSpeakerCell extends StatelessWidget {
           ),
         ),
       ],
+    );
+
+    if (onTap == null) return cell;
+    return Semantics(
+      button: true,
+      label: '${speaker.name} — host controls',
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: cell,
+      ),
     );
   }
 
