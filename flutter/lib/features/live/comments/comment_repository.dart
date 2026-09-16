@@ -68,7 +68,7 @@ abstract class LiveCommentRepository {
 /// the schema, so the per-room block flows through `LiveHostRepository`.
 class SupabaseLiveCommentRepository implements LiveCommentRepository {
   SupabaseLiveCommentRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
@@ -106,7 +106,9 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
     if (uuid == null || controller.isClosed) return;
     final recent = await _client
         .from('live_room_messages')
-        .select('"Id","UserId","Message","MessageType","IsPinned","ReplyToId","CreatedAt","DeletedAt"')
+        .select(
+          '"Id","UserId","Message","MessageType","IsPinned","ReplyToId","CreatedAt","DeletedAt"',
+        )
         .eq('RoomId', uuid)
         .order('"CreatedAt"', ascending: false)
         .limit(20);
@@ -140,7 +142,12 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
             value: uuid,
           ),
           callback: (payload) async {
-            await _onCommentUpdated(roomId, uuid, controller, payload.newRecord);
+            await _onCommentUpdated(
+              roomId,
+              uuid,
+              controller,
+              payload.newRecord,
+            );
           },
         )
         .subscribe();
@@ -162,17 +169,19 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
     final deletedAt = record['DeletedAt'];
     if (deletedAt != null) {
       // Emit a sentinel comment with isLeave=true to signal deletion.
-      controller.add(LiveComment(
-        id: record['Id'] as String? ?? '',
-        roomId: roomId,
-        authorId: '',
-        authorName: '',
-        authorAvatar: '',
-        authorRole: CommentAuthorRole.system,
-        text: '',
-        timestamp: DateTime.now(),
-        isLeave: true, // Sentinel: signals deletion to the provider.
-      ));
+      controller.add(
+        LiveComment(
+          id: record['Id'] as String? ?? '',
+          roomId: roomId,
+          authorId: '',
+          authorName: '',
+          authorAvatar: '',
+          authorRole: CommentAuthorRole.system,
+          text: '',
+          timestamp: DateTime.now(),
+          isLeave: true, // Sentinel: signals deletion to the provider.
+        ),
+      );
       return;
     }
     // Pin state change — re-emit the comment with updated pin flag so
@@ -195,22 +204,24 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
           .limit(1)
           .maybeSingle();
       final role = member?['Role'] as String?;
-      controller.add(LiveComment(
-        id: record['Id'] as String? ?? '',
-        roomId: roomId,
-        authorId: userId,
-        authorName: profile?['display_name'] as String? ?? 'Listener',
-        authorAvatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
-        authorRole: switch (role) {
-          'host' || 'co_host' => CommentAuthorRole.host,
-          'moderator' => CommentAuthorRole.moderator,
-          _ => CommentAuthorRole.viewer,
-        },
-        text: record['Message'] as String? ?? '',
-        timestamp: dbDateTime(record['CreatedAt']) ?? DateTime.now(),
-        isPinned: isPinned,
-        replyToId: record['ReplyToId'] as String?,
-      ));
+      controller.add(
+        LiveComment(
+          id: record['Id'] as String? ?? '',
+          roomId: roomId,
+          authorId: userId,
+          authorName: profile?['display_name'] as String? ?? 'Listener',
+          authorAvatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
+          authorRole: switch (role) {
+            'host' || 'co_host' => CommentAuthorRole.host,
+            'moderator' => CommentAuthorRole.moderator,
+            _ => CommentAuthorRole.viewer,
+          },
+          text: record['Message'] as String? ?? '',
+          timestamp: dbDateTime(record['CreatedAt']) ?? DateTime.now(),
+          isPinned: isPinned,
+          replyToId: record['ReplyToId'] as String?,
+        ),
+      );
     } catch (_) {
       // A failed lookup must never break the comment stream.
     }
@@ -264,27 +275,29 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
           }
         }
       }
-      controller.add(LiveComment(
-        id: record['Id'] as String? ?? '',
-        roomId: roomId,
-        authorId: userId,
-        authorName: profile?['display_name'] as String? ?? 'Listener',
-        authorAvatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
-        authorRole: switch (role) {
-          'host' || 'co_host' => CommentAuthorRole.host,
-          'moderator' => CommentAuthorRole.moderator,
-          _ => CommentAuthorRole.viewer,
-        },
-        text: record['Message'] as String? ?? '',
-        timestamp: dbDateTime(record['CreatedAt']) ?? DateTime.now(),
-        isPinned: record['IsPinned'] as bool? ?? false,
-        isJoin: type == 'join',
-        isSystem: type == 'system',
-        isGift: type == 'gift',
-        isHighlighted: type == 'highlight',
-        replyToId: replyToId,
-        replyToName: replyToName,
-      ));
+      controller.add(
+        LiveComment(
+          id: record['Id'] as String? ?? '',
+          roomId: roomId,
+          authorId: userId,
+          authorName: profile?['display_name'] as String? ?? 'Listener',
+          authorAvatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
+          authorRole: switch (role) {
+            'host' || 'co_host' => CommentAuthorRole.host,
+            'moderator' => CommentAuthorRole.moderator,
+            _ => CommentAuthorRole.viewer,
+          },
+          text: record['Message'] as String? ?? '',
+          timestamp: dbDateTime(record['CreatedAt']) ?? DateTime.now(),
+          isPinned: record['IsPinned'] as bool? ?? false,
+          isJoin: type == 'join',
+          isSystem: type == 'system',
+          isGift: type == 'gift',
+          isHighlighted: type == 'highlight',
+          replyToId: replyToId,
+          replyToName: replyToName,
+        ),
+      );
     } catch (error) {
       // A single failed lookup (e.g. missing profile) must never break the
       // comment stream for the whole room.
@@ -310,21 +323,23 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
     // The RPC enforces bans / slow mode / followers-only / reply validation
     // and inserts the row; Realtime then delivers it back through
     // [commentStream].
-    final result = await _client.rpc('send_live_message', params: {
-      'p_room_id': uuid,
-      'p_message': comment.text,
-      'p_message_type': 'chat',
-      'p_reply_to_id': ?replyToUuid,
-    });
-    // The RPC returns {ok: true} on success or {ok: false, reason: '...'}
-    // on failure. Surface the reason as an exception so the UI can show it.
+    final result = await _client.rpc(
+      'send_live_message',
+      params: {
+        'p_room_id': uuid,
+        'p_message': comment.text,
+        'p_message_type': 'chat',
+        'p_reply_to_id': ?replyToUuid,
+      },
+    );
+    // Some deployed RPC versions return {ok: true}, while older versions
+    // return a scalar or null after a successful insert. Only an explicit
+    // `{ok: false}` is a server rejection; do not turn a successful comment
+    // into a client-side error because of the response shape.
     if (result is Map && result['ok'] == false) {
       final reason = result['reason'] as String? ?? 'unknown';
+      debugPrint('[comment] send_live_message rejected: $reason');
       throw LiveSendException(reason);
-    }
-    // If result is not a Map with ok=true, something unexpected happened.
-    if (result is! Map || result['ok'] != true) {
-      throw LiveSendException('unexpected_response');
     }
   }
 
@@ -346,9 +361,10 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
   Future<void> deleteComment(int roomId, String commentId) async {
     // Soft delete: RLS reads already filter `DeletedAt IS NULL`, and the
     // realtime publication won't rebroadcast the row once deleted.
-    await _client.from('live_room_messages').update({
-      'DeletedAt': DateTime.now().toUtc(),
-    }).eq('"Id"', commentId);
+    await _client
+        .from('live_room_messages')
+        .update({'DeletedAt': DateTime.now().toUtc()})
+        .eq('"Id"', commentId);
   }
 
   @override
@@ -409,11 +425,14 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
   Future<void> setChatMode(int roomId, ChatMode mode) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) return;
-    await _client.from('live_audio_rooms').update({
-      'ChatMode': mode.name,
-      'SlowModeEnabled': mode == ChatMode.slow,
-      'FollowersOnly': mode == ChatMode.followersOnly,
-    }).eq('"Id"', uuid);
+    await _client
+        .from('live_audio_rooms')
+        .update({
+          'ChatMode': mode.name,
+          'SlowModeEnabled': mode == ChatMode.slow,
+          'FollowersOnly': mode == ChatMode.followersOnly,
+        })
+        .eq('"Id"', uuid);
   }
 
   @override
@@ -446,7 +465,10 @@ final liveCommentRepositoryProvider = Provider<LiveCommentRepository>((ref) {
 });
 
 /// Stream of comments for a specific room.
-final roomCommentStreamProvider = StreamProvider.family<LiveComment, int>((ref, roomId) {
+final roomCommentStreamProvider = StreamProvider.family<LiveComment, int>((
+  ref,
+  roomId,
+) {
   final repo = ref.watch(liveCommentRepositoryProvider);
   return repo.commentStream(roomId);
 });
@@ -457,18 +479,20 @@ class LiveSendException implements Exception {
   final String reason;
 
   String get message => switch (reason) {
-        'not_authenticated' => 'You must be logged in to send messages.',
-        'empty_message' => 'Message cannot be empty.',
-        'message_too_long' => 'Message exceeds the 2000 character limit.',
-        'room_not_found' => 'This live room no longer exists.',
-        'not_live' => 'The live room is no longer active.',
-        'not_member' => 'You must join the room before sending messages.',
-        'banned' => 'You have been banned from this room.',
-        'slow_mode' => 'Slow mode is active. Please wait before sending another message.',
-        'followers_only' => 'This room is followers-only. Follow the host to send messages.',
-        'reply_cross_room' => 'The message you are replying to was not found.',
-        _ => 'Could not send: $reason',
-      };
+    'not_authenticated' => 'You must be logged in to send messages.',
+    'empty_message' => 'Message cannot be empty.',
+    'message_too_long' => 'Message exceeds the 2000 character limit.',
+    'room_not_found' => 'This live room no longer exists.',
+    'not_live' => 'The live room is no longer active.',
+    'not_member' => 'You must join the room before sending messages.',
+    'banned' => 'You have been banned from this room.',
+    'slow_mode' =>
+      'Slow mode is active. Please wait before sending another message.',
+    'followers_only' =>
+      'This room is followers-only. Follow the host to send messages.',
+    'reply_cross_room' => 'The message you are replying to was not found.',
+    _ => 'Could not send: $reason',
+  };
 
   @override
   String toString() => 'LiveSendException($reason): $message';

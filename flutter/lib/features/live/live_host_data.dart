@@ -86,12 +86,12 @@ class SpeakerRequest {
   /// Sentinel for a request that was approved/rejected/cancelled — the host
   /// panel's AnimatedList uses [id] to remove the entry from the queue.
   factory SpeakerRequest.cancelled(String id) => SpeakerRequest(
-        id: id,
-        userId: '',
-        name: '',
-        avatar: '',
-        timestamp: DateTime(0),
-      );
+    id: id,
+    userId: '',
+    name: '',
+    avatar: '',
+    timestamp: DateTime(0),
+  );
 
   final String id;
   final String userId;
@@ -149,6 +149,7 @@ class LiveHostState {
     this.giftsEnabled = true,
     this.stageRequestsEnabled = true,
     this.maxSpeakers = 8,
+    this.greetingMessage = '',
     this.recordingStartedAt,
   });
 
@@ -170,6 +171,9 @@ class LiveHostState {
 
   /// Hard cap on speakers (host + co-hosts + guests) enforced by the RPCs.
   final int maxSpeakers;
+
+  /// Message emitted into chat whenever a listener joins this room.
+  final String greetingMessage;
 
   /// When the current recording started (null when not recording).
   /// Used for the REC timer in the header.
@@ -194,6 +198,7 @@ class LiveHostState {
     bool? giftsEnabled,
     bool? stageRequestsEnabled,
     int? maxSpeakers,
+    String? greetingMessage,
     DateTime? recordingStartedAt,
     bool clearRecordingStartedAt = false,
   }) {
@@ -208,8 +213,10 @@ class LiveHostState {
       giftsEnabled: giftsEnabled ?? this.giftsEnabled,
       stageRequestsEnabled: stageRequestsEnabled ?? this.stageRequestsEnabled,
       maxSpeakers: maxSpeakers ?? this.maxSpeakers,
-      recordingStartedAt:
-          clearRecordingStartedAt ? null : (recordingStartedAt ?? this.recordingStartedAt),
+      greetingMessage: greetingMessage ?? this.greetingMessage,
+      recordingStartedAt: clearRecordingStartedAt
+          ? null
+          : (recordingStartedAt ?? this.recordingStartedAt),
     );
   }
 }

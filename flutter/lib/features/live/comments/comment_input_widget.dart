@@ -50,6 +50,7 @@ class CommentInputWidget extends ConsumerStatefulWidget {
     this.replyToComment,
     this.onCancelReply,
     this.onSendError,
+    this.roomJoined = true,
   });
 
   final int roomId;
@@ -64,6 +65,10 @@ class CommentInputWidget extends ConsumerStatefulWidget {
 
   /// Optional hook for the host screen to also surface send failures.
   final ValueChanged<String>? onSendError;
+
+  /// Whether the user has successfully joined the room (for listeners).
+  /// When false, the comment input is disabled with a hint.
+  final bool roomJoined;
 
   @override
   ConsumerState<CommentInputWidget> createState() => _CommentInputWidgetState();
@@ -130,6 +135,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
       await ref
           .read(liveCommentProvider.notifier)
           .sendComment(
+            roomId: widget.roomId,
             authorId: widget.currentUserId,
             authorName: widget.currentUserName,
             authorAvatar: widget.currentUserAvatar,
@@ -164,8 +170,8 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
     // A listener approved onto the stage remains a viewer for chat styling,
     // but LiveKit grants microphone publishing independently of that role.
     final canSpeak = voice.canPublish || voice.micEnabled;
-    final isViewer = widget.currentUserRole == CommentAuthorRole.viewer &&
-        !canSpeak;
+    final isViewer =
+        widget.currentUserRole == CommentAuthorRole.viewer && !canSpeak;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     // Padding + insets wrap the composer so the keyboard never covers the
@@ -259,13 +265,17 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                         maxLengthEnforcement: MaxLengthEnforcement.enforced,
                         cursorColor: AppColors.eco,
                         textAlignVertical: TextAlignVertical.center,
+                        enabled: widget.roomJoined,
+                        onSubmitted: widget.roomJoined ? (_) => _send() : null,
                         style: const TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.cardTitle,
                           color: AppColors.onImage,
                         ),
-                        decoration: const InputDecoration(
-                          hintText: 'Say something...',
+                        decoration: InputDecoration(
+                          hintText: widget.roomJoined
+                              ? 'Say something...'
+                              : 'Joining room...',
                           hintStyle: TextStyle(
                             fontFamily: AppTypography.fontFamily,
                             fontSize: AppTypography.cardTitle,
@@ -282,7 +292,6 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                         // Enter (web/desktop action key) sends; the inline
                         // send button covers mobile where the action key is
                         // a send/newline key.
-                        onSubmitted: (_) => _send(),
                       ),
                     ),
 
@@ -308,22 +317,25 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                     const SizedBox(width: AppSpacing.xs),
 
                     // ── Microphone (host / approved speakers only) ────
-                    if (!isViewer) const _MicToggleButton(),
-                    if (!isViewer) const SizedBox(width: AppSpacing.xs),
+                    if (!isViewer) ...[
+                      const _MicToggleButton(),
+                      const SizedBox(width: AppSpacing.xs),
+                    ],
 
                     // ── Raise hand (viewers only) ──────────────
-                    if (isViewer) ...[
+                    if (isViewer && widget.roomJoined) ...[
                       _RaiseHandButton(roomId: widget.roomId),
                       const SizedBox(width: AppSpacing.xs),
                     ],
 
                     // ── Gift ────────────────────────────────────
-                    _ComposerIconButton(
-                      tooltip: 'Send a gift',
-                      icon: Icons.card_giftcard_rounded,
-                      onTap: () =>
-                          showGiftSheet(context, roomId: widget.roomId),
-                    ),
+                    if (widget.roomJoined)
+                      _ComposerIconButton(
+                        tooltip: 'Send a gift',
+                        icon: Icons.card_giftcard_rounded,
+                        onTap: () =>
+                            showGiftSheet(context, roomId: widget.roomId),
+                      ),
                   ],
                 ),
               ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'comment_models.dart';
@@ -44,8 +45,9 @@ class LiveCommentState {
   }) {
     return LiveCommentState(
       comments: comments ?? this.comments,
-      pinnedComment:
-          clearPinned == true ? null : (pinnedComment ?? this.pinnedComment),
+      pinnedComment: clearPinned == true
+          ? null
+          : (pinnedComment ?? this.pinnedComment),
       chatMode: chatMode ?? this.chatMode,
       mutedUsers: mutedUsers ?? this.mutedUsers,
       blockedUsers: blockedUsers ?? this.blockedUsers,
@@ -151,6 +153,7 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   // ── Actions ────────────────────────────────────────────────────────
 
   Future<void> sendComment({
+    int? roomId,
     required String authorId,
     required String authorName,
     required String authorAvatar,
@@ -163,12 +166,17 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
     if (state.isSending) return; // duplicate-submission guard
+    // Keep the active subscription authoritative for legacy callers that
+    // omit the room or pass a stale route id. The room composer passes the
+    // current id explicitly, so production sends still stay room-scoped.
+    final targetRoomId = _roomId != 0 ? _roomId : (roomId ?? 0);
+    if (targetRoomId == 0) return;
+    if (_roomId != targetRoomId) startListening(targetRoomId);
     state = state.copyWith(isSending: true);
-    final roomId = _roomId;
     final repo = ref.read(liveCommentRepositoryProvider);
     final comment = LiveComment(
       id: 'local-${DateTime.now().microsecondsSinceEpoch}',
-      roomId: roomId,
+      roomId: targetRoomId,
       authorId: authorId,
       authorName: authorName,
       authorAvatar: authorAvatar,
@@ -180,7 +188,27 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
       mentionedUserIds: mentionedUserIds,
     );
     try {
-      await repo.sendComment(_roomId, comment);
+      try {
+        await repo.sendComment(targetRoomId, comment);
+      } on LiveSendException catch (error) {
+        // Membership and Realtime can settle a moment after the room UI is
+        // visible. Retry up to 3 times with increasing delays for the
+        // transient `not_member` response; all policy errors remain
+        // authoritative and are surfaced immediately.
+        if (error.reason != 'not_member') rethrow;
+        debugPrint('[comment] not_member error, retrying (max 3 attempts)');
+        for (int attempt = 1; attempt <= 3; attempt++) {
+          await Future<void>.delayed(Duration(milliseconds: 500 * attempt));
+          debugPrint('[comment] retry attempt $attempt');
+          try {
+            await repo.sendComment(targetRoomId, comment);
+            debugPrint('[comment] send succeeded on attempt $attempt');
+            break;
+          } on LiveSendException catch (retryError) {
+            if (retryError.reason != 'not_member' || attempt == 3) rethrow;
+          }
+        }
+      }
     } finally {
       // Reset the flag even when the send fails so the UI can retry — the
       // error is rethrown for the caller to surface.
@@ -258,5 +286,5 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
 
 final liveCommentProvider =
     NotifierProvider<LiveCommentNotifier, LiveCommentState>(
-  LiveCommentNotifier.new,
-);
+      LiveCommentNotifier.new,
+    );

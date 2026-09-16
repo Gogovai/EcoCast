@@ -27,6 +27,9 @@ abstract class LiveRepository {
   /// A single live room by id.
   Future<LiveRoom> getLiveRoom(int id);
 
+  /// Finds the authenticated creator's still-live room after a refresh.
+  Future<LiveRoom?> getActiveHostedRoom();
+
   /// Resolves the host's auth/profile UUID from the room's public id.
   Future<String?> hostUserId(int roomId);
 
@@ -97,8 +100,7 @@ class MockLiveRepository implements LiveRepository {
   final Map<int, StreamController<LiveViewerEvent>> _viewerControllers = {};
   final Map<int, StreamController<String?>> _statusControllers = {};
   final Map<int, _RoomSim> _sims = {};
-  final Map<int, StreamController<LiveRoomReaction>> _reactionControllers =
-      {};
+  final Map<int, StreamController<LiveRoomReaction>> _reactionControllers = {};
   final Map<int, StreamController<LiveRoomMessage>> _messageControllers = {};
   final Map<int, int> _reactionCounts = {};
   Timer? _tick;
@@ -141,6 +143,9 @@ class MockLiveRepository implements LiveRepository {
       orElse: () => mockLiveRooms.first,
     );
   }
+
+  @override
+  Future<LiveRoom?> getActiveHostedRoom() async => null;
 
   @override
   Future<String?> hostUserId(int roomId) async => null;
@@ -195,14 +200,19 @@ class MockLiveRepository implements LiveRepository {
         },
       ),
     );
-    controller.add(LiveViewerEvent(
-      id: id ?? 'sim-${DateTime.now().microsecondsSinceEpoch}',
-      name: name ?? _RoomSim._eventNames[rng.nextInt(_RoomSim._eventNames.length)],
-      avatar:
-          avatar ?? _RoomSim._eventAvatars[rng.nextInt(_RoomSim._eventAvatars.length)],
-      joined: joined,
-      timestamp: DateTime.now(),
-    ));
+    controller.add(
+      LiveViewerEvent(
+        id: id ?? 'sim-${DateTime.now().microsecondsSinceEpoch}',
+        name:
+            name ??
+            _RoomSim._eventNames[rng.nextInt(_RoomSim._eventNames.length)],
+        avatar:
+            avatar ??
+            _RoomSim._eventAvatars[rng.nextInt(_RoomSim._eventAvatars.length)],
+        joined: joined,
+        timestamp: DateTime.now(),
+      ),
+    );
   }
 
   @override
@@ -295,10 +305,10 @@ class MockLiveRepository implements LiveRepository {
   }
 
   _RoomSim _newSim(int roomId) => _RoomSim(
-        roomId: roomId,
-        emitStats: _emitStats,
-        emitEvent: _emitViewerEvent,
-      );
+    roomId: roomId,
+    emitStats: _emitStats,
+    emitEvent: _emitViewerEvent,
+  );
 
   void _ensureTicking() {
     _tick ??= Timer.periodic(const Duration(seconds: 2), (_) {
@@ -385,8 +395,14 @@ class _RoomSim {
   int _viewerSeq = 0;
 
   static const List<String> _eventNames = [
-    'Aya Nakamura', 'Sam Wilson', 'Emma Clarke', 'Carlos Ruiz',
-    'Lena Schmidt', 'Mike Okafor', 'Nina Volkov', 'Tom Becker',
+    'Aya Nakamura',
+    'Sam Wilson',
+    'Emma Clarke',
+    'Carlos Ruiz',
+    'Lena Schmidt',
+    'Mike Okafor',
+    'Nina Volkov',
+    'Tom Becker',
   ];
 
   static const List<String> _eventAvatars = [
@@ -401,25 +417,27 @@ class _RoomSim {
   ];
 
   LiveRoomStats snapshot() => LiveRoomStats(
-        listeners: listeners,
-        peakListeners: peakListeners,
-        online: online,
-        startedAt: startedAt,
-        network: network,
-        hostSpeaking: hostSpeaking,
-        speakers: List.unmodifiable(speakers),
-      );
+    listeners: listeners,
+    peakListeners: peakListeners,
+    online: online,
+    startedAt: startedAt,
+    network: network,
+    hostSpeaking: hostSpeaking,
+    speakers: List.unmodifiable(speakers),
+  );
 
   void emitNow() => emitStats(roomId, snapshot());
 
   void seed() {
     for (var i = 0; i < 3; i++) {
       final id = 'viewer-${_viewerSeq++}';
-      _joinedViewers.add(_JoinedViewer(
-        id: id,
-        name: _eventNames[i % _eventNames.length],
-        avatar: _eventAvatars[i % _eventAvatars.length],
-      ));
+      _joinedViewers.add(
+        _JoinedViewer(
+          id: id,
+          name: _eventNames[i % _eventNames.length],
+          avatar: _eventAvatars[i % _eventAvatars.length],
+        ),
+      );
       emitEvent(
         roomId,
         LiveViewerEvent(
@@ -453,7 +471,8 @@ class _RoomSim {
       }
       updated.add(sp);
     }
-    if (!hostSpeaking && updated.length > 1 &&
+    if (!hostSpeaking &&
+        updated.length > 1 &&
         !updated.skip(1).any((s) => s.speaking)) {
       final pick = 1 + _rng.nextInt(updated.length - 1);
       updated[pick] = updated[pick].copyWith(speaking: true);
@@ -505,7 +524,11 @@ class _RoomSim {
 }
 
 class _JoinedViewer {
-  const _JoinedViewer({required this.id, required this.name, required this.avatar});
+  const _JoinedViewer({
+    required this.id,
+    required this.name,
+    required this.avatar,
+  });
 
   final String id;
   final String name;
@@ -523,17 +546,34 @@ class _JoinedViewer {
 /// `leave_live_room` RPCs.
 class SupabaseLiveRepository implements LiveRepository {
   SupabaseLiveRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
   static const List<String> _roomColumns = [
-    '"Id"', '"PublicId"', '"HostCreatorId"', '"Title"', '"Description"',
-    '"Category"', '"Language"', '"CoverImageUrl"', '"Status"', '"IsRecording"',
-    '"SaveAsPodcast"', '"ListenerCount"', '"ReactionCount"', '"GiftCount"',
-    '"SpeakerCount"', '"StartedAt"', '"IsLocked"', '"HostMicMuted"',
-    '"SlowModeEnabled"', '"SlowModeSeconds"', '"FollowersOnly"',
-    '"PinnedMessageId"', '"RecordingMetadata"',
+    '"Id"',
+    '"PublicId"',
+    '"HostCreatorId"',
+    '"Title"',
+    '"Description"',
+    '"Category"',
+    '"Language"',
+    '"CoverImageUrl"',
+    '"Status"',
+    '"IsRecording"',
+    '"SaveAsPodcast"',
+    '"ListenerCount"',
+    '"ReactionCount"',
+    '"GiftCount"',
+    '"SpeakerCount"',
+    '"StartedAt"',
+    '"IsLocked"',
+    '"HostMicMuted"',
+    '"SlowModeEnabled"',
+    '"SlowModeSeconds"',
+    '"FollowersOnly"',
+    '"PinnedMessageId"',
+    '"RecordingMetadata"',
   ];
 
   Future<String?> _roomUuidByPublicId(int publicId) async {
@@ -585,7 +625,9 @@ class SupabaseLiveRepository implements LiveRepository {
           podcasts: 0,
         ),
         category: row['Category'] as String? ?? '',
-        listeners: _formatListeners((row['ListenerCount'] as num?)?.toInt() ?? 0),
+        listeners: _formatListeners(
+          (row['ListenerCount'] as num?)?.toInt() ?? 0,
+        ),
         pinnedMessage: '',
         coverUrl: row['CoverImageUrl'] as String?,
       );
@@ -611,13 +653,16 @@ class SupabaseLiveRepository implements LiveRepository {
     String? category,
   }) async {
     final q = search?.trim();
-    final rows = await _client.rpc('get_live_rooms', params: {
-      'p_category': (category == null || category == 'All') ? null : category,
-      'p_search': (q == null || q.isEmpty) ? null : q,
-      'p_viewer_id': viewerId,
-      'p_limit': limit,
-      'p_offset': offset,
-    });
+    final rows = await _client.rpc(
+      'get_live_rooms',
+      params: {
+        'p_category': (category == null || category == 'All') ? null : category,
+        'p_search': (q == null || q.isEmpty) ? null : q,
+        'p_viewer_id': viewerId,
+        'p_limit': limit,
+        'p_offset': offset,
+      },
+    );
     return _mapRooms((rows as List).cast<Map<String, dynamic>>());
   }
 
@@ -630,6 +675,22 @@ class SupabaseLiveRepository implements LiveRepository {
         .maybeSingle();
     if (row == null) throw StateError('Live room $id not found.');
     return (await _mapRooms([row])).first;
+  }
+
+  @override
+  Future<LiveRoom?> getActiveHostedRoom() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    final row = await _client
+        .from('live_audio_rooms')
+        .select('"PublicId"')
+        .eq('HostCreatorId', user.id)
+        .eq('Status', 'live')
+        .order('StartedAt', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    final publicId = (row?['PublicId'] as num?)?.toInt();
+    return publicId == null ? null : getLiveRoom(publicId);
   }
 
   @override
@@ -767,9 +828,10 @@ class SupabaseLiveRepository implements LiveRepository {
 
   @override
   Future<List<Creator>> getCreators() async {
-    final rows = await _client.rpc('get_popular_creators', params: {
-      'p_limit': 12,
-    });
+    final rows = await _client.rpc(
+      'get_popular_creators',
+      params: {'p_limit': 12},
+    );
     final list = rows as List;
     return List.generate(list.length, (i) {
       final row = list[i] as Map;
@@ -809,11 +871,14 @@ class SupabaseLiveRepository implements LiveRepository {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) return;
     try {
-      await _client.rpc('send_live_message', params: {
-        'p_room_id': uuid,
-        'p_message': text,
-        'p_message_type': 'chat',
-      });
+      await _client.rpc(
+        'send_live_message',
+        params: {
+          'p_room_id': uuid,
+          'p_message': text,
+          'p_message_type': 'chat',
+        },
+      );
     } catch (e) {
       debugPrint('[live] sendMessage failed: $e');
     }
@@ -866,15 +931,17 @@ class SupabaseLiveRepository implements LiveRepository {
               name = profile?['display_name'] as String? ?? 'Listener';
               avatar = photoIdFromUrl(profile?['avatar_url'] as String? ?? '');
             }
-            controller.add(LiveRoomMessage(
-              id: row['Id'] as String? ?? '',
-              userId: userId ?? '',
-              name: name,
-              avatar: avatar,
-              text: message,
-              type: row['MessageType'] as String? ?? 'chat',
-              createdAt: dbDateTime(row['CreatedAt']) ?? DateTime.now(),
-            ));
+            controller.add(
+              LiveRoomMessage(
+                id: row['Id'] as String? ?? '',
+                userId: userId ?? '',
+                name: name,
+                avatar: avatar,
+                text: message,
+                type: row['MessageType'] as String? ?? 'chat',
+                createdAt: dbDateTime(row['CreatedAt']) ?? DateTime.now(),
+              ),
+            );
           },
         )
         .subscribe();
@@ -890,10 +957,10 @@ class SupabaseLiveRepository implements LiveRepository {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) return;
     try {
-      await _client.rpc('send_live_reaction', params: {
-        'p_room_id': uuid,
-        'p_reaction_type': type,
-      });
+      await _client.rpc(
+        'send_live_reaction',
+        params: {'p_room_id': uuid, 'p_reaction_type': type},
+      );
     } catch (e) {
       debugPrint('[live] sendReaction failed: $e');
     }
@@ -942,11 +1009,13 @@ class SupabaseLiveRepository implements LiveRepository {
             final row = payload.newRecord;
             final userId = row['UserId'] as String?;
             if (myId != null && userId == myId) return;
-            controller.add(LiveRoomReaction(
-              userId: userId ?? '',
-              type: row['ReactionType'] as String? ?? 'heart',
-              createdAt: dbDateTime(row['CreatedAt']) ?? DateTime.now(),
-            ));
+            controller.add(
+              LiveRoomReaction(
+                userId: userId ?? '',
+                type: row['ReactionType'] as String? ?? 'heart',
+                createdAt: dbDateTime(row['CreatedAt']) ?? DateTime.now(),
+              ),
+            );
           },
         )
         .subscribe();
@@ -1038,23 +1107,22 @@ class SupabaseLiveRepository implements LiveRepository {
         (analytics?['CurrentListeners'] as num?)?.toInt() ??
         (room?['ListenerCount'] as num?)?.toInt() ??
         0;
-    final peak =
-        (analytics?['PeakListeners'] as num?)?.toInt() ?? listeners;
+    final peak = (analytics?['PeakListeners'] as num?)?.toInt() ?? listeners;
 
     // Stage: host first, then co-hosts, then speakers. The members query has
     // no guaranteed row order, so the host is identified by role — never by
     // position.
     const roleOrder = ['host', 'co_host', 'speaker'];
-    final onStage = members
-        .where((m) =>
-            m['Role'] == 'co_host' || m['Role'] == 'speaker')
-        .toList()
-      ..sort((a, b) {
-        final ra = roleOrder.indexOf(a['Role'] as String);
-        final rb = roleOrder.indexOf(b['Role'] as String);
-        if (ra != rb) return ra.compareTo(rb);
-        return (a['UserId'] as String).compareTo(b['UserId'] as String);
-      });
+    final onStage =
+        members
+            .where((m) => m['Role'] == 'co_host' || m['Role'] == 'speaker')
+            .toList()
+          ..sort((a, b) {
+            final ra = roleOrder.indexOf(a['Role'] as String);
+            final rb = roleOrder.indexOf(b['Role'] as String);
+            if (ra != rb) return ra.compareTo(rb);
+            return (a['UserId'] as String).compareTo(b['UserId'] as String);
+          });
     final speakers = <LiveSpeaker>[];
     if (onStage.isNotEmpty) {
       final speakerUuids = onStage.map((m) => m['UserId'] as String).toList();
@@ -1067,27 +1135,31 @@ class SupabaseLiveRepository implements LiveRepository {
       for (final m in onStage) {
         final uid = m['UserId'] as String;
         final u = byId[uid];
-        speakers.add(LiveSpeaker(
-          id: uid,
-          name: u?['display_name'] as String? ?? 'Speaker',
-          avatar: photoIdFromUrl(u?['avatar_url'] as String? ?? ''),
-          isHost: m['Role'] == 'host',
-          speaking: m['Role'] == 'host'
-              ? !((room?['HostMicMuted'] as bool?) ?? false)
-              : !(m['IsMuted'] as bool? ?? false),
-        ));
+        speakers.add(
+          LiveSpeaker(
+            id: uid,
+            name: u?['display_name'] as String? ?? 'Speaker',
+            avatar: photoIdFromUrl(u?['avatar_url'] as String? ?? ''),
+            isHost: m['Role'] == 'host',
+            speaking: m['Role'] == 'host'
+                ? !((room?['HostMicMuted'] as bool?) ?? false)
+                : !(m['IsMuted'] as bool? ?? false),
+          ),
+        );
       }
     }
 
-    ctrl.add(LiveRoomStats(
-      listeners: listeners,
-      peakListeners: peak,
-      online: listeners + speakers.length + 1, // +1 for host
-      startedAt: dbDateTime(room?['StartedAt']) ?? DateTime.now(),
-      network: NetworkQuality.excellent,
-      hostSpeaking: !((room?['HostMicMuted'] as bool?) ?? false),
-      speakers: speakers,
-    ));
+    ctrl.add(
+      LiveRoomStats(
+        listeners: listeners,
+        peakListeners: peak,
+        online: listeners + speakers.length + 1, // +1 for host
+        startedAt: dbDateTime(room?['StartedAt']) ?? DateTime.now(),
+        network: NetworkQuality.excellent,
+        hostSpeaking: !((room?['HostMicMuted'] as bool?) ?? false),
+        speakers: speakers,
+      ),
+    );
   }
 
   @override
@@ -1172,13 +1244,15 @@ class SupabaseLiveRepository implements LiveRepository {
         .select('id,display_name,avatar_url')
         .inFilter('id', userIds);
     for (final u in profileRows) {
-      controller.add(LiveViewerEvent(
-        id: u['id'] as String,
-        name: u['display_name'] as String? ?? 'Listener',
-        avatar: photoIdFromUrl(u['avatar_url'] as String? ?? ''),
-        joined: true,
-        timestamp: DateTime.now(),
-      ));
+      controller.add(
+        LiveViewerEvent(
+          id: u['id'] as String,
+          name: u['display_name'] as String? ?? 'Listener',
+          avatar: photoIdFromUrl(u['avatar_url'] as String? ?? ''),
+          joined: true,
+          timestamp: DateTime.now(),
+        ),
+      );
     }
   }
 
@@ -1197,13 +1271,15 @@ class SupabaseLiveRepository implements LiveRepository {
         .select('display_name,avatar_url')
         .eq('id', uid)
         .maybeSingle();
-    controller.add(LiveViewerEvent(
-      id: uid,
-      name: profile?['display_name'] as String? ?? 'Listener',
-      avatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
-      joined: joined,
-      timestamp: DateTime.now(),
-    ));
+    controller.add(
+      LiveViewerEvent(
+        id: uid,
+        name: profile?['display_name'] as String? ?? 'Listener',
+        avatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
+        joined: joined,
+        timestamp: DateTime.now(),
+      ),
+    );
   }
 }
 

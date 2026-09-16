@@ -103,42 +103,63 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   /// or does not exist).
   bool _resolutionFailed = false;
 
+  /// Route extras are lost on refresh. This value is restored from the
+  /// persisted room owner before the room body joins presence or voice.
+  late bool _effectiveIsHost;
+
   LiveRoom? get _room => widget.room ?? _resolvedRoom;
 
   @override
   void initState() {
     super.initState();
-    final deepLinkId = widget.roomId;
-    if (deepLinkId != null && widget.room == null) {
-      // Resolve the room by its app-facing PublicId so deep links land on
-      // the real room instead of silently falling back to a seed room.
-      Future(() async {
-        try {
-          final room = await ref
-              .read(liveRepositoryProvider)
-              .getLiveRoom(deepLinkId);
-          if (mounted && room.id != 0) {
-            setState(() {
-              _resolvedRoom = room;
-              _resolving = false;
-            });
-          } else if (mounted) {
-            setState(() {
-              _resolutionFailed = true;
-              _resolving = false;
-            });
-          }
-        } catch (_) {
-          if (mounted) {
-            setState(() {
-              _resolutionFailed = true;
-              _resolving = false;
-            });
-          }
+    _effectiveIsHost = widget.isHost;
+    Future<void>(_resolveEntry);
+  }
+
+  Future<void> _resolveEntry() async {
+    try {
+      var room = widget.room;
+      if (room == null && widget.roomId != null) {
+        room = await ref
+            .read(liveRepositoryProvider)
+            .getLiveRoom(widget.roomId!);
+      }
+
+      // A plain `/live-room` refresh loses GoRouter extra and the public id.
+      // Recover the creator's active room directly from authenticated state.
+      room ??= await ref.read(liveRepositoryProvider).getActiveHostedRoom();
+
+      if (room == null || room.id == 0) {
+        if (mounted) {
+          setState(() {
+            _resolutionFailed = true;
+            _resolving = false;
+          });
         }
-      });
-    } else {
-      _resolving = false;
+        return;
+      }
+
+      if (!_effectiveIsHost) {
+        final user = ref.read(currentUserProvider);
+        final ownerId = await ref
+            .read(liveRepositoryProvider)
+            .hostUserId(room.id);
+        _effectiveIsHost = user != null && ownerId == user.id;
+      }
+
+      if (mounted) {
+        setState(() {
+          _resolvedRoom = room;
+          _resolving = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _resolutionFailed = true;
+          _resolving = false;
+        });
+      }
     }
   }
 
@@ -147,7 +168,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   /// listeners just leave. Back-press funnels through the same flow so the
   /// destructive action is never triggered accidentally.
   Future<void> _handleExitRequest() async {
-    if (!widget.isHost) {
+    if (!_effectiveIsHost) {
       Navigator.of(context).pop();
       return;
     }
@@ -210,13 +231,19 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   }
 
   /// Upload recorded audio and auto-create episode.
-  Future<void> _uploadRecording(List<int> bytes, int duration, String mimeType) async {
+  Future<void> _uploadRecording(
+    List<int> bytes,
+    int duration,
+    String mimeType,
+  ) async {
     if (!mounted) return;
     _screenToast('Processing recording...');
     try {
       final client = SupabaseConfig.tryResolveClient();
       if (client == null) {
-        _screenToast('The live session ended, but the recording could not be finalized.');
+        _screenToast(
+          'The live session ended, but the recording could not be finalized.',
+        );
         return;
       }
 
@@ -242,20 +269,26 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
       final data = (result.data as Map?)?.cast<String, dynamic>() ?? const {};
       if (data['ok'] == true) {
-        debugPrint('[live_room] Recording uploaded, episode: ${data['episode_public_id']}');
+        debugPrint(
+          '[live_room] Recording uploaded, episode: ${data['episode_public_id']}',
+        );
         if (mounted) {
           _screenToast('Recording saved — episode published.');
         }
       } else {
         debugPrint('[live_room] Recording upload failed: $data');
         if (mounted) {
-          _screenToast('The live session ended, but the recording could not be finalized.');
+          _screenToast(
+            'The live session ended, but the recording could not be finalized.',
+          );
         }
       }
     } catch (e) {
       debugPrint('[live_room] Recording upload error: $e');
       if (mounted) {
-        _screenToast('The live session ended, but the recording could not be finalized.');
+        _screenToast(
+          'The live session ended, but the recording could not be finalized.',
+        );
       }
     }
   }
@@ -272,7 +305,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       // body for the keyboard would compress the HUD. Chat scrolls instead.
       resizeToAvoidBottomInset: false,
       body: PopScope(
-        canPop: !widget.isHost,
+        canPop: !_effectiveIsHost,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _handleExitRequest();
         },
@@ -358,7 +391,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                                 vertical: 12,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.evergreen.withValues(alpha: 0.15),
+                                color: AppColors.evergreen.withValues(
+                                  alpha: 0.15,
+                                ),
                                 borderRadius: BorderRadius.circular(24),
                               ),
                               child: Text(
@@ -382,7 +417,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                 Positioned.fill(
                   child: _LiveRoomBody(
                     room: _room!,
-                    isHost: widget.isHost,
+                    isHost: _effectiveIsHost,
                     onExitRequest: _handleExitRequest,
                     onUploadRecording: _uploadRecording,
                   ),
@@ -414,7 +449,8 @@ class _LiveRoomBody extends ConsumerStatefulWidget {
 
   /// Upload recording callback — used by the host action rail when manually
   /// stopping a recording.
-  final Future<void> Function(List<int> bytes, int duration, String mimeType)? onUploadRecording;
+  final Future<void> Function(List<int> bytes, int duration, String mimeType)?
+  onUploadRecording;
 
   @override
   ConsumerState<_LiveRoomBody> createState() => _LiveRoomBodyState();
@@ -423,6 +459,7 @@ class _LiveRoomBody extends ConsumerStatefulWidget {
 class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
   LiveComment? _replyToComment;
   bool _showStats = false;
+  bool _roomJoined = false;
   late final LiveReactionNotifier _reactionNotifier;
   // Notifiers/repos are captured in initState — Riverpod 3 forbids `ref`
   // inside dispose (the element is already deactivated by then).
@@ -450,15 +487,18 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
       // Hosts skip joinRoom — start_live_room already created their membership
       // and the heartbeat handles their presence. Listeners call joinRoom to
       // register presence and bump the listener count.
-      final future = widget.isHost
-          ? Future.value()
-          : _joinRoom();
-      future.then((_) {
-        if (mounted) _connectVoice();
-      }).catchError((error) {
-        debugPrint('[live_room] joinRoom failed: $error');
-        if (mounted) _toast('Could not join this live room.');
-      });
+      final future = widget.isHost ? Future.value() : _joinRoom();
+      future
+          .then((_) {
+            if (mounted) {
+              _roomJoined = true;
+              _connectVoice();
+            }
+          })
+          .catchError((error) {
+            debugPrint('[live_room] joinRoom failed: $error');
+            if (mounted) _toast('Could not join this live room.');
+          });
     });
     if (widget.isHost) _startHeartbeat();
   }
@@ -503,11 +543,11 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
         .read(liveVoiceProvider.notifier)
         .connect(widget.room.id, canPublish: widget.isHost, user: user)
         .then((_) {
-      // Start recording after voice connection is established for hosts.
-      if (widget.isHost && mounted) {
-        _startRecording();
-      }
-    });
+          // Start recording after voice connection is established for hosts.
+          if (widget.isHost && mounted) {
+            _startRecording();
+          }
+        });
   }
 
   /// Start capturing host audio for live-to-podcast recording.
@@ -704,19 +744,23 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
     final voice = ref.watch(liveVoiceProvider);
     final voiceSpeaking = voice.speaking;
     final telemetry = ref.watch(liveRoomTelemetryProvider);
-    final LiveRoomStats stats = telemetry.stats ?? fallbackRoomStats(widget.room);
+    final LiveRoomStats stats =
+        telemetry.stats ?? fallbackRoomStats(widget.room);
     // Real per-participant gift totals from the room's gift stream.
     final giftTotals =
         ref.watch(roomGiftTotalsProvider(widget.room.id)).value ??
-            const <String, int>{};
+        const <String, int>{};
     final enrichedSpeakers = [
       for (final s in stats.speakers)
-        s.copyWith(
-          speaking: s.speaking || voiceSpeaking.contains(s.id),
-          giftCount: giftTotals[s.id] ?? 0,
-        ),
+        if (!s
+            .isHost) // Exclude host from grid — host shown separately in LiveHostStageSection
+          s.copyWith(
+            speaking: s.speaking || voiceSpeaking.contains(s.id),
+            giftCount: giftTotals[s.id] ?? 0,
+          ),
     ];
-    final hostSpeaking = stats.hostSpeaking ||
+    final hostSpeaking =
+        stats.hostSpeaking ||
         voiceSpeaking.contains(
           stats.speakers.any((s) => s.isHost)
               ? stats.speakers.firstWhere((s) => s.isHost).id
@@ -742,9 +786,9 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
         ),
 
         // ── Host stage: large centered avatar ────────────────────
-        // Listeners see real audio states: an explicit Enable-audio control
-        // when autoplay is blocked, or a waiting/error line until the host's
-        // audio actually plays. Never a fake "live" with dead audio.
+        // Listeners always remain listeners: LiveKit connects them for remote
+        // playback only, while publish permission is granted only after a
+        // host approval or an accepted stage request.
         Stack(
           children: [
             LiveHostStageSection(
@@ -752,18 +796,6 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
               speaking: hostSpeaking,
               micActive: hostSpeaking,
             ),
-            if (!isHost &&
-                voice.status == LiveVoiceStatus.connected &&
-                voice.needsAudioUnlock)
-              Positioned.fill(
-                child: Center(
-                  child: _AudioGateButton(
-                    label: 'Tap to enable audio',
-                    icon: Icons.volume_up_rounded,
-                    onTap: () => ref.read(liveVoiceProvider.notifier).unlockAudio(),
-                  ),
-                ),
-              ),
           ],
         ),
         if (!isHost &&
@@ -842,6 +874,14 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
               Positioned.fill(
                 child: FloatingReactionsLayer(roomId: widget.room.id),
               ),
+              Positioned(
+                top: AppSpacing.s,
+                right: AppSpacing.m,
+                child: LiveReactionFloatingButton(
+                  key: const ValueKey('live-reaction-fab'),
+                  roomId: widget.room.id,
+                ),
+              ),
             ],
           ),
         ),
@@ -850,27 +890,20 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
         // One flow — comment → raise hand → mic → gift — with the floating
         // reaction button deliberately kept outside that row.
         Stack(
-            alignment: Alignment.bottomRight,
-            children: [
-              CommentInputWidget(
-                roomId: widget.room.id,
-                currentUserId: currentUserId,
-                currentUserName: currentUserName,
-                currentUserAvatar: currentUserAvatar,
-                currentUserRole: CommentAuthorRole.viewer,
-                replyToComment: _replyToComment,
-                onCancelReply: _cancelReply,
-              ),
-              Positioned(
-                right: AppSpacing.m,
-                bottom: 160,
-                child: LiveReactionFloatingButton(
-                  key: const ValueKey('live-reaction-fab'),
-                  roomId: widget.room.id,
-                ),
-              ),
-            ],
-          ),
+          alignment: Alignment.bottomRight,
+          children: [
+            CommentInputWidget(
+              roomId: widget.room.id,
+              currentUserId: currentUserId,
+              currentUserName: currentUserName,
+              currentUserAvatar: currentUserAvatar,
+              currentUserRole: CommentAuthorRole.viewer,
+              replyToComment: _replyToComment,
+              onCancelReply: _cancelReply,
+              roomJoined: _roomJoined,
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -1089,7 +1122,11 @@ class _AudioGateButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.volume_up_rounded, color: Colors.white, size: 20),
+              const Icon(
+                Icons.volume_up_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
               const SizedBox(width: AppSpacing.s),
               Text(
                 label,

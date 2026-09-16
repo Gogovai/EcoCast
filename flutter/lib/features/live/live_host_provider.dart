@@ -77,17 +77,17 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
     final repo = ref.read(liveHostRepositoryProvider);
     final stateStream = repo.hostStateStream(roomId);
     final requestStream = repo.speakerRequestStream(roomId);
-    _stateSub = stateStream.listen(
-      (host) {
-        if (_disposed) return;
-        state = state.copyWith(host: host);
-      },
-    );
+    _stateSub = stateStream.listen((host) {
+      if (_disposed) return;
+      state = state.copyWith(host: host);
+    });
     _requestSub = requestStream.listen((request) {
       if (_disposed) return;
       // Sentinel for approved/rejected/cancelled requests — remove from queue.
       if (request.userId.isEmpty) {
-        final updated = state.requests.where((r) => r.id != request.id).toList();
+        final updated = state.requests
+            .where((r) => r.id != request.id)
+            .toList();
         if (updated.length != state.requests.length) {
           state = state.copyWith(requests: updated);
         }
@@ -98,8 +98,9 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
       if (state.requests.any((r) => r.id == request.id)) return;
       final requests = [...state.requests, request];
       state = state.copyWith(
-        requests:
-            requests.length > 8 ? requests.sublist(requests.length - 8) : requests,
+        requests: requests.length > 8
+            ? requests.sublist(requests.length - 8)
+            : requests,
       );
     });
     _loadAudience();
@@ -125,16 +126,18 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
 
   Future<void> _loadAudience() async {
     final roomId = _roomId;
-    final audience =
-        await ref.read(liveHostRepositoryProvider).getAudience(roomId);
+    final audience = await ref
+        .read(liveHostRepositoryProvider)
+        .getAudience(roomId);
     if (_disposed || _roomId != roomId) return;
     state = state.copyWith(audience: audience);
   }
 
   Future<void> _loadAnalytics() async {
     final roomId = _roomId;
-    final analytics =
-        await ref.read(liveHostRepositoryProvider).getAnalytics(roomId);
+    final analytics = await ref
+        .read(liveHostRepositoryProvider)
+        .getAnalytics(roomId);
     if (_disposed || _roomId != roomId) return;
     state = state.copyWith(analytics: analytics);
   }
@@ -145,8 +148,9 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
     state = state.copyWith(busy: true);
     final host = await operation();
     if (_disposed || _roomId != roomId) return;
-    final audience =
-        await ref.read(liveHostRepositoryProvider).getAudience(roomId);
+    final audience = await ref
+        .read(liveHostRepositoryProvider)
+        .getAudience(roomId);
     if (_disposed || _roomId != roomId) return;
     state = state.copyWith(host: host, audience: audience, busy: false);
   }
@@ -160,64 +164,63 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
       _apply(() => ref.read(liveHostRepositoryProvider).endLive(_roomId));
 
   Future<void> setMicMuted(bool muted) => _apply(
-        () => ref.read(liveHostRepositoryProvider).setMicMuted(_roomId, muted),
-      );
+    () => ref.read(liveHostRepositoryProvider).setMicMuted(_roomId, muted),
+  );
 
   Future<void> setRecording(bool recording) => _apply(
-        () =>
-            ref.read(liveHostRepositoryProvider).setRecording(_roomId, recording),
-      );
+    () => ref.read(liveHostRepositoryProvider).setRecording(_roomId, recording),
+  );
 
   Future<void> setRoomLocked(bool locked) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setRoomLocked(_roomId, locked),
-      );
+    () => ref.read(liveHostRepositoryProvider).setRoomLocked(_roomId, locked),
+  );
 
   Future<void> setRoomTitle(String title) => _apply(
-        () =>
-            ref.read(liveHostRepositoryProvider).setRoomTitle(_roomId, title),
-      );
+    () => ref.read(liveHostRepositoryProvider).setRoomTitle(_roomId, title),
+  );
 
   Future<void> setRoomCategory(String category) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setRoomCategory(_roomId, category),
-      );
+    () =>
+        ref.read(liveHostRepositoryProvider).setRoomCategory(_roomId, category),
+  );
+
+  Future<void> setGreetingMessage(String message) => _apply(
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .setGreetingMessage(_roomId, message),
+  );
 
   Future<void> setGiftsEnabled(bool enabled) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setGiftsEnabled(_roomId, enabled),
-      );
+    () =>
+        ref.read(liveHostRepositoryProvider).setGiftsEnabled(_roomId, enabled),
+  );
 
   Future<void> setStageRequestsEnabled(bool enabled) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setStageRequestsEnabled(_roomId, enabled),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .setStageRequestsEnabled(_roomId, enabled),
+  );
 
   Future<void> setMemberRole(String userId, String role) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setMemberRole(_roomId, userId, role),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .setMemberRole(_roomId, userId, role),
+  );
 
   Future<void> inviteSpeaker(String userId) => _apply(
-        () =>
-            ref.read(liveHostRepositoryProvider).inviteSpeaker(_roomId, userId),
-      );
+    () => ref.read(liveHostRepositoryProvider).inviteSpeaker(_roomId, userId),
+  );
 
   Future<void> removeSpeaker(String userId) => _apply(
-        () =>
-            ref.read(liveHostRepositoryProvider).removeSpeaker(_roomId, userId),
-      );
+    () => ref.read(liveHostRepositoryProvider).removeSpeaker(_roomId, userId),
+  );
 
   Future<void> approveSpeakerRequest(String requestId) async {
     if (_disposed) return;
     state = state.copyWith(
-      requests:
-          state.requests.where((r) => r.id != requestId).toList(growable: false),
+      requests: state.requests
+          .where((r) => r.id != requestId)
+          .toList(growable: false),
     );
     await _apply(
       () => ref
@@ -229,8 +232,9 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
   Future<void> rejectSpeakerRequest(String requestId) async {
     if (_disposed) return;
     state = state.copyWith(
-      requests:
-          state.requests.where((r) => r.id != requestId).toList(growable: false),
+      requests: state.requests
+          .where((r) => r.id != requestId)
+          .toList(growable: false),
     );
     await _apply(
       () => ref
@@ -240,30 +244,29 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
   }
 
   Future<void> muteAudienceMember(String userId) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .muteAudienceMember(_roomId, userId),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .muteAudienceMember(_roomId, userId),
+  );
 
   Future<void> unmuteAudienceMember(String userId) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .unmuteAudienceMember(_roomId, userId),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .unmuteAudienceMember(_roomId, userId),
+  );
 
   Future<void> removeAudienceMember(String userId) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .removeAudienceMember(_roomId, userId),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .removeAudienceMember(_roomId, userId),
+  );
 
   Future<void> blockUser(String userId) => _apply(
-        () => ref.read(liveHostRepositoryProvider).blockUser(_roomId, userId),
-      );
+    () => ref.read(liveHostRepositoryProvider).blockUser(_roomId, userId),
+  );
 }
 
 /// Host controls for the currently joined live room.
-final liveHostProvider =
-    NotifierProvider<LiveHostNotifier, LiveHostPanelState>(
-      LiveHostNotifier.new,
-    );
+final liveHostProvider = NotifierProvider<LiveHostNotifier, LiveHostPanelState>(
+  LiveHostNotifier.new,
+);

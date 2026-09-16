@@ -49,12 +49,14 @@ class MockLiveCommentRepository implements LiveCommentRepository {
   @override
   Future<void> muteUser(int roomId, String userId, {String? reason}) async {
     _mutedUsers.putIfAbsent(roomId, () => []);
-    _mutedUsers[roomId]!.add(MutedUser(
-      userId: userId,
-      mutedBy: 'mock-moderator',
-      mutedAt: DateTime.now(),
-      reason: reason,
-    ));
+    _mutedUsers[roomId]!.add(
+      MutedUser(
+        userId: userId,
+        mutedBy: 'mock-moderator',
+        mutedAt: DateTime.now(),
+        reason: reason,
+      ),
+    );
   }
 
   @override
@@ -97,9 +99,9 @@ void main() {
   group('Room Re-entry', () {
     test('comment provider does not leak state between rooms', () async {
       final repo = MockLiveCommentRepository();
-      final container = ProviderContainer(overrides: [
-        liveCommentRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [liveCommentRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -111,6 +113,7 @@ void main() {
       notifier.startListening(1000);
       await Future.delayed(const Duration(milliseconds: 100));
       await notifier.sendComment(
+        roomId: 42,
         authorId: 'u1',
         authorName: 'User',
         authorAvatar: '',
@@ -126,6 +129,7 @@ void main() {
       notifier.startListening(2000);
       await Future.delayed(const Duration(milliseconds: 100));
       await notifier.sendComment(
+        roomId: 42,
         authorId: 'u1',
         authorName: 'User',
         authorAvatar: '',
@@ -141,9 +145,9 @@ void main() {
 
     test('reaction provider resets on room change', () async {
       final repo = MockReactionRepository();
-      final container = ProviderContainer(overrides: [
-        reactionRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [reactionRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -173,9 +177,9 @@ void main() {
 
     test('host provider cleans up on stopListening', () async {
       final mockRepo = MockLiveHostRepository();
-      final container = ProviderContainer(overrides: [
-        liveHostRepositoryProvider.overrideWithValue(mockRepo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [liveHostRepositoryProvider.overrideWithValue(mockRepo)],
+      );
       addTearDown(() {
         mockRepo.dispose();
         container.dispose();
@@ -219,9 +223,9 @@ void main() {
 
     test('gift provider handles load failure gracefully', () async {
       final repo = MockGiftRepository();
-      final container = ProviderContainer(overrides: [
-        giftRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [giftRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -242,9 +246,9 @@ void main() {
   group('Provider Lifecycle', () {
     test('LiveCommentNotifier stopListening cancels subscription', () async {
       final repo = MockLiveCommentRepository();
-      final container = ProviderContainer(overrides: [
-        liveCommentRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [liveCommentRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -259,6 +263,7 @@ void main() {
 
       // After dispose, sending should be safe (no-op on cancelled sub).
       await notifier.sendComment(
+        roomId: 42,
         authorId: 'u1',
         authorName: 'User',
         authorAvatar: '',
@@ -269,9 +274,9 @@ void main() {
 
     test('LiveReactionNotifier stopListening resets all state', () async {
       final repo = MockReactionRepository();
-      final container = ProviderContainer(overrides: [
-        reactionRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [reactionRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -296,9 +301,9 @@ void main() {
 
     test('gift provider reset clears all state', () async {
       final repo = MockGiftRepository();
-      final container = ProviderContainer(overrides: [
-        giftRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [giftRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -327,9 +332,9 @@ void main() {
   group('Error Handling', () {
     test('gift provider handles catalog load failure', () async {
       final repo = MockGiftRepository();
-      final container = ProviderContainer(overrides: [
-        giftRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [giftRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -387,9 +392,9 @@ void main() {
   group('Optimistic State', () {
     test('comment sending resets isSending on completion', () async {
       final repo = MockLiveCommentRepository();
-      final container = ProviderContainer(overrides: [
-        liveCommentRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [liveCommentRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -399,6 +404,7 @@ void main() {
       expect(container.read(liveCommentProvider).isSending, isFalse);
 
       await notifier.sendComment(
+        roomId: 42,
         authorId: 'u1',
         authorName: 'User',
         authorAvatar: '',
@@ -411,9 +417,9 @@ void main() {
 
     test('gift sending resets isSending on completion', () async {
       final repo = MockGiftRepository();
-      final container = ProviderContainer(overrides: [
-        giftRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [giftRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -429,28 +435,31 @@ void main() {
       expect(state.isSending, isFalse);
     });
 
-    test('host approveSpeakerRequest removes from queue optimistically', () async {
-      final mockRepo = MockLiveHostRepository();
-      final container = ProviderContainer(overrides: [
-        liveHostRepositoryProvider.overrideWithValue(mockRepo),
-      ]);
-      addTearDown(() {
-        mockRepo.dispose();
-        container.dispose();
-      });
+    test(
+      'host approveSpeakerRequest removes from queue optimistically',
+      () async {
+        final mockRepo = MockLiveHostRepository();
+        final container = ProviderContainer(
+          overrides: [liveHostRepositoryProvider.overrideWithValue(mockRepo)],
+        );
+        addTearDown(() {
+          mockRepo.dispose();
+          container.dispose();
+        });
 
-      final notifier = container.read(liveHostProvider.notifier);
-      notifier.startListening(8000);
-      await Future.delayed(const Duration(milliseconds: 100));
+        final notifier = container.read(liveHostProvider.notifier);
+        notifier.startListening(8000);
+        await Future.delayed(const Duration(milliseconds: 100));
 
-      final state = container.read(liveHostProvider);
-      if (state.requests.isNotEmpty) {
-        final requestId = state.requests.first.id;
-        await notifier.approveSpeakerRequest(requestId);
-        final after = container.read(liveHostProvider);
-        expect(after.requests.any((r) => r.id == requestId), isFalse);
-      }
-    });
+        final state = container.read(liveHostProvider);
+        if (state.requests.isNotEmpty) {
+          final requestId = state.requests.first.id;
+          await notifier.approveSpeakerRequest(requestId);
+          final after = container.read(liveHostProvider);
+          expect(after.requests.any((r) => r.id == requestId), isFalse);
+        }
+      },
+    );
   });
 
   // ═══════════════════════════════════════════════════════════════════
@@ -460,9 +469,9 @@ void main() {
   group('Security', () {
     test('comment provider rejects empty messages', () async {
       final repo = MockLiveCommentRepository();
-      final container = ProviderContainer(overrides: [
-        liveCommentRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [liveCommentRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -470,6 +479,7 @@ void main() {
 
       final notifier = container.read(liveCommentProvider.notifier);
       await notifier.sendComment(
+        roomId: 42,
         authorId: 'u1',
         authorName: 'User',
         authorAvatar: '',
@@ -479,6 +489,7 @@ void main() {
       expect(container.read(liveCommentProvider).comments, isEmpty);
 
       await notifier.sendComment(
+        roomId: 42,
         authorId: 'u1',
         authorName: 'User',
         authorAvatar: '',

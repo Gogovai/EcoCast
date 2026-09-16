@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -56,6 +58,7 @@ abstract class LiveHostRepository {
   Future<LiveHostState> setRoomLocked(int roomId, bool locked);
   Future<LiveHostState> setRoomTitle(int roomId, String title);
   Future<LiveHostState> setRoomCategory(int roomId, String category);
+  Future<LiveHostState> setGreetingMessage(int roomId, String message);
 
   Future<LiveHostState> inviteSpeaker(int roomId, String userId);
   Future<LiveHostState> removeSpeaker(int roomId, String userId);
@@ -275,6 +278,13 @@ class MockLiveHostRepository implements LiveHostRepository {
   }
 
   @override
+  Future<LiveHostState> setGreetingMessage(int roomId, String message) async {
+    final sim = _sim(roomId)..setGreetingMessage(message);
+    _emitState(roomId);
+    return sim.snapshot;
+  }
+
+  @override
   Future<LiveHostState> inviteSpeaker(int roomId, String userId) async {
     final sim = _sim(roomId)..inviteSpeaker(userId);
     _emitState(roomId);
@@ -478,6 +488,7 @@ class _HostSim {
     _giftsEnabled = true;
     _stageRequestsEnabled = true;
     _maxSpeakers = 8;
+    _greetingMessage = 'Welcome to the live room!';
     _title = title ?? room.title;
     _category = category ?? room.category;
     _stage = List.of(seed.speakers);
@@ -591,6 +602,7 @@ class _HostSim {
   late bool _giftsEnabled;
   late bool _stageRequestsEnabled;
   late int _maxSpeakers;
+  late String _greetingMessage;
   late String _title;
   late String _category;
   late List<LiveSpeaker> _stage;
@@ -610,6 +622,7 @@ class _HostSim {
     giftsEnabled: _giftsEnabled,
     stageRequestsEnabled: _stageRequestsEnabled,
     maxSpeakers: _maxSpeakers,
+    greetingMessage: _greetingMessage,
     recordingStartedAt: _recordingStartedAt,
   );
 
@@ -688,11 +701,13 @@ class _HostSim {
     }
     _isRecording = recording;
   }
+
   void setRoomLocked(bool locked) => _locked = locked;
   void setRoomTitle(String title) => _title = title;
   void setRoomCategory(String category) => _category = category;
   void setGiftsEnabled(bool enabled) => _giftsEnabled = enabled;
   void setStageRequestsEnabled(bool enabled) => _stageRequestsEnabled = enabled;
+  void setGreetingMessage(String message) => _greetingMessage = message.trim();
 
   /// Public member-replace used by the mock's role management.
   void replaceMember(AudienceMember member) => _replaceMember(member);
@@ -799,7 +814,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final room = await _client
         .from('live_audio_rooms')
         .select(
-          '"Status","Title","Category","HostMicMuted","IsRecording","IsLocked","GiftsEnabled","StageRequestsEnabled","MaxSpeakers"',
+          '"Status","Title","Category","HostMicMuted","IsRecording","IsLocked","GiftsEnabled","StageRequestsEnabled","MaxSpeakers","GreetingMessage"',
         )
         .eq('"Id"', uuid)
         .maybeSingle();
@@ -871,6 +886,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       giftsEnabled: room['GiftsEnabled'] as bool? ?? true,
       stageRequestsEnabled: room['StageRequestsEnabled'] as bool? ?? true,
       maxSpeakers: (room['MaxSpeakers'] as num?)?.toInt() ?? 8,
+      greetingMessage: room['GreetingMessage'] as String? ?? '',
     );
   }
 
@@ -1307,9 +1323,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
     final state = await _fetchHostState(roomId, uuid);
-    return state.copyWith(
-      recordingStartedAt: _recordingStartedAt[roomId],
-    );
+    return state.copyWith(recordingStartedAt: _recordingStartedAt[roomId]);
   }
 
   @override
@@ -1421,6 +1435,20 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<LiveHostState> setGiftsEnabled(int roomId, bool enabled) =>
       _patchRoom(roomId, {'GiftsEnabled': enabled});
+
+  @override
+  Future<LiveHostState> setGreetingMessage(int roomId, String message) async {
+    final uuid = await _roomUuidByPublicId(roomId);
+    if (uuid == null) throw StateError('Live room $roomId not found.');
+    final result = await _client.rpc(
+      'set_live_room_greeting',
+      params: {'p_room_id': uuid, 'p_message': message.trim()},
+    );
+    if (result is Map && result['ok'] == false) {
+      throw StateError('The room greeting could not be saved.');
+    }
+    return _fetchHostState(roomId, uuid);
+  }
 
   @override
   Future<LiveHostState> setStageRequestsEnabled(int roomId, bool enabled) =>

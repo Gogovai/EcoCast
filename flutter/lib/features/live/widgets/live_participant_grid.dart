@@ -35,18 +35,22 @@ class LiveParticipantGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final cellWidth = ((screenWidth - AppSpacing.xl * 2) / 4)
-        .clamp(70.0, 90.0);
+    final cellWidth = ((screenWidth - AppSpacing.xl * 2) / 4).clamp(70.0, 90.0);
 
     // Build the grid cells: filled slots for speakers, empty for the rest.
     final cells = <Widget>[];
     for (var i = 0; i < maxSlots; i++) {
       if (i < speakers.length) {
+        final callingNumber = speakers
+            .take(i + 1)
+            .where((speaker) => !speaker.isHost)
+            .length;
         cells.add(
           SizedBox(
             width: cellWidth,
             child: _FilledSpeakerCell(
               speaker: speakers[i],
+              callingNumber: callingNumber,
               onTap: onTapSpeaker == null
                   ? null
                   : () => onTapSpeaker!(speakers[i]),
@@ -54,9 +58,13 @@ class LiveParticipantGrid extends StatelessWidget {
           ),
         );
       } else {
+        final callingNumber =
+            speakers.where((speaker) => !speaker.isHost).length +
+            (i - speakers.length) +
+            1;
         final slot = SizedBox(
           width: cellWidth,
-          child: _EmptyCoHostCell(position: i + 1),
+          child: _EmptyCoHostCell(position: callingNumber),
         );
         cells.add(
           onTapEmptySlot == null
@@ -90,9 +98,14 @@ class LiveParticipantGrid extends StatelessWidget {
 
 /// A filled speaker cell: circular avatar with mic badge, name, and gift count.
 class _FilledSpeakerCell extends StatelessWidget {
-  const _FilledSpeakerCell({required this.speaker, this.onTap});
+  const _FilledSpeakerCell({
+    required this.speaker,
+    required this.callingNumber,
+    this.onTap,
+  });
 
   final LiveSpeaker speaker;
+  final int callingNumber;
   final VoidCallback? onTap;
 
   static const double _avatarSize = 64;
@@ -166,7 +179,7 @@ class _FilledSpeakerCell extends StatelessWidget {
 
         const SizedBox(height: 5),
 
-        // ── Name (truncated) with dark vignette for contrast ───────
+        // ── Stage label with dark vignette for contrast ───────────
         Container(
           width: cellWidth,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -175,7 +188,7 @@ class _FilledSpeakerCell extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.xs),
           ),
           child: Text(
-            speaker.name,
+            speaker.isHost ? 'Host' : 'Calling #$callingNumber',
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -238,7 +251,7 @@ class _FilledSpeakerCell extends StatelessWidget {
   double get cellWidth => 76;
 }
 
-/// An empty co-host slot: gray circle with "+" icon and position label.
+/// An empty calling slot: gray circle with "+" icon and position label.
 /// Includes a dark vignette behind the label for WCAG contrast against
 /// busy background artwork.
 class _EmptyCoHostCell extends StatelessWidget {
@@ -274,7 +287,7 @@ class _EmptyCoHostCell extends StatelessWidget {
 
         const SizedBox(height: 5),
 
-        // ── "#N Co-host" label with dark vignette for contrast ────
+        // ── "Calling #N" label with dark vignette for contrast ───
         Container(
           width: 80,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -283,7 +296,7 @@ class _EmptyCoHostCell extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.xs),
           ),
           child: Text(
-            '#$position Co-host',
+            'Calling #$position',
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -316,10 +329,7 @@ class _MicBadge extends StatelessWidget {
         color: muted
             ? AppColors.coral.withValues(alpha: 0.9)
             : AppColors.eco.withValues(alpha: 0.9),
-        border: Border.all(
-          color: const Color(0xFF0A0A15),
-          width: 1.5,
-        ),
+        border: Border.all(color: const Color(0xFF0A0A15), width: 1.5),
       ),
       child: Icon(
         muted ? Icons.mic_off_rounded : Icons.mic_rounded,

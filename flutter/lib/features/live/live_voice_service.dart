@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb, kReleaseMode, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, kReleaseMode, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -110,8 +111,7 @@ class LiveVoiceState {
 
   /// Sentinel for [copyWith] to explicitly clear [selectedInputDevice] back
   /// to null (a plain null argument would be ignored by the `??` fallback).
-  static const MediaDevice clearInputDevice =
-      MediaDevice('', '', '', null);
+  static const MediaDevice clearInputDevice = MediaDevice('', '', '', null);
 
   /// Sentinel for [copyWith] to explicitly clear [error] back to null.
   static const String clearError = '\u0000';
@@ -238,8 +238,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// and the OS default microphone is used.
   Future<void> refreshInputDevices() async {
     try {
-      final devices = await (inputDevicesSource?.call() ??
-          Hardware.instance.audioInputs());
+      final devices =
+          await (inputDevicesSource?.call() ?? Hardware.instance.audioInputs());
       if (_disposed) return;
       // Keep the previously selected device when it is still connected.
       final selectedId = state.selectedInputDevice?.deviceId;
@@ -254,8 +254,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
       state = state.copyWith(
         inputDevices: devices,
-        selectedInputDevice:
-            selected ?? LiveVoiceState.clearInputDevice,
+        selectedInputDevice: selected ?? LiveVoiceState.clearInputDevice,
       );
       // Follow hotplug events so the picker stays accurate.
       if (inputDevicesSource == null) {
@@ -353,7 +352,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         if (stale()) return;
         state = LiveVoiceState(
           status: LiveVoiceStatus.error,
-          error: 'Microphone access failed. Please allow microphone access '
+          error:
+              'Microphone access failed. Please allow microphone access '
               'and try again.',
           canPublish: canPublish,
         );
@@ -385,14 +385,13 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
       final token = await _fetchToken(uuid, canPublish: canPublish);
       if (stale()) return;
-      _log('connecting url=${_sanitizeUrl(token.$1)} room=$uuid '
-          'identity=${user.id} canPublish=$canPublish');
+      _log(
+        'connecting url=${_sanitizeUrl(token.$1)} room=$uuid '
+        'identity=${user.id} canPublish=$canPublish',
+      );
 
       final room = Room(
-        roomOptions: const RoomOptions(
-          adaptiveStream: true,
-          dynacast: true,
-        ),
+        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
       );
       _room = room;
       _cancelEvents = room.events.listen(_onRoomEvent);
@@ -439,9 +438,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             status: LiveVoiceStatus.error,
             error: kIsWeb
                 ? 'Microphone access failed. Please allow microphone access '
-                    'in your browser and try again.'
+                      'in your browser and try again.'
                 : 'Microphone access failed. Please allow microphone access '
-                    'and try again.',
+                      'and try again.',
             canPublish: canPublish,
           );
           await room.disconnect();
@@ -471,9 +470,11 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         remoteAudioPlaying: hasRemoteAudio && room.canPlaybackAudio,
         needsAudioUnlock: hasRemoteAudio && !room.canPlaybackAudio,
       );
-      _log('connected room=$uuid publish=$_localAudioPublished(room, canPublish) '
-          'remoteAudio=$hasRemoteAudio playback=${room.canPlaybackAudio} '
-          'remotes=${room.remoteParticipants.length}');
+      _log(
+        'connected room=$uuid publish=$_localAudioPublished(room, canPublish) '
+        'remoteAudio=$hasRemoteAudio playback=${room.canPlaybackAudio} '
+        'remotes=${room.remoteParticipants.length}',
+      );
 
       // Start microphone health check: ensure the mic track stays published.
       // On web, browsers may stop silent tracks or suspend audio context.
@@ -587,10 +588,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       );
     } catch (e) {
       _log('unlockAudio failed: $e');
-      state = state.copyWith(
-        needsAudioUnlock: true,
-        remoteAudioFailed: true,
-      );
+      state = state.copyWith(needsAudioUnlock: true, remoteAudioFailed: true);
     }
   }
 
@@ -687,6 +685,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       );
     }
   }
+
   /// Checks the current microphone permission status and requests access
   /// only when the platform allows it. Returns `true` when the microphone
   /// can be used, `false` when it cannot (the state is updated with the
@@ -785,10 +784,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     if (client == null) {
       throw StateError('Supabase not available');
     }
-    final res = await client.functions.invoke('livekit-token', body: {
-      'roomName': roomUuid,
-      'canPublish': canPublish,
-    });
+    final res = await client.functions.invoke(
+      'livekit-token',
+      body: {'roomName': roomUuid, 'canPublish': canPublish},
+    );
     final data = (res.data as Map?)?.cast<String, dynamic>() ?? const {};
     final token = data['token'] as String?;
     final url = (data['url'] as String?) ?? LiveKitConfig.url;
@@ -799,7 +798,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }
 
   /// Demo / test fallback: pretend the room joined after a short delay.
-  Future<void> _simulateConnection(bool canPublish, {required bool Function() stale}) async {
+  Future<void> _simulateConnection(
+    bool canPublish, {
+    required bool Function() stale,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 150));
     if (stale()) return;
     state = LiveVoiceState(
@@ -815,11 +817,11 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       room.activeSpeakers.map((p) => p.identity).toSet();
 
   NetworkQuality _qualityFrom(ConnectionQuality q) => switch (q) {
-        ConnectionQuality.excellent => NetworkQuality.excellent,
-        ConnectionQuality.good => NetworkQuality.good,
-        ConnectionQuality.poor => NetworkQuality.fair,
-        _ => NetworkQuality.poor,
-      };
+    ConnectionQuality.excellent => NetworkQuality.excellent,
+    ConnectionQuality.good => NetworkQuality.good,
+    ConnectionQuality.poor => NetworkQuality.fair,
+    _ => NetworkQuality.poor,
+  };
 
   void _onRoomEvent(RoomEvent event) {
     if (_disposed) return;
@@ -838,6 +840,12 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             needsAudioUnlock: hasRemote && !(room.canPlaybackAudio),
             remoteAudioFailed: false,
           );
+          if (room != null && !room.canPlaybackAudio) {
+            // Attempt playback as soon as the host track arrives. Browsers
+            // that allow autoplay begin immediately; blocked browsers keep
+            // the transport listen-only without ever granting the mic.
+            unawaited(room.startAudio());
+          }
           _log('remote audio subscribed from=${e.participant.identity}');
         }
       case TrackUnsubscribedEvent e:
@@ -854,7 +862,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         _log('subscription failed sid=${e.sid} reason=${e.reason}');
         state = state.copyWith(
           remoteAudioFailed: true,
-          error: 'Connected to the live room, but audio could not be '
+          error:
+              'Connected to the live room, but audio could not be '
               'received. Please rejoin the room.',
         );
       case LocalTrackPublishedEvent _:
@@ -900,8 +909,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           remoteAudioFailed: false,
         );
       case ParticipantConnectionQualityUpdatedEvent e:
-        if (e.participant.identity ==
-            _room?.localParticipant?.identity) {
+        if (e.participant.identity == _room?.localParticipant?.identity) {
           state = state.copyWith(
             connectionQuality: _qualityFrom(e.connectionQuality),
           );
@@ -921,5 +929,6 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 }
 
 /// Voice transport for the currently joined live room.
-final liveVoiceProvider =
-    NotifierProvider<LiveVoiceNotifier, LiveVoiceState>(LiveVoiceNotifier.new);
+final liveVoiceProvider = NotifierProvider<LiveVoiceNotifier, LiveVoiceState>(
+  LiveVoiceNotifier.new,
+);

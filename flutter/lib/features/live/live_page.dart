@@ -123,8 +123,9 @@ class _LivePageState extends ConsumerState<LivePage> {
   Future<void> _goLive() async {
     final messenger = ScaffoldMessenger.of(context);
     final state = ref.read(liveRoomListProvider);
-    final initialCategory =
-        state.category == 'All' ? 'Technology' : state.category;
+    final initialCategory = state.category == 'All'
+        ? 'Technology'
+        : state.category;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -133,47 +134,49 @@ class _LivePageState extends ConsumerState<LivePage> {
       builder: (sheetContext) => _GoLiveSetupSheet(
         initialCategory: initialCategory,
         categories: liveCategories,
-        onGoLive: (
-          title,
-          description,
-          category,
-          tags,
-          coverImageBytes,
-          coverImageExt,
-        ) async {
-          Navigator.of(sheetContext).pop();
-          try {
-            final repo = ref.read(liveHostRepositoryProvider);
-            final room = await repo.createRoom(
-              title: title,
-              category: category,
-              description: description,
-              tags: tags,
-              coverImageBytes: coverImageBytes,
-              coverImageExt: coverImageExt,
-            );
-            if (!mounted) return;
-            // Subscribe the host panel to the new room before navigating.
-            ref.read(liveHostProvider.notifier).startListening(room.id);
-            context.push(
-              AppRoutes.liveRoom,
-              extra: LiveRoomRouteArgs(room: room, isHost: true),
-            );
-          } catch (e) {
-            if (!mounted) return;
-            messenger
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text('Could not go live: $e'),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.m),
-                  ),
-                ),
-              );
-          }
-        },
+        onGoLive:
+            (
+              title,
+              description,
+              category,
+              tags,
+              coverImageBytes,
+              coverImageExt,
+            ) async {
+              Navigator.of(sheetContext).pop();
+              try {
+                final repo = ref.read(liveHostRepositoryProvider);
+                final room = await repo.createRoom(
+                  title: title,
+                  category: category,
+                  description: description,
+                  tags: tags,
+                  coverImageBytes: coverImageBytes,
+                  coverImageExt: coverImageExt,
+                );
+                if (!mounted) return;
+                // Start the host subscription before entering the room so the
+                // creator controls and stage state are ready on first frame.
+                ref.read(liveHostProvider.notifier).startListening(room.id);
+                context.push(
+                  AppRoutes.liveRoom,
+                  extra: LiveRoomRouteArgs(room: room, isHost: true),
+                );
+              } catch (e) {
+                if (!mounted) return;
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Text('Could not go live: $e'),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.m),
+                      ),
+                    ),
+                  );
+              }
+            },
       ),
     );
   }
@@ -183,8 +186,7 @@ class _LivePageState extends ConsumerState<LivePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final background =
-        AppColors.background;
+    final background = AppColors.background;
     final user = ref.watch(currentUserProvider);
     final isCreator = user?.role == UserRole.creator;
     final listState = ref.watch(liveRoomListProvider);
@@ -221,7 +223,6 @@ class _LivePageState extends ConsumerState<LivePage> {
               ),
             ),
           ),
-
         ],
       ),
     );
@@ -257,13 +258,17 @@ class _LivePageState extends ConsumerState<LivePage> {
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(
-        bottom: (showMiniPlayer
+        bottom:
+            (showMiniPlayer
                 ? AppSpacing.navBottomWithMiniPlayer
                 : AppSpacing.navBottom) +
             AppSpacing.xxl,
       ),
       children: [
-        _wrapEntrance(0, _buildHeader(isDark, listState.rooms.length, isCreator)),
+        _wrapEntrance(
+          0,
+          _buildHeader(isDark, listState.rooms.length, isCreator),
+        ),
         _wrapEntrance(1, _buildSearch()),
         _wrapEntrance(2, _buildCategoryChips(isDark)),
         if (listState.isEmpty)
@@ -347,7 +352,9 @@ class _LivePageState extends ConsumerState<LivePage> {
           ),
           const SizedBox(height: AppSpacing.m),
           Text(
-            searching ? 'No rooms match "$state.search"' : 'No live rooms right now',
+            searching
+                ? 'No rooms match "$state.search"'
+                : 'No live rooms right now',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
@@ -544,7 +551,8 @@ class _GoLiveSetupSheet extends StatefulWidget {
     List<String> tags,
     Uint8List? coverImageBytes,
     String? coverImageExt,
-  ) onGoLive;
+  )
+  onGoLive;
 
   @override
   State<_GoLiveSetupSheet> createState() => _GoLiveSetupSheetState();
@@ -612,20 +620,19 @@ class _GoLiveSetupSheetState extends State<_GoLiveSetupSheet> {
       _coverExt = name.endsWith('.png')
           ? 'png'
           : name.endsWith('.webp')
-              ? 'webp'
-              : 'jpg';
+          ? 'webp'
+          : 'jpg';
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final background =
-        isDark ? AppColors.glassSheetBackground : AppColors.lightSection;
-    final textPrimary =
-        AppColors.textPrimary;
-    final textSecondary =
-        AppColors.textSecondary;
+    final background = isDark
+        ? AppColors.glassSheetBackground
+        : AppColors.lightSection;
+    final textPrimary = AppColors.textPrimary;
+    final textSecondary = AppColors.textSecondary;
 
     return Container(
       decoration: BoxDecoration(

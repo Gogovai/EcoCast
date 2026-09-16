@@ -67,7 +67,7 @@ class CreatorLiveRoomView extends ConsumerStatefulWidget {
   final VoidCallback onOpenShareSheet;
 
   final Future<void> Function(List<int> bytes, int duration, String mimeType)?
-      onUploadRecording;
+  onUploadRecording;
 
   final LiveComment? replyToComment;
   final ValueChanged<LiveComment>? onReplyToComment;
@@ -118,7 +118,9 @@ class _CreatorLiveRoomViewState extends ConsumerState<CreatorLiveRoomView> {
     await ref.read(liveHostProvider.notifier).setRecording(false);
     if (!mounted) return;
     if (recording == null) {
-      _toast('The live session ended, but the recording could not be finalized.');
+      _toast(
+        'The live session ended, but the recording could not be finalized.',
+      );
       return;
     }
     await widget.onUploadRecording?.call(
@@ -132,10 +134,7 @@ class _CreatorLiveRoomViewState extends ConsumerState<CreatorLiveRoomView> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-        ),
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
   }
 
@@ -195,11 +194,63 @@ class _CreatorLiveRoomViewState extends ConsumerState<CreatorLiveRoomView> {
       );
   }
 
+  Future<void> _editGreeting() async {
+    final current = ref.read(liveHostProvider).host?.greetingMessage ?? '';
+    final controller = TextEditingController(text: current);
+    final next = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1E26),
+        title: const Text(
+          'Listener greeting',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.bodyL,
+            fontWeight: FontWeight.w700,
+            color: AppColors.onImage,
+          ),
+        ),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 160,
+          maxLines: 3,
+          style: const TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: AppColors.onImage,
+          ),
+          decoration: const InputDecoration(
+            hintText: 'Welcome listeners to your room',
+            counterStyle: TextStyle(color: AppColors.onImageTertiary),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (next == null || next == current) return;
+    await ref.read(liveHostProvider.notifier).setGreetingMessage(next);
+    if (mounted) _toast('Listener greeting updated.');
+  }
+
   /// Per-speaker moderation for the creator — mute, promote or remove.
   Future<void> _openSpeakerModeration(LiveSpeaker speaker) async {
     if (speaker.isHost) return;
     final hostState = ref.read(liveHostProvider);
-    final member = hostState.audience.where((m) => m.id == speaker.id).firstOrNull;
+    final member = hostState.audience
+        .where((m) => m.id == speaker.id)
+        .firstOrNull;
     final muted = member?.muted ?? !speaker.speaking;
 
     await showModalBottomSheet<void>(
@@ -324,13 +375,14 @@ class _CreatorLiveRoomViewState extends ConsumerState<CreatorLiveRoomView> {
         hostState.host?.isRecording ?? LiveRecorder.instance.isRecording;
     final giftTotals =
         ref.watch(roomGiftTotalsProvider(widget.room.id)).value ??
-            const <String, int>{};
+        const <String, int>{};
     final user = ref.watch(currentUserProvider);
     final currentUserId = user?.id ?? 'demo-user';
     final currentUserName = user?.displayName ?? 'Host';
     final rawAvatar = user?.avatarUrl ?? '';
-    final currentUserAvatar =
-        rawAvatar.isEmpty ? '1494790108377-be9c29b29330' : photoIdFromUrl(rawAvatar);
+    final currentUserAvatar = rawAvatar.isEmpty
+        ? '1494790108377-be9c29b29330'
+        : photoIdFromUrl(rawAvatar);
     final pendingRequests = hostState.requests.length;
 
     // Merge real LiveKit speaking events with the telemetry snapshot so the
@@ -364,10 +416,9 @@ class _CreatorLiveRoomViewState extends ConsumerState<CreatorLiveRoomView> {
         // ── Session controls: call-ins gate, sound check ───────────
         _CreatorSessionRow(
           onOpenControls: widget.onOpenControls,
-          onSoundCheck: () => showLiveSoundCheckSheet(
-            context,
-            room: widget.room,
-          ),
+          onEditGreeting: _editGreeting,
+          onSoundCheck: () =>
+              showLiveSoundCheckSheet(context, room: widget.room),
         ),
 
         // ── Call-in queue banner ──────────────────────────────────
@@ -693,30 +744,30 @@ class _CreatorAudioStatusStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final (String label, IconData icon, Color color) = switch (voice.status) {
       LiveVoiceStatus.connected when voice.micEnabled => (
-          'Microphone live',
-          Icons.mic_rounded,
-          AppColors.ecoLight,
-        ),
+        'Microphone live',
+        Icons.mic_rounded,
+        AppColors.ecoLight,
+      ),
       LiveVoiceStatus.connected => (
-          'Microphone muted',
-          Icons.mic_off_rounded,
-          AppColors.onImageSecondary,
-        ),
+        'Microphone muted',
+        Icons.mic_off_rounded,
+        AppColors.onImageSecondary,
+      ),
       LiveVoiceStatus.connecting => (
-          'Connecting to live audio…',
-          Icons.sync_rounded,
-          AppColors.amber,
-        ),
+        'Connecting to live audio…',
+        Icons.sync_rounded,
+        AppColors.amber,
+      ),
       LiveVoiceStatus.error => (
-          'Unable to connect to the live audio service',
-          Icons.error_outline_rounded,
-          AppColors.coral,
-        ),
+        'Unable to connect to the live audio service',
+        Icons.error_outline_rounded,
+        AppColors.coral,
+      ),
       _ => (
-          'Live audio not connected',
-          Icons.power_off_rounded,
-          AppColors.onImageTertiary,
-        ),
+        'Live audio not connected',
+        Icons.power_off_rounded,
+        AppColors.onImageTertiary,
+      ),
     };
 
     return Padding(
@@ -762,10 +813,12 @@ class _CreatorAudioStatusStrip extends StatelessWidget {
 class _CreatorSessionRow extends ConsumerWidget {
   const _CreatorSessionRow({
     required this.onOpenControls,
+    required this.onEditGreeting,
     required this.onSoundCheck,
   });
 
   final VoidCallback onOpenControls;
+  final VoidCallback onEditGreeting;
   final VoidCallback onSoundCheck;
 
   @override
@@ -793,7 +846,7 @@ class _CreatorSessionRow extends ConsumerWidget {
                   content: Text(
                     enabled
                         ? 'Call-ins disabled — listeners can no longer request '
-                            'the stage.'
+                              'the stage.'
                         : 'Call-ins enabled — listeners can request the stage.',
                   ),
                   behavior: SnackBarBehavior.floating,
@@ -807,6 +860,13 @@ class _CreatorSessionRow extends ConsumerWidget {
           label: 'Sound check',
           active: false,
           onTap: onSoundCheck,
+        ),
+        const SizedBox(width: AppSpacing.s),
+        _SessionChip(
+          icon: Icons.waving_hand_rounded,
+          label: 'Greeting',
+          active: false,
+          onTap: onEditGreeting,
         ),
         const SizedBox(width: AppSpacing.s),
         _SessionChip(
@@ -962,9 +1022,7 @@ class _PulsingDotState extends State<_PulsingDot>
         height: 7,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: widget.color.withValues(
-            alpha: 0.4 + 0.6 * _controller.value,
-          ),
+          color: widget.color.withValues(alpha: 0.4 + 0.6 * _controller.value),
         ),
       ),
     );
