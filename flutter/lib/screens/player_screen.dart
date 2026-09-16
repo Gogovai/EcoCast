@@ -709,12 +709,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   void _shareEpisode(Episode? episode, Podcast? podcast) {
     if (episode == null) return;
-    final podcastTitle = podcast?.title ?? 'EcoCast';
-    final text = 'Listen to "${episode.title}" on $podcastTitle — EcoCast';
-    Clipboard.setData(ClipboardData(text: text));
+    final url = 'https://ecocast.vercel.app/episode/${episode.id}';
+    Clipboard.setData(ClipboardData(text: url));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Link copied to clipboard'),
+        content: Text('Episode link copied to clipboard'),
         duration: Duration(seconds: 1),
         behavior: SnackBarBehavior.floating,
       ),

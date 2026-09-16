@@ -13,6 +13,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/glass_container.dart';
 import '../share_data.dart';
 import '../share_provider.dart';
+import 'share_brand_icons.dart';
 import 'qr_code_widget.dart';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -471,6 +472,18 @@ class _PlatformButton extends StatefulWidget {
 class _PlatformButtonState extends State<_PlatformButton> {
   bool _pressed = false;
 
+  Widget _brandIcon(SharePlatform p) {
+    const sz = 18.0;
+    return switch (p) {
+      SharePlatform.whatsapp => const WhatsAppIcon(size: sz),
+      SharePlatform.facebook => const FacebookIcon(size: sz),
+      SharePlatform.x => const XIcon(size: sz),
+      SharePlatform.telegram => const TelegramIcon(size: sz),
+      SharePlatform.instagram => const InstagramIcon(size: sz),
+      _ => Icon(p.icon, size: sz, color: p.color),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.platform;
@@ -507,11 +520,7 @@ class _PlatformButtonState extends State<_PlatformButton> {
                   color: p.color.withValues(alpha: 0x15 / 255),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  p.icon,
-                  size: 18,
-                  color: p.color,
-                ),
+                child: _brandIcon(p),
               ),
               const SizedBox(height: 4),
               Text(

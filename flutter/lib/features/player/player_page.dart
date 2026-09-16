@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -134,11 +135,16 @@ class _PlayerPageState extends ConsumerState<PlayerPage>
   }
 
   void _onShare() {
+    final player = ref.read(playerProvider);
+    final episode = player.episode;
+    if (episode == null) return;
+    final url = 'https://ecocast.vercel.app/episode/${episode.id}';
+    Clipboard.setData(ClipboardData(text: url));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: const Text('Link copied'),
+          content: const Text('Episode link copied'),
           behavior: SnackBarBehavior.floating,
         ),
       );

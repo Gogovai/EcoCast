@@ -164,7 +164,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   Future<void> _share() async {
     final profile = _profile;
     if (profile == null) return;
-    final url = 'https://ecocast.app/profile/${profile.username}';
+    final url = 'https://ecocast.vercel.app/profile/${profile.username}';
     await Clipboard.setData(ClipboardData(text: url));
     if (mounted) _toast('Profile link copied');
   }

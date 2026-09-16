@@ -258,7 +258,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final username = _settings?.username.isNotEmpty == true
         ? _settings!.username
         : creator.handle.replaceFirst('@', '');
-    final url = 'https://ecocast.app/profile/$username';
+    final url = 'https://ecocast.vercel.app/profile/$username';
     await Clipboard.setData(ClipboardData(text: url));
     if (mounted) _toast(context, 'Profile link copied');
   }

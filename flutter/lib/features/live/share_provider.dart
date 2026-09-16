@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../repositories/share_repository.dart';
@@ -85,7 +86,10 @@ class ShareNotifier extends Notifier<ShareSheetState> {
 
   /// Copy the share link to clipboard.
   Future<void> copyLink() async {
-    // In a real app, use Clipboard.setData.
+    final link = state.shareLink;
+    if (link.isNotEmpty) {
+      await Clipboard.setData(ClipboardData(text: link));
+    }
     state = state.copyWith(copiedLink: true);
     Future.delayed(const Duration(seconds: 2), () {
       if (state.copiedLink) {

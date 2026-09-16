@@ -218,7 +218,7 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
   void _share() {
     final playlist = _playlist;
     if (playlist == null) return;
-    final link = 'https://ecocast.app/playlist/${playlist.id}';
+    final link = 'https://ecocast.vercel.app/playlist/${playlist.id}';
     Clipboard.setData(ClipboardData(text: link));
     _toast(context, 'Playlist link copied');
   }

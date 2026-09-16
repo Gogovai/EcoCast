@@ -165,7 +165,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
   void _onShare() {
     final title = _podcast?.title ?? 'Podcast';
     final id = int.tryParse(widget.podcastId) ?? 0;
-    Clipboard.setData(ClipboardData(text: 'https://ecocast.app/podcast/$id'));
+    Clipboard.setData(ClipboardData(text: 'https://ecocast.vercel.app/podcast/$id'));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
