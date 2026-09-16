@@ -1047,7 +1047,7 @@ class SupabaseLiveRepository implements LiveRepository {
     const roleOrder = ['host', 'co_host', 'speaker'];
     final onStage = members
         .where((m) =>
-            m['Role'] == 'host' || m['Role'] == 'co_host' || m['Role'] == 'speaker')
+            m['Role'] == 'co_host' || m['Role'] == 'speaker')
         .toList()
       ..sort((a, b) {
         final ra = roleOrder.indexOf(a['Role'] as String);
@@ -1082,7 +1082,7 @@ class SupabaseLiveRepository implements LiveRepository {
     ctrl.add(LiveRoomStats(
       listeners: listeners,
       peakListeners: peak,
-      online: listeners + speakers.length,
+      online: listeners + speakers.length + 1, // +1 for host
       startedAt: dbDateTime(room?['StartedAt']) ?? DateTime.now(),
       network: NetworkQuality.excellent,
       hostSpeaking: !((room?['HostMicMuted'] as bool?) ?? false),

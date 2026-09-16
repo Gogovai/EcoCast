@@ -858,7 +858,7 @@ class _LiveRoomBodyState extends ConsumerState<_LiveRoomBody> {
               ),
               Positioned(
                 right: AppSpacing.m,
-                bottom: AppSpacing.s + 112,
+                bottom: 160,
                 child: LiveReactionFloatingButton(
                   key: const ValueKey('live-reaction-fab'),
                   roomId: widget.room.id,

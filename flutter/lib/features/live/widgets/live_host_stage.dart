@@ -78,7 +78,7 @@ class LiveHostStageSection extends StatelessWidget {
                       host: host,
                       size: _avatarSize,
                       speaking: speaking,
-                      micGlow: micActive,
+                      micGlow: false,
                     ),
                   ),
                   // ── Yellow "HOST" badge (top-left, Podbean style) ──
