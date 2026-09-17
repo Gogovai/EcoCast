@@ -6,14 +6,13 @@ import '../core/router/app_routes.dart';
 import '../repositories/authentication_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_provider_icon.dart';
 import '../widgets/brand_logo.dart';
 import '../widgets/common.dart';
 
 /// Sign In / Create Account screen in the EcoCast design language.
 ///
-/// Wired to the shared Supabase auth repository — email/password sign-in and
-/// sign-up, Google / Apple OAuth, and password reset. A successful sign-in
-/// emits on the auth stream and the router redirects into the shell.
+/// Uses the shared Supabase auth repository for email/password and OAuth.
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key, this.initialMode = AuthMode.signIn});
 
@@ -36,6 +35,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
 
+  String? _nameError;
+  String? _emailError;
+  String? _passwordError;
+  String? _confirmError;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -45,22 +49,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     super.dispose();
   }
 
-  String? _nameError;
-  String? _emailError;
-  String? _passwordError;
-  String? _confirmError;
-
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   static final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
-  /// Validates every field and returns whether the form is valid. Inline
-  /// errors are shown under each field so nothing can be submitted invalid.
   bool _validate() {
     final isSignUp = _mode == AuthMode.createAccount;
     final name = _nameController.text.trim();
@@ -70,29 +65,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
     setState(() {
       _nameError = isSignUp && name.isEmpty ? 'Please enter your name' : null;
-      if (email.isEmpty) {
-        _emailError = 'Email address is required';
-      } else if (!_emailRe.hasMatch(email)) {
-        _emailError = 'Enter a valid email address';
-      } else {
-        _emailError = null;
-      }
-      if (password.isEmpty) {
-        _passwordError = 'Password is required';
-      } else if (password.length < 6) {
-        _passwordError = 'Password must be at least 6 characters';
-      } else {
-        _passwordError = null;
-      }
-      if (isSignUp) {
-        _confirmError = confirm.isEmpty
-            ? 'Please confirm your password'
-            : (password != confirm
-                ? 'Passwords do not match'
-                : null);
-      } else {
-        _confirmError = null;
-      }
+      _emailError = email.isEmpty
+          ? 'Email address is required'
+          : (!_emailRe.hasMatch(email) ? 'Enter a valid email address' : null);
+      _passwordError = password.isEmpty
+          ? 'Password is required'
+          : (password.length < 6 ? 'Password must be at least 6 characters' : null);
+      _confirmError = isSignUp
+          ? (confirm.isEmpty
+              ? 'Please confirm your password'
+              : (password != confirm ? 'Passwords do not match' : null))
+          : null;
     });
 
     return _nameError == null &&
@@ -103,13 +86,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   Future<void> _submit() async {
     if (!_validate()) return;
-
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-
     setState(() => _busy = true);
     try {
       final notifier = ref.read(authUserProvider.notifier);
+      final email = _emailController.text.trim();
+      final password = _passwordController.text;
       if (_mode == AuthMode.createAccount) {
         await notifier.signUpWithEmail(
           email: email,
@@ -121,7 +102,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         await notifier.signInWithEmail(email: email, password: password);
         _snack('Signed in — welcome back!');
       }
-      // The auth stream emission triggers the router redirect into the shell.
     } catch (e) {
       _snack(
         '${_mode == AuthMode.createAccount ? 'Sign up' : 'Sign in'} failed: '
@@ -141,10 +121,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       } else {
         await notifier.signInWithApple();
       }
-      _snack('Signed in with $provider');
     } catch (e) {
-      _snack('$provider sign-in failed: '
-          '${e.toString().replaceFirst('Exception: ', '')}');
+      _snack('$provider sign-in failed: ${e.toString().replaceFirst('Exception: ', '')}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -185,17 +163,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(width: 40), // balance the back button
+                    const SizedBox(width: 40),
                   ],
                 ),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
+                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 48),
                   children: [
-                    // Brand mark — the same EcoCast logo as the splash.
-                    const Center(child: BrandLogo(size: 72)),
-                    const SizedBox(height: 24),
+                    const Center(child: BrandLogo(size: 64)),
+                    const SizedBox(height: 20),
                     Text(
                       isSignIn ? 'Welcome back' : 'Create your account',
                       textAlign: TextAlign.center,
@@ -203,11 +180,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         fontFamily: AppFonts.display,
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
+                        letterSpacing: -0.6,
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 7),
                     Text(
                       isSignIn
                           ? 'Sign in to continue listening to EcoCast'
@@ -215,17 +192,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
+                        height: 1.4,
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 32),
-
-                    // Mode switch
+                    const SizedBox(height: 28),
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: AppColors.cardBorder),
                       ),
                       child: Row(
@@ -233,55 +209,33 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           _ModePill(
                             label: 'Sign In',
                             active: isSignIn,
-                            onTap: () => setState(
-                              () => _mode = AuthMode.signIn,
-                            ),
+                            onTap: () => setState(() => _mode = AuthMode.signIn),
                           ),
                           _ModePill(
                             label: 'Create Account',
                             active: !isSignIn,
-                            onTap: () => setState(
-                              () => _mode = AuthMode.createAccount,
-                            ),
+                            onTap: () => setState(() => _mode = AuthMode.createAccount),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
-
-                    // Continue with Google — outlined neutral button that
-                    // reads correctly on both light and dark surfaces.
+                    const SizedBox(height: 20),
                     _SocialButton(
-                      icon: Icons.g_mobiledata,
-                      iconColor: AppColors.textPrimary,
+                      provider: AuthProvider.google,
                       label: 'Continue with Google',
-                      background: Colors.transparent,
-                      foreground: AppColors.textPrimary,
                       onTap: _busy ? null : () => _social('Google'),
                     ),
-                    const SizedBox(height: 12),
-
-                    // Continue with Apple
+                    const SizedBox(height: 10),
                     _SocialButton(
-                      icon: Icons.apple,
-                      iconColor: AppColors.textPrimary,
+                      provider: AuthProvider.apple,
                       label: 'Continue with Apple',
-                      background: Colors.transparent,
-                      foreground: AppColors.textPrimary,
                       onTap: _busy ? null : () => _social('Apple'),
                     ),
-
-                    // Divider
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      padding: const EdgeInsets.symmetric(vertical: 22),
                       child: Row(
                         children: [
-                          Expanded(
-                            child: Divider(
-                              thickness: 0.5,
-                              color: AppColors.divider,
-                            ),
-                          ),
+                          Expanded(child: Divider(color: AppColors.divider, height: 1)),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: Text(
@@ -294,141 +248,111 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               ),
                             ),
                           ),
-                          Expanded(
-                            child: Divider(
-                              thickness: 0.5,
-                              color: AppColors.divider,
-                            ),
-                          ),
+                          Expanded(child: Divider(color: AppColors.divider, height: 1)),
                         ],
                       ),
                     ),
-
-                    // Name (create account only)
                     if (!isSignIn) ...[
                       _AuthField(
                         controller: _nameController,
                         icon: Icons.person_outline_rounded,
-                        hint: 'Full name',
+                        label: 'Full name',
                         errorText: _nameError,
                         textInputAction: TextInputAction.next,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 13),
                     ],
-
                     _AuthField(
                       controller: _emailController,
                       icon: Icons.mail_outline_rounded,
-                      hint: 'Email address',
+                      label: 'Email address',
                       errorText: _emailError,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 13),
                     _AuthField(
                       controller: _passwordController,
                       icon: Icons.lock_outline_rounded,
-                      hint: 'Password',
+                      label: 'Password',
                       obscure: _obscurePassword,
                       errorText: _passwordError,
-                      textInputAction: isSignIn
-                          ? TextInputAction.done
-                          : TextInputAction.next,
-                      trailing: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                          size: 18,
-                          color: AppColors.textTertiary,
-                        ),
-                        onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
+                      textInputAction: isSignIn ? TextInputAction.done : TextInputAction.next,
+                      trailing: _PasswordToggle(
+                        obscure: _obscurePassword,
+                        onTap: () => setState(() => _obscurePassword = !_obscurePassword),
                       ),
                       onSubmitted: isSignIn ? (_) => _submit() : null,
                     ),
                     if (!isSignIn) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 13),
                       _AuthField(
                         controller: _confirmController,
                         icon: Icons.lock_outline_rounded,
-                        hint: 'Confirm password',
+                        label: 'Confirm password',
                         obscure: _obscureConfirm,
                         errorText: _confirmError,
                         textInputAction: TextInputAction.done,
-                        trailing: IconButton(
-                          icon: Icon(
-                            _obscureConfirm
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            size: 18,
-                            color: AppColors.textTertiary,
-                          ),
-                          onPressed: () => setState(
-                            () => _obscureConfirm = !_obscureConfirm,
-                          ),
+                        trailing: _PasswordToggle(
+                          obscure: _obscureConfirm,
+                          onTap: () => setState(() => _obscureConfirm = !_obscureConfirm),
                         ),
                         onSubmitted: (_) => _submit(),
                       ),
                     ],
-
                     if (isSignIn) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Align(
                         alignment: Alignment.centerRight,
-                        child: GestureDetector(
-                          onTap: () => context.push(
-                            AppRoutes.forgotPassword,
-                          ),
-                          child: Text(
-                            'Forgot password?',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.evergreen,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => context.push(AppRoutes.forgotPassword),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+                            child: Text(
+                              'Forgot password?',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.evergreen,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ],
-
-                    const SizedBox(height: 28),
-
-                    // Primary CTA — flat evergreen fill, disabled while a
-                    // request is in flight.
-                    GestureDetector(
-                      onTap: _busy ? null : _submit,
-                      child: Container(
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: _busy
-                              ? AppColors.evergreen.withValues(alpha: 0.6)
-                              : AppColors.evergreen,
-                          borderRadius: BorderRadius.circular(14),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      height: 54,
+                      child: FilledButton(
+                        onPressed: _busy ? null : _submit,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.evergreen,
+                          disabledBackgroundColor: AppColors.evergreen.withValues(alpha: 0.55),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          elevation: 0,
                         ),
-                        child: Center(
-                          child: _busy
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Text(
-                                  isSignIn ? 'Sign In' : 'Create Account',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
+                        child: _busy
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
                                 ),
-                        ),
+                              )
+                            : Text(
+                                isSignIn ? 'Sign In' : 'Create Account',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                       ),
                     ),
-
                     const SizedBox(height: 16),
                     Text(
                       'By continuing you agree to our Terms of Service and Privacy Policy',
@@ -451,11 +375,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 }
 
 class _ModePill extends StatelessWidget {
-  const _ModePill({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
+  const _ModePill({required this.label, required this.active, required this.onTap});
 
   final String label;
   final bool active;
@@ -464,21 +384,27 @@ class _ModePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: active ? AppColors.evergreen : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: active ? Colors.white : AppColors.textTertiary,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: BoxDecoration(
+              color: active ? AppColors.evergreen : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: active ? Colors.white : AppColors.textTertiary,
+              ),
             ),
           ),
         ),
@@ -488,38 +414,33 @@ class _ModePill extends StatelessWidget {
 }
 
 class _SocialButton extends StatelessWidget {
-  const _SocialButton({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.background,
-    required this.foreground,
-    required this.onTap,
-  });
+  const _SocialButton({required this.provider, required this.label, required this.onTap});
 
-  final IconData icon;
-  final Color iconColor;
+  final AuthProvider provider;
   final String label;
-  final Color background;
-  final Color foreground;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 52,
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
+    final foreground = AppColors.textPrimary;
+    return SizedBox(
+      height: 54,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: foreground,
+          backgroundColor: AppColors.surface,
+          side: BorderSide(color: AppColors.border, width: 1),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            Icon(icon, size: 22, color: iconColor),
-            const SizedBox(width: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AuthProviderIcon(provider, size: 21),
+            ),
             Text(
               label,
               style: TextStyle(
@@ -535,11 +456,31 @@ class _SocialButton extends StatelessWidget {
   }
 }
 
-class _AuthField extends StatelessWidget {
+class _PasswordToggle extends StatelessWidget {
+  const _PasswordToggle({required this.obscure, required this.onTap});
+
+  final bool obscure;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: obscure ? 'Show password' : 'Hide password',
+      onPressed: onTap,
+      icon: Icon(
+        obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+        size: 19,
+        color: AppColors.textTertiary,
+      ),
+    );
+  }
+}
+
+class _AuthField extends StatefulWidget {
   const _AuthField({
     required this.controller,
     required this.icon,
-    required this.hint,
+    required this.label,
     this.obscure = false,
     this.keyboardType,
     this.textInputAction,
@@ -550,7 +491,7 @@ class _AuthField extends StatelessWidget {
 
   final TextEditingController controller;
   final IconData icon;
-  final String hint;
+  final String label;
   final bool obscure;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
@@ -559,50 +500,122 @@ class _AuthField extends StatelessWidget {
   final String? errorText;
 
   @override
+  State<_AuthField> createState() => _AuthFieldState();
+}
+
+class _AuthFieldState extends State<_AuthField> {
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = FocusNode()..addListener(_onFocusChanged);
+    widget.controller.addListener(_onTextChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onTextChanged);
+    _focusNode
+      ..removeListener(_onFocusChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onFocusChanged() => setState(() {});
+  void _onTextChanged() => setState(() {});
+
+  @override
   Widget build(BuildContext context) {
-    final hasError = errorText != null;
+    final hasText = widget.controller.text.isNotEmpty;
+    final focused = _focusNode.hasFocus;
+    final hasError = widget.errorText != null;
+    final borderColor = hasError
+        ? AppColors.red
+        : focused
+            ? AppColors.evergreen
+            : AppColors.border;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          height: 52,
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          height: 58,
           decoration: BoxDecoration(
-            color: AppColors.surfaceSubtle,
-            borderRadius: BorderRadius.circular(14),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(15),
             border: Border.all(
-              color: hasError ? AppColors.red : AppColors.border,
+              color: borderColor,
+              width: focused || hasError ? 1.25 : 1,
             ),
+            boxShadow: focused && !hasError
+                ? [
+                    BoxShadow(
+                      color: AppColors.evergreen.withValues(alpha: 0.10),
+                      blurRadius: 12,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             children: [
-              const SizedBox(width: 16),
-              Icon(icon, size: 18, color: AppColors.textTertiary),
-              const SizedBox(width: 12),
+              const SizedBox(width: 15),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: (focused ? AppColors.evergreen : AppColors.textTertiary)
+                      .withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  widget.icon,
+                  size: 17,
+                  color: focused ? AppColors.evergreen : AppColors.textTertiary,
+                ),
+              ),
+              const SizedBox(width: 11),
               Expanded(
                 child: TextField(
-                  controller: controller,
-                  obscureText: obscure,
-                  keyboardType: keyboardType,
-                  textInputAction: textInputAction,
-                  onSubmitted: onSubmitted,
+                  controller: widget.controller,
+                  focusNode: _focusNode,
+                  obscureText: widget.obscure,
+                  keyboardType: widget.keyboardType,
+                  textInputAction: widget.textInputAction,
+                  onSubmitted: widget.onSubmitted,
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
                   ),
                   decoration: InputDecoration(
-                    hintText: hint,
+                    labelText: widget.label,
+                    floatingLabelBehavior: FloatingLabelBehavior.auto,
+                    labelStyle: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: focused ? AppColors.evergreen : AppColors.textTertiary,
+                    ),
+                    floatingLabelStyle: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: focused ? AppColors.evergreen : AppColors.textSecondary,
+                    ),
+                    hintText: focused || hasText ? null : 'Enter ${widget.label.toLowerCase()}',
                     hintStyle: TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w500,
                       color: AppColors.textDim,
                     ),
                     border: InputBorder.none,
-                    isCollapsed: true,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.only(top: 4, bottom: 2),
                   ),
                 ),
               ),
-              ?trailing,
+              if (widget.trailing != null) widget.trailing!,
               const SizedBox(width: 4),
             ],
           ),
@@ -612,7 +625,7 @@ class _AuthField extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 4),
             child: Text(
-              errorText!,
+              widget.errorText!,
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
