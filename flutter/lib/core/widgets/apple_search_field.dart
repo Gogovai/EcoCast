@@ -7,15 +7,12 @@ import '../theme/app_radius.dart';
 import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import 'ecocast_icon.dart';
 
-/// Apple Music–style search field shared by Home, Discover and Live.
+/// Compact search field shared by Home, Discover and Live.
 ///
-/// A soft glass pill with a thin border (no thick outline) that morphs on
-/// focus: the border quietly turns the selection accent and the pill lifts a
-/// hair. Supports an optional clear button, an inline loading indicator, and
-/// an optional [onTap] (used for read-only pills that open a full search
-/// surface). Every color resolves from the active theme — nothing is
-/// hard-coded, so light and dark both stay legible.
+/// Uses the EcoCast icon language and a quiet surface treatment so the field
+/// reads consistently in light and dark mode without becoming visually heavy.
 class AppleSearchField extends StatefulWidget {
   const AppleSearchField({
     super.key,
@@ -32,25 +29,14 @@ class AppleSearchField extends StatefulWidget {
   });
 
   final TextEditingController? controller;
-
-  /// Shared externally; the widget owns the controller when null.
   final String hintText;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
-
-  /// When provided the field behaves as a read-only pill that opens a search
-  /// surface (Home → universal search overlay).
   final VoidCallback? onTap;
-
-  /// Extra callback fired when the clear button is pressed.
   final VoidCallback? onClear;
-
   final bool autoFocus;
   final bool loading;
   final bool readOnly;
-
-  /// Optional trailing widget (e.g. the voice-search mic) rendered after the
-  /// clear button.
   final Widget? trailing;
 
   @override
@@ -58,7 +44,7 @@ class AppleSearchField extends StatefulWidget {
 }
 
 class _AppleSearchFieldState extends State<AppleSearchField> {
-  late final TextEditingController _controller;
+  late TextEditingController _controller;
   late final FocusNode _focusNode;
   bool _focused = false;
   bool _hasText = false;
@@ -70,19 +56,19 @@ class _AppleSearchFieldState extends State<AppleSearchField> {
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChanged);
     _controller.addListener(_onTextChanged);
+    _hasText = _controller.text.trim().isNotEmpty;
   }
 
   @override
   void didUpdateWidget(covariant AppleSearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller?.removeListener(_onTextChanged);
-      _controller.removeListener(_onTextChanged);
-      // Dispose the previously owned controller (only when it was ours).
-      if (oldWidget.controller == null) _controller.dispose();
-      _controller = widget.controller ?? TextEditingController();
-      _controller.addListener(_onTextChanged);
-    }
+    if (oldWidget.controller == widget.controller) return;
+
+    oldWidget.controller?.removeListener(_onTextChanged);
+    if (oldWidget.controller == null) _controller.dispose();
+    _controller = widget.controller ?? TextEditingController();
+    _controller.addListener(_onTextChanged);
+    _onTextChanged();
   }
 
   @override
@@ -96,12 +82,12 @@ class _AppleSearchFieldState extends State<AppleSearchField> {
 
   void _onFocusChanged() {
     final focused = _focusNode.hasFocus;
-    if (focused != _focused) setState(() => _focused = focused);
+    if (focused != _focused && mounted) setState(() => _focused = focused);
   }
 
   void _onTextChanged() {
     final hasText = _controller.text.trim().isNotEmpty;
-    if (hasText != _hasText) setState(() => _hasText = hasText);
+    if (hasText != _hasText && mounted) setState(() => _hasText = hasText);
   }
 
   void _clear() {
@@ -136,8 +122,8 @@ class _AppleSearchFieldState extends State<AppleSearchField> {
           child: Row(
             children: [
               const SizedBox(width: AppSpacing.m),
-              Icon(
-                Icons.search_rounded,
+              EcoCastIcon(
+                EcoCastIconType.search,
                 size: AppIconSizes.action,
                 color: textSecondary,
               ),
@@ -175,31 +161,33 @@ class _AppleSearchFieldState extends State<AppleSearchField> {
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
-              // ── Loading / clear ──────────────────────────────
               if (widget.loading)
-                SizedBox(
+                const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.accent,
-                  ),
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 )
               else if (_hasText)
-                GestureDetector(
-                  onTap: _clear,
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.surfaceSoft,
-                    ),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 16,
-                      color: textSecondary,
+                Semantics(
+                  button: true,
+                  label: 'Clear search',
+                  child: GestureDetector(
+                    onTap: _clear,
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.surfaceSoft,
+                      ),
+                      child: Center(
+                        child: EcoCastIcon(
+                          EcoCastIconType.close,
+                          size: 16,
+                          color: textSecondary,
+                        ),
+                      ),
                     ),
                   ),
                 ),
