@@ -13,14 +13,15 @@ class _NavItem {
 }
 
 const _items = [
-  _NavItem('Discover', EcoCastIconType.discover),
+  _NavItem('Home', EcoCastIconType.discover),
   _NavItem('Live', EcoCastIconType.live),
   _NavItem('Search', EcoCastIconType.search),
   _NavItem('Library', EcoCastIconType.library),
   _NavItem('Profile', EcoCastIconType.profile),
 ];
 
-/// Compact, branded navigation shared by mobile and narrow desktop layouts.
+/// Minimal streaming-app navigation. The selected state uses a restrained
+/// color and weight change rather than a decorative capsule.
 class BottomNavBar extends StatelessWidget {
   const BottomNavBar({
     super.key,
@@ -33,22 +34,22 @@ class BottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.navBarBackground,
         border: Border(
-          top: BorderSide(color: AppColors.divider, width: 0.5),
+          top: BorderSide(color: AppColors.divider.withValues(alpha: 0.65)),
         ),
       ),
       child: SafeArea(
         top: false,
         child: Align(
           alignment: Alignment.center,
-          heightFactor: 1.0,
+          heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: AppResponsive.maxNavWidth),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 5, 4, 5),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
               child: Row(
                 children: [
                   for (var i = 0; i < _items.length; i++)
@@ -92,30 +93,42 @@ class _NavButton extends StatelessWidget {
         message: item.label,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.zero,
+          borderRadius: BorderRadius.circular(12),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  width: 40,
-                  height: 28,
-                  child: Center(
-                    child: EcoCastIcon(item.icon, size: 19, color: foreground),
+                AnimatedScale(
+                  scale: selected ? 1.06 : 1,
+                  duration: const Duration(milliseconds: 160),
+                  child: EcoCastIcon(
+                    item.icon,
+                    size: 22,
+                    color: foreground,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 6),
                 AnimatedDefaultTextStyle(
                   duration: const Duration(milliseconds: 160),
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
-                    fontSize: 10,
+                    fontSize: 11,
                     height: 1,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                        color: selected ? AppColors.amber : AppColors.navInactive,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: foreground,
                   ),
                   child: Text(item.label),
+                ),
+                const SizedBox(height: 5),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: selected ? 4 : 0,
+                  height: selected ? 4 : 0,
+                  decoration: BoxDecoration(
+                    color: AppColors.amber,
+                    shape: BoxShape.circle,
+                  ),
                 ),
               ],
             ),
