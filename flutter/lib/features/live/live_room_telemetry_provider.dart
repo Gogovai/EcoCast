@@ -5,10 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../repositories/live_repository.dart';
 import 'live_data.dart';
 
-/// State holder for the live-room telemetry of the currently joined room.
-///
-/// Subscribes to the repository's stats + viewer streams and derives the
-/// compact [listeners] avatar list (capped) for the audience HUD.
 class LiveRoomTelemetryState {
   const LiveRoomTelemetryState({
     this.stats,
@@ -16,13 +12,8 @@ class LiveRoomTelemetryState {
     this.viewerEvents = const [],
   });
 
-  /// Latest telemetry snapshot (null until the first event arrives).
   final LiveRoomStats? stats;
-
-  /// Current viewers in the room (newest last, capped at 6 for the HUD row).
   final List<ListenerViewer> listeners;
-
-  /// Recent join/leave events (newest last, capped for memory).
   final List<LiveViewerEvent> viewerEvents;
 
   LiveRoomTelemetryState copyWith({
@@ -38,16 +29,19 @@ class LiveRoomTelemetryState {
   }
 }
 
-/// Notifier that owns the telemetry subscriptions for one room at a time.
+/// Owns the realtime room telemetry subscriptions.
+///
+/// The host is always injected into the stage snapshot from the authoritative
+/// room profile. This prevents the host tile from disappearing simply because
+/// the analytics query only returns guest speaker members.
 class LiveRoomTelemetryNotifier extends Notifier<LiveRoomTelemetryState> {
   StreamSubscription<LiveRoomStats>? _statsSub;
   StreamSubscription<LiveViewerEvent>? _eventsSub;
   int _roomId = 0;
+  LiveSpeaker? _hostSpeaker;
 
   @override
   LiveRoomTelemetryState build() {
-    // Riverpod 3 Notifiers have no dispose hook — guarantee subscription
-    // cleanup if this notifier is ever recreated/invalidated.
     ref.onDispose(() {
       _statsSub?.cancel();
       _eventsSub?.cancel();
@@ -57,35 +51,67 @@ class LiveRoomTelemetryNotifier extends Notifier<LiveRoomTelemetryState> {
     return const LiveRoomTelemetryState();
   }
 
-  /// Subscribe to telemetry for [roomId] (re-subscribes if the room changed).
   void startListening(int roomId) {
     if (_statsSub != null && _roomId == roomId) return;
     stopListening();
     _roomId = roomId;
     final repo = ref.read(liveRepositoryProvider);
-    // Grab both streams before listening so both controllers exist when the
-    // first onListen fires (the mock seeds events on listen).
+
+    // Resolve the authoritative host profile once per room. No placeholder
+    // identity is used when the real profile is available.
+    repo.getLiveRoom(roomId).then((room) {
+      if (_roomId != roomId || !ref.mounted) return;
+      _hostSpeaker = LiveSpeaker(
+        id: 'host:$roomId',
+        name: room.host.name,
+        avatar: room.host.avatar,
+        isHost: true,
+      );
+      final current = state.stats;
+      if (current != null) {
+        state = state.copyWith(stats: _ensureHost(current));
+      }
+    }).catchError((_) {
+      // The realtime stats stream remains authoritative; do not fabricate a
+      // host profile if the room profile cannot be resolved.
+    });
+
     final statsStream = repo.liveStatsStream(roomId);
     final eventsStream = repo.liveViewerEvents(roomId);
-    _statsSub = statsStream.listen(
-      (stats) => state = state.copyWith(stats: stats),
-    );
+    _statsSub = statsStream.listen((stats) {
+      state = state.copyWith(stats: _ensureHost(stats));
+    });
     _eventsSub = eventsStream.listen(_onViewerEvent);
   }
 
-  /// Cancel subscriptions and reset state (e.g. when leaving the room).
+  LiveRoomStats _ensureHost(LiveRoomStats stats) {
+    final host = _hostSpeaker;
+    if (host == null) return stats;
+    final hasHost = stats.speakers.any((speaker) => speaker.isHost);
+    if (hasHost) return stats;
+    return LiveRoomStats(
+      listeners: stats.listeners,
+      peakListeners: stats.peakListeners,
+      online: stats.online,
+      startedAt: stats.startedAt,
+      network: stats.network,
+      hostSpeaking: stats.hostSpeaking,
+      speakers: [host, ...stats.speakers],
+    );
+  }
+
   void stopListening() {
     _statsSub?.cancel();
     _statsSub = null;
     _eventsSub?.cancel();
     _eventsSub = null;
+    _hostSpeaker = null;
+    _roomId = 0;
     try {
       if (state.stats != null || state.listeners.isNotEmpty) {
         state = const LiveRoomTelemetryState();
       }
-    } catch (_) {
-      // Provider already disposed — subscriptions are cancelled, nothing to do.
-    }
+    } catch (_) {}
   }
 
   void _onViewerEvent(LiveViewerEvent event) {
@@ -103,15 +129,12 @@ class LiveRoomTelemetryNotifier extends Notifier<LiveRoomTelemetryState> {
 
     final events = [...state.viewerEvents, event];
     state = state.copyWith(
-      viewerEvents:
-          events.length > 40 ? events.sublist(events.length - 40) : events,
+      viewerEvents: events.length > 40 ? events.sublist(events.length - 40) : events,
       listeners: current,
     );
   }
-
 }
 
-/// Telemetry for the currently joined live room.
 final liveRoomTelemetryProvider =
     NotifierProvider<LiveRoomTelemetryNotifier, LiveRoomTelemetryState>(
       LiveRoomTelemetryNotifier.new,
