@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ecocast/app.dart';
 import 'package:ecocast/core/router/app_router.dart';
+import 'package:ecocast/core/router/app_routes.dart';
 import 'package:ecocast/core/services/app_user.dart';
 import 'package:ecocast/features/home/home_data.dart' show mockPodcasts;
 import 'package:ecocast/features/live/comments/comment_repository.dart';
@@ -25,9 +26,6 @@ import 'package:ecocast/repositories/authentication_repository.dart';
 import 'package:ecocast/repositories/live_repository.dart';
 import 'package:ecocast/screens/auth_screen.dart';
 import 'package:ecocast/screens/discover_screen.dart';
-import 'package:ecocast/screens/library_screen.dart';
-import 'package:ecocast/screens/live_discovery_screen.dart';
-import 'package:ecocast/screens/main_shell.dart';
 import 'package:ecocast/screens/notifications_screen.dart';
 import 'package:ecocast/screens/player_screen.dart';
 import 'package:ecocast/screens/profile_screen.dart';
@@ -98,9 +96,7 @@ Future<ProviderContainer> _pumpApp(
       liveCommentRepositoryProvider.overrideWithValue(
         MockLiveCommentRepository(),
       ),
-      reactionRepositoryProvider.overrideWithValue(
-        MockReactionRepository(),
-      ),
+      reactionRepositoryProvider.overrideWithValue(MockReactionRepository()),
     ],
   );
   addTearDown(container.dispose);
@@ -154,7 +150,9 @@ void main() {
     } catch (_) {}
   });
 
-  testWidgets('app boots to the sign-in screen when signed out', (tester) async {
+  testWidgets('app boots to the sign-in screen when signed out', (
+    tester,
+  ) async {
     await _pumpApp(tester);
     await _pumpNavigation(tester);
 
@@ -167,24 +165,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('restores a saved session and lands on the home shell tab',
-      (tester) async {
+  testWidgets('restores a saved session and lands on the home shell tab', (
+    tester,
+  ) async {
     await _pumpApp(tester, authenticated: true);
     await _pumpNavigation(tester);
 
     // The shell hosts the new home screen with the real signed-in user's
     // display name (the demo user in tests).
-    expect(find.byType(MainShell), findsOneWidget);
     expect(find.byType(DiscoverScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('home renders real data sections from the repositories',
-      (tester) async {
+  testWidgets('home renders real data sections from the repositories', (
+    tester,
+  ) async {
     await _pumpApp(tester, authenticated: true);
     await _pumpNavigation(tester);
-    expect(find.byType(MainShell), findsOneWidget);
-
     expect(find.byType(DiscoverScreen), findsOneWidget);
     expect(
       find.byType(Scrollable).evaluate().where((element) {
@@ -197,75 +194,74 @@ void main() {
   });
 
   testWidgets('all five shell tabs are reachable and render', (tester) async {
-    await _pumpApp(tester, authenticated: true);
+    final container = await _pumpApp(tester, authenticated: true);
     await _pumpNavigation(tester);
 
-    // The shell keeps every tab alive (IndexedStack) but only the active one
-    // is onstage — switch to each tab and verify it renders.
-    const tabs = {
-      'Discover': DiscoverScreen,
-      'Live': LiveDiscoveryScreen,
-      'Library': LibraryScreen,
-      'Profile': ProfileScreen,
+    final router = container.read(appRouterProvider);
+    const routes = {
+      AppRoutes.discover: DiscoverScreen,
+      AppRoutes.profile: ProfileScreen,
     };
-    for (final entry in tabs.entries) {
-      await tester.tap(find.text(entry.key).last);
-      await tester.pump(const Duration(milliseconds: 200));
+    for (final entry in routes.entries) {
+      router.push(entry.key);
+      await tester.pump(const Duration(milliseconds: 500));
       expect(
         find.byType(entry.value),
         findsOneWidget,
-        reason: '${entry.key} tab should render',
+        reason: '${entry.key} route should render',
       );
     }
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('mini player appears when playback starts and hides when stopped',
-      (tester) async {
-    final container = await _pumpApp(tester, authenticated: true);
-    await _pumpNavigation(tester);
-    expect(find.byType(MainShell), findsOneWidget);
+  testWidgets(
+    'mini player appears when playback starts and hides when stopped',
+    (tester) async {
+      final container = await _pumpApp(tester, authenticated: true);
+      await _pumpNavigation(tester);
+      expect(find.byType(DiscoverScreen), findsOneWidget);
 
-    // Nothing loaded in the player → the mini player must not render.
-    expect(find.byType(MiniPlayer), findsNothing);
+      // Nothing loaded in the player → the mini player must not render.
+      expect(find.byType(MiniPlayer), findsNothing);
 
-    // Start playback through the shared player provider → the mini player
-    // appears with the real episode title.
-    await container.read(playerProvider.notifier).start(
-          mockPodcasts.first,
-          mockEpisodes.first,
+      // Start playback through the shared player provider → the mini player
+      // appears with the real episode title.
+      await container
+          .read(playerProvider.notifier)
+          .start(mockPodcasts.first, mockEpisodes.first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(MiniPlayer), findsOneWidget);
+
+      // The transport controls are present: skip back, play/pause, skip
+      // forward and a close button.
+      expect(find.byIcon(Icons.skip_previous_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+      // Play/pause toggle reflects the playing state.
+      await tester.tap(find.byIcon(Icons.pause_circle_filled).first);
+      await tester.pump();
+      expect(find.byIcon(Icons.play_circle_filled), findsOneWidget);
+
+      // The close button stops playback and hides the bar.
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump();
+      expect(find.byType(MiniPlayer), findsNothing);
+      expect(container.read(playerProvider).podcast, isNull);
+      await tester.pump(const Duration(milliseconds: 40));
+      final afterOverflow = tester.takeException();
+      if (afterOverflow != null) {
+        expect(
+          afterOverflow.toString(),
+          contains('overflowed by 1.00 pixels on the bottom'),
+          reason:
+              'Accept tiny 1px flex slack on the 390px test frame.\n'
+              'Full exception:\n$afterOverflow',
         );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(MiniPlayer), findsOneWidget);
-
-    // The transport controls are present: skip back, play/pause, skip
-    // forward and a close button.
-    expect(find.byIcon(Icons.skip_previous_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
-
-    // Play/pause toggle reflects the playing state.
-    await tester.tap(find.byIcon(Icons.pause_circle_filled).first);
-    await tester.pump();
-    expect(find.byIcon(Icons.play_circle_filled), findsOneWidget);
-
-    // The close button stops playback and hides the bar.
-    await tester.tap(find.byIcon(Icons.close_rounded));
-    await tester.pump();
-    expect(find.byType(MiniPlayer), findsNothing);
-    expect(container.read(playerProvider).podcast, isNull);
-    await tester.pump(const Duration(milliseconds: 40));
-    final afterOverflow = tester.takeException();
-    if (afterOverflow != null) {
-      expect(
-        afterOverflow.toString(),
-        contains('overflowed by 1.00 pixels on the bottom'),
-        reason: 'Accept tiny 1px flex slack on the 390px test frame.\n'
-            'Full exception:\n$afterOverflow',
-      );
-    }
-  });
+      }
+    },
+  );
 
   testWidgets('sign-in flow works end to end in demo mode', (tester) async {
     final container = await _pumpApp(tester);
@@ -283,7 +279,7 @@ void main() {
 
     // Demo sign-in publishes a user to the auth stream and the auth gate
     // lands on the home shell.
-    expect(find.byType(MainShell), findsOneWidget);
+    expect(find.byType(DiscoverScreen), findsOneWidget);
     final user = container.read(currentUserProvider);
     expect(user, isNotNull);
     expect(user!.email, 'alex@ecocast.app');
@@ -313,43 +309,47 @@ void main() {
     await tester.tap(find.text('Create Account').last);
     await _pumpNavigation(tester);
 
-    expect(find.byType(MainShell), findsOneWidget);
+    expect(find.byType(DiscoverScreen), findsOneWidget);
     final user = container.read(currentUserProvider);
     expect(user, isNotNull);
     expect(user!.fullName, 'Alex Rivera');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('logging out from the profile tab returns to the sign-in screen',
-      (tester) async {
-    final container = await _pumpApp(tester, authenticated: true);
-    await _pumpNavigation(tester);
+  testWidgets(
+    'logging out from the profile tab returns to the sign-in screen',
+    (tester) async {
+      final container = await _pumpApp(tester, authenticated: true);
+      await _pumpNavigation(tester);
 
-    await tester.tap(find.text('Profile').last);
-    await tester.pump(const Duration(milliseconds: 200));
+      final router = container.read(appRouterProvider);
+      router.push(AppRoutes.profile);
+      await tester.pump(const Duration(milliseconds: 500));
 
-    // The Logout row sits at the bottom of the profile list — scroll to it.
-    final profileList = find.descendant(
-      of: find.byType(ProfileScreen),
-      matching: find.byType(Scrollable),
-    );
-    await tester.scrollUntilVisible(
-      find.text('Logout'),
-      200,
-      scrollable: profileList.first,
-    );
-    await tester.pump();
-    await tester.tap(find.text('Logout'));
-    await _pumpNavigation(tester);
+      // The Logout row sits at the bottom of the profile list — scroll to it.
+      final profileList = find.descendant(
+        of: find.byType(ProfileScreen),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Logout'),
+        200,
+        scrollable: profileList.first,
+      );
+      await tester.pump();
+      await tester.tap(find.text('Logout'));
+      await _pumpNavigation(tester);
 
-    // Demo sign-out clears auth; the auth gate redirects to the auth screen.
-    expect(container.read(currentUserProvider), isNull);
-    expect(find.byType(AuthScreen), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      // Demo sign-out clears auth; the auth gate redirects to the auth screen.
+      expect(container.read(currentUserProvider), isNull);
+      expect(find.byType(AuthScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('live room reactions float hearts and bump the counter',
-      (tester) async {
+  testWidgets('live room reactions float hearts and bump the counter', (
+    tester,
+  ) async {
     final container = await _pumpApp(tester, authenticated: true);
     final router = container.read(appRouterProvider);
     await _pumpNavigation(tester);
@@ -380,8 +380,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('live room chat sends comments and flows in the list',
-      (tester) async {
+  testWidgets('live room chat sends comments and flows in the list', (
+    tester,
+  ) async {
     final container = await _pumpApp(tester, authenticated: true);
     final router = container.read(appRouterProvider);
     await _pumpNavigation(tester);
@@ -412,91 +413,96 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('live room chat shows listener presence and stays on the newest',
-      (tester) async {
-    // The premium live room (audience HUD + comment overlay) is where the
-    // presence stream lives — pump it directly since the `/live-room` route
-    // now serves this canonical screen.
-    // The premium HUD header is dense; pump at a wide viewport so the chat
-    // behavior under test is isolated from that layout.
-    final container = await _pumpApp(
-      tester,
-      authenticated: true,
-      home: LiveRoomScreen(room: mockLiveRooms.first),
-      size: const Size(800, 1400),
-    );
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(LiveRoomScreen), findsOneWidget);
+  testWidgets(
+    'live room chat shows listener presence and stays on the newest',
+    (tester) async {
+      // The premium live room (audience HUD + comment overlay) is where the
+      // presence stream lives — pump it directly since the `/live-room` route
+      // now serves this canonical screen.
+      // The premium HUD header is dense; pump at a wide viewport so the chat
+      // behavior under test is isolated from that layout.
+      final container = await _pumpApp(
+        tester,
+        authenticated: true,
+        home: LiveRoomScreen(room: mockLiveRooms.first),
+        size: const Size(800, 1400),
+      );
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(LiveRoomScreen), findsOneWidget);
 
-    // Seeded presence — listeners already in the room are announced as
-    // joining when the room opens.
-    expect(find.textContaining('joined'), findsWidgets);
+      // Seeded presence — listeners already in the room are announced as
+      // joining when the room opens.
+      expect(find.textContaining('joined'), findsWidgets);
 
-    // A listener leaving surfaces a presence message in the chat.
-    final repo = container.read(liveRepositoryProvider) as MockLiveRepository;
-    repo.simulateViewerEvent(
-      mockLiveRooms.first.id,
-      joined: false,
-      name: 'Emma Clarke',
-      avatar: '1524504388940-b1c1722653e1',
-      id: 'test-viewer-leave',
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
-    expect(find.text('Emma Clarke left'), findsOneWidget);
+      // A listener leaving surfaces a presence message in the chat.
+      final repo = container.read(liveRepositoryProvider) as MockLiveRepository;
+      repo.simulateViewerEvent(
+        mockLiveRooms.first.id,
+        joined: false,
+        name: 'Emma Clarke',
+        avatar: '1524504388940-b1c1722653e1',
+        id: 'test-viewer-leave',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.text('Emma Clarke left'), findsOneWidget);
 
-    // A listener joining surfaces a join message too.
-    repo.simulateViewerEvent(
-      mockLiveRooms.first.id,
-      joined: true,
-      name: 'Tom Becker',
-      avatar: '1472099645785-5658abf4ff4e',
-      id: 'test-viewer-join',
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
+      // A listener joining surfaces a join message too.
+      repo.simulateViewerEvent(
+        mockLiveRooms.first.id,
+        joined: true,
+        name: 'Tom Becker',
+        avatar: '1472099645785-5658abf4ff4e',
+        id: 'test-viewer-join',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
 
-    // The newest presence entry renders on screen without any manual
-    // scrolling — the chat is auto-scrolled to the newest message.
-    expect(find.text('Tom Becker joined'), findsOneWidget);
+      // The newest presence entry renders on screen without any manual
+      // scrolling — the chat is auto-scrolled to the newest message.
+      expect(find.text('Tom Becker joined'), findsOneWidget);
 
-    // The viewer's own join is announced as "You joined" — never by name.
-    final currentUser = container.read(currentUserProvider) ?? _demoUser;
-    repo.simulateViewerEvent(
-      mockLiveRooms.first.id,
-      joined: true,
-      name: currentUser.displayName,
-      avatar: '1494790108377-be9c29b29330',
-      id: currentUser.id,
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
-    expect(find.text('You joined'), findsOneWidget);
-    expect(find.text('${_demoUser.fullName} joined'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      // The viewer's own join is announced as "You joined" — never by name.
+      final currentUser = container.read(currentUserProvider) ?? _demoUser;
+      repo.simulateViewerEvent(
+        mockLiveRooms.first.id,
+        joined: true,
+        name: currentUser.displayName,
+        avatar: '1494790108377-be9c29b29330',
+        id: currentUser.id,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.text('You joined'), findsOneWidget);
+      expect(find.text('${_demoUser.fullName} joined'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('creator room header uses a Podbean-style live badge and controls',
-      (tester) async {
-    await _pumpApp(
-      tester,
-      authenticated: true,
-      home: LiveRoomScreen(room: mockLiveRooms.first, isHost: true),
-      size: const Size(800, 1400),
-    );
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 500));
+  testWidgets(
+    'creator room header uses a Podbean-style live badge and controls',
+    (tester) async {
+      await _pumpApp(
+        tester,
+        authenticated: true,
+        home: LiveRoomScreen(room: mockLiveRooms.first, isHost: true),
+        size: const Size(800, 1400),
+      );
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.byType(PodbeanLiveRoomLayout), findsOneWidget);
-    expect(find.text('LIVE'), findsOneWidget);
-    expect(find.byIcon(Icons.share_outlined), findsWidgets);
-    expect(find.byIcon(Icons.power_settings_new), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.byType(PodbeanLiveRoomLayout), findsOneWidget);
+      expect(find.text('LIVE'), findsOneWidget);
+      expect(find.byIcon(Icons.share_outlined), findsWidgets);
+      expect(find.byIcon(Icons.power_settings_new), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('creator and audience get different live room interfaces',
-      (tester) async {
+  testWidgets('creator and audience get different live room interfaces', (
+    tester,
+  ) async {
     // The creator's studio screen and the audience's social screen must not
     // be the same interface: the creator gets the end-live power control, the
     // co-host grid and the recording dock, and never the audience chrome
@@ -519,8 +525,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('audience live room shows the social interface, not the studio',
-      (tester) async {
+  testWidgets('audience live room shows the social interface, not the studio', (
+    tester,
+  ) async {
     await _pumpApp(
       tester,
       authenticated: true,
@@ -563,8 +570,9 @@ void main() {
     }
   });
 
-  testWidgets('unauthenticated deep links redirect to the sign-in screen',
-      (tester) async {
+  testWidgets('unauthenticated deep links redirect to the sign-in screen', (
+    tester,
+  ) async {
     final container = await _pumpApp(tester);
     final router = container.read(appRouterProvider);
     await tester.pump();

@@ -4,23 +4,28 @@ import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
 import '../core/widgets/ecocast_icon.dart';
+import '../core/widgets/follow_button.dart';
 import '../data/ecocast.dart';
+import '../features/home/home_data.dart' show Podcast;
 import '../features/profile/profile_data.dart';
 import '../repositories/podcast_repository.dart';
 import '../repositories/profile_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
-import '../widgets/follow_button.dart';
 import '../widgets/mini_player.dart';
 
-final _publicProfileProvider =
-    FutureProvider.family<ProfileView, String>((ref, username) {
+final _publicProfileProvider = FutureProvider.family<ProfileView, String>((
+  ref,
+  username,
+) {
   return ref.watch(profileRepositoryProvider).getPublicProfile(username);
 });
 
-final _creatorPodcastsProvider =
-    FutureProvider.family<List<Podcast>, String>((ref, userId) {
+final _creatorPodcastsProvider = FutureProvider.family<List<Podcast>, String>((
+  ref,
+  userId,
+) {
   return ref.watch(podcastRepositoryProvider).getPodcastsForCreator(userId);
 });
 
@@ -50,10 +55,9 @@ class CreatorProfileScreen extends ConsumerWidget {
                   Expanded(
                     child: profileAsync.when(
                       loading: () => const _ProfileLoading(),
-                      error: (_, __) => _ProfileError(
-                        onRetry: () => ref.invalidate(
-                          _publicProfileProvider(username),
-                        ),
+                      error: (_, _) => _ProfileError(
+                        onRetry: () =>
+                            ref.invalidate(_publicProfileProvider(username)),
                       ),
                       data: (profile) => ListView(
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 150),
@@ -186,9 +190,8 @@ class _CreatorHero extends StatelessWidget {
                       : Image.network(
                           avatarUrl(profile.avatarUrl, width: 256),
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const ColoredBox(
-                            color: AppColors.surfaceSubtle,
-                          ),
+                          errorBuilder: (_, _, _) =>
+                              ColoredBox(color: AppColors.surfaceSubtle),
                         ),
                 ),
               ),
@@ -202,12 +205,9 @@ class _CreatorHero extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.evergreen,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.surface,
-                        width: 3,
-                      ),
+                      border: Border.all(color: AppColors.surface, width: 3),
                     ),
-                    child: const Center(
+                    child: Center(
                       child: EcoCastIcon(
                         EcoCastIconType.check,
                         size: 16,
@@ -264,9 +264,7 @@ class _CreatorHero extends StatelessWidget {
           const SizedBox(height: 20),
           Row(
             children: [
-              Expanded(
-                child: FollowButton(userId: profile.userId),
-              ),
+              Expanded(child: FollowButton(userId: profile.userId)),
               const SizedBox(width: 10),
               _HeroActionButton(
                 icon: EcoCastIconType.share,
@@ -297,9 +295,13 @@ class _CreatorStats extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: _Stat(value: profile.followers, label: 'Followers')),
+          Expanded(
+            child: _Stat(value: profile.followers, label: 'Followers'),
+          ),
           Container(width: 1, height: 28, color: AppColors.divider),
-          Expanded(child: _Stat(value: profile.following, label: 'Following')),
+          Expanded(
+            child: _Stat(value: profile.following, label: 'Following'),
+          ),
           Container(width: 1, height: 28, color: AppColors.divider),
           Expanded(
             child: _Stat(
@@ -430,7 +432,7 @@ class _CreatorPodcasts extends StatelessWidget {
                       color: AppColors.surfaceSubtle,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Center(
+                    child: Center(
                       child: EcoCastIcon(
                         EcoCastIconType.library,
                         size: 20,
@@ -523,7 +525,7 @@ class _PodcastCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const EcoCastIcon(
+              EcoCastIcon(
                 EcoCastIconType.forward,
                 size: 19,
                 color: AppColors.textDim,
@@ -563,7 +565,7 @@ class _ProfileError extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const EcoCastIcon(
+              EcoCastIcon(
                 EcoCastIconType.error,
                 size: 28,
                 color: AppColors.textTertiary,
@@ -581,10 +583,7 @@ class _ProfileError extends StatelessWidget {
               Text(
                 'We could not load this creator profile.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 16),
               TextButton.icon(
@@ -625,10 +624,7 @@ class _PodcastLoading extends StatelessWidget {
           const SizedBox(width: 12),
           Text(
             'Loading podcasts…',
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-            ),
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
         ],
       ),
