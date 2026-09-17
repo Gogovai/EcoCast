@@ -9,12 +9,11 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import 'ecocast_icon.dart';
 
-/// Reusable EcoCast follow control.
+/// Reusable EcoCast follow control backed by the real follow repository.
 ///
-/// Use [userId] for direct profile follows or [podcastId] when a creator is
-/// represented by a podcast public id. Both paths are backed by Supabase.
-/// The legacy [following]/[onPressed] mode remains available for local UI
-/// state that is already owned by its parent.
+/// Use [userId] for a profile follow or [podcastId] when the creator is
+/// represented by a podcast public id. The latter is resolved server-side to
+/// the creator UUID by [FollowRepository].
 class FollowButton extends ConsumerStatefulWidget {
   const FollowButton({
     super.key,
@@ -25,9 +24,7 @@ class FollowButton extends ConsumerStatefulWidget {
     this.onChanged,
     this.compact = false,
   }) : assert(
-          userId != null ||
-              podcastId != null ||
-              (following != null && onPressed != null),
+          userId != null || podcastId != null || (following != null && onPressed != null),
           'Provide userId/podcastId for a real follow button or following + onPressed.',
         ),
         assert(
@@ -50,6 +47,12 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
   bool? _following;
   bool _busy = false;
 
+  int? get _adapterPodcastId {
+    final id = widget.userId;
+    if (id == null || !id.startsWith('podcast:')) return null;
+    return int.tryParse(id.substring('podcast:'.length));
+  }
+
   bool get _managed => widget.userId != null || widget.podcastId != null;
   bool get _value => _managed ? (_following ?? false) : widget.following!;
 
@@ -70,9 +73,12 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
   Future<void> _load() async {
     final repo = ref.read(followRepositoryProvider);
     try {
-      final value = widget.userId != null
-          ? await repo.isFollowingUser(widget.userId!)
-          : await repo.isFollowing(widget.podcastId!);
+      final adapterId = _adapterPodcastId;
+      final value = adapterId != null
+          ? await repo.isFollowing(adapterId)
+          : widget.userId != null
+              ? await repo.isFollowingUser(widget.userId!)
+              : await repo.isFollowing(widget.podcastId!);
       if (mounted) setState(() => _following = value);
     } catch (_) {
       if (mounted) setState(() => _following = false);
@@ -88,7 +94,14 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
     });
     try {
       final repo = ref.read(followRepositoryProvider);
-      if (widget.userId != null) {
+      final adapterId = _adapterPodcastId;
+      if (adapterId != null) {
+        if (next) {
+          await repo.follow(adapterId);
+        } else {
+          await repo.unfollow(adapterId);
+        }
+      } else if (widget.userId != null) {
         if (next) {
           await repo.followUser(widget.userId!);
         } else {
@@ -118,9 +131,7 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
   Widget build(BuildContext context) {
     final following = _value;
     final label = following ? 'Following' : 'Follow';
-    final foreground = following
-        ? AppColors.textSecondary
-        : const Color(0xFF231803);
+    final foreground = following ? AppColors.textSecondary : const Color(0xFF231803);
     final height = widget.compact ? 38.0 : 44.0;
     final minWidth = widget.compact ? 78.0 : 88.0;
 
@@ -131,9 +142,7 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _busy
-              ? null
-              : (_managed ? _toggleReal : widget.onPressed),
+          onTap: _busy ? null : (_managed ? _toggleReal : widget.onPressed),
           borderRadius: BorderRadius.circular(AppRadius.button),
           child: AnimatedContainer(
             duration: AppAnimations.toggle,
