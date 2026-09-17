@@ -16,6 +16,7 @@ import 'live_stage_provider.dart';
 import 'live_voice_service.dart';
 import 'widgets/gift_room_event_layer.dart';
 import 'widgets/podbean_live_room_layout.dart';
+import 'widgets/reaction_fab.dart';
 
 class LiveRoomRouteArgs {
   const LiveRoomRouteArgs({required this.room, this.isHost = false});
@@ -130,28 +131,16 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
   Future<void> _handleExitRequest() async {
     if (!_effectiveIsHost) { Navigator.of(context).pop(); return; }
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: const Color(0xFF252525),
-      builder: (context) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(height: 8),
-        ListTile(title: const Text('Leave live room', style: TextStyle(color: Colors.white)), subtitle: const Text('The room stays live for listeners', style: TextStyle(color: Colors.white54)), onTap: () => Navigator.pop(context, 'leave')),
-        ListTile(title: const Text('End live room', style: TextStyle(color: Color(0xFFFF624E))), subtitle: const Text('Ends the session for everyone', style: TextStyle(color: Colors.white54)), onTap: () => Navigator.pop(context, 'end')),
-        ListTile(title: const Text('Cancel', style: TextStyle(color: Colors.white70)), onTap: () => Navigator.pop(context)),
-        const SizedBox(height: 8),
-      ])),
-    );
+    final action = await showModalBottomSheet<String>(context: context, backgroundColor: const Color(0xFF252525), builder: (context) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const SizedBox(height: 8),
+      ListTile(title: const Text('Leave live room', style: TextStyle(color: Colors.white)), subtitle: const Text('The room stays live for listeners', style: TextStyle(color: Colors.white54)), onTap: () => Navigator.pop(context, 'leave')),
+      ListTile(title: const Text('End live room', style: TextStyle(color: Color(0xFFFF624E))), subtitle: const Text('Ends the session for everyone', style: TextStyle(color: Colors.white54)), onTap: () => Navigator.pop(context, 'end')),
+      ListTile(title: const Text('Cancel', style: TextStyle(color: Colors.white70)), onTap: () => Navigator.pop(context)),
+      const SizedBox(height: 8),
+    ])));
     if (!mounted || action == null) return;
     if (action == 'leave') { Navigator.of(context).pop(); return; }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF252525),
-        title: const Text('End live room?', style: TextStyle(color: Colors.white)),
-        content: const Text('The live room will close for every listener.', style: TextStyle(color: Colors.white70)),
-        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('End'))],
-      ),
-    );
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(backgroundColor: const Color(0xFF252525), title: const Text('End live room?', style: TextStyle(color: Colors.white)), content: const Text('The live room will close for every listener.', style: TextStyle(color: Colors.white70)), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('End'))]));
     if (!mounted || confirmed != true) return;
     _roomEnded = true;
     _heartbeat?.cancel();
@@ -196,6 +185,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     if (_failed) return Scaffold(backgroundColor: const Color(0xFF151515), body: Center(child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go Back'))));
     return Stack(children: [
       Positioned.fill(child: PodbeanLiveRoomLayout(room: room, isHost: _effectiveIsHost, onExitRequest: _handleExitRequest)),
+      if (!_effectiveIsHost) Positioned(right: 14, bottom: 92, child: LiveReactionFloatingButton(roomId: room.id)),
       Positioned.fill(child: GiftRoomEventLayer(roomId: room.id)),
     ]);
   }
