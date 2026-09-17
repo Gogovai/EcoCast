@@ -43,26 +43,6 @@ jobs:
       - name: Build Android APK
         run: flutter build apk --debug
 
-  windows-build:
-    name: Windows desktop build
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: flutter
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.47.2'
-          channel: stable
-          cache: true
-      - name: Enable Windows desktop
-        run: flutter config --enable-windows-desktop
-      - name: Install dependencies
-        run: flutter pub get
-      - name: Build Windows
-        run: flutter build windows --release
-
   apple-build:
     name: Apple iOS build
     runs-on: macos-latest
