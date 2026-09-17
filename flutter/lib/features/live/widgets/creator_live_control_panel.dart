@@ -129,8 +129,8 @@ class CreatorLiveControlPanel extends ConsumerWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${host?.title ?? room.title} · '
-                                '${host?.category ?? room.category}',
+                                '${host.title ?? room.title} · '
+                                '${host.category ?? room.category}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -196,7 +196,7 @@ class CreatorLiveControlPanel extends ConsumerWidget {
                         const SizedBox(height: AppSpacing.m),
                         _ChatCard(
                           mode: comment.chatMode,
-                          locked: host?.locked ?? false,
+                          locked: host.locked ?? false,
                         ),
                         const SizedBox(height: AppSpacing.m),
                         _RoomCard(host: host),
@@ -223,18 +223,7 @@ class CreatorLiveControlPanel extends ConsumerWidget {
     );
   }
 
-  LiveHostState _placeholderState() {
-    final fallback = fallbackRoomStats(room);
-    return LiveHostState(
-      isLive: true,
-      micMuted: false,
-      isRecording: false,
-      locked: false,
-      title: room.title,
-      category: room.category,
-      stage: fallback.speakers,
-    );
-  }
+
 }
 
 // ═══════════════════════════════════════════════════════════════════

@@ -47,7 +47,7 @@ class _EcoCastIconPainter extends CustomPainter {
       case EcoCastIconType.send:
         p.moveTo(3, 11); p.lineTo(21, 3); p.lineTo(13, 21); p.lineTo(11, 13); p.close();
         canvas.drawPath(p, stroke);
-        canvas.drawLine(11, 13, 21, 3, stroke);
+        canvas.drawLine(const Offset(11, 13), const Offset(21, 3), stroke);
       case EcoCastIconType.gift:
         canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(4, 9, 16, 11), const Radius.circular(2)), stroke);
         canvas.drawLine(const Offset(12, 9), const Offset(12, 20), stroke);

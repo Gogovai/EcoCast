@@ -140,12 +140,16 @@ class MockCreatorProfileRepository implements CreatorProfileRepository {
       _apply(_settings.copyWith(displayName: displayName, username: username, bio: bio));
 
   @override
-  Future<String> uploadAvatarImage(Uint8List bytes, String extension) =>
-      _uploadImage(bytes, extension, 'avatars');
+  Future<String> uploadAvatarImage(Uint8List bytes, String extension) async {
+    await Future.delayed(const Duration(milliseconds: 350));
+    return 'https://storage.ecocast.app/avatars/mock_avatar_${DateTime.now().millisecondsSinceEpoch}.$extension';
+  }
 
   @override
-  Future<String> uploadCoverImage(Uint8List bytes, String extension) =>
-      _uploadImage(bytes, extension, 'banners');
+  Future<String> uploadCoverImage(Uint8List bytes, String extension) async {
+    await Future.delayed(const Duration(milliseconds: 350));
+    return 'https://storage.ecocast.app/banners/mock_banner_${DateTime.now().millisecondsSinceEpoch}.$extension';
+  }
 
   @override
   Future<CreatorProfileSettings> changeAvatar(String? url) =>
@@ -470,12 +474,12 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
   }
 
   @override
-  Future<String> uploadAvatarImage(String localPath) =>
-      _uploadImage(localPath, 'avatars');
+  Future<String> uploadAvatarImage(Uint8List bytes, String extension) =>
+      _uploadImage(bytes, extension, 'avatars');
 
   @override
-  Future<String> uploadCoverImage(String localPath) =>
-      _uploadImage(localPath, 'banners');
+  Future<String> uploadCoverImage(Uint8List bytes, String extension) =>
+      _uploadImage(bytes, extension, 'banners');
 
   @override
   Future<CreatorProfileSettings> changeAvatar(String? url) =>

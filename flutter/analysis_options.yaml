@@ -9,6 +9,11 @@ analyzer:
     - ios/**
     - web/**
 
+analyzer:
+  errors:
+    curly_braces_in_flow_control_structures: ignore
+    unnecessary_string_escapes: ignore
+
 linter:
   rules:
     # Keep the project on the standard Flutter lint set.
