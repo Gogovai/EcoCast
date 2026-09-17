@@ -6,7 +6,7 @@ import '../core/router/app_routes.dart';
 import '../core/widgets/ecocast_icon.dart';
 import '../data/ecocast.dart';
 import '../features/profile/profile_data.dart';
-import '../repositories.podcast_repository.dart';
+import '../repositories/podcast_repository.dart';
 import '../repositories/profile_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
@@ -32,10 +32,9 @@ class CreatorProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(_publicProfileProvider(username));
-    final profile = profileAsync.value;
-    final podcastsAsync = profile == null
+    final podcastsAsync = profileAsync.value == null
         ? null
-        : ref.watch(_creatorPodcastsProvider(profile.userId));
+        : ref.watch(_creatorPodcastsProvider(profileAsync.value!.userId));
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -187,7 +186,7 @@ class _CreatorHero extends StatelessWidget {
                       : Image.network(
                           avatarUrl(profile.avatarUrl, width: 256),
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => ColoredBox(
+                          errorBuilder: (_, __, ___) => const ColoredBox(
                             color: AppColors.surfaceSubtle,
                           ),
                         ),
@@ -266,10 +265,7 @@ class _CreatorHero extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: FollowButton(
-                  userId: profile.userId,
-                  height: 48,
-                ),
+                child: FollowButton(userId: profile.userId),
               ),
               const SizedBox(width: 10),
               _HeroActionButton(
@@ -301,13 +297,9 @@ class _CreatorStats extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: _Stat(value: profile.followers, label: 'Followers'),
-          ),
+          Expanded(child: _Stat(value: profile.followers, label: 'Followers')),
           Container(width: 1, height: 28, color: AppColors.divider),
-          Expanded(
-            child: _Stat(value: profile.following, label: 'Following'),
-          ),
+          Expanded(child: _Stat(value: profile.following, label: 'Following')),
           Container(width: 1, height: 28, color: AppColors.divider),
           Expanded(
             child: _Stat(
@@ -323,11 +315,7 @@ class _CreatorStats extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.value,
-    required this.label,
-    this.accent = false,
-  });
+  const _Stat({required this.value, required this.label, this.accent = false});
 
   final String value;
   final String label;
@@ -382,7 +370,7 @@ class _HeroActionButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: SizedBox(
           width: 92,
-          height: 48,
+          height: 44,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -516,7 +504,7 @@ class _PodcastCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w750,
+                        fontWeight: FontWeight.w700,
                         height: 1.2,
                         color: AppColors.textPrimary,
                       ),
