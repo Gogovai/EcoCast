@@ -38,7 +38,7 @@ class SupabaseGiftRepository implements GiftRepository {
   void dispose(){for(final c in _controllers.values)c.close();for(final ch in _channels.values)_client.removeChannel(ch);_controllers.clear();_channels.clear();}
 }
 
-final giftRepositoryProvider=Provider<GiftRepository>((ref){final client=SupabaseConfig.tryResolveClient();if(client==null)throw StateError('Supabase must be initialized for live gifts.');final repo=SupabaseGiftRepository(client:client);ref.onDispose(repo.dispose);return repo;});
+final giftRepositoryProvider=Provider<GiftRepository>((ref){final client=SupabaseConfig.tryResolveClient();if(client!=null){final repo=SupabaseGiftRepository(client:client);ref.onDispose(repo.dispose);return repo;}if(!SupabaseConfig.isConfigured)return MockGiftRepository();throw StateError('Supabase is configured but unavailable for live gifts.');});
 
 /// Test-only in-memory repository. Production never selects this implementation.
 class MockGiftRepository implements GiftRepository {
