@@ -9,11 +9,10 @@ import 'app_radius.dart';
 import 'app_spacing.dart';
 import 'app_typography.dart';
 
-/// Global EcoCast design system.
+/// Central EcoCast component theme.
 ///
-/// All shared Material components are intentionally quiet, compact and
-/// consistent so feature screens do not each invent their own button, card,
-/// input, dialog or navigation language.
+/// Feature screens should use these shared component recipes instead of
+/// inventing separate card, button, input, dialog and navigation treatments.
 abstract final class AppTheme {
   static final ThemeData light = _build(
     brightness: Brightness.light,
@@ -52,8 +51,6 @@ abstract final class AppTheme {
     },
   );
 
-  /// A restrained ripple keeps dense audio controls readable and avoids the
-  /// visual noise of sparkle effects across the whole application.
   static InteractiveInkFeatureFactory get _splashFactory =>
       defaultTargetPlatform == TargetPlatform.iOS
           ? NoSplash.splashFactory
@@ -79,27 +76,6 @@ abstract final class AppTheme {
         ? AppColors.darkCardAlt.withValues(alpha: 0.9)
         : AppColors.lightSection;
 
-    final colorScheme = ColorScheme(
-      brightness: brightness,
-      primary: AppColors.evergreen,
-      onPrimary: Colors.white,
-      secondary: AppColors.amber,
-      onSecondary: const Color(0xFF231803),
-      error: AppColors.red,
-      onError: Colors.white,
-      surface: surface,
-      onSurface: textPrimary,
-      surfaceContainerHighest: fill,
-    );
-
-    final titleStyle = TextStyle(
-      fontFamily: AppTypography.fontFamily,
-      fontSize: AppTypography.titleS,
-      fontWeight: FontWeight.w800,
-      letterSpacing: AppTypography.trackingTightSmall,
-      color: textPrimary,
-    );
-
     final controlShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.button),
     );
@@ -107,7 +83,18 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      colorScheme: colorScheme,
+      colorScheme: ColorScheme(
+        brightness: brightness,
+        primary: AppColors.evergreen,
+        onPrimary: Colors.white,
+        secondary: AppColors.amber,
+        onSecondary: const Color(0xFF231803),
+        error: AppColors.red,
+        onError: Colors.white,
+        surface: surface,
+        onSurface: textPrimary,
+        surfaceContainerHighest: fill,
+      ),
       scaffoldBackgroundColor: background,
       canvasColor: background,
       fontFamily: AppTypography.fontFamily,
@@ -129,9 +116,15 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: titleStyle,
-        iconTheme: IconThemeData(color: textPrimary, size: 22),
         toolbarHeight: 64,
+        titleTextStyle: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.titleS,
+          fontWeight: FontWeight.w800,
+          letterSpacing: AppTypography.trackingTightSmall,
+          color: textPrimary,
+        ),
+        iconTheme: IconThemeData(color: textPrimary, size: 22),
       ),
 
       cardTheme: CardThemeData(
@@ -146,7 +139,6 @@ abstract final class AppTheme {
       ),
 
       listTileTheme: ListTileThemeData(
-        dense: false,
         minVerticalPadding: AppSpacing.sPlus,
         contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
         iconColor: textSecondary,
@@ -154,7 +146,7 @@ abstract final class AppTheme {
         titleTextStyle: TextStyle(
           fontFamily: AppTypography.fontFamily,
           fontSize: AppTypography.bodyL,
-          fontWeight: FontWeight.w650,
+          fontWeight: FontWeight.w600,
           color: textPrimary,
         ),
         subtitleTextStyle: TextStyle(
@@ -181,7 +173,6 @@ abstract final class AppTheme {
           fontFamily: AppTypography.fontFamily,
           fontSize: AppTypography.titleS,
           fontWeight: FontWeight.w800,
-          letterSpacing: AppTypography.trackingTightSmall,
           color: textPrimary,
         ),
         contentTextStyle: TextStyle(
@@ -200,29 +191,9 @@ abstract final class AppTheme {
         dragHandleColor: textTertiary.withValues(alpha: 0.45),
         dragHandleSize: const Size(36, 4),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppRadius.xl),
-          ),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
         ),
         constraints: const BoxConstraints(maxWidth: 720),
-      ),
-
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: surface,
-        elevation: 4,
-        contentTextStyle: TextStyle(
-          fontFamily: AppTypography.fontFamily,
-          fontSize: AppTypography.body,
-          fontWeight: FontWeight.w600,
-          color: textPrimary,
-        ),
-        actionTextColor: AppColors.evergreenBright,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          side: BorderSide(color: AppColors.evergreenBright.withValues(alpha: 0.22)),
-        ),
-        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       ),
 
       inputDecorationTheme: InputDecorationTheme(
@@ -233,7 +204,7 @@ abstract final class AppTheme {
         labelStyle: TextStyle(color: textSecondary),
         floatingLabelStyle: TextStyle(
           color: AppColors.evergreenBright,
-          fontWeight: FontWeight.w650,
+          fontWeight: FontWeight.w600,
         ),
         errorStyle: TextStyle(
           color: AppColors.coral,
@@ -346,8 +317,6 @@ abstract final class AppTheme {
         backgroundColor: AppColors.amber,
         foregroundColor: const Color(0xFF231803),
         elevation: 2,
-        focusElevation: 2,
-        hoverElevation: 3,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.l),
         ),
@@ -366,9 +335,9 @@ abstract final class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
             fontFamily: AppTypography.fontFamily,
-            fontSize: 11,
+            fontSize: AppTypography.label,
             fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w750
+                ? FontWeight.w700
                 : FontWeight.w600,
             color: states.contains(WidgetState.selected)
                 ? textPrimary
@@ -423,20 +392,6 @@ abstract final class AppTheme {
         ),
       ),
 
-      menuTheme: MenuThemeData(
-        style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(card),
-          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          elevation: const WidgetStatePropertyAll(6),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.m),
-              side: BorderSide(color: border),
-            ),
-          ),
-        ),
-      ),
-
       switchTheme: SwitchThemeData(
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
@@ -480,7 +435,6 @@ abstract final class AppTheme {
         trackHeight: 4,
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-        trackShape: const RoundedRectSliderTrackShape(),
       ),
 
       chipTheme: ChipThemeData(
@@ -509,20 +463,13 @@ abstract final class AppTheme {
         color: AppColors.amber,
         linearTrackColor: fill,
         circularTrackColor: fill,
-        year2023: false,
       ),
 
       scrollbarTheme: ScrollbarThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => textTertiary.withValues(alpha: 0.6),
-        ),
+        thumbColor: WidgetStatePropertyAll(textTertiary.withValues(alpha: 0.6)),
         trackColor: const WidgetStatePropertyAll(Colors.transparent),
-        trackVisibility: const WidgetStatePropertyAll(false),
         thickness: const WidgetStatePropertyAll(6),
         radius: const Radius.circular(AppRadius.circle),
-        thumbVisibility: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.hovered),
-        ),
         interactive: true,
       ),
 
