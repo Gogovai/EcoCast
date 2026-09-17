@@ -9,20 +9,12 @@ import 'app_radius.dart';
 import 'app_spacing.dart';
 import 'app_typography.dart';
 
-/// `ThemeData` for the app — the EcoCast flat visual language.
-/// Deep evergreen primary + warm amber accent on warm surfaces. Dark mode is
-/// a deliberately designed warm charcoal set (never pure black); light mode
-/// is warm off-white (never a white canvas). One centralized design language
-/// consumed by every screen.
+/// Global EcoCast design system.
 ///
-/// The theme also carries the app's platform feel:
-/// - **iOS/macOS:** Cupertino page transitions (back-swipe) and no Material
-///   ripples (`NoSplash`) — a quieter, Cupertino-style touch response.
-/// - **Android/web:** Material 3 `InkSparkle` ripples and zoom transitions.
-/// - **Desktop (Windows/Linux):** forward-fade transitions and themed
-///   scrollbars (via `scrollbarTheme` + the app's scroll behavior).
+/// All shared Material components are intentionally quiet, compact and
+/// consistent so feature screens do not each invent their own button, card,
+/// input, dialog or navigation language.
 abstract final class AppTheme {
-  /// Light mode — a real light surface set (white cards, dark text).
   static final ThemeData light = _build(
     brightness: Brightness.light,
     background: AppColors.lightBackground,
@@ -41,8 +33,6 @@ abstract final class AppTheme {
     textTertiary: AppColors.darkTextTertiary,
   );
 
-  /// Resolves the theme for a [mode], falling back to the platform brightness
-  /// for [ThemeMode.system] (system-adaptive theming).
   static ThemeData resolve(ThemeMode mode, Brightness systemBrightness) {
     return switch (mode) {
       ThemeMode.dark => dark,
@@ -51,26 +41,23 @@ abstract final class AppTheme {
     };
   }
 
-  /// Platform-aware page transitions (dialogs, bottom sheets, pushed routes).
   static const PageTransitionsTheme _transitions = PageTransitionsTheme(
     builders: {
-      // Cupertino back-swipe + slide-up on Apple platforms.
       TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-      // Material 3 zoom on Android/Fuchsia.
       TargetPlatform.android: ZoomPageTransitionsBuilder(),
       TargetPlatform.fuchsia: ZoomPageTransitionsBuilder(),
-      // Quiet forward-fade on desktop.
       TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
       TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
     },
   );
 
-  /// Cupertino has no ripples; everything else uses the Material 3 sparkle.
+  /// A restrained ripple keeps dense audio controls readable and avoids the
+  /// visual noise of sparkle effects across the whole application.
   static InteractiveInkFeatureFactory get _splashFactory =>
       defaultTargetPlatform == TargetPlatform.iOS
           ? NoSplash.splashFactory
-          : InkSparkle.splashFactory;
+          : InkRipple.splashFactory;
 
   static ThemeData _build({
     required Brightness brightness,
@@ -81,26 +68,22 @@ abstract final class AppTheme {
     required Color textTertiary,
   }) {
     final isDark = brightness == Brightness.dark;
-    // Apple-style solid card surfaces (white cards on light, warm charcoal dark).
     final card = isDark ? AppColors.darkCard : AppColors.lightSurface;
-    final border =
-        isDark
-            ? Colors.white.withValues(alpha: 0.09)
-            : Colors.black.withValues(alpha: 0.07);
-    final hairline =
-        isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.05);
-    // Apple-style input/chip fills: soft gray on light, #2C2C2E on dark.
-    final fill =
-        isDark ? AppColors.darkCardAlt.withValues(alpha: 0.9) : AppColors.lightSection;
+    final border = isDark
+        ? Colors.white.withValues(alpha: 0.075)
+        : Colors.black.withValues(alpha: 0.055);
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.055)
+        : Colors.black.withValues(alpha: 0.045);
+    final fill = isDark
+        ? AppColors.darkCardAlt.withValues(alpha: 0.9)
+        : AppColors.lightSection;
 
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: AppColors.evergreen,
       onPrimary: Colors.white,
       secondary: AppColors.amber,
-      // Amber fills always carry dark ink for WCAG-safe contrast.
       onSecondary: const Color(0xFF231803),
       error: AppColors.red,
       onError: Colors.white,
@@ -117,6 +100,10 @@ abstract final class AppTheme {
       color: textPrimary,
     );
 
+    final controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.button),
+    );
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
@@ -131,10 +118,8 @@ abstract final class AppTheme {
       ),
       pageTransitionsTheme: _transitions,
       splashFactory: _splashFactory,
-      // Consistent touch response everywhere: a quiet accent splash, a faint
-      // accent hover tint (web/desktop), no double highlight flash.
-      splashColor: AppColors.evergreenBright.withValues(alpha: 0.12),
-      hoverColor: AppColors.evergreenBright.withValues(alpha: 0.06),
+      splashColor: AppColors.evergreenBright.withValues(alpha: 0.10),
+      hoverColor: AppColors.evergreenBright.withValues(alpha: 0.055),
       highlightColor: Colors.transparent,
       visualDensity: VisualDensity.standard,
 
@@ -145,22 +130,50 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: titleStyle,
-        iconTheme: IconThemeData(color: textPrimary),
+        iconTheme: IconThemeData(color: textPrimary, size: 22),
+        toolbarHeight: 64,
       ),
+
       cardTheme: CardThemeData(
         color: card,
         elevation: 0,
         margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.l),
           side: BorderSide(color: border),
         ),
       ),
+
+      listTileTheme: ListTileThemeData(
+        dense: false,
+        minVerticalPadding: AppSpacing.sPlus,
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
+        iconColor: textSecondary,
+        textColor: textPrimary,
+        titleTextStyle: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.bodyL,
+          fontWeight: FontWeight.w650,
+          color: textPrimary,
+        ),
+        subtitleTextStyle: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.meta,
+          height: 1.4,
+          color: textTertiary,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.m),
+        ),
+      ),
+
       dialogTheme: DialogThemeData(
         backgroundColor: card,
         surfaceTintColor: Colors.transparent,
         elevation: AppElevation.flat,
-        shadowColor: Colors.transparent,
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.35 : 0.16),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.xl),
         ),
@@ -174,24 +187,30 @@ abstract final class AppTheme {
         contentTextStyle: TextStyle(
           fontFamily: AppTypography.fontFamily,
           fontSize: AppTypography.body,
-          height: 1.6,
+          height: 1.55,
           color: textSecondary,
         ),
       ),
+
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: Colors.transparent,
         modalBackgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        showDragHandle: false,
+        showDragHandle: true,
+        dragHandleColor: textTertiary.withValues(alpha: 0.45),
+        dragHandleSize: const Size(36, 4),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(AppRadius.xl),
           ),
         ),
+        constraints: const BoxConstraints(maxWidth: 720),
       ),
+
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: surface,
+        elevation: 4,
         contentTextStyle: TextStyle(
           fontFamily: AppTypography.fontFamily,
           fontSize: AppTypography.body,
@@ -201,13 +220,26 @@ abstract final class AppTheme {
         actionTextColor: AppColors.evergreenBright,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.m),
-          side: BorderSide(color: AppColors.evergreenBright.withValues(alpha: 0.3)),
+          side: BorderSide(color: AppColors.evergreenBright.withValues(alpha: 0.22)),
         ),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       ),
+
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: fill,
+        isDense: true,
         hintStyle: TextStyle(color: textTertiary),
+        labelStyle: TextStyle(color: textSecondary),
+        floatingLabelStyle: TextStyle(
+          color: AppColors.evergreenBright,
+          fontWeight: FontWeight.w650,
+        ),
+        errorStyle: TextStyle(
+          color: AppColors.coral,
+          fontSize: AppTypography.meta,
+          fontWeight: FontWeight.w600,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.l,
           vertical: AppSpacing.mPlus,
@@ -222,7 +254,7 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.m),
-          borderSide: BorderSide(color: AppColors.accentLine, width: AppBorders.hairline + 0.5),
+          borderSide: BorderSide(color: AppColors.accentLine, width: 1.25),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.m),
@@ -230,36 +262,181 @@ abstract final class AppTheme {
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.m),
-          borderSide: const BorderSide(color: AppColors.coral, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.coral, width: 1.25),
         ),
       ),
+
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          minimumSize: const Size(0, AppSpacing.secondaryButtonHeight),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
           backgroundColor: AppColors.amber,
           foregroundColor: const Color(0xFF231803),
+          disabledBackgroundColor: fill,
+          disabledForegroundColor: textTertiary,
           textStyle: TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.button,
             fontWeight: FontWeight.w700,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.button),
-          ),
+          shape: controlShape,
         ),
       ),
+
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, AppSpacing.secondaryButtonHeight),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+          foregroundColor: textPrimary,
+          side: BorderSide(color: border),
+          textStyle: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.button,
+            fontWeight: FontWeight.w700,
+          ),
+          shape: controlShape,
+        ),
+      ),
+
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(0, AppSpacing.secondaryButtonHeight),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+          backgroundColor: AppColors.evergreen,
+          foregroundColor: Colors.white,
+          textStyle: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.button,
+            fontWeight: FontWeight.w700,
+          ),
+          shape: controlShape,
+        ),
+      ),
+
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
+          minimumSize: const Size(48, 40),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sPlus),
           foregroundColor: AppColors.evergreenBright,
           textStyle: TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.body,
             fontWeight: FontWeight.w700,
           ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.control),
+          ),
         ),
       ),
+
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(foregroundColor: textSecondary),
+        style: IconButton.styleFrom(
+          foregroundColor: textSecondary,
+          minimumSize: const Size(AppSpacing.iconButtonSize, AppSpacing.iconButtonSize),
+          maximumSize: const Size(AppSpacing.iconButtonSize, AppSpacing.iconButtonSize),
+          padding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.control),
+          ),
+        ),
       ),
+
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: AppColors.amber,
+        foregroundColor: const Color(0xFF231803),
+        elevation: 2,
+        focusElevation: 2,
+        hoverElevation: 3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.l),
+        ),
+      ),
+
+      navigationBarTheme: NavigationBarThemeData(
+        height: 72,
+        backgroundColor: AppColors.navBarBackground,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: AppColors.navCapsule,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.navCapsule),
+          side: BorderSide(color: AppColors.navCapsuleBorder),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: 11,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w750
+                : FontWeight.w600,
+            color: states.contains(WidgetState.selected)
+                ? textPrimary
+                : AppColors.navInactive,
+          ),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 22,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.evergreenBright
+                : AppColors.navInactive,
+          ),
+        ),
+      ),
+
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: AppColors.navBarBackground,
+        selectedIconTheme: IconThemeData(color: AppColors.evergreenBright, size: 22),
+        unselectedIconTheme: IconThemeData(color: AppColors.navInactive, size: 22),
+        selectedLabelTextStyle: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.meta,
+          fontWeight: FontWeight.w700,
+          color: textPrimary,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.meta,
+          fontWeight: FontWeight.w600,
+          color: AppColors.navInactive,
+        ),
+        indicatorColor: AppColors.navCapsule,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.navCapsule),
+        ),
+      ),
+
+      popupMenuTheme: PopupMenuThemeData(
+        color: card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.m),
+          side: BorderSide(color: border),
+        ),
+        textStyle: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.body,
+          fontWeight: FontWeight.w600,
+          color: textPrimary,
+        ),
+      ),
+
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(card),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          elevation: const WidgetStatePropertyAll(6),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.m),
+              side: BorderSide(color: border),
+            ),
+          ),
+        ),
+      ),
+
       switchTheme: SwitchThemeData(
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
@@ -273,6 +450,28 @@ abstract final class AppTheme {
         ),
         thumbColor: const WidgetStatePropertyAll(Colors.white),
       ),
+
+      checkboxTheme: CheckboxThemeData(
+        side: BorderSide(color: border, width: 1.25),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xs),
+        ),
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.evergreenBright
+              : Colors.transparent,
+        ),
+        checkColor: const WidgetStatePropertyAll(Colors.white),
+      ),
+
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.evergreenBright
+              : textTertiary,
+        ),
+      ),
+
       sliderTheme: SliderThemeData(
         activeTrackColor: AppColors.amber,
         inactiveTrackColor: fill,
@@ -283,10 +482,12 @@ abstract final class AppTheme {
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
         trackShape: const RoundedRectSliderTrackShape(),
       ),
+
       chipTheme: ChipThemeData(
         backgroundColor: fill,
         selectedColor: AppColors.evergreenSoft,
         side: BorderSide(color: border),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sPlus),
         labelStyle: TextStyle(
           fontFamily: AppTypography.fontFamily,
           fontSize: AppTypography.cardTitle,
@@ -297,31 +498,34 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(AppRadius.circle),
         ),
       ),
+
       dividerTheme: DividerThemeData(
         color: hairline,
         thickness: AppBorders.hairline,
         space: 1,
       ),
+
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: AppColors.amber,
         linearTrackColor: fill,
         circularTrackColor: fill,
+        year2023: false,
       ),
+
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => textTertiary.withValues(alpha: 0.6),
         ),
-        trackColor: WidgetStatePropertyAll(Colors.transparent),
+        trackColor: const WidgetStatePropertyAll(Colors.transparent),
         trackVisibility: const WidgetStatePropertyAll(false),
         thickness: const WidgetStatePropertyAll(6),
         radius: const Radius.circular(AppRadius.circle),
-        // Platform-native: the thumb appears while scrolling or when the
-        // mouse hovers over the track area.
         thumbVisibility: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.hovered),
         ),
         interactive: true,
       ),
+
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: surface,
@@ -332,7 +536,7 @@ abstract final class AppTheme {
           fontSize: AppTypography.meta,
           color: textPrimary,
         ),
-        waitDuration: const Duration(milliseconds: 400),
+        waitDuration: const Duration(milliseconds: 450),
       ),
     );
   }
