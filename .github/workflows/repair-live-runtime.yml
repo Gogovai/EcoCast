@@ -1,0 +1,74 @@
+name: One-time live runtime cleanup
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    if: ${{ !contains(github.event.head_commit.message, '[live-cleanup]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Remove production live fakes and dead imports
+        working-directory: flutter
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          host = Path('lib/repositories/live_host_repository.dart')
+          text = host.read_text()
+          text = text.replace("import 'dart:async' show unawaited;\n\n", '')
+          host.write_text(text)
+
+          hud = Path('lib/features/live/widgets/live_room_hud.dart')
+          text = hud.read_text()
+          text = text.replace("import 'reaction_fab.dart' show showReactionPicker;\n", '')
+
+          # Remove the old cosmetic listener-count drift. A live count must
+          # always come from the realtime telemetry provider.
+          start = text.find('class LivingCountText extends StatefulWidget {')
+          if start >= 0:
+              end = text.find('// ═══════════════════════════════════════════════════════════════════\n// Live duration timer', start)
+              if end > start:
+                  replacement = '''class LivingCountText extends StatelessWidget {\n  const LivingCountText({\n    super.key,\n    required this.base,\n    required this.style,\n    required this.formatter,\n  });\n\n  final int base;\n  final TextStyle style;\n  final String Function(int value) formatter;\n\n  @override\n  Widget build(BuildContext context) {\n    return Text(formatter(base), maxLines: 1, style: style);\n  }\n}\n\n'''
+                  text = text[:start] + replacement + text[end:]
+          hud.write_text(text)
+
+          # Do not render fabricated host state in the creator panel. The
+          # panel waits for the realtime host snapshot instead.
+          panel = Path('lib/features/live/widgets/creator_live_control_panel.dart')
+          text = panel.read_text()
+          needle = '    final host = hostState.host;\n    final isLive = host?.isLive ?? true;'
+          replacement = '    final host = hostState.host;\n    if (host == null) {\n      return const Center(child: CircularProgressIndicator(strokeWidth: 2));\n    }\n    final isLive = host.isLive;'
+          text = text.replace(needle, replacement)
+          text = text.replace('host ?? _placeholderState()', 'host')
+          panel.write_text(text)
+          PY
+
+      - name: Commit cleanup
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flutter/lib/repositories/live_host_repository.dart flutter/lib/features/live/widgets/live_room_hud.dart flutter/lib/features/live/widgets/creator_live_control_panel.dart
+          if git diff --cached --quiet; then
+            echo "No cleanup changes needed"
+            exit 0
+          fi
+          git commit -m "Remove live runtime fakes [live-cleanup]"
+          git push
+
+      - name: Remove this one-time workflow
+        run: |
+          git rm .github/workflows/repair-live-runtime.yml || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Remove one-time cleanup workflow [live-cleanup]" || true
+          git push || true
