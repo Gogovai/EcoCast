@@ -1,35 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../repositories/follow_repository.dart';
 import '../animations/app_animations.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../../repositories/follow_repository.dart';
 import 'ecocast_icon.dart';
 
 /// Reusable EcoCast follow control.
 ///
-/// Pass [userId] when the button should own its real Supabase follow state.
-/// The legacy [following]/[onPressed] mode remains available for callers that
-/// already manage their own state.
+/// Use [userId] for direct profile follows or [podcastId] when a creator is
+/// represented by a podcast public id. Both paths are backed by Supabase.
+/// The legacy [following]/[onPressed] mode remains available for local UI
+/// state that is already owned by its parent.
 class FollowButton extends ConsumerStatefulWidget {
   const FollowButton({
     super.key,
     this.following,
     this.onPressed,
     this.userId,
+    this.podcastId,
     this.onChanged,
     this.compact = false,
   }) : assert(
-          userId != null || (following != null && onPressed != null),
-          'Provide userId for a real follow button or following + onPressed.',
+          userId != null ||
+              podcastId != null ||
+              (following != null && onPressed != null),
+          'Provide userId/podcastId for a real follow button or following + onPressed.',
+        ),
+        assert(
+          userId == null || podcastId == null,
+          'Provide either userId or podcastId, not both.',
         );
 
   final bool? following;
   final VoidCallback? onPressed;
   final String? userId;
+  final int? podcastId;
   final ValueChanged<bool>? onChanged;
   final bool compact;
 
@@ -41,7 +50,7 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
   bool? _following;
   bool _busy = false;
 
-  bool get _managed => widget.userId != null;
+  bool get _managed => widget.userId != null || widget.podcastId != null;
   bool get _value => _managed ? (_following ?? false) : widget.following!;
 
   @override
@@ -53,14 +62,17 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
   @override
   void didUpdateWidget(covariant FollowButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.userId != oldWidget.userId && _managed) _load();
+    if (widget.userId != oldWidget.userId || widget.podcastId != oldWidget.podcastId) {
+      if (_managed) _load();
+    }
   }
 
   Future<void> _load() async {
-    final userId = widget.userId;
-    if (userId == null) return;
+    final repo = ref.read(followRepositoryProvider);
     try {
-      final value = await ref.read(followRepositoryProvider).isFollowingUser(userId);
+      final value = widget.userId != null
+          ? await repo.isFollowingUser(widget.userId!)
+          : await repo.isFollowing(widget.podcastId!);
       if (mounted) setState(() => _following = value);
     } catch (_) {
       if (mounted) setState(() => _following = false);
@@ -68,9 +80,7 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
   }
 
   Future<void> _toggleReal() async {
-    final userId = widget.userId;
-    if (userId == null || _busy) return;
-
+    if (_busy) return;
     final next = !_value;
     setState(() {
       _following = next;
@@ -78,10 +88,18 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
     });
     try {
       final repo = ref.read(followRepositoryProvider);
-      if (next) {
-        await repo.followUser(userId);
+      if (widget.userId != null) {
+        if (next) {
+          await repo.followUser(widget.userId!);
+        } else {
+          await repo.unfollowUser(widget.userId!);
+        }
       } else {
-        await repo.unfollowUser(userId);
+        if (next) {
+          await repo.follow(widget.podcastId!);
+        } else {
+          await repo.unfollow(widget.podcastId!);
+        }
       }
       widget.onChanged?.call(next);
     } catch (_) {
@@ -121,16 +139,12 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
             duration: AppAnimations.toggle,
             curve: Curves.easeOutCubic,
             constraints: BoxConstraints(minHeight: height, minWidth: minWidth),
-            padding: EdgeInsets.symmetric(
-              horizontal: widget.compact ? AppSpacing.m : AppSpacing.l,
-            ),
+            padding: EdgeInsets.symmetric(horizontal: widget.compact ? AppSpacing.m : AppSpacing.l),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: following ? AppColors.surfaceSoft : AppColors.amber,
               borderRadius: BorderRadius.circular(AppRadius.button),
-              border: Border.all(
-                color: following ? AppColors.border : Colors.transparent,
-              ),
+              border: Border.all(color: following ? AppColors.border : Colors.transparent),
             ),
             child: AnimatedSwitcher(
               duration: AppAnimations.toggle,
@@ -139,21 +153,14 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
                       key: const ValueKey('busy'),
                       width: widget.compact ? 15 : 17,
                       height: widget.compact ? 15 : 17,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.8,
-                        color: foreground,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 1.8, color: foreground),
                     )
                   : Row(
                       key: ValueKey(following),
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (following) ...[
-                          EcoCastIcon(
-                            EcoCastIconType.check,
-                            size: 15,
-                            color: foreground,
-                          ),
+                          EcoCastIcon(EcoCastIconType.check, size: 15, color: foreground),
                           const SizedBox(width: AppSpacing.xsPlus),
                         ],
                         Text(
