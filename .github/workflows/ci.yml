@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   flutter:
-    name: Flutter analyze / test / web build
+    name: Flutter analyze / test / web / Android build
     runs-on: ubuntu-latest
     defaults:
       run:
