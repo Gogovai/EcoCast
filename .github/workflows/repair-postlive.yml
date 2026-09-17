@@ -1,0 +1,61 @@
+name: Wire post-live recording editor
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+jobs:
+  repair:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch router and live room
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          router = Path('flutter/lib/core/router/app_router.dart')
+          s = router.read_text()
+          if "live_recording_editor_page.dart" not in s:
+              s = s.replace("import '../../features/creator/episode_upload_page.dart';", "import '../../features/creator/episode_upload_page.dart';\nimport '../../features/creator/live_recording_editor_page.dart';")
+          marker = """      // ── Legacy feature pages (kept for full parity) ─────────────\n"""
+          route = """      GoRoute(\n        path: AppRoutes.liveRecordingEditor,\n        pageBuilder: (_, state) => AppPageTransitions.slideUp(\n          LiveRecordingEditorPage(\n            episodeId: int.parse(state.pathParameters['id']!),\n          ),\n          state.uri.toString(),\n        ),\n      ),\n"""
+          if "path: AppRoutes.liveRecordingEditor" not in s:
+              if marker not in s:
+                  raise SystemExit('router insertion marker not found')
+              s = s.replace(marker, route + marker, 1)
+          router.write_text(s)
+
+          live = Path('flutter/lib/features/live/live_room_screen.dart')
+          s = live.read_text()
+          if "import 'package:go_router/go_router.dart';" not in s:
+              s = s.replace("import 'package:flutter_riverpod/flutter_riverpod.dart';", "import 'package:flutter_riverpod/flutter_riverpod.dart';\nimport 'package:go_router/go_router.dart';")
+          old = """  Future<void> _uploadRecording(List<int> bytes,int duration,String mimeType) async {try{final client=SupabaseConfig.tryResolveClient();if(client==null)throw StateError('Supabase unavailable');final result=await client.functions.invoke('finalize-live-recording',body:{'room_id':_room?.id??widget.roomId,'audio':base64Encode(bytes),'duration':duration,'mime_type':mimeType,'markers':LiveRecorder.instance.markers.map((m)=>m.toJson()).toList(growable:false)});debugPrint('[live_room] recording finalization: ${result.data}');}catch(e){debugPrint('[live_room] recording finalization failed: $e');if(mounted)_toast('Recording could not be published automatically.');}}"""
+          new = """  Future<void> _uploadRecording(List<int> bytes,int duration,String mimeType) async {\n    try {\n      final client=SupabaseConfig.tryResolveClient();\n      if(client==null)throw StateError('Supabase unavailable');\n      final result=await client.functions.invoke('finalize-live-recording',body:{'room_id':_room?.id??widget.roomId,'audio':base64Encode(bytes),'duration':duration,'mime_type':mimeType,'markers':LiveRecorder.instance.markers.map((m)=>m.toJson()).toList(growable:false)});\n      debugPrint('[live_room] recording finalization: ${result.data}');\n      if(!mounted)return;\n      final data=result.data;\n      final dynamic idValue=data is Map ? (data['episode_id'] ?? data['episodeId'] ?? data['public_id'] ?? data['publicId'] ?? data['episode'] is Map ? (data['episode']['PublicId'] ?? data['episode']['publicId']) : null) : null;\n      final episodeId=idValue is num ? idValue.toInt() : int.tryParse(idValue?.toString() ?? '');\n      if(episodeId!=null&&episodeId>0){\n        await context.push('/live-recording/$episodeId');\n      } else {\n        _toast('Recording saved. Open Creator Studio to finish its metadata.');\n      }\n    }catch(e){debugPrint('[live_room] recording finalization failed: $e');if(mounted)_toast('Recording could not be finalized. Please try again from Creator Studio.');}\n  }"""
+          if old not in s:
+              raise SystemExit('live recording method not found')
+          live.write_text(s.replace(old,new))
+          PY
+      - name: Analyze
+        working-directory: flutter
+        run: flutter pub get && flutter analyze
+      - name: Commit
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add flutter/lib/core/router/app_router.dart flutter/lib/features/live/live_room_screen.dart
+          git commit -m 'feat(live): open real recording editor after finalization' || exit 0
+          git push origin HEAD:master
+      - name: Remove workflow
+        if: success()
+        shell: bash
+        run: |
+          git rm .github/workflows/repair-postlive.yml
+          git commit -m 'ci: remove one-time post-live repair workflow'
+          git push origin HEAD:master
