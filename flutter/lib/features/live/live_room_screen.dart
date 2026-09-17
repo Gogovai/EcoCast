@@ -12,6 +12,7 @@ import 'live_data.dart';
 import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
 import 'live_recorder.dart';
+import 'live_room_telemetry_provider.dart';
 import 'live_stage_provider.dart';
 import 'live_voice_service.dart';
 import 'widgets/gift_room_event_layer.dart';
