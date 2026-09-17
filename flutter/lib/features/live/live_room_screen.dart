@@ -9,6 +9,7 @@ import '../../repositories/authentication_repository.dart';
 import '../../repositories/live_repository.dart';
 import 'comments/comments.dart';
 import 'live_data.dart';
+import 'live_host_data.dart';
 import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
 import 'live_recorder.dart';
@@ -71,8 +72,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       }
       if (!_effectiveIsHost) {
         final user = ref.read(currentUserProvider);
+        final userId = user?.id;
         final ownerId = await _repo.hostUserId(room.id);
-        _effectiveIsHost = user != null && ownerId == user.id;
+        _effectiveIsHost = userId != null && ownerId == userId;
       }
       if (!mounted) return;
       setState(() { _resolvedRoom = room; _resolving = false; });
@@ -177,8 +179,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       ref.listen(liveStageStatusProvider(room.id), (previous, next) {
         if (!mounted || _effectiveIsHost) return;
         final status = next.value?.status;
-        if (status == StageStatus.speaker) _voice.setPublishEnabled(true);
-        else if (status == StageStatus.listener || status == StageStatus.rejected) _voice.setPublishEnabled(false);
+        if (status == StageStatus.speaker) {
+          _voice.setPublishEnabled(true);
+        } else if (status == StageStatus.listener || status == StageStatus.rejected) {
+          _voice.setPublishEnabled(false);
+        }
       });
     }
     if (_resolving || room == null || !_joined) return const Scaffold(backgroundColor: Color(0xFF151515), body: Center(child: CircularProgressIndicator(color: Color(0xFFA6D51C), strokeWidth: 2.5)));
