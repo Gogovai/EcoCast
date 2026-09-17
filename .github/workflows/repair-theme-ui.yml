@@ -1,0 +1,34 @@
+name: repair-theme-ui
+on:
+  push:
+    paths:
+      - '.github/workflows/repair-theme-ui.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repair theme weights
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="flutter/lib/core/theme/app_theme.dart"
+          sed -i 's/FontWeight\.w650/FontWeight.w600/g; s/FontWeight\.w750/FontWeight.w700/g' "$file"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$file"
+          git commit -m "fix: use supported Flutter font weights" || true
+          git push
+      - name: Remove repair workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f .github/workflows/repair-theme-ui.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows/repair-theme-ui.yml
+          git commit -m "ci: remove temporary theme repair workflow" || true
+          git push
