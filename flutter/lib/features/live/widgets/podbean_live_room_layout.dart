@@ -5,15 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/avatar.dart';
 import '../../../repositories/authentication_repository.dart';
+import '../../../repositories/live_host_repository.dart';
 import '../../../repositories/podcast_repository.dart' show photoIdFromUrl;
 import '../comments/comments.dart';
-import '../gift_provider.dart';
 import '../live_data.dart';
 import '../live_host_data.dart';
 import '../live_host_provider.dart';
 import '../live_reaction_provider.dart';
-import '../live_voice_service.dart';
 import '../live_stage_provider.dart';
+import '../live_voice_service.dart';
 import 'creator_live_control_panel.dart';
 import 'floating_reactions_layer.dart';
 import 'gift_sheet.dart';
@@ -23,17 +23,10 @@ import 'share_sheet.dart';
 
 /// Historical Podbean-Live-style presentation layer.
 ///
-/// The important distinction is that this widget does not simulate live
-/// actions. Comments, reactions, gifts, stage requests and host approvals all
-/// go through EcoCast's existing realtime repositories/RPCs.
+/// Comments, reactions, gifts, stage requests and host approvals are wired to
+/// EcoCast's existing realtime providers/RPCs rather than local simulations.
 class PodbeanLiveRoomLayout extends ConsumerStatefulWidget {
-  const PodbeanLiveRoomLayout({
-    super.key,
-    required this.room,
-    required this.isHost,
-    required this.onExitRequest,
-  });
-
+  const PodbeanLiveRoomLayout({super.key, required this.room, required this.isHost, required this.onExitRequest});
   final LiveRoom room;
   final bool isHost;
   final VoidCallback onExitRequest;
@@ -115,7 +108,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
                       onToggleChat: () => setState(() => _chatVisible = !_chatVisible),
                       onRequestStage: _requestStage,
                       onCancelStage: _cancelStage,
-                      reactions: reactions,
                     );
                   }
                   return _MobileRoom(
@@ -137,15 +129,11 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
                     onToggleChat: () => setState(() => _chatVisible = !_chatVisible),
                     onRequestStage: _requestStage,
                     onCancelStage: _cancelStage,
-                    reactions: reactions,
                   );
                 },
               ),
             ),
-            if (!widget.isHost)
-              Positioned.fill(
-                child: FloatingReactionsLayer(roomId: widget.room.id),
-              ),
+            if (!widget.isHost) Positioned.fill(child: FloatingReactionsLayer(roomId: widget.room.id)),
           ],
         ),
       ),
@@ -194,7 +182,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     try {
       await ref.read(liveHostRepositoryProvider).requestToSpeak(widget.room.id);
       _toast('Request sent. Waiting for the host.');
-    } catch (e) {
+    } catch (_) {
       _toast('Could not send your request.');
     }
   }
@@ -208,16 +196,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     }
   }
 
-  Future<void> _leaveStage() async {
-    try {
-      await ref.read(liveHostRepositoryProvider).leaveStage(widget.room.id);
-      ref.read(liveVoiceProvider.notifier).setPublishEnabled(false);
-      _toast('You left the stage.');
-    } catch (_) {
-      _toast('Could not leave the stage.');
-    }
-  }
-
   void _toast(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -227,28 +205,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
 }
 
 class _MobileRoom extends StatelessWidget {
-  const _MobileRoom({
-    required this.room,
-    required this.stats,
-    required this.hostState,
-    required this.speakers,
-    required this.isHost,
-    required this.voice,
-    required this.stage,
-    required this.userId,
-    required this.userName,
-    required this.userAvatar,
-    required this.replyTo,
-    required this.showGreeting,
-    required this.onReply,
-    required this.onCancelReply,
-    required this.onExit,
-    required this.onToggleChat,
-    required this.onRequestStage,
-    required this.onCancelStage,
-    required this.reactions,
-  });
-
+  const _MobileRoom({required this.room, required this.stats, required this.hostState, required this.speakers, required this.isHost, required this.voice, required this.stage, required this.userId, required this.userName, required this.userAvatar, required this.replyTo, required this.showGreeting, required this.onReply, required this.onCancelReply, required this.onExit, required this.onToggleChat, required this.onRequestStage, required this.onCancelStage});
   final LiveRoom room;
   final LiveRoomStats stats;
   final LiveHostState? hostState;
@@ -267,11 +224,9 @@ class _MobileRoom extends StatelessWidget {
   final VoidCallback onToggleChat;
   final VoidCallback onRequestStage;
   final VoidCallback onCancelStage;
-  final LiveReactionState reactions;
 
   @override
   Widget build(BuildContext context) {
-    final canGift = hostState?.giftsEnabled ?? true;
     return Column(
       children: [
         _Header(room: room, stats: stats, isHost: isHost, onExit: onExit),
@@ -279,88 +234,18 @@ class _MobileRoom extends StatelessWidget {
         _MetaRow(stats: stats),
         const SizedBox(height: 7),
         _SpeakerGrid(speakers: speakers, slots: 8),
-        if (showGreeting && (hostState?.greetingMessage.isNotEmpty ?? false))
-          _GreetingBanner(message: hostState!.greetingMessage),
+        if (showGreeting && (hostState?.greetingMessage.isNotEmpty ?? false)) _GreetingBanner(message: hostState!.greetingMessage),
         const SizedBox(height: 5),
-        Expanded(
-          child: _Chat(
-            room: room,
-            userId: userId,
-            isHost: isHost,
-            replyTo: replyTo,
-            onReply: onReply,
-          ),
-        ),
-        if (!isHost)
-          _StageActionBar(
-            stage: stage,
-            onRequest: onRequestStage,
-            onCancel: onCancelStage,
-            onLeave: () => _leaveStageFrom(context, room.id),
-          ),
-        _Toolbar(
-          room: room,
-          isHost: isHost,
-          voice: voice,
-          canGift: canGift,
-          onToggleChat: onToggleChat,
-          onExit: onExit,
-          onRequestStage: onRequestStage,
-          onLeaveStage: () => _leaveStageFrom(context, room.id),
-          userId: userId,
-          userName: userName,
-          userAvatar: userAvatar,
-          replyTo: replyTo,
-          onCancelReply: onCancelReply,
-        ),
-        if (!isHost)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4, right: 10),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: LiveReactionFloatingButton(roomId: room.id),
-            ),
-          ),
+        Expanded(child: _Chat(room: room, userId: userId, isHost: isHost, replyTo: replyTo, onReply: onReply)),
+        if (!isHost) _StageActionBar(stage: stage, onRequest: onRequestStage, onCancel: onCancelStage, onLeave: onCancelStage),
+        _Toolbar(room: room, isHost: isHost, voice: voice, canGift: hostState?.giftsEnabled ?? true, onToggleChat: onToggleChat, onExit: onExit, onRequestStage: onRequestStage, onLeaveStage: onCancelStage, userId: userId, userName: userName, userAvatar: userAvatar, replyTo: replyTo, onCancelReply: onCancelReply),
       ],
     );
-  }
-
-  Future<void> _leaveStageFrom(BuildContext context, int roomId) async {
-    try {
-      await ProviderScope.containerOf(context, listen: false)
-          .read(liveHostRepositoryProvider)
-          .leaveStage(roomId);
-      ProviderScope.containerOf(context, listen: false)
-          .read(liveVoiceProvider.notifier)
-          .setPublishEnabled(false);
-    } catch (_) {}
   }
 }
 
 class _DesktopRoom extends StatelessWidget {
-  const _DesktopRoom({
-    required this.room,
-    required this.stats,
-    required this.hostState,
-    required this.speakers,
-    required this.isHost,
-    required this.voice,
-    required this.stage,
-    required this.userId,
-    required this.userName,
-    required this.userAvatar,
-    required this.replyTo,
-    required this.chatVisible,
-    required this.showGreeting,
-    required this.onReply,
-    required this.onCancelReply,
-    required this.onExit,
-    required this.onToggleChat,
-    required this.onRequestStage,
-    required this.onCancelStage,
-    required this.reactions,
-  });
-
+  const _DesktopRoom({required this.room, required this.stats, required this.hostState, required this.speakers, required this.isHost, required this.voice, required this.stage, required this.userId, required this.userName, required this.userAvatar, required this.replyTo, required this.chatVisible, required this.showGreeting, required this.onReply, required this.onCancelReply, required this.onExit, required this.onToggleChat, required this.onRequestStage, required this.onCancelStage});
   final LiveRoom room;
   final LiveRoomStats stats;
   final LiveHostState? hostState;
@@ -380,7 +265,6 @@ class _DesktopRoom extends StatelessWidget {
   final VoidCallback onToggleChat;
   final VoidCallback onRequestStage;
   final VoidCallback onCancelStage;
-  final LiveReactionState reactions;
 
   @override
   Widget build(BuildContext context) {
@@ -399,46 +283,16 @@ class _DesktopRoom extends StatelessWidget {
                       _Header(room: room, stats: stats, isHost: isHost, onExit: onExit),
                       _MetaRow(stats: stats),
                       _SpeakerGrid(speakers: speakers, slots: 8),
-                      if (showGreeting && (hostState?.greetingMessage.isNotEmpty ?? false))
-                        _GreetingBanner(message: hostState!.greetingMessage),
-                      if (chatVisible)
-                        Expanded(child: _Chat(room: room, userId: userId, isHost: isHost, replyTo: replyTo, onReply: onReply))
-                      else
-                        const Spacer(),
-                      if (!isHost)
-                        _StageActionBar(stage: stage, onRequest: onRequestStage, onCancel: onCancelStage, onLeave: onCancelStage),
-                      _Toolbar(
-                        room: room,
-                        isHost: isHost,
-                        voice: voice,
-                        canGift: hostState?.giftsEnabled ?? true,
-                        onToggleChat: onToggleChat,
-                        onExit: onExit,
-                        onRequestStage: onRequestStage,
-                        onLeaveStage: onCancelStage,
-                        userId: userId,
-                        userName: userName,
-                        userAvatar: userAvatar,
-                        replyTo: replyTo,
-                        onCancelReply: onCancelReply,
-                      ),
+                      if (showGreeting && (hostState?.greetingMessage.isNotEmpty ?? false)) _GreetingBanner(message: hostState!.greetingMessage),
+                      if (chatVisible) Expanded(child: _Chat(room: room, userId: userId, isHost: isHost, replyTo: replyTo, onReply: onReply)) else const Spacer(),
+                      if (!isHost) _StageActionBar(stage: stage, onRequest: onRequestStage, onCancel: onCancelStage, onLeave: onCancelStage),
+                      _Toolbar(room: room, isHost: isHost, voice: voice, canGift: hostState?.giftsEnabled ?? true, onToggleChat: onToggleChat, onExit: onExit, onRequestStage: onRequestStage, onLeaveStage: onCancelStage, userId: userId, userName: userName, userAvatar: userAvatar, replyTo: replyTo, onCancelReply: onCancelReply),
                     ],
                   ),
                 ),
               ),
               const SizedBox(width: 12),
-              SizedBox(
-                width: 320,
-                child: _GlassPanel(
-                  child: _DesktopSidePanel(
-                    room: room,
-                    speakers: speakers,
-                    stats: stats,
-                    isHost: isHost,
-                    hostState: hostState,
-                  ),
-                ),
-              ),
+              SizedBox(width: 320, child: _GlassPanel(child: _DesktopSidePanel(room: room, speakers: speakers, stats: stats, isHost: isHost, hostState: hostState))),
             ],
           ),
         ),
@@ -456,54 +310,20 @@ class _DesktopSidePanel extends StatelessWidget {
   final LiveHostState? hostState;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-          child: Row(
-            children: [
-              const Expanded(child: Text('Co-hosts/Speakers', style: _T.section)),
-              if (isHost && refDummy(context)) const SizedBox.shrink(),
-            ],
-          ),
-        ),
-        _SpeakerGrid(speakers: speakers, slots: 8, compact: true),
-        const Divider(height: 22, color: Color(0x18FFFFFF)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(
-            children: [
-              const Expanded(child: Text('Call In', style: _T.section)),
-              _StaticSwitch(enabled: hostState?.stageRequestsEnabled ?? true),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14),
-          child: Text('Listeners can request a microphone and wait for host approval.', style: _T.muted),
-        ),
-        const Spacer(),
-        Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              const Icon(Icons.wifi, size: 15, color: _P.green),
-              const SizedBox(width: 6),
-              Text(NetworkQualityChip.labelOf(stats.network), style: _T.muted),
-              const Spacer(),
-              Text('${stats.listeners} listeners', style: _T.muted),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Padding(padding: EdgeInsets.fromLTRB(14, 14, 14, 8), child: Text('Co-hosts/Speakers', style: _T.section)),
+      _SpeakerGrid(speakers: speakers, slots: 8, compact: true),
+      const Divider(height: 22, color: Color(0x18FFFFFF)),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Row(children: [const Expanded(child: Text('Call In', style: _T.section)), _StaticSwitch(enabled: hostState?.stageRequestsEnabled ?? true)])),
+      const SizedBox(height: 8),
+      const Padding(padding: EdgeInsets.symmetric(horizontal: 14), child: Text('Listeners can request a microphone and wait for host approval.', style: _T.muted)),
+      const Spacer(),
+      Padding(padding: const EdgeInsets.all(14), child: Row(children: [const Icon(Icons.wifi, size: 15, color: _P.green), const SizedBox(width: 6), Text(NetworkQualityChip.labelOf(NetworkQuality.excellent), style: _T.muted), const Spacer(), Text('${stats.listeners} listeners', style: _T.muted)])),
+    ],
+  );
 }
-
-bool refDummy(BuildContext context) => false;
 
 class _Header extends StatelessWidget {
   const _Header({required this.room, required this.stats, required this.isHost, required this.onExit});
@@ -513,64 +333,30 @@ class _Header extends StatelessWidget {
   final VoidCallback onExit;
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _Avatar(id: room.host.avatar, size: 46),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(room.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _T.title),
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  const Icon(Icons.favorite, size: 13, color: _P.heart),
-                  const SizedBox(width: 4),
-                  Text(formatCompact(stats.listeners), style: _T.meta),
-                  const SizedBox(width: 9),
-                  const Icon(Icons.equalizer, size: 13, color: _P.green),
-                  const SizedBox(width: 3),
-                  const Text('Lv.2', style: _T.meta),
-                ],
-              ),
-            ],
-          ),
-        ),
-        _IconButton(icon: Icons.share_outlined, onTap: () => showShareSheet(context, roomId: room.id, roomTitle: room.title)),
-        const SizedBox(width: 6),
-        _IconButton(icon: isHost ? Icons.tune : Icons.close, onTap: isHost ? () => showCreatorLiveControlPanel(context, room: room) : onExit),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Row(children: [
+    _Avatar(id: room.host.avatar, size: 46),
+    const SizedBox(width: 9),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(room.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _T.title), const SizedBox(height: 2), Row(children: [const Icon(Icons.favorite, size: 13, color: _P.heart), const SizedBox(width: 4), Text(formatCompact(stats.listeners), style: _T.meta), const SizedBox(width: 9), const Icon(Icons.equalizer, size: 13, color: _P.green), const SizedBox(width: 3), const Text('Lv.2', style: _T.meta)])])),
+    _IconButton(icon: Icons.share_outlined, onTap: () => showShareSheet(context, roomId: room.id, roomTitle: room.title)),
+    const SizedBox(width: 6),
+    _IconButton(icon: isHost ? Icons.tune : Icons.close, onTap: isHost ? () => showCreatorLiveControlPanel(context, room: room) : onExit),
+  ]);
 }
 
 class _MetaRow extends StatelessWidget {
   const _MetaRow({required this.stats});
   final LiveRoomStats stats;
-
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _Pill(icon: Icons.emoji_events_outlined, text: 'Top Fans'),
-        const SizedBox(width: 7),
-        _Pill(icon: Icons.people_alt_outlined, text: formatCompact(stats.listeners)),
-        const Spacer(),
-        const _LiveDot(),
-        const SizedBox(width: 5),
-        Text(_formatDuration(stats.startedAt), style: _T.timer),
-      ],
-    );
-  }
-
-  static String _formatDuration(DateTime startedAt) {
-    final d = DateTime.now().difference(startedAt);
-    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return d.inHours > 0 ? '${d.inHours.toString().padLeft(2, '0')}:$m:$s' : '$m:$s';
-  }
+  Widget build(BuildContext context) => Row(children: [
+    _Pill(icon: Icons.emoji_events_outlined, text: 'Top Fans'),
+    const SizedBox(width: 7),
+    _Pill(icon: Icons.people_alt_outlined, text: formatCompact(stats.listeners)),
+    const Spacer(),
+    const _LiveDot(),
+    const SizedBox(width: 5),
+    Text(_formatDuration(stats.startedAt), style: _T.timer),
+  ]);
+  static String _formatDuration(DateTime startedAt) { final d = DateTime.now().difference(startedAt); final m = d.inMinutes.remainder(60).toString().padLeft(2, '0'); final s = d.inSeconds.remainder(60).toString().padLeft(2, '0'); return d.inHours > 0 ? '${d.inHours.toString().padLeft(2, '0')}:$m:$s' : '$m:$s'; }
 }
 
 class _SpeakerGrid extends StatelessWidget {
@@ -578,24 +364,11 @@ class _SpeakerGrid extends StatelessWidget {
   final List<LiveSpeaker> speakers;
   final int slots;
   final bool compact;
-
   @override
   Widget build(BuildContext context) {
     final items = <LiveSpeaker?>[...speakers.take(slots)];
     while (items.length < slots) items.add(null);
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 2),
-      itemCount: items.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        mainAxisSpacing: compact ? 10 : 14,
-        crossAxisSpacing: compact ? 5 : 10,
-        childAspectRatio: compact ? .86 : .92,
-      ),
-      itemBuilder: (_, i) => _SpeakerSlot(speaker: items[i], index: i + 1, compact: compact),
-    );
+    return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 2), itemCount: items.length, gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: compact ? 10 : 14, crossAxisSpacing: compact ? 5 : 10, childAspectRatio: compact ? .86 : .92), itemBuilder: (_, i) => _SpeakerSlot(speaker: items[i], index: i + 1, compact: compact));
   }
 }
 
@@ -604,42 +377,11 @@ class _SpeakerSlot extends StatelessWidget {
   final LiveSpeaker? speaker;
   final int index;
   final bool compact;
-
   @override
   Widget build(BuildContext context) {
     final size = compact ? 48.0 : 58.0;
-    if (speaker == null) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: size, height: size, decoration: const BoxDecoration(shape: BoxShape.circle, color: _P.empty), child: Icon(Icons.person_add_alt_1_outlined, size: compact ? 21 : 25, color: Colors.white70)),
-          const SizedBox(height: 4),
-          Text('#$index Call in', style: compact ? _T.small : _T.label, textAlign: TextAlign.center),
-        ],
-      );
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: size,
-              height: size,
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: speaker!.speaking ? _P.green : const Color(0x66444444), width: 2)),
-              child: _Avatar(id: speaker!.avatar, size: size - 4),
-            ),
-            if (speaker!.isHost)
-              Positioned(top: -6, left: 1, child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2), color: const Color(0xFFD7C900), child: const Text('HOST', style: TextStyle(fontSize: 7, fontWeight: FontWeight.w800, color: Colors.black)))),
-            Positioned(right: -1, bottom: -1, child: _MicBadge(active: speaker!.speaking)),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(speaker!.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: compact ? _T.small : _T.label),
-      ],
-    );
+    if (speaker == null) return Column(mainAxisSize: MainAxisSize.min, children: [Container(width: size, height: size, decoration: const BoxDecoration(shape: BoxShape.circle, color: _P.empty), child: Icon(Icons.person_add_alt_1_outlined, size: compact ? 21 : 25, color: Colors.white70)), const SizedBox(height: 4), Text('#$index Call in', style: compact ? _T.small : _T.label, textAlign: TextAlign.center)]);
+    return Column(mainAxisSize: MainAxisSize.min, children: [Stack(clipBehavior: Clip.none, children: [Container(width: size, height: size, padding: const EdgeInsets.all(2), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: speaker!.speaking ? _P.green : const Color(0x66444444), width: 2)), child: _Avatar(id: speaker!.avatar, size: size - 4)), if (speaker!.isHost) Positioned(top: -6, left: 1, child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2), color: const Color(0xFFD7C900), child: const Text('HOST', style: TextStyle(fontSize: 7, fontWeight: FontWeight.w800, color: Colors.black)))), Positioned(right: -1, bottom: -1, child: _MicBadge(active: speaker!.speaking))]), const SizedBox(height: 4), Text(speaker!.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: compact ? _T.small : _T.label)]);
   }
 }
 
@@ -650,18 +392,8 @@ class _Chat extends StatelessWidget {
   final bool isHost;
   final LiveComment? replyTo;
   final ValueChanged<LiveComment> onReply;
-
   @override
-  Widget build(BuildContext context) => LiveCommentOverlay(
-    roomId: room.id,
-    currentUserId: userId,
-    isHost: isHost,
-    isModerator: isHost,
-    maxVisible: 20,
-    bottomOffset: 3,
-    onReplyToComment: onReply,
-    replyToComment: replyTo,
-  );
+  Widget build(BuildContext context) => LiveCommentOverlay(roomId: room.id, currentUserId: userId, isHost: isHost, isModerator: isHost, maxVisible: 20, bottomOffset: 3, onReplyToComment: onReply, replyToComment: replyTo);
 }
 
 class _Toolbar extends StatelessWidget {
@@ -681,72 +413,21 @@ class _Toolbar extends StatelessWidget {
   final VoidCallback onCancelReply;
 
   @override
-  Widget build(BuildContext context) {
-    final host = room.host;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: 44,
-          child: Row(
-            children: [
-              _Tool(icon: Icons.menu, onTap: isHost ? () => showCreatorLiveControlPanel(context, room: room) : () => _showRoomInfo(context)),
-              if (!isHost)
-                _Tool(icon: Icons.mic_none, onTap: onRequestStage)
-              else
-                _Tool(icon: Icons.people_outline, onTap: () => showCreatorLiveControlPanel(context, room: room)),
-              _Tool(icon: Icons.chat_bubble_outline, onTap: onToggleChat),
-              if (!isHost)
-                _Tool(icon: Icons.card_giftcard, onTap: canGift ? () => _openGift(context, host.name) : () => _disabled(context, 'Gifts are turned off.')),
-              _Tool(icon: voice.micEnabled ? Icons.mic : Icons.mic_off, onTap: isHost ? () => ProviderScope.containerOf(context, listen: false).read(liveVoiceProvider.notifier).setPublishEnabled(!voice.micEnabled) : onLeaveStage),
-              _Tool(icon: Icons.share_outlined, onTap: () => showShareSheet(context, roomId: room.id, roomTitle: room.title)),
-              _Tool(icon: isHost ? Icons.power_settings_new : Icons.close, onTap: onExit),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 1, 8, 7),
-          child: CommentInputWidget(
-            roomId: room.id,
-            currentUserId: userId,
-            currentUserName: userName,
-            currentUserAvatar: userAvatar,
-            currentUserRole: isHost ? CommentAuthorRole.host : CommentAuthorRole.viewer,
-            replyToComment: replyTo,
-            onCancelReply: onCancelReply,
-            roomJoined: true,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+    SizedBox(height: 44, child: Row(children: [
+      _Tool(icon: Icons.menu, onTap: isHost ? () => showCreatorLiveControlPanel(context, room: room) : () => _showRoomInfo(context)),
+      if (!isHost) _Tool(icon: Icons.mic_none, onTap: onRequestStage) else _Tool(icon: Icons.people_outline, onTap: () => showCreatorLiveControlPanel(context, room: room)),
+      _Tool(icon: Icons.chat_bubble_outline, onTap: onToggleChat),
+      if (!isHost) _Tool(icon: Icons.card_giftcard, onTap: canGift ? () => showGiftSheet(context, roomId: room.id, recipientName: room.host.name) : () => _disabled(context, 'Gifts are turned off.')),
+      _Tool(icon: voice.micEnabled ? Icons.mic : Icons.mic_off, onTap: isHost ? () => ProviderScope.containerOf(context, listen: false).read(liveVoiceProvider.notifier).setPublishEnabled(!voice.micEnabled) : onLeaveStage),
+      _Tool(icon: Icons.share_outlined, onTap: () => showShareSheet(context, roomId: room.id, roomTitle: room.title)),
+      _Tool(icon: isHost ? Icons.power_settings_new : Icons.close, onTap: onExit),
+    ])),
+    Padding(padding: const EdgeInsets.fromLTRB(8, 1, 8, 7), child: CommentInputWidget(roomId: room.id, currentUserId: userId, currentUserName: userName, currentUserAvatar: userAvatar, currentUserRole: isHost ? CommentAuthorRole.host : CommentAuthorRole.viewer, replyToComment: replyTo, onCancelReply: onCancelReply, roomJoined: true)),
+  ]);
 
-  void _openGift(BuildContext context, String hostName) {
-    showGiftSheet(context, roomId: room.id, recipientName: hostName, recipientId: room.host.id.toString());
-  }
-
-  void _disabled(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
-  }
-
-  void _showRoomInfo(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _P.panel,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(room.title, style: _T.title),
-            const SizedBox(height: 7),
-            Text(room.category, style: _T.muted),
-            const SizedBox(height: 12),
-            Text(room.pinnedMessage, style: _T.label),
-          ]),
-        ),
-      ),
-    );
-  }
+  void _disabled(BuildContext context, String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
+  void _showRoomInfo(BuildContext context) => showModalBottomSheet<void>(context: context, backgroundColor: _P.panel, builder: (_) => SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(room.title, style: _T.title), const SizedBox(height: 7), Text(room.category, style: _T.muted), const SizedBox(height: 12), Text(room.pinnedMessage, style: _T.label)]))));
 }
 
 class _StageActionBar extends StatelessWidget {
@@ -755,19 +436,12 @@ class _StageActionBar extends StatelessWidget {
   final VoidCallback onRequest;
   final VoidCallback onCancel;
   final VoidCallback onLeave;
-
   @override
   Widget build(BuildContext context) {
     final status = stage?.status ?? StageStatus.listener;
-    if (status == StageStatus.speaker) {
-      return _StageBanner(icon: Icons.mic, text: 'You are on stage', action: 'Leave', onTap: onLeave);
-    }
-    if (status == StageStatus.pending) {
-      return _StageBanner(icon: Icons.hourglass_top, text: 'Request sent — waiting for the host', action: 'Cancel', onTap: onCancel);
-    }
-    if (status == StageStatus.rejected) {
-      return _StageBanner(icon: Icons.mic_off, text: stage?.message ?? 'The host declined your request', action: 'Request again', onTap: onRequest);
-    }
+    if (status == StageStatus.speaker) return _StageBanner(icon: Icons.mic, text: 'You are on stage', action: 'Leave', onTap: onLeave);
+    if (status == StageStatus.pending) return _StageBanner(icon: Icons.hourglass_top, text: 'Request sent — waiting for the host', action: 'Cancel', onTap: onCancel);
+    if (status == StageStatus.rejected) return _StageBanner(icon: Icons.mic_off, text: stage?.message ?? 'The host declined your request', action: 'Request again', onTap: onRequest);
     return _StageBanner(icon: Icons.mic_none, text: 'Want to speak? Request to join the stage.', action: 'Request', onTap: onRequest);
   }
 }
@@ -778,26 +452,15 @@ class _StageBanner extends StatelessWidget {
   final String text;
   final String action;
   final VoidCallback onTap;
-
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    color: _P.panel,
-    child: Row(children: [Icon(icon, size: 14, color: _P.green), const SizedBox(width: 7), Expanded(child: Text(text, style: _T.label)), TextButton(onPressed: onTap, child: Text(action, style: const TextStyle(color: _P.green))) ]),
-  );
+  Widget build(BuildContext context) => Container(margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), color: _P.panel, child: Row(children: [Icon(icon, size: 14, color: _P.green), const SizedBox(width: 7), Expanded(child: Text(text, style: _T.label)), TextButton(onPressed: onTap, child: Text(action, style: const TextStyle(color: _P.green)))]));
 }
 
 class _GreetingBanner extends StatelessWidget {
   const _GreetingBanner({required this.message});
   final String message;
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.fromLTRB(8, 3, 8, 3),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-    color: _P.panel,
-    child: Row(children: [const Icon(Icons.campaign_outlined, size: 14, color: _P.green), const SizedBox(width: 7), Expanded(child: Text(message, style: _T.label))]),
-  );
+  Widget build(BuildContext context) => Container(margin: const EdgeInsets.fromLTRB(8, 3, 8, 3), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), color: _P.panel, child: Row(children: [const Icon(Icons.campaign_outlined, size: 14, color: _P.green), const SizedBox(width: 7), Expanded(child: Text(message, style: _T.label))]));
 }
 
 class _GlassPanel extends StatelessWidget {
