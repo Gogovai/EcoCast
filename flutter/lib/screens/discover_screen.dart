@@ -23,10 +23,10 @@ import '../responsive/responsive.dart';
 import '../widgets/mini_player.dart';
 
 final _discoverCategoriesProvider = FutureProvider<List<DiscoverCategory>>((ref) => ref.watch(podcastRepositoryProvider).getDiscoverCategories());
-final _discoverCollectionsProvider = FutureProvider<List<FeaturedCollection>>((ref) => ref.watch(podcastRepositoryProvider).getFeaturedCollections());
 
-/// The primary EcoCast content surface. Home content is intentionally
-/// consolidated here instead of maintaining a second dashboard destination.
+/// Discover is the single primary content surface. Personalized listening,
+/// trending content, live rooms, creators and categories are organized here;
+/// the former Home dashboard is no longer a separate destination.
 class DiscoverScreen extends ConsumerWidget {
   const DiscoverScreen({super.key, this.initialFilter});
   final String? initialFilter;
@@ -42,7 +42,6 @@ class DiscoverScreen extends ConsumerWidget {
     final live = ref.watch(liveNowProvider).value ?? const <HomeLiveRoom>[];
     final creators = ref.watch(popularCreatorsProvider).value ?? const <Creator>[];
     final categories = ref.watch(_discoverCategoriesProvider).value ?? const <DiscoverCategory>[];
-    final collections = ref.watch(_discoverCollectionsProvider).value ?? const <FeaturedCollection>[];
     final unread = ref.watch(unreadNotificationsProvider).value ?? 0;
     final user = ref.watch(homeUserProvider).value;
     final creatorMode = initialFilter == 'creators';
@@ -65,7 +64,6 @@ class DiscoverScreen extends ConsumerWidget {
               if (trending.isNotEmpty && !trendingMode) SliverToBoxAdapter(child: _PodcastRail(title: 'Trending podcasts', items: trending)),
               if (creators.isNotEmpty) SliverToBoxAdapter(child: _Creators(items: creators)),
               if (categories.isNotEmpty) SliverToBoxAdapter(child: _Categories(items: categories)),
-              if (collections.isNotEmpty) SliverToBoxAdapter(child: _Collections(items: collections)),
               if (recent.isNotEmpty) SliverToBoxAdapter(child: _Listening(title: 'Recently played', items: recent)),
               if (hero.isEmpty && live.isEmpty && recommended.isEmpty && trending.isEmpty && creators.isEmpty) const SliverFillRemaining(child: _EmptyState()),
               const SliverToBoxAdapter(child: SizedBox(height: 128)),
@@ -137,12 +135,6 @@ class _Categories extends StatelessWidget {
   const _Categories({required this.items}); final List<DiscoverCategory> items;
   @override
   Widget build(BuildContext context) => Column(children: [const SectionHeader(title: 'Browse categories'), SizedBox(height: 92, child: ListView.separated(padding: const EdgeInsets.symmetric(horizontal: 20), scrollDirection: Axis.horizontal, itemCount: items.length, separatorBuilder: (_, _) => const SizedBox(width: 10), itemBuilder: (_, i) { final c = items[i]; return InkWell(onTap: () => context.push(AppRoutes.search, extra: c.name), borderRadius: BorderRadius.circular(AppRadius.l), child: Ink(width: 148, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.l), border: Border.all(color: AppColors.border)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [EcoCastIcon(EcoCastIconType.discover, size: 20, color: c.color), const SizedBox(height: 7), Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary)), const SizedBox(height: 2), Text('${c.podcastCount} shows', style: TextStyle(fontSize: 9, color: AppColors.textTertiary))]))); })), const SizedBox(height: 28)]);
-}
-
-class _Collections extends StatelessWidget {
-  const _Collections({required this.items}); final List<FeaturedCollection> items;
-  @override
-  Widget build(BuildContext context) => Column(children: [const SectionHeader(title: 'Featured collections'), SizedBox(height: 170, child: ListView.separated(padding: const EdgeInsets.symmetric(horizontal: 20), scrollDirection: Axis.horizontal, itemCount: items.length, separatorBuilder: (_, _) => const SizedBox(width: 12), itemBuilder: (_, i) { final c = items[i]; final cover = c.coverUrl?.trim() ?? ''; return SizedBox(width: 250, child: ClipRRect(borderRadius: BorderRadius.circular(AppRadius.l), child: Stack(fit: StackFit.expand, children: [ColoredBox(color: AppColors.surfaceSubtle, child: cover.isEmpty ? null : Image.network(artworkUrl(cover, width: 500), fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())), const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xE6000000)]))), Positioned(left: 14, right: 14, bottom: 13, child: Text(c.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)))]))); })), const SizedBox(height: 28)]);
 }
 
 class _Listening extends ConsumerWidget {
