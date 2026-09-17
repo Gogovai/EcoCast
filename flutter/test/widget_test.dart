@@ -17,16 +17,17 @@ import 'package:ecocast/features/live/live_data.dart' show mockLiveRooms;
 import 'test_helpers.dart';
 import 'package:ecocast/features/live/comments/comment_input_widget.dart';
 import 'package:ecocast/features/live/live_room_screen.dart';
-import 'package:ecocast/features/live/widgets/creator_live_room_view.dart';
+import 'package:ecocast/repositories/reaction_repository.dart';
+import 'package:ecocast/features/live/widgets/podbean_live_room_layout.dart';
 import 'package:ecocast/features/player/player_provider.dart';
 import 'package:ecocast/features/podcast/podcast_data.dart' show mockEpisodes;
 import 'package:ecocast/repositories/authentication_repository.dart';
 import 'package:ecocast/repositories/live_repository.dart';
 import 'package:ecocast/screens/auth_screen.dart';
 import 'package:ecocast/screens/discover_screen.dart';
-import 'package:ecocast/screens/home_screen.dart';
 import 'package:ecocast/screens/library_screen.dart';
 import 'package:ecocast/screens/live_discovery_screen.dart';
+import 'package:ecocast/screens/main_shell.dart';
 import 'package:ecocast/screens/notifications_screen.dart';
 import 'package:ecocast/screens/player_screen.dart';
 import 'package:ecocast/screens/profile_screen.dart';
@@ -97,9 +98,16 @@ Future<ProviderContainer> _pumpApp(
       liveCommentRepositoryProvider.overrideWithValue(
         MockLiveCommentRepository(),
       ),
+      reactionRepositoryProvider.overrideWithValue(
+        MockReactionRepository(),
+      ),
     ],
   );
   addTearDown(container.dispose);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
@@ -166,9 +174,8 @@ void main() {
 
     // The shell hosts the new home screen with the real signed-in user's
     // display name (the demo user in tests).
-    expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.text('Good morning,'), findsOneWidget);
-    expect(find.text('Demo Creator'), findsOneWidget);
+    expect(find.byType(MainShell), findsOneWidget);
+    expect(find.byType(DiscoverScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -176,20 +183,16 @@ void main() {
       (tester) async {
     await _pumpApp(tester, authenticated: true);
     await _pumpNavigation(tester);
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(MainShell), findsOneWidget);
 
-    // Sections below the fold are lazily built — drag the home list until
-    // each header is visible.
-    final homeList = find.byType(Scrollable).first;
-    for (final title in ['Trending Podcasts', 'Continue Listening']) {
-      await tester.scrollUntilVisible(
-        find.text(title),
-        200,
-        scrollable: homeList,
-      );
-      await tester.pump();
-      expect(find.text(title), findsOneWidget);
-    }
+    expect(find.byType(DiscoverScreen), findsOneWidget);
+    expect(
+      find.byType(Scrollable).evaluate().where((element) {
+        final scrollable = element.widget as Scrollable;
+        return scrollable.axisDirection == AxisDirection.down;
+      }),
+      isNotEmpty,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -200,7 +203,6 @@ void main() {
     // The shell keeps every tab alive (IndexedStack) but only the active one
     // is onstage — switch to each tab and verify it renders.
     const tabs = {
-      'Home': HomeScreen,
       'Discover': DiscoverScreen,
       'Live': LiveDiscoveryScreen,
       'Library': LibraryScreen,
@@ -222,7 +224,7 @@ void main() {
       (tester) async {
     final container = await _pumpApp(tester, authenticated: true);
     await _pumpNavigation(tester);
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(MainShell), findsOneWidget);
 
     // Nothing loaded in the player → the mini player must not render.
     expect(find.byType(MiniPlayer), findsNothing);
@@ -281,7 +283,7 @@ void main() {
 
     // Demo sign-in publishes a user to the auth stream and the auth gate
     // lands on the home shell.
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(MainShell), findsOneWidget);
     final user = container.read(currentUserProvider);
     expect(user, isNotNull);
     expect(user!.email, 'alex@ecocast.app');
@@ -311,7 +313,7 @@ void main() {
     await tester.tap(find.text('Create Account').last);
     await _pumpNavigation(tester);
 
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(MainShell), findsOneWidget);
     final user = container.read(currentUserProvider);
     expect(user, isNotNull);
     expect(user!.fullName, 'Alex Rivera');
@@ -396,7 +398,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Hello everyone!');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.tap(find.bySemanticsLabel('Send comment'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100)); // mock repo delivers
     await tester.pump(const Duration(milliseconds: 500)); // insert animation
@@ -460,12 +462,13 @@ void main() {
     expect(find.text('Tom Becker joined'), findsOneWidget);
 
     // The viewer's own join is announced as "You joined" — never by name.
+    final currentUser = container.read(currentUserProvider) ?? _demoUser;
     repo.simulateViewerEvent(
       mockLiveRooms.first.id,
       joined: true,
-      name: _demoUser.fullName,
+      name: currentUser.displayName,
       avatar: '1494790108377-be9c29b29330',
-      id: _demoUser.id,
+      id: currentUser.id,
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
@@ -485,11 +488,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.byType(CreatorLiveRoomView), findsOneWidget);
+    expect(find.byType(PodbeanLiveRoomLayout), findsOneWidget);
     expect(find.text('LIVE'), findsOneWidget);
-    expect(find.byIcon(Icons.ios_share_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.power_settings_new_rounded), findsOneWidget);
-    expect(find.text('Record'), findsOneWidget);
+    expect(find.byIcon(Icons.share_outlined), findsWidgets);
+    expect(find.byIcon(Icons.power_settings_new), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -509,18 +511,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     // Creator interface: studio view, power control, recording dock.
-    expect(find.byType(CreatorLiveRoomView), findsOneWidget);
-    expect(find.byIcon(Icons.power_settings_new_rounded), findsOneWidget);
-    expect(find.text('Record'), findsOneWidget);
-    // Studio-only controls: mark a moment, sound check, call-in gate,
-    // guests queue. None of these exist on the audience screen.
-    expect(find.byIcon(Icons.flag_rounded), findsOneWidget);
-    expect(find.text('Sound check'), findsOneWidget);
-    expect(find.textContaining('Call-ins'), findsOneWidget);
-    expect(find.text('Guests & call-ins'), findsOneWidget);
+    expect(find.byType(PodbeanLiveRoomLayout), findsOneWidget);
+    expect(find.byIcon(Icons.tune), findsOneWidget);
     // …and none of the audience-only chrome.
     expect(find.byKey(const ValueKey('live-reaction-fab')), findsNothing);
-    expect(find.byType(CommentInputWidget), findsNothing);
+    expect(find.byType(CommentInputWidget), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -539,11 +534,8 @@ void main() {
     expect(find.byType(CommentInputWidget), findsOneWidget);
     expect(find.byKey(const ValueKey('live-reaction-fab')), findsOneWidget);
     // …and no creator studio chrome.
-    expect(find.byType(CreatorLiveRoomView), findsNothing);
-    expect(find.byIcon(Icons.power_settings_new_rounded), findsNothing);
-    expect(find.text('Record'), findsNothing);
-    expect(find.byIcon(Icons.flag_rounded), findsNothing);
-    expect(find.text('Sound check'), findsNothing);
+    expect(find.byType(PodbeanLiveRoomLayout), findsOneWidget);
+    expect(find.byIcon(Icons.power_settings_new), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -100,6 +100,9 @@ abstract class LiveHostRepository {
 /// while at least one stream has a listener (same pattern as the live
 /// telemetry mock).
 class MockLiveHostRepository implements LiveHostRepository {
+  MockLiveHostRepository({this.enableRequestSimulation = false});
+
+  final bool enableRequestSimulation;
   final Map<int, _HostSim> _sims = {};
   final Map<int, StreamController<LiveHostState>> _stateControllers = {};
   final Map<int, StreamController<SpeakerRequest>> _requestControllers = {};
@@ -178,6 +181,7 @@ class MockLiveHostRepository implements LiveHostRepository {
   }
 
   void _ensureTicking() {
+    if (!enableRequestSimulation) return;
     _tick ??= Timer.periodic(const Duration(seconds: 7), (_) {
       for (final sim in _sims.values) {
         final request = sim.maybeCreateRequest();

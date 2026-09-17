@@ -180,6 +180,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _ChipAction(
+                        key: const ValueKey('composer-retry'),
                         label: 'Retry',
                         icon: EcoCastIconType.refresh,
                         onTap: _send,
@@ -198,6 +199,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                   iconColor: AppColors.eco,
                   label: 'Replying to @${widget.replyToComment!.authorName}',
                   trailing: _ChipAction(
+                    key: const ValueKey('composer-cancel-reply'),
                     label: 'Cancel reply',
                     icon: EcoCastIconType.close,
                     onTap: widget.onCancelReply,
@@ -267,6 +269,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                                 ? Padding(
                                     padding: const EdgeInsets.only(left: 4),
                                     child: _SendButton(
+                                      key: const ValueKey('composer-send'),
                                       size: controlSize,
                                       active: _hasText && !_sending,
                                       sending: _sending,
@@ -381,7 +384,7 @@ class _ComposerIconButton extends StatelessWidget {
 }
 
 class _SendButton extends StatelessWidget {
-  const _SendButton({required this.size, required this.active, required this.sending, required this.onTap});
+  const _SendButton({super.key, required this.size, required this.active, required this.sending, required this.onTap});
   final double size;
   final bool active;
   final bool sending;
@@ -454,7 +457,7 @@ class _ContextChip extends StatelessWidget {
 }
 
 class _ChipAction extends StatelessWidget {
-  const _ChipAction({required this.label, required this.icon, required this.onTap});
+  const _ChipAction({super.key, required this.label, required this.icon, required this.onTap});
   final String label;
   final EcoCastIconType icon;
   final VoidCallback? onTap;

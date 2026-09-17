@@ -117,3 +117,11 @@ backend/**/*.pdb
 
 .vercel
 .env*
+
+# ── Local browser profiles & machine-local QA scratch (never commit) ────
+# Real Chrome/Edge profile trees (cookies, history, saved logins) were
+# committed by accident; they are machine-specific and must stay ignored.
+chrome_profile_a/
+chrome_profile_b/
+edge_profile_listener/
+analyze-current.txt

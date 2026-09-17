@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 
-const DEPLOY_URL = 'https://ecocast-99fcqsv4w-gogovisamuel622-9626s-projects.vercel.app';
+const DEPLOY_URL = 'https://ecocast.vercel.app';
 const SUPABASE_URL = 'https://rxhtbajuimtfnjbqhfji.supabase.co';
 const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ4aHRiYWp1aW10Zm5qYnFoZmppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1Njg0MDgsImV4cCI6MjEwMTE0NDQwOH0.DDUX42kUvnnFxsWotV5qr1eP6Vc5gXJhF3_EDHeQwio';
 
