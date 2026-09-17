@@ -3,14 +3,12 @@ import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import 'ecocast_icon.dart';
 
-/// Standard scaffold for pushed detail screens (podcast, player,
-/// notifications, wallet, settings, dashboard).
+/// Standard scaffold for pushed detail screens.
 ///
-/// Gives non-tab pages the "appropriate back navigation": a transparent app
-/// bar with a back button that pops the current route (works for the Android
-/// system back button and the browser back button alike). Mirrors the back
-/// button styling already used by the auth pages.
+/// Keeps title hierarchy and navigation controls consistent across podcast,
+/// player, notifications, wallet, settings and creator surfaces.
 class DetailScaffold extends StatelessWidget {
   const DetailScaffold({super.key, required this.title, required this.child});
 
@@ -24,14 +22,25 @@ class DetailScaffold extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => context.pop(),
-          tooltip: 'Back',
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: IconButton(
+            icon: EcoCastIcon(
+              EcoCastIconType.back,
+              size: 21,
+              color: textColor,
+            ),
+            onPressed: () => context.pop(),
+            tooltip: 'Back',
+          ),
         ),
+        titleSpacing: 4,
         title: Text(
           title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.titleS,
