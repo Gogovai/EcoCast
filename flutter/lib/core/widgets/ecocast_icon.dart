@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// EcoCast's compact branded icon set.
@@ -198,11 +200,17 @@ class _EcoCastIconPainter extends CustomPainter {
         canvas.drawPath(p, fill);
       case EcoCastIconType.pause:
         canvas.drawRRect(
-          RRect.fromRectAndRadius(const Rect.fromLTWH(7, 5, 4, 14), const Radius.circular(1)),
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(7, 5, 4, 14),
+            const Radius.circular(1),
+          ),
           fill,
         );
         canvas.drawRRect(
-          RRect.fromRectAndRadius(const Rect.fromLTWH(13, 5, 4, 14), const Radius.circular(1)),
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(13, 5, 4, 14),
+            const Radius.circular(1),
+          ),
           fill,
         );
       case EcoCastIconType.heart:
@@ -246,7 +254,10 @@ class _EcoCastIconPainter extends CustomPainter {
         canvas.drawLine(const Offset(5, 19), const Offset(10, 17.5), stroke);
       case EcoCastIconType.delete:
         canvas.drawRRect(
-          RRect.fromRectAndRadius(const Rect.fromLTWH(6, 7, 12, 14), const Radius.circular(2)),
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(6, 7, 12, 14),
+            const Radius.circular(2),
+          ),
           stroke,
         );
         canvas.drawLine(const Offset(5, 7), const Offset(19, 7), stroke);
@@ -265,8 +276,14 @@ class _EcoCastIconPainter extends CustomPainter {
       case EcoCastIconType.settings:
         canvas.drawCircle(const Offset(12, 12), 3.5, stroke);
         for (final angle in <double>[0, 1.57, 3.14, 4.71]) {
-          final start = Offset(12 + 6.5 * Math.cos(angle), 12 + 6.5 * Math.sin(angle));
-          final end = Offset(12 + 8.5 * Math.cos(angle), 12 + 8.5 * Math.sin(angle));
+          final start = Offset(
+            12 + 6.5 * math.cos(angle),
+            12 + 6.5 * math.sin(angle),
+          );
+          final end = Offset(
+            12 + 8.5 * math.cos(angle),
+            12 + 8.5 * math.sin(angle),
+          );
           canvas.drawLine(start, end, stroke);
         }
       case EcoCastIconType.home:
@@ -290,15 +307,24 @@ class _EcoCastIconPainter extends CustomPainter {
         canvas.drawCircle(const Offset(12, 12), 3, fill);
       case EcoCastIconType.library:
         canvas.drawRRect(
-          RRect.fromRectAndRadius(const Rect.fromLTWH(5, 5, 4, 14), const Radius.circular(1)),
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(5, 5, 4, 14),
+            const Radius.circular(1),
+          ),
           fill,
         );
         canvas.drawRRect(
-          RRect.fromRectAndRadius(const Rect.fromLTWH(10, 5, 4, 14), const Radius.circular(1)),
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(10, 5, 4, 14),
+            const Radius.circular(1),
+          ),
           stroke,
         );
         canvas.drawRRect(
-          RRect.fromRectAndRadius(const Rect.fromLTWH(15, 5, 4, 14), const Radius.circular(1)),
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(15, 5, 4, 14),
+            const Radius.circular(1),
+          ),
           stroke,
         );
       case EcoCastIconType.profile:
