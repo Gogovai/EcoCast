@@ -22,24 +22,122 @@ import 'comment_repository.dart' show LiveSendException;
 
 class CommentInputWidget extends ConsumerStatefulWidget {
   const CommentInputWidget({super.key, required this.roomId, required this.currentUserId, required this.currentUserName, required this.currentUserAvatar, required this.currentUserRole, this.replyToComment, this.onCancelReply, this.onSendError, this.roomJoined = true});
-  final int roomId; final String currentUserId; final String currentUserName; final String currentUserAvatar; final CommentAuthorRole currentUserRole; final LiveComment? replyToComment; final VoidCallback? onCancelReply; final ValueChanged<String>? onSendError; final bool roomJoined;
+  final int roomId;
+  final String currentUserId;
+  final String currentUserName;
+  final String currentUserAvatar;
+  final CommentAuthorRole currentUserRole;
+  final LiveComment? replyToComment;
+  final VoidCallback? onCancelReply;
+  final ValueChanged<String>? onSendError;
+  final bool roomJoined;
   @override ConsumerState<CommentInputWidget> createState() => _CommentInputWidgetState();
 }
 
 class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
-  bool _hasText = false; bool _sending = false; String? _sendError;
-  @override void initState(){super.initState();_controller.addListener(_onTextChanged);}
-  @override void dispose(){_controller.removeListener(_onTextChanged);_controller.dispose();_focusNode.dispose();super.dispose();}
-  void _onTextChanged(){final hasText=_controller.text.trim().isNotEmpty;if(hasText!=_hasText||_sendError!=null){setState((){_hasText=hasText;_sendError=null;});}}
-  Future<void> _send() async {final text=_controller.text.trim();if(text.isEmpty||_sending||!widget.roomJoined)return;final mentionedIds=<String>[];final mentionRegex=RegExp(r'@(\w+)');for(final match in mentionRegex.allMatches(text)){mentionedIds.add(match.group(1)!);}setState((){_sending=true;_sendError=null;});try{await ref.read(liveCommentProvider.notifier).sendComment(roomId:widget.roomId,authorId:widget.currentUserId,authorName:widget.currentUserName,authorAvatar:widget.currentUserAvatar,authorRole:widget.currentUserRole,text:text,replyToId:widget.replyToComment?.id,replyToName:widget.replyToComment?.authorName,mentionedUserIds:mentionedIds);if(!mounted)return;_controller.clear();widget.onCancelReply?.call();}on LiveSendException catch(e){if(!mounted)return;setState(()=>_sendError=e.message);widget.onSendError?.call(e.message);}catch(_){if(!mounted)return;const message='Couldn\'t send. Check your connection and try again.';setState(()=>_sendError=message);widget.onSendError?.call(message);}finally{if(mounted)setState(()=>_sending=false);}}
-  Future<void> _showEmojiPicker() async {const emojis=['😀','😂','😍','😎','😊','👏','❤️','🔥','🎉','🙏','👍','🙌','💯','🤣','😅','🥰','🤔','😮','😢','💚','💛','🎙️','🎧','✨'];final emoji=await showModalBottomSheet<String>(context:context,backgroundColor:const Color(0xFF202024),showDragHandle:true,builder:(context)=>SafeArea(child:GridView.builder(padding:const EdgeInsets.all(16),shrinkWrap:true,itemCount:emojis.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:8,mainAxisSpacing:6,crossAxisSpacing:6),itemBuilder:(_,index)=>InkWell(borderRadius:BorderRadius.circular(10),onTap:()=>Navigator.of(context).pop(emojis[index]),child:Center(child:Text(emojis[index],style:const TextStyle(fontSize:25))))));if(!mounted||emoji==null)return;final selection=_controller.selection;final start=selection.start<0?_controller.text.length:selection.start;final end=selection.end<0?start:selection.end;final value=_controller.text.replaceRange(start,end,emoji);_controller.value=TextEditingValue(text:value,selection:TextSelection.collapsed(offset:start+emoji.length));_focusNode.requestFocus();}
-  @override Widget build(BuildContext context){final voice=ref.watch(liveVoiceProvider);final canSpeak=voice.canPublish||voice.micEnabled;final isViewer=widget.currentUserRole==CommentAuthorRole.viewer&&!canSpeak;final media=MediaQuery.of(context);final keyboardInset=media.viewInsets.bottom;final safeBottom=keyboardInset>0?0.0:media.padding.bottom;return AnimatedPadding(duration:const Duration(milliseconds:180),curve:Curves.easeOutCubic,padding:EdgeInsets.only(bottom:keyboardInset+safeBottom),child:Align(alignment:Alignment.bottomCenter,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:820),child:Column(mainAxisSize:MainAxisSize.min,children:[if(_sendError!=null)_ContextChip(icon:EcoCastIconType.error,iconColor:AppColors.coral,label:_sendError!,trailing:Row(mainAxisSize:MainAxisSize.min,children:[_ChipAction(label:'Retry',icon:EcoCastIconType.refresh,onTap:_send),_ChipAction(label:'Dismiss error',icon:EcoCastIconType.close,onTap:()=>setState(()=>_sendError=null))])),if(widget.replyToComment!=null)_ContextChip(icon:EcoCastIconType.reply,iconColor:AppColors.eco,label:'Replying to @${widget.replyToComment!.authorName}',trailing:_ChipAction(label:'Cancel reply',icon:EcoCastIconType.close,onTap:widget.onCancelReply)),Padding(padding:const EdgeInsets.fromLTRB(AppSpacing.m,AppSpacing.xs,AppSpacing.m,AppSpacing.s),child:GlassContainer(spec:GlassSpec(background:Colors.white.withValues(alpha:0.09),blurSigma:AppBlur.glass,saturation:AppBlur.saturationGlass,borderColor:Colors.white.withValues(alpha:0.16)),borderRadius:BorderRadius.circular(AppRadius.xxl),padding:const EdgeInsets.fromLTRB(8,5,7,5),child:LayoutBuilder(builder:(context,constraints){final compact=constraints.maxWidth<390;final controlSize=compact?36.0:40.0;return Row(children:[Expanded(child:TextField(controller:_controller,focusNode:_focusNode,keyboardType:TextInputType.multiline,textInputAction:TextInputAction.send,minLines:1,maxLines:compact?2:4,maxLength:2000,maxLengthEnforcement:MaxLengthEnforcement.enforced,enabled:widget.roomJoined,onSubmitted:widget.roomJoined?(_)=>_send():null,cursorColor:AppColors.eco,textAlignVertical:TextAlignVertical.center,style:const TextStyle(fontFamily:AppTypography.fontFamily,fontSize:AppTypography.cardTitle,color:AppColors.onImage),decoration:InputDecoration(hintText:widget.roomJoined?'Say something...':'Joining room...',hintStyle:const TextStyle(fontFamily:AppTypography.fontFamily,fontSize:AppTypography.cardTitle,color:AppColors.onImageTertiary),isCollapsed:true,border:InputBorder.none,contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:9),counterText:''))),_ComposerIconButton(tooltip:'Emoji',type:EcoCastIconType.emoji,size:controlSize,onTap:_showEmojiPicker),const SizedBox(width:3),AnimatedSize(duration:const Duration(milliseconds:150),curve:Curves.easeOut,child:_hasText||_sending?Padding(padding:const EdgeInsets.only(left:4),child:_SendButton(size:controlSize,active:_hasText&&!_sending,sending:_sending,onTap:_send)):const SizedBox(width:0,height:36)),const SizedBox(width:3),_ComposerIconButton(tooltip:'Share live show',type:EcoCastIconType.share,size:controlSize,onTap:()=>showShareSheet(context,roomId:widget.roomId,roomTitle:'Live show')),const SizedBox(width:3),if(!isViewer)_ComposerIconButton(tooltip:voice.micEnabled?'Mute microphone':'Unmute microphone',type:voice.micEnabled?EcoCastIconType.mic:EcoCastIconType.micOff,size:controlSize,enabled:voice.canPublish||voice.micEnabled,onTap:()=>ref.read(liveVoiceProvider.notifier).setMicrophoneEnabled(!voice.micEnabled))else if(widget.roomJoined)_RaiseHandButton(roomId:widget.roomId,size:controlSize),const SizedBox(width:3),if(widget.roomJoined)_ComposerIconButton(tooltip:'Send a gift',type:EcoCastIconType.gift,size:controlSize,onTap:()=>showGiftSheet(context,roomId:widget.roomId));] );}))))]))));}
+  bool _hasText = false;
+  bool _sending = false;
+  String? _sendError;
+
+  @override void initState() { super.initState(); _controller.addListener(_onTextChanged); }
+  @override void dispose() { _controller.removeListener(_onTextChanged); _controller.dispose(); _focusNode.dispose(); super.dispose(); }
+  void _onTextChanged() { final hasText = _controller.text.trim().isNotEmpty; if (hasText != _hasText || _sendError != null) { setState(() { _hasText = hasText; _sendError = null; }); } }
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty || _sending || !widget.roomJoined) return;
+    final mentionedIds = <String>[];
+    final mentionRegex = RegExp(r'@(\w+)');
+    for (final match in mentionRegex.allMatches(text)) mentionedIds.add(match.group(1)!);
+    setState(() { _sending = true; _sendError = null; });
+    try {
+      await ref.read(liveCommentProvider.notifier).sendComment(roomId: widget.roomId, authorId: widget.currentUserId, authorName: widget.currentUserName, authorAvatar: widget.currentUserAvatar, authorRole: widget.currentUserRole, text: text, replyToId: widget.replyToComment?.id, replyToName: widget.replyToComment?.authorName, mentionedUserIds: mentionedIds);
+      if (!mounted) return;
+      _controller.clear();
+      widget.onCancelReply?.call();
+    } on LiveSendException catch (e) {
+      if (!mounted) return;
+      setState(() => _sendError = e.message);
+      widget.onSendError?.call(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      const message = 'Couldn\'t send. Check your connection and try again.';
+      setState(() => _sendError = message);
+      widget.onSendError?.call(message);
+    } finally { if (mounted) setState(() => _sending = false); }
+  }
+
+  Future<void> _showEmojiPicker() async {
+    const emojis = ['😀','😂','😍','😎','😊','👏','❤️','🔥','🎉','🙏','👍','🙌','💯','🤣','😅','🥰','🤔','😮','😢','💚','💛','🎙️','🎧','✨'];
+    final emoji = await showModalBottomSheet<String>(context: context, backgroundColor: const Color(0xFF202024), showDragHandle: true, builder: (context) => SafeArea(child: GridView.builder(padding: const EdgeInsets.all(16), shrinkWrap: true, itemCount: emojis.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 8, mainAxisSpacing: 6, crossAxisSpacing: 6), itemBuilder: (_, index) => InkWell(borderRadius: BorderRadius.circular(10), onTap: () => Navigator.of(context).pop(emojis[index]), child: Center(child: Text(emojis[index], style: const TextStyle(fontSize: 25))))));
+    if (!mounted || emoji == null) return;
+    final selection = _controller.selection;
+    final start = selection.start < 0 ? _controller.text.length : selection.start;
+    final end = selection.end < 0 ? start : selection.end;
+    final value = _controller.text.replaceRange(start, end, emoji);
+    _controller.value = TextEditingValue(text: value, selection: TextSelection.collapsed(offset: start + emoji.length));
+    _focusNode.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final voice = ref.watch(liveVoiceProvider);
+    final canSpeak = voice.canPublish || voice.micEnabled;
+    final isViewer = widget.currentUserRole == CommentAuthorRole.viewer && !canSpeak;
+    final media = MediaQuery.of(context);
+    final keyboardInset = media.viewInsets.bottom;
+    final safeBottom = keyboardInset > 0 ? 0.0 : media.padding.bottom;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: keyboardInset + safeBottom),
+      child: Align(alignment: Alignment.bottomCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (_sendError != null) _ContextChip(icon: EcoCastIconType.error, iconColor: AppColors.coral, label: _sendError!, trailing: Row(mainAxisSize: MainAxisSize.min, children: [_ChipAction(label: 'Retry', icon: EcoCastIconType.refresh, onTap: _send), _ChipAction(label: 'Dismiss error', icon: EcoCastIconType.close, onTap: () => setState(() => _sendError = null))])),
+        if (widget.replyToComment != null) _ContextChip(icon: EcoCastIconType.reply, iconColor: AppColors.eco, label: 'Replying to @${widget.replyToComment!.authorName}', trailing: _ChipAction(label: 'Cancel reply', icon: EcoCastIconType.close, onTap: widget.onCancelReply)),
+        Padding(padding: const EdgeInsets.fromLTRB(AppSpacing.m, AppSpacing.xs, AppSpacing.m, AppSpacing.s), child: GlassContainer(spec: GlassSpec(background: Colors.white.withValues(alpha: 0.09), blurSigma: AppBlur.glass, saturation: AppBlur.saturationGlass, borderColor: Colors.white.withValues(alpha: 0.16)), borderRadius: BorderRadius.circular(AppRadius.xxl), padding: const EdgeInsets.fromLTRB(8,5,7,5), child: LayoutBuilder(builder: (context, constraints) {
+          final compact = constraints.maxWidth < 390;
+          final controlSize = compact ? 36.0 : 40.0;
+          return Row(children: [
+            Expanded(child: TextField(controller: _controller, focusNode: _focusNode, keyboardType: TextInputType.multiline, textInputAction: TextInputAction.send, minLines: 1, maxLines: compact ? 2 : 4, maxLength: 2000, maxLengthEnforcement: MaxLengthEnforcement.enforced, enabled: widget.roomJoined, onSubmitted: widget.roomJoined ? (_) => _send() : null, cursorColor: AppColors.eco, textAlignVertical: TextAlignVertical.center, style: const TextStyle(fontFamily: AppTypography.fontFamily, fontSize: AppTypography.cardTitle, color: AppColors.onImage), decoration: InputDecoration(hintText: widget.roomJoined ? 'Say something...' : 'Joining room...', hintStyle: const TextStyle(fontFamily: AppTypography.fontFamily, fontSize: AppTypography.cardTitle, color: AppColors.onImageTertiary), isCollapsed: true, border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9), counterText: ''))),
+            _ComposerIconButton(tooltip: 'Emoji', type: EcoCastIconType.emoji, size: controlSize, onTap: _showEmojiPicker), const SizedBox(width: 3),
+            AnimatedSize(duration: const Duration(milliseconds: 150), curve: Curves.easeOut, child: _hasText || _sending ? Padding(padding: const EdgeInsets.only(left: 4), child: _SendButton(size: controlSize, active: _hasText && !_sending, sending: _sending, onTap: _send)) : const SizedBox(width: 0, height: 36)), const SizedBox(width: 3),
+            _ComposerIconButton(tooltip: 'Share live show', type: EcoCastIconType.share, size: controlSize, onTap: () => showShareSheet(context, roomId: widget.roomId, roomTitle: 'Live show')), const SizedBox(width: 3),
+            if (!isViewer) _ComposerIconButton(tooltip: voice.micEnabled ? 'Mute microphone' : 'Unmute microphone', type: voice.micEnabled ? EcoCastIconType.mic : EcoCastIconType.micOff, size: controlSize, enabled: voice.canPublish || voice.micEnabled, onTap: () => ref.read(liveVoiceProvider.notifier).setMicrophoneEnabled(!voice.micEnabled)) else if (widget.roomJoined) _RaiseHandButton(roomId: widget.roomId, size: controlSize), const SizedBox(width: 3),
+            if (widget.roomJoined) _ComposerIconButton(tooltip: 'Send a gift', type: EcoCastIconType.gift, size: controlSize, onTap: () => showGiftSheet(context, roomId: widget.roomId)),
+          ]);
+        }))
+      ]))));
+  }
 }
-class _RaiseHandButton extends ConsumerWidget {const _RaiseHandButton({required this.roomId,required this.size});final int roomId;final double size;@override Widget build(BuildContext context,WidgetRef ref){final stage=ref.watch(liveStageStatusProvider(roomId)).value;if(stage?.status==StageStatus.speaker)return const SizedBox.shrink();final pending=stage?.status==StageStatus.pending;final repo=ref.read(liveHostRepositoryProvider);return _ComposerIconButton(tooltip:pending?'Cancel stage request':'Request to speak',type:pending?EcoCastIconType.handPending:EcoCastIconType.hand,size:size,highlight:pending,onTap:pending?()=>repo.cancelRequestToSpeak(roomId):()=>repo.requestToSpeak(roomId);}}
-class _ComposerIconButton extends StatelessWidget {const _ComposerIconButton({required this.tooltip,required this.type,required this.onTap,this.size=40,this.highlight=false,this.enabled=true});final String tooltip;final EcoCastIconType type;final VoidCallback onTap;final double size;final bool highlight;final bool enabled;@override Widget build(BuildContext context){final activeColor=highlight?AppColors.accent:AppColors.onImageSecondary;return Semantics(label:tooltip,button:true,enabled:enabled,child:IconButton(tooltip:tooltip,onPressed:enabled?onTap:null,padding:EdgeInsets.zero,constraints:BoxConstraints.tightFor(width:size,height:size),icon:EcoCastIcon(type,type==EcoCastIconType.send?activeColor:activeColor,size:20)));}}
-class _SendButton extends StatelessWidget {const _SendButton({required this.size,required this.active,required this.sending,required this.onTap});final double size;final bool active;final bool sending;final VoidCallback onTap;@override Widget build(BuildContext context){return Semantics(label:sending?'Sending':'Send comment',button:true,enabled:active,child:IconButton(key:const Key('composer-send'),tooltip:'Send comment',onPressed:active?onTap:null,padding:EdgeInsets.zero,constraints:BoxConstraints.tightFor(width:size,height:size),icon:sending?SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2,color:AppColors.eco)):EcoCastIcon(EcoCastIconType.send,AppColors.eco,size:20)));}}
-class _ContextChip extends StatelessWidget {const _ContextChip({required this.icon,required this.iconColor,required this.label,this.trailing});final EcoCastIconType icon;final Color iconColor;final String label;final Widget? trailing;@override Widget build(BuildContext context){return Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(color:Colors.white.withValues(alpha:0.08),borderRadius:BorderRadius.circular(14)),child:Row(children:[EcoCastIcon(icon,iconColor,size:16),const SizedBox(width:8),Expanded(child:Text(label,style:const TextStyle(color:Colors.white,fontSize:12),overflow:TextOverflow.ellipsis)),if(trailing!=null)trailing!]));}}
-class _ChipAction extends StatelessWidget {const _ChipAction({required this.label,required this.icon,required this.onTap});final String label;final EcoCastIconType icon;final VoidCallback? onTap;@override Widget build(BuildContext context){return TextButton.icon(onPressed:onTap,icon:EcoCastIcon(icon,AppColors.onImageSecondary,size:14),label:Text(label,style:const TextStyle(color:AppColors.onImageSecondary,fontSize:11)));}
+
+class _RaiseHandButton extends ConsumerWidget {
+  const _RaiseHandButton({required this.roomId, required this.size});
+  final int roomId; final double size;
+  @override Widget build(BuildContext context, WidgetRef ref) { final stage = ref.watch(liveStageStatusProvider(roomId)).value; if (stage?.status == StageStatus.speaker) return const SizedBox.shrink(); final pending = stage?.status == StageStatus.pending; final repo = ref.read(liveHostRepositoryProvider); return _ComposerIconButton(tooltip: pending ? 'Cancel stage request' : 'Request to speak', type: pending ? EcoCastIconType.handPending : EcoCastIconType.hand, size: size, highlight: pending, onTap: pending ? () => repo.cancelRequestToSpeak(roomId) : () => repo.requestToSpeak(roomId)); }
+}
+
+class _ComposerIconButton extends StatelessWidget {
+  const _ComposerIconButton({required this.tooltip, required this.type, required this.onTap, this.size = 40, this.highlight = false, this.enabled = true});
+  final String tooltip; final EcoCastIconType type; final VoidCallback onTap; final double size; final bool highlight; final bool enabled;
+  @override Widget build(BuildContext context) { final activeColor = highlight ? AppColors.accent : AppColors.onImageSecondary; return Semantics(label: tooltip, button: true, enabled: enabled, child: GestureDetector(onTap: enabled ? onTap : null, behavior: HitTestBehavior.opaque, child: AnimatedContainer(duration: const Duration(milliseconds: 140), width: size, height: size, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: highlight ? AppColors.accent.withValues(alpha: 0.22) : Colors.transparent, border: highlight ? Border.all(color: AppColors.accentLine) : null), child: EcoCastIcon(type, size: size * 0.48, color: enabled ? activeColor : AppColors.onImageTertiary)))); }
+}
+
+class _SendButton extends StatelessWidget {
+  const _SendButton({required this.size, required this.active, required this.sending, required this.onTap});
+  final double size; final bool active; final bool sending; final VoidCallback onTap;
+  @override Widget build(BuildContext context) { final enabled = active && !sending; return Semantics(label: 'Send comment', button: true, enabled: enabled, child: GestureDetector(onTap: enabled ? onTap : null, behavior: HitTestBehavior.opaque, child: AnimatedContainer(duration: const Duration(milliseconds: 150), width: size, height: size, decoration: BoxDecoration(shape: BoxShape.circle, color: active ? AppColors.eco : Colors.white.withValues(alpha: 0.10), border: Border.all(color: active ? AppColors.eco : Colors.white.withValues(alpha: 0.16))), child: Center(child: sending ? SizedBox(width: size*.4, height: size*.4, child: const CircularProgressIndicator(strokeWidth: 2, color: AppColors.onImage)) : EcoCastIcon(EcoCastIconType.send, size: size*.42, color: active ? const Color(0xFF161616) : AppColors.onImageTertiary)))))); }
+}
+
+class _ContextChip extends StatelessWidget {
+  const _ContextChip({required this.icon, required this.iconColor, required this.label, this.trailing});
+  final EcoCastIconType icon; final Color iconColor; final String label; final Widget? trailing;
+  @override Widget build(BuildContext context) { return Container(margin: const EdgeInsets.fromLTRB(AppSpacing.m, AppSpacing.xs, AppSpacing.m, 0), padding: const EdgeInsets.fromLTRB(AppSpacing.m, AppSpacing.xsPlus, AppSpacing.xs, AppSpacing.xsPlus), decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: Colors.white.withValues(alpha: 0.11))), child: Row(children: [EcoCastIcon(icon, size: 15, color: iconColor), const SizedBox(width: AppSpacing.s), Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: AppTypography.fontFamily, fontSize: AppTypography.micro, fontWeight: FontWeight.w600, color: AppColors.onImage))), if (trailing != null) ...[const SizedBox(width: AppSpacing.xs), trailing!]])); }
+}
+
+class _ChipAction extends StatelessWidget {
+  const _ChipAction({required this.label, required this.icon, required this.onTap});
+  final String label; final EcoCastIconType icon; final VoidCallback? onTap;
+  @override Widget build(BuildContext context) { return Semantics(label: label, button: true, child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: Padding(padding: const EdgeInsets.all(6), child: EcoCastIcon(icon, size: 15, color: AppColors.onImageSecondary)))); }
 }
