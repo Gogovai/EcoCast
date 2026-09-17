@@ -1,0 +1,78 @@
+name: One-time live comment parity repair
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+jobs:
+  repair:
+    if: ${{ !contains(github.event.head_commit.message, '[comment-parity]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Add branded share call emoji controls
+        working-directory: flutter
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          icon = Path('lib/core/widgets/ecocast_icon.dart')
+          text = icon.read_text()
+          text = text.replace('enum EcoCastIconType { send, gift, mic, micOff, hand, handPending, close, reply, error, refresh }', 'enum EcoCastIconType { send, gift, mic, micOff, hand, handPending, close, reply, error, refresh, share, call, emoji }')
+          marker = '''      case EcoCastIconType.refresh:\n        canvas.drawArc(const Rect.fromLTWH(5, 5, 14, 14), -0.8, 4.8, false, stroke);\n        p.moveTo(18, 5); p.lineTo(19, 10); p.lineTo(14, 9); canvas.drawPath(p, stroke);\n'''
+          addition = marker + '''      case EcoCastIconType.share:\n        canvas.drawCircle(const Offset(18, 5), 2.2, fill);\n        canvas.drawCircle(const Offset(6, 12), 2.2, fill);\n        canvas.drawCircle(const Offset(18, 19), 2.2, fill);\n        canvas.drawLine(const Offset(8, 11), const Offset(16, 6), stroke);\n        canvas.drawLine(const Offset(8, 13), const Offset(16, 18), stroke);\n      case EcoCastIconType.call:\n        p.moveTo(7, 5); p.cubicTo(5, 6, 5, 8, 6, 11); p.cubicTo(8, 16, 11, 19, 16, 20); p.cubicTo(18, 20, 20, 19, 20, 17); p.lineTo(16, 14); p.lineTo(13, 16); p.cubicTo(11, 15, 9, 13, 8, 11); p.lineTo(10, 8); p.close(); canvas.drawPath(p, stroke);\n      case EcoCastIconType.emoji:\n        canvas.drawCircle(const Offset(12, 12), 8.5, stroke);\n        canvas.drawCircle(const Offset(9, 10), 1, fill);\n        canvas.drawCircle(const Offset(15, 10), 1, fill);\n        canvas.drawArc(const Rect.fromLTWH(8, 9, 8, 7), 0.3, 2.5, false, stroke);\n'''
+          if marker not in text:
+              raise SystemExit('Icon refresh marker not found')
+          text = text.replace(marker, addition, 1)
+          icon.write_text(text)
+
+          page = Path('lib/features/live/comments/comment_input_widget.dart')
+          text = page.read_text()
+          text = text.replace("import '../widgets/gift_sheet.dart';\n", "import '../widgets/gift_sheet.dart';\nimport '../widgets/share_sheet.dart';\n")
+
+          method_marker = '''  @override\n  Widget build(BuildContext context) {\n'''
+          method = '''  Future<void> _showEmojiPicker() async {\n    const emojis = ['😀', '😂', '😍', '😎', '😊', '👏', '❤️', '🔥', '🎉', '🙏', '👍', '🙌', '💯', '🤣', '😅', '🥰', '🤔', '😮', '😢', '💚', '💛', '🎙️', '🎧', '✨'];\n    final emoji = await showModalBottomSheet<String>(\n      context: context,\n      backgroundColor: const Color(0xFF202024),\n      showDragHandle: true,\n      builder: (context) => SafeArea(\n        child: GridView.builder(\n          padding: const EdgeInsets.all(16),\n          shrinkWrap: true,\n          itemCount: emojis.length,\n          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 8, mainAxisSpacing: 6, crossAxisSpacing: 6),\n          itemBuilder: (_, index) => InkWell(\n            borderRadius: BorderRadius.circular(10),\n            onTap: () => Navigator.of(context).pop(emojis[index]),\n            child: Center(child: Text(emojis[index], style: const TextStyle(fontSize: 25))),\n          ),\n        ),\n      ),\n    );\n    if (!mounted || emoji == null) return;\n    final selection = _controller.selection;\n    final start = selection.start < 0 ? _controller.text.length : selection.start;\n    final end = selection.end < 0 ? start : selection.end;\n    final value = _controller.text.replaceRange(start, end, emoji);\n    _controller.value = TextEditingValue(text: value, selection: TextSelection.collapsed(offset: start + emoji.length));\n    _focusNode.requestFocus();\n  }\n\n'''
+          if method_marker not in text:
+              raise SystemExit('Comment build marker not found')
+          text = text.replace(method_marker, method + method_marker, 1)
+
+          marker = '''                          AnimatedSize(\n                            duration: const Duration(milliseconds: 150),\n'''
+          emoji_button = '''                          _ComposerIconButton(\n                            tooltip: 'Emoji',\n                            type: EcoCastIconType.emoji,\n                            size: controlSize,\n                            onTap: _showEmojiPicker,\n                          ),\n                          const SizedBox(width: 3),\n'''
+          if marker not in text:
+              raise SystemExit('Composer send marker not found')
+          text = text.replace(marker, emoji_button + marker, 1)
+
+          send_end = '''                          AnimatedSize(\n                            duration: const Duration(milliseconds: 150),\n                            curve: Curves.easeOut,\n                            child: _hasText || _sending\n'''
+          # Insert share after the send AnimatedSize block by anchoring on the
+          # following separator and microphone/raise-hand branch.
+          separator = '''                          const SizedBox(width: 3),\n                          if (!isViewer)\n'''
+          share = '''                          const SizedBox(width: 3),\n                          _ComposerIconButton(\n                            tooltip: 'Share live show',\n                            type: EcoCastIconType.share,\n                            size: controlSize,\n                            onTap: () => showShareSheet(context, roomId: widget.roomId, roomTitle: 'Live show'),\n                          ),\n                          const SizedBox(width: 3),\n                          if (!isViewer)\n'''
+          if separator not in text:
+              raise SystemExit('Composer action separator not found')
+          text = text.replace(separator, share, 1)
+
+          # Listener stage control is the historical call-in action.
+          page.write_text(text)
+          PY
+
+      - name: Commit parity repair
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flutter/lib/core/widgets/ecocast_icon.dart flutter/lib/features/live/comments/comment_input_widget.dart
+          git commit -m "Match historical live composer interactions [comment-parity]"
+          git push
+
+      - name: Remove one-time workflow
+        run: |
+          git rm .github/workflows/repair-live-comment-parity.yml || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Remove comment parity workflow [comment-parity]" || true
+          git push || true
