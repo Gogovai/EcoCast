@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/supabase_config.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/live_repository.dart';
+import 'comments/comments.dart';
 import 'live_data.dart';
 import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
@@ -33,7 +34,6 @@ class LiveRoomScreen extends ConsumerStatefulWidget {
   final LiveRoom? room;
   final bool isHost;
   final int? roomId;
-
   @override
   ConsumerState<LiveRoomScreen> createState() => _LiveRoomScreenState();
 }
@@ -48,7 +48,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   Timer? _heartbeat;
   late final LiveVoiceNotifier _voice;
   late final LiveRepository _repo;
-
   LiveRoom? get _room => widget.room ?? _resolvedRoom;
 
   @override
@@ -69,16 +68,13 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         if (mounted) setState(() { _failed = true; _resolving = false; });
         return;
       }
-
       if (!_effectiveIsHost) {
         final user = ref.read(currentUserProvider);
         final ownerId = await _repo.hostUserId(room.id);
         _effectiveIsHost = user != null && ownerId == user.id;
       }
-
       if (!mounted) return;
       setState(() { _resolvedRoom = room; _resolving = false; });
-
       if (_effectiveIsHost) {
         await _repo.heartbeatRoom(room.id);
         _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -88,7 +84,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       } else {
         await _repo.joinRoom(room.id);
       }
-
       if (!mounted) return;
       setState(() => _joined = true);
       ref.read(liveCommentProvider.notifier).startListening(room.id);
@@ -134,41 +129,30 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   }
 
   Future<void> _handleExitRequest() async {
-    if (!_effectiveIsHost) {
-      Navigator.of(context).pop();
-      return;
-    }
-
+    if (!_effectiveIsHost) { Navigator.of(context).pop(); return; }
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: const Color(0xFF252525),
-      builder: (context) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(height: 8),
-          ListTile(title: const Text('Leave live room', style: TextStyle(color: Colors.white)), subtitle: const Text('The room stays live for listeners', style: TextStyle(color: Colors.white54)), onTap: () => Navigator.pop(context, 'leave')),
-          ListTile(title: const Text('End live room', style: TextStyle(color: Color(0xFFFF624E))), subtitle: const Text('Ends the session for everyone', style: TextStyle(color: Colors.white54)), onTap: () => Navigator.pop(context, 'end')),
-          ListTile(title: const Text('Cancel', style: TextStyle(color: Colors.white70)), onTap: () => Navigator.pop(context)),
-          const SizedBox(height: 8),
-        ]),
-      ),
+      builder: (context) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const SizedBox(height: 8),
+        ListTile(title: const Text('Leave live room', style: TextStyle(color: Colors.white)), subtitle: const Text('The room stays live for listeners', style: TextStyle(color: Colors.white54)), onTap: () => Navigator.pop(context, 'leave')),
+        ListTile(title: const Text('End live room', style: TextStyle(color: Color(0xFFFF624E))), subtitle: const Text('Ends the session for everyone', style: TextStyle(color: Colors.white54)), onTap: () => Navigator.pop(context, 'end')),
+        ListTile(title: const Text('Cancel', style: TextStyle(color: Colors.white70)), onTap: () => Navigator.pop(context)),
+        const SizedBox(height: 8),
+      ])),
     );
     if (!mounted || action == null) return;
     if (action == 'leave') { Navigator.of(context).pop(); return; }
-
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF252525),
         title: const Text('End live room?', style: TextStyle(color: Colors.white)),
         content: const Text('The live room will close for every listener.', style: TextStyle(color: Colors.white70)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('End')),
-        ],
+        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('End'))],
       ),
     );
     if (!mounted || confirmed != true) return;
-
     _roomEnded = true;
     _heartbeat?.cancel();
     if (LiveRecorder.instance.isRecording) {
@@ -183,13 +167,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     try {
       final client = SupabaseConfig.tryResolveClient();
       if (client == null) return;
-      final result = await client.functions.invoke('finalize-live-recording', body: {
-        'room_id': _room?.id ?? widget.roomId,
-        'audio': base64Encode(bytes),
-        'duration': duration,
-        'mime_type': mimeType,
-        'markers': LiveRecorder.instance.markers.map((m) => m.toJson()).toList(growable: false),
-      });
+      final result = await client.functions.invoke('finalize-live-recording', body: {'room_id': _room?.id ?? widget.roomId, 'audio': base64Encode(bytes), 'duration': duration, 'mime_type': mimeType, 'markers': LiveRecorder.instance.markers.map((m) => m.toJson()).toList(growable: false)});
       debugPrint('[live_room] recording finalization: ${result.data}');
     } catch (e) {
       debugPrint('[live_room] recording finalization failed: $e');
@@ -199,7 +177,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   @override
   Widget build(BuildContext context) {
     final room = _room;
-
     if (room != null) {
       ref.listen(liveRoomStatusProvider(room.id), (previous, next) {
         if (next.value == 'ended' && mounted && !_roomEnded) {
@@ -211,27 +188,16 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       ref.listen(liveStageStatusProvider(room.id), (previous, next) {
         if (!mounted || _effectiveIsHost) return;
         final status = next.value?.status;
-        if (status == StageStatus.speaker) {
-          _voice.setPublishEnabled(true);
-        } else if (status == StageStatus.listener || status == StageStatus.rejected) {
-          _voice.setPublishEnabled(false);
-        }
+        if (status == StageStatus.speaker) _voice.setPublishEnabled(true);
+        else if (status == StageStatus.listener || status == StageStatus.rejected) _voice.setPublishEnabled(false);
       });
     }
-
-    if (_resolving || room == null || !_joined) {
-      return const Scaffold(backgroundColor: Color(0xFF151515), body: Center(child: CircularProgressIndicator(color: Color(0xFFA6D51C), strokeWidth: 2.5)));
-    }
-    if (_failed) {
-      return Scaffold(backgroundColor: const Color(0xFF151515), body: Center(child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go Back'))));
-    }
-
-    return Stack(
-      children: [
-        Positioned.fill(child: PodbeanLiveRoomLayout(room: room, isHost: _effectiveIsHost, onExitRequest: _handleExitRequest)),
-        Positioned.fill(child: GiftRoomEventLayer(roomId: room.id)),
-      ],
-    );
+    if (_resolving || room == null || !_joined) return const Scaffold(backgroundColor: Color(0xFF151515), body: Center(child: CircularProgressIndicator(color: Color(0xFFA6D51C), strokeWidth: 2.5)));
+    if (_failed) return Scaffold(backgroundColor: const Color(0xFF151515), body: Center(child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go Back'))));
+    return Stack(children: [
+      Positioned.fill(child: PodbeanLiveRoomLayout(room: room, isHost: _effectiveIsHost, onExitRequest: _handleExitRequest)),
+      Positioned.fill(child: GiftRoomEventLayer(roomId: room.id)),
+    ]);
   }
 
   void _toast(String message) {
