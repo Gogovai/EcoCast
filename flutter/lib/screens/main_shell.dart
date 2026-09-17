@@ -11,9 +11,8 @@ import 'library_screen.dart';
 import 'live_discovery_screen.dart';
 import 'profile_screen.dart';
 
-/// Root shell: hosts the four main tabs, the bottom navigation and the
-/// floating mini player that sits directly above it. The mini player mirrors
-/// the shared playback provider (hidden while nothing is loaded).
+/// Root shell for the four primary EcoCast destinations.
+/// Playback remains available while navigating between tabs.
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -39,22 +38,22 @@ class _MainShellState extends ConsumerState<MainShell> {
     return Scaffold(
       body: ResponsiveFrame(
         child: Stack(
+          fit: StackFit.expand,
           children: [
             IndexedStack(index: _index, children: _tabs),
             if (showMiniPlayer)
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: 12,
+                bottom: 4,
                 child: Align(
                   alignment: Alignment.center,
-                  heightFactor: 1.0,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
                       maxWidth: AppResponsive.maxMiniPlayerWidth,
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: MiniPlayer(
                         title: player.episode!.title,
                         subtitle: player.podcast?.title ?? 'EcoCast',
@@ -73,7 +72,10 @@ class _MainShellState extends ConsumerState<MainShell> {
       ),
       bottomNavigationBar: BottomNavBar(
         currentIndex: _index,
-        onSelect: (i) => setState(() => _index = i),
+        onSelect: (i) {
+          if (_index == i) return;
+          setState(() => _index = i);
+        },
       ),
     );
   }
