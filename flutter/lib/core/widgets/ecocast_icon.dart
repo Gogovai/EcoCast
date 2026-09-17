@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 /// These glyphs are drawn locally rather than relying on a third-party icon
 /// pack, so the live-room controls keep one visual identity on Android, iOS,
 /// web, Windows, macOS and Linux.
-enum EcoCastIconType { send, gift, mic, micOff, hand, handPending, close, reply, error, refresh }
+enum EcoCastIconType { send, gift, mic, micOff, hand, handPending, close, reply, error, refresh, share, call, emoji }
 
 class EcoCastIcon extends StatelessWidget {
   const EcoCastIcon(this.type, {super.key, this.size = 20, this.color});
@@ -79,6 +79,19 @@ class _EcoCastIconPainter extends CustomPainter {
       case EcoCastIconType.refresh:
         canvas.drawArc(const Rect.fromLTWH(5, 5, 14, 14), -0.8, 4.8, false, stroke);
         p.moveTo(18, 5); p.lineTo(19, 10); p.lineTo(14, 9); canvas.drawPath(p, stroke);
+      case EcoCastIconType.share:
+        canvas.drawCircle(const Offset(18, 5), 2.2, fill);
+        canvas.drawCircle(const Offset(6, 12), 2.2, fill);
+        canvas.drawCircle(const Offset(18, 19), 2.2, fill);
+        canvas.drawLine(const Offset(8, 11), const Offset(16, 6), stroke);
+        canvas.drawLine(const Offset(8, 13), const Offset(16, 18), stroke);
+      case EcoCastIconType.call:
+        p.moveTo(7, 5); p.cubicTo(5, 6, 5, 8, 6, 11); p.cubicTo(8, 16, 11, 19, 16, 20); p.cubicTo(18, 20, 20, 19, 20, 17); p.lineTo(16, 14); p.lineTo(13, 16); p.cubicTo(11, 15, 9, 13, 8, 11); p.lineTo(10, 8); p.close(); canvas.drawPath(p, stroke);
+      case EcoCastIconType.emoji:
+        canvas.drawCircle(const Offset(12, 12), 8.5, stroke);
+        canvas.drawCircle(const Offset(9, 10), 1, fill);
+        canvas.drawCircle(const Offset(15, 10), 1, fill);
+        canvas.drawArc(const Rect.fromLTWH(8, 9, 8, 7), 0.3, 2.5, false, stroke);
     }
     canvas.restore();
   }

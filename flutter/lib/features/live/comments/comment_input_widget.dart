@@ -15,6 +15,7 @@ import '../live_host_data.dart' show StageStatus;
 import '../live_stage_provider.dart';
 import '../live_voice_service.dart';
 import '../widgets/gift_sheet.dart';
+import '../widgets/share_sheet.dart';
 import 'comment_models.dart';
 import 'comment_provider.dart';
 import 'comment_repository.dart' show LiveSendException;
@@ -121,6 +122,35 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
     }
   }
 
+  Future<void> _showEmojiPicker() async {
+    const emojis = ['😀', '😂', '😍', '😎', '😊', '👏', '❤️', '🔥', '🎉', '🙏', '👍', '🙌', '💯', '🤣', '😅', '🥰', '🤔', '😮', '😢', '💚', '💛', '🎙️', '🎧', '✨'];
+    final emoji = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF202024),
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: GridView.builder(
+          padding: const EdgeInsets.all(16),
+          shrinkWrap: true,
+          itemCount: emojis.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 8, mainAxisSpacing: 6, crossAxisSpacing: 6),
+          itemBuilder: (_, index) => InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => Navigator.of(context).pop(emojis[index]),
+            child: Center(child: Text(emojis[index], style: const TextStyle(fontSize: 25))),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || emoji == null) return;
+    final selection = _controller.selection;
+    final start = selection.start < 0 ? _controller.text.length : selection.start;
+    final end = selection.end < 0 ? start : selection.end;
+    final value = _controller.text.replaceRange(start, end, emoji);
+    _controller.value = TextEditingValue(text: value, selection: TextSelection.collapsed(offset: start + emoji.length));
+    _focusNode.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final voice = ref.watch(liveVoiceProvider);
@@ -223,6 +253,13 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                               ),
                             ),
                           ),
+                          _ComposerIconButton(
+                            tooltip: 'Emoji',
+                            type: EcoCastIconType.emoji,
+                            size: controlSize,
+                            onTap: _showEmojiPicker,
+                          ),
+                          const SizedBox(width: 3),
                           AnimatedSize(
                             duration: const Duration(milliseconds: 150),
                             curve: Curves.easeOut,
@@ -237,6 +274,13 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                                     ),
                                   )
                                 : const SizedBox(width: 0, height: 36),
+                          ),
+                          const SizedBox(width: 3),
+                          _ComposerIconButton(
+                            tooltip: 'Share live show',
+                            type: EcoCastIconType.share,
+                            size: controlSize,
+                            onTap: () => showShareSheet(context, roomId: widget.roomId, roomTitle: 'Live show'),
                           ),
                           const SizedBox(width: 3),
                           if (!isViewer)
