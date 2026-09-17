@@ -10,34 +10,30 @@ import '../../repositories/live_repository.dart';
 import 'gift_provider.dart';
 import 'live_data.dart';
 import 'live_host_provider.dart';
+import 'live_reaction_provider.dart';
 import 'live_recorder.dart';
 import 'live_stage_provider.dart';
 import 'live_voice_service.dart';
 import 'widgets/gift_animation_overlay.dart';
 import 'widgets/podbean_live_room_layout.dart';
 
-/// Arguments for the `/live-room` route.
 class LiveRoomRouteArgs {
   const LiveRoomRouteArgs({required this.room, this.isHost = false});
   final LiveRoom room;
   final bool isHost;
 }
 
-/// Arguments for `/live-room/:id` deep links.
 class LiveRoomDeepLinkArgs {
   const LiveRoomDeepLinkArgs({required this.roomId, this.isHost = false});
   final int roomId;
   final bool isHost;
 }
 
-/// Live room shell.
-///
-/// The state/transport layer remains here: room resolution, membership,
-/// LiveKit connection, host heartbeat, recording and end-of-room handling.
-/// The visual layer is delegated to [PodbeanLiveRoomLayout].
+/// Live-room state shell. The visual layer is delegated to
+/// [PodbeanLiveRoomLayout], while room-scoped realtime providers are started
+/// only after the listener/host has entered the room.
 class LiveRoomScreen extends ConsumerStatefulWidget {
   const LiveRoomScreen({super.key, this.room, this.isHost = false, this.roomId});
-
   final LiveRoom? room;
   final bool isHost;
   final int? roomId;
@@ -75,7 +71,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         room = await _repo.getLiveRoom(widget.roomId!);
       }
       room ??= await _repo.getActiveHostedRoom();
-
       if (room == null || room.id == 0) {
         if (mounted) setState(() { _failed = true; _resolving = false; });
         return;
@@ -105,6 +100,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
       if (!mounted) return;
       setState(() => _joined = true);
+
+      // Start all room-scoped realtime feeds after membership exists.
+      ref.read(liveCommentProvider.notifier).startListening(room.id);
+      ref.read(liveReactionProvider.notifier).startListening(room.id);
+      ref.read(liveHostProvider.notifier).startListening(room.id);
       _connectVoice(room);
     } catch (e) {
       debugPrint('[live_room] entry failed: $e');
@@ -136,9 +136,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     final roomId = _room?.id;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try { _voice.disconnect(); } catch (_) {}
-      if (roomId != null && roomId != 0) {
-        _repo.leaveRoom(roomId).catchError((_) {});
-      }
+      try { ref.read(liveCommentProvider.notifier).stopListening(); } catch (_) {}
+      try { ref.read(liveReactionProvider.notifier).stopListening(); } catch (_) {}
+      try { ref.read(liveHostProvider.notifier).stopListening(); } catch (_) {}
+      if (roomId != null && roomId != 0) _repo.leaveRoom(roomId).catchError((_) {});
     });
     super.dispose();
   }
@@ -148,7 +149,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       Navigator.of(context).pop();
       return;
     }
-
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: const Color(0xFF252525),
@@ -173,7 +173,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         ),
       ),
     );
-
     if (!mounted || action == null) return;
     if (action == 'leave') {
       Navigator.of(context).pop();
@@ -196,14 +195,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
     _roomEnded = true;
     _heartbeat?.cancel();
-
     if (LiveRecorder.instance.isRecording) {
       final recording = await LiveRecorder.instance.stop();
-      if (recording != null) {
-        await _uploadRecording(recording.bytes, recording.durationSeconds, recording.mimeType);
-      }
+      if (recording != null) await _uploadRecording(recording.bytes, recording.durationSeconds, recording.mimeType);
     }
-
     await ref.read(liveHostProvider.notifier).endLive();
     if (mounted) Navigator.of(context).pop();
   }
@@ -250,7 +245,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           });
         }
       });
-
       ref.listen(liveStageStatusProvider(room.id), (previous, next) {
         if (!mounted || _effectiveIsHost) return;
         final status = next.value?.status;
@@ -272,20 +266,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     if (_failed) {
       return Scaffold(
         backgroundColor: const Color(0xFF151515),
-        body: Center(
-          child: FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Go Back'),
-          ),
-        ),
+        body: Center(child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go Back'))),
       );
     }
 
-    return PodbeanLiveRoomLayout(
-      room: room,
-      isHost: _effectiveIsHost,
-      onExitRequest: _handleExitRequest,
-    );
+    return PodbeanLiveRoomLayout(room: room, isHost: _effectiveIsHost, onExitRequest: _handleExitRequest);
   }
 
   void _toast(String message) {
