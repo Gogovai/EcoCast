@@ -1,0 +1,34 @@
+name: repair-icon-math
+on:
+  push:
+    paths:
+      - '.github/workflows/repair-icon-math.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repair icon import
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="flutter/lib/core/widgets/ecocast_icon.dart"
+          sed -i '1i import '\''dart:math''' as math;' "$file"
+          sed -i 's/Math\.cos/math.cos/g; s/Math\.sin/math.sin/g' "$file"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$file"
+          git commit -m "fix: import math for branded settings icon" || true
+          git push
+      - name: Remove repair workflow
+        shell: bash
+        run: |
+          rm -f .github/workflows/repair-icon-math.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows/repair-icon-math.yml
+          git commit -m "ci: remove temporary icon repair workflow" || true
+          git push
