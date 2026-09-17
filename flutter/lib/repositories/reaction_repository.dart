@@ -17,7 +17,15 @@ class SupabaseReactionRepository implements ReactionRepository {
   int _nextId(int roomId){final id=(_seq[roomId]??0)+1;_seq[roomId]=id;return id;}
   @override Future<void> sendReaction(int roomId,ReactionType type) async {final uuid=await _roomUuidByPublicId(roomId);if(uuid==null)throw StateError('Live room not found.');try{await _client.rpc('send_live_reaction',params:{'p_room_id':uuid,'p_reaction_type':type.name});}on PostgrestException catch(e){if(e.code!='23503')rethrow;await SupabaseAuthenticationRepository.ensureUserProfile(client:_client);await _client.rpc('send_live_reaction',params:{'p_room_id':uuid,'p_reaction_type':type.name});}}
 }
-final reactionRepositoryProvider=Provider<ReactionRepository>((ref){final client=SupabaseConfig.tryResolveClient();if(client==null)throw StateError('Supabase must be initialized for live reactions.');return SupabaseReactionRepository(client:client);});
+
+final reactionRepositoryProvider=Provider<ReactionRepository>((ref){
+  final client=SupabaseConfig.tryResolveClient();
+  if(client!=null) return SupabaseReactionRepository(client:client);
+  // This branch is only reachable when Supabase is not initialized (tests/local
+  // widget harnesses). A configured production build always uses Supabase.
+  if(!SupabaseConfig.isConfigured) return MockReactionRepository();
+  throw StateError('Supabase is configured but unavailable for live reactions.');
+});
 
 /// In-memory repository used only by unit/widget tests; production never selects it.
 class MockReactionRepository implements ReactionRepository { final Map<int,StreamController<List<LiveReaction>>> _controllers={};final Map<int,List<LiveReaction>> _recent={};int _seq=0;@override List<ReactionType> getReactionTypes()=>ReactionType.values;@override Stream<List<LiveReaction>> reactionStream(int roomId)=>_controllers.putIfAbsent(roomId,()=>StreamController<List<LiveReaction>>.broadcast(onListen:(){final r=_recent[roomId];if(r!=null&&r.isNotEmpty)_controllers[roomId]?.add(List.of(r));})).stream;@override Future<void> sendReaction(int roomId,ReactionType type) async {final e=LiveReaction(id:++_seq,type:type,timestamp:DateTime.now());final list=_recent.putIfAbsent(roomId,()=>[]);list.add(e);if(list.length>40)list.removeAt(0);_controllers[roomId]?.add([e]);}void dispose(){for(final c in _controllers.values)c.close();_controllers.clear();}}
