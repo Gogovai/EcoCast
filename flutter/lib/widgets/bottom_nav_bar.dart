@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_typography.dart';
 import '../core/widgets/ecocast_icon.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
@@ -76,7 +77,7 @@ class BottomNavBar extends StatelessWidget {
                                 Text(
                                   _items[i].label,
                                   style: TextStyle(
-                                    fontFamily: AppFonts.body,
+                                    fontFamily: AppTypography.fontFamily,
                                     fontSize: 10,
                                     fontWeight: i == currentIndex ? FontWeight.w700 : FontWeight.w500,
                                     color: i == currentIndex ? AppColors.textPrimary : AppColors.navInactive,
