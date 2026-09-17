@@ -3,10 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Platform-provider marks used by the authentication surface.
-///
-/// These are drawn as vectors instead of Material glyphs so the provider
-/// buttons use recognizable Google and Apple marks consistently on web,
-/// Android, iOS and desktop.
 enum AuthProvider { google, apple }
 
 class AuthProviderIcon extends StatelessWidget {
@@ -14,24 +10,30 @@ class AuthProviderIcon extends StatelessWidget {
     this.provider, {
     super.key,
     this.size = 22,
+    this.color,
   });
 
   final AuthProvider provider;
   final double size;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
       size: Size.square(size),
-      painter: _AuthProviderIconPainter(provider),
+      painter: _AuthProviderIconPainter(
+        provider,
+        color ?? Theme.of(context).colorScheme.onSurface,
+      ),
     );
   }
 }
 
 class _AuthProviderIconPainter extends CustomPainter {
-  const _AuthProviderIconPainter(this.provider);
+  const _AuthProviderIconPainter(this.provider, this.color);
 
   final AuthProvider provider;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -46,14 +48,12 @@ class _AuthProviderIconPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width * 0.39;
     final strokeWidth = size.width * 0.18;
-
     final colors = <Color>[
       const Color(0xFF4285F4),
       const Color(0xFF34A853),
       const Color(0xFFFBBC05),
       const Color(0xFFEA4335),
     ];
-
     final starts = <double>[
       -math.pi * 0.24,
       math.pi * 0.26,
@@ -98,9 +98,8 @@ class _AuthProviderIconPainter extends CustomPainter {
     final scale = size.width / 24;
     canvas.save();
     canvas.scale(scale, scale);
-
     final paint = Paint()
-      ..color = Colors.black
+      ..color = color
       ..style = PaintingStyle.fill;
 
     final body = Path()
@@ -128,11 +127,10 @@ class _AuthProviderIconPainter extends CustomPainter {
       ..cubicTo(12.1, 6.8, 12.5, 5.8, 13.2, 4.9)
       ..close();
     canvas.drawPath(leaf, paint);
-
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _AuthProviderIconPainter oldDelegate) =>
-      oldDelegate.provider != provider;
+      oldDelegate.provider != provider || oldDelegate.color != color;
 }
