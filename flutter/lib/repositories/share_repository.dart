@@ -1,66 +1,111 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/config/supabase_config.dart';
 import '../features/live/share_data.dart';
 
-// ═══════════════════════════════════════════════════════════════════
-// Share repository — abstract interface + mock implementation.
-//
-// Ready for real share APIs (share_plus, url_launcher). Mock data
-// simulates the share stats and platform links.
-// ═══════════════════════════════════════════════════════════════════
-
 abstract class ShareRepository {
-  /// Get the shareable link for a room.
   Future<String> getShareLink(int roomId);
-
-  /// Get share statistics for the room.
   Future<ShareStats> getShareStats(int roomId);
-
-  /// Get recent share events.
   Future<List<ShareEvent>> getRecentShares(int roomId);
-
-  /// Record a share event.
   Future<void> recordShare(int roomId, SharePlatform platform);
-
-  /// Get the deep link URL for a platform.
   Future<String> getPlatformLink(SharePlatform platform, int roomId, String roomTitle);
-
-  /// Get invite code for the room.
   Future<String> getInviteCode(int roomId);
 }
 
-/// Mock implementation.
-class MockShareRepository implements ShareRepository {
-  final Map<int, ShareStats> _stats = {};
+/// Production share repository. Share events are persisted in Supabase so
+/// counts and recent shares are room-scoped and shared across clients.
+class SupabaseShareRepository implements ShareRepository {
+  SupabaseShareRepository({SupabaseClient? client})
+      : _client = client ?? Supabase.instance.client;
+
+  final SupabaseClient _client;
+
+  Future<String?> _roomUuid(int publicId) async {
+    final row = await _client
+        .from('live_audio_rooms')
+        .select('"Id"')
+        .eq('PublicId', publicId)
+        .maybeSingle();
+    return row?['Id'] as String?;
+  }
 
   @override
   Future<String> getShareLink(int roomId) async {
-    return 'https://ecocast.vercel.app/live-room/$roomId';
+    final room = await _client
+        .from('live_audio_rooms')
+        .select('"PublicId","Status"')
+        .eq('PublicId', roomId)
+        .maybeSingle();
+    if (room == null || room['Status'] != 'live') {
+      throw StateError('This live room is no longer active.');
+    }
+    final publicId = (room['PublicId'] as num).toInt();
+    return 'https://ecocast.vercel.app/live-room/$publicId';
   }
 
   @override
   Future<ShareStats> getShareStats(int roomId) async {
-    return _stats[roomId] ?? mockShareStats;
+    final uuid = await _roomUuid(roomId);
+    if (uuid == null) return const ShareStats();
+    final rows = await _client
+        .from('live_room_shares')
+        .select('platform,created_at')
+        .eq('room_id', uuid)
+        .order('created_at', ascending: false);
+    final breakdown = <SharePlatform, int>{};
+    for (final row in rows) {
+      final platform = _platformFrom(row['platform'] as String?);
+      if (platform != null) breakdown[platform] = (breakdown[platform] ?? 0) + 1;
+    }
+    SharePlatform? top;
+    if (breakdown.isNotEmpty) {
+      top = breakdown.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+    }
+    return ShareStats(
+      totalShares: rows.length,
+      totalClicks: 0,
+      conversionRate: 0,
+      topPlatform: top,
+      breakdown: breakdown,
+    );
   }
 
   @override
   Future<List<ShareEvent>> getRecentShares(int roomId) async {
-    return mockRecentShares;
+    final uuid = await _roomUuid(roomId);
+    if (uuid == null) return const [];
+    final room = await _client
+        .from('live_audio_rooms')
+        .select('"Title"')
+        .eq('"Id"', uuid)
+        .maybeSingle();
+    final title = room?['Title'] as String? ?? '';
+    final rows = await _client
+        .from('live_room_shares')
+        .select('platform,created_at')
+        .eq('room_id', uuid)
+        .order('created_at', ascending: false)
+        .limit(20);
+    return rows.map((row) {
+      return ShareEvent(
+        platform: _platformFrom(row['platform'] as String?) ?? SharePlatform.copyLink,
+        sharedAt: DateTime.tryParse(row['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now(),
+        roomTitle: title,
+      );
+    }).toList();
   }
 
   @override
   Future<void> recordShare(int roomId, SharePlatform platform) async {
-    final current = _stats[roomId] ?? mockShareStats;
-    final breakdown = Map<SharePlatform, int>.from(current.breakdown);
-    breakdown[platform] = (breakdown[platform] ?? 0) + 1;
-
-    _stats[roomId] = ShareStats(
-      totalShares: current.totalShares + 1,
-      totalClicks: current.totalClicks,
-      conversionRate: current.conversionRate,
-      topPlatform: current.topPlatform,
-      breakdown: breakdown,
-    );
+    final uuid = await _roomUuid(roomId);
+    final user = _client.auth.currentUser;
+    if (uuid == null || user == null) return;
+    await _client.from('live_room_shares').insert({
+      'room_id': uuid,
+      'user_id': user.id,
+      'platform': platform.name,
+    });
   }
 
   @override
@@ -71,26 +116,33 @@ class MockShareRepository implements ShareRepository {
   ) async {
     final link = await getShareLink(roomId);
     final encoded = Uri.encodeComponent(link);
-    final title = Uri.encodeComponent('Join $roomTitle on EcoCast!');
-
+    final title = Uri.encodeComponent('Join $roomTitle on EcoCast');
     return switch (platform) {
-      SharePlatform.whatsapp => 'https://wa.me/?text=$title%20$link',
+      SharePlatform.whatsapp => 'https://wa.me/?text=$title%20$encoded',
       SharePlatform.facebook => 'https://www.facebook.com/sharer/sharer.php?u=$encoded',
       SharePlatform.x => 'https://twitter.com/intent/tweet?text=$title&url=$encoded',
       SharePlatform.telegram => 'https://t.me/share/url?url=$encoded&text=$title',
-      SharePlatform.instagram => link, // Instagram doesn't support direct sharing URLs
-      _ => link,
+      SharePlatform.instagram => link,
+      SharePlatform.inviteFriends => link,
+      SharePlatform.nativeShare => link,
+      SharePlatform.copyLink => link,
+      SharePlatform.qrCode => link,
     };
   }
 
   @override
-  Future<String> getInviteCode(int roomId) async {
-    return 'ECO-$roomId-${DateTime.now().millisecondsSinceEpoch % 10000}';
+  Future<String> getInviteCode(int roomId) async => 'ECO-$roomId';
+
+  static SharePlatform? _platformFrom(String? value) {
+    for (final platform in SharePlatform.values) {
+      if (platform.name == value) return platform;
+    }
+    return null;
   }
 }
 
-// ── Riverpod providers ────────────────────────────────────────────────
-
 final shareRepositoryProvider = Provider<ShareRepository>((ref) {
-  return MockShareRepository();
+  final client = SupabaseConfig.tryResolveClient();
+  if (client == null) throw StateError('ShareRepository requires Supabase.');
+  return SupabaseShareRepository(client: client);
 });
