@@ -13,10 +13,6 @@ import '../../../core/widgets/waveform_bars.dart';
 import '../../player/player_provider.dart';
 
 /// Compact global player docked above the primary navigation.
-///
-/// The component stays visually lightweight: artwork, title/creator, real
-/// progress, waveform, play/pause and dismiss. It adapts its density to the
-/// available width instead of allowing controls to collide on small screens.
 class MiniPlayer extends ConsumerWidget {
   const MiniPlayer({super.key, required this.onOpen, required this.onClose});
 
@@ -135,7 +131,6 @@ class MiniPlayer extends ConsumerWidget {
                               _PlayerAction(
                                 tooltip: isPlaying ? 'Pause' : 'Play',
                                 background: AppColors.amber,
-                                foreground: const Color(0xFF231803),
                                 onTap: () {
                                   HapticFeedback.selectionClick();
                                   ref.read(playerProvider.notifier).togglePlay();
@@ -152,7 +147,6 @@ class MiniPlayer extends ConsumerWidget {
                               _PlayerAction(
                                 tooltip: 'Close player',
                                 background: AppColors.surfaceSoft,
-                                foreground: AppColors.textSecondary,
                                 onTap: onClose,
                                 child: EcoCastIcon(
                                   EcoCastIconType.close,
@@ -180,14 +174,12 @@ class _PlayerAction extends StatelessWidget {
   const _PlayerAction({
     required this.tooltip,
     required this.background,
-    required this.foreground,
     required this.onTap,
     required this.child,
   });
 
   final String tooltip;
   final Color background;
-  final Color foreground;
   final VoidCallback onTap;
   final Widget child;
 
