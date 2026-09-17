@@ -424,15 +424,15 @@ class _SocialButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final foreground = AppColors.textPrimary;
     return SizedBox(
-      height: 54,
+      height: 56,
       child: OutlinedButton(
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
           foregroundColor: foreground,
           backgroundColor: AppColors.surface,
           side: BorderSide(color: AppColors.border, width: 1),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
         ),
         child: Stack(
           alignment: Alignment.center,

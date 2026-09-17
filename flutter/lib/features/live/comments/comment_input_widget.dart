@@ -32,6 +32,7 @@ class CommentInputWidget extends ConsumerStatefulWidget {
     this.onCancelReply,
     this.onSendError,
     this.roomJoined = true,
+    this.showVoiceControl = true,
   });
 
   final int roomId;
@@ -43,6 +44,7 @@ class CommentInputWidget extends ConsumerStatefulWidget {
   final VoidCallback? onCancelReply;
   final ValueChanged<String>? onSendError;
   final bool roomJoined;
+  final bool showVoiceControl;
 
   @override
   ConsumerState<CommentInputWidget> createState() => _CommentInputWidgetState();
@@ -286,7 +288,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                             onTap: () => showShareSheet(context, roomId: widget.roomId, roomTitle: 'Live show'),
                           ),
                           const SizedBox(width: 3),
-                          if (!isViewer)
+                          if (!isViewer && widget.showVoiceControl)
                             _ComposerIconButton(
                               tooltip: voice.micEnabled ? 'Mute microphone' : 'Unmute microphone',
                               type: voice.micEnabled ? EcoCastIconType.mic : EcoCastIconType.micOff,
@@ -294,7 +296,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                               enabled: voice.canPublish || voice.micEnabled,
                               onTap: () => ref.read(liveVoiceProvider.notifier).setMicrophoneEnabled(!voice.micEnabled),
                             )
-                          else if (widget.roomJoined)
+                          else if (isViewer && widget.showVoiceControl && widget.roomJoined)
                             _RaiseHandButton(roomId: widget.roomId, size: controlSize),
                           const SizedBox(width: 3),
                           if (widget.roomJoined)

@@ -12,10 +12,10 @@ abstract final class AppRadius {
   static const double thumb = 12; // thumbnails, episode numbers
   static const double m = 12; // buttons, stat cards, inputs
   static const double button = 14; // wide buttons, rows
-  static const double l = 14; // podcast cards, list rows
-  static const double group = 16; // settings groups, mini player
+  static const double l = 10; // compact podcast cards, list rows
+  static const double group = 14; // settings groups, mini player
   static const double xl = 18; // wallet card, logo tile
-  static const double xxl = 22; // hero carousel, splash tile
+  static const double xxl = 18; // hero carousel, splash tile
   static const double navCapsule = 24; // legacy floating nav pill
   static const double tile = 60; // onboarding illustration tile
   static const double circle = 999; // avatars, play FABs

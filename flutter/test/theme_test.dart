@@ -6,13 +6,13 @@ void main() {
   test('app colors match the centralized design tokens', () {
     // AppColors defaults to dark mode (_appLightMode = false).
     // Background is warm charcoal #16161A.
-    expect(AppColors.background, const Color(0xFF16161A));
-    expect(AppColors.textPrimary, const Color(0xFFF4F3EF));
-    expect(AppColors.purple, const Color(0xFF14532D));
-    expect(AppColors.purpleDark, const Color(0xFF14532D));
-    expect(AppColors.purpleLight, const Color(0xFF2E9E5B));
-    expect(AppColors.miniPlayerBg, const Color(0xFF1C1C21));
-    expect(AppColors.surface, const Color(0xFF1F1F24));
+    expect(AppColors.background, const Color(0xFF0B0B0B));
+    expect(AppColors.textPrimary, const Color(0xFFF7F7F7));
+    expect(AppColors.purple, const Color(0xFFFFA800));
+    expect(AppColors.purpleDark, const Color(0xFFFFA800));
+    expect(AppColors.purpleLight, const Color(0xFFFFB52E));
+    expect(AppColors.miniPlayerBg, const Color(0xFF1A1A1A));
+    expect(AppColors.surface, const Color(0xFF151515));
   });
 
   test('dark theme uses the EcoCast scaffold background', () {
@@ -25,11 +25,11 @@ void main() {
   test('light mode tokens resolve correctly', () {
     AppColors.setBrightness(Brightness.light);
     expect(AppColors.isLight, isTrue);
-    expect(AppColors.background, const Color(0xFFFAF9F6));
+    expect(AppColors.background, const Color(0xFFF7F7F7));
     expect(AppColors.surface, const Color(0xFFFFFFFF));
-    expect(AppColors.textPrimary, const Color(0xFF1C1B18));
-    expect(AppColors.textSecondary, const Color(0xFF57544E));
-    expect(AppColors.border, const Color(0xFFE5E3DC));
+    expect(AppColors.textPrimary, const Color(0xFF151515));
+    expect(AppColors.textSecondary, const Color(0xFF5F5F5F));
+    expect(AppColors.border, const Color(0xFFE0E0E0));
     // Reset for other tests.
     AppColors.setBrightness(Brightness.dark);
   });

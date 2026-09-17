@@ -15,6 +15,7 @@ class _NavItem {
 const _items = [
   _NavItem('Discover', EcoCastIconType.discover),
   _NavItem('Live', EcoCastIconType.live),
+  _NavItem('Search', EcoCastIconType.search),
   _NavItem('Library', EcoCastIconType.library),
   _NavItem('Profile', EcoCastIconType.profile),
 ];
@@ -41,16 +42,13 @@ class BottomNavBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        // heightFactor shrink-wraps the bar to its content height. A plain
-        // Center would expand to fill the whole body and starve the tab
-        // content of height (the Scaffold hands the expanded bar all space).
         child: Align(
           alignment: Alignment.center,
           heightFactor: 1.0,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: AppResponsive.maxNavWidth),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+              padding: const EdgeInsets.fromLTRB(4, 5, 4, 5),
               child: Row(
                 children: [
                   for (var i = 0; i < _items.length; i++)
@@ -84,9 +82,7 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = selected
-        ? AppColors.evergreenBright
-        : AppColors.navInactive;
+    final foreground = selected ? AppColors.amber : AppColors.navInactive;
 
     return Semantics(
       selected: selected,
@@ -96,44 +92,28 @@ class _NavButton extends StatelessWidget {
         message: item.label,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.zero,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 54),
+            constraints: const BoxConstraints(minHeight: 52),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOutCubic,
-                  width: selected ? 58 : 44,
-                  height: 31,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? AppColors.navCapsule
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
-                    border: selected
-                        ? Border.all(color: AppColors.navCapsuleBorder)
-                        : null,
-                  ),
-                  alignment: Alignment.center,
-                  child: EcoCastIcon(
-                    item.icon,
-                    size: 20,
-                    color: foreground,
+                SizedBox(
+                  width: 40,
+                  height: 28,
+                  child: Center(
+                    child: EcoCastIcon(item.icon, size: 19, color: foreground),
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 AnimatedDefaultTextStyle(
                   duration: const Duration(milliseconds: 160),
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: 10,
                     height: 1,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected
-                        ? AppColors.textPrimary
-                        : AppColors.navInactive,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        color: selected ? AppColors.amber : AppColors.navInactive,
                   ),
                   child: Text(item.label),
                 ),

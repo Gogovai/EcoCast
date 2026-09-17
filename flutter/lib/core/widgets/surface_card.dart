@@ -51,7 +51,6 @@ class _SurfaceCardState extends State<SurfaceCard> {
     final decoration = BoxDecoration(
       color: widget.color ?? AppColors.surface,
       borderRadius: radius,
-      border: Border.all(color: AppColors.cardBorder),
       boxShadow: _hovered ? AppShadows.cardHover : restingShadow,
     );
 
@@ -72,8 +71,8 @@ class _SurfaceCardState extends State<SurfaceCard> {
           onTap: widget.onTap,
           onLongPress: widget.onLongPress,
           borderRadius: radius,
-          hoverColor: AppColors.evergreenBright.withValues(alpha: 0.045),
-          splashColor: AppColors.evergreenBright.withValues(alpha: 0.08),
+          hoverColor: AppColors.amber.withValues(alpha: 0.045),
+          splashColor: AppColors.amber.withValues(alpha: 0.08),
           child: surface,
         ),
       );

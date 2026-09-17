@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../icons/icon_sizes.dart';
-import '../theme/app_blur.dart';
-import '../theme/app_glass.dart';
-import '../theme/app_radius.dart';
-import 'glass_container.dart';
 
 /// Frosted circular-square icon button for use over imagery (cover heroes).
 ///
@@ -44,19 +40,10 @@ class GlassIconButton extends StatelessWidget {
         child: Tooltip(
           message: tooltipMessage ?? semanticsLabel,
           triggerMode: TooltipTriggerMode.longPress,
-          child: GlassContainer(
-            spec: const GlassSpec(
-              background: Color(0x59000000), // rgba(0,0,0,0.35)
-              blurSigma: AppBlur.glass,
-              saturation: AppBlur.saturationGlass,
-              borderColor: Color(0x2EFFFFFF), // rgba(255,255,255,0.18)
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.control),
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Icon(icon, color: iconColor, size: AppIconSizes.nav),
-            ),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(icon, color: iconColor, size: AppIconSizes.nav),
           ),
         ),
       ),

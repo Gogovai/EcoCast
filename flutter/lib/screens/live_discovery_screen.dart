@@ -16,6 +16,7 @@ import '../repositories/live_host_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../features/live/widgets/live_room_card.dart';
 import 'live_discovery_sheets.dart';
 
 class LiveDiscoveryScreen extends ConsumerWidget {
@@ -576,7 +577,7 @@ class _TrendingNow extends StatelessWidget {
               GestureDetector(
                 onTap: () => onEnter(context, room),
                 child: GlassPanel(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(LiveRoomCardMetrics.padding),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -732,7 +733,7 @@ class _PeopleYouFollow extends ConsumerWidget {
           child: SectionHeader(title: 'From People You Follow'),
         ),
         SizedBox(
-          height: 200,
+          height: LiveRoomCardMetrics.height,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -743,11 +744,11 @@ class _PeopleYouFollow extends ConsumerWidget {
               return GestureDetector(
                 onTap: () => onEnter(context, room),
                 child: Container(
-                  width: 256,
-                  padding: const EdgeInsets.all(16),
+                  width: LiveRoomCardMetrics.width,
+                  padding: const EdgeInsets.all(LiveRoomCardMetrics.padding),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(LiveRoomCardMetrics.radius),
                     border: Border.all(color: AppColors.glassBorder),
                   ),
                   child: Column(

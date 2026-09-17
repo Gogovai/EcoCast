@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../animations/app_animations.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import 'ecocast_icon.dart';
@@ -83,7 +82,7 @@ class _NavTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = AppColors.evergreenBright;
+    final activeColor = AppColors.amber;
     final inactiveColor = AppColors.navInactive;
 
     return Semantics(
@@ -99,7 +98,7 @@ class _NavTabButton extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(AppRadius.control),
+            borderRadius: BorderRadius.zero,
             child: AnimatedContainer(
               duration: AppAnimations.hover,
               curve: Curves.easeOutCubic,
@@ -107,13 +106,7 @@ class _NavTabButton extends StatelessWidget {
                 horizontal: AppSpacing.s,
                 vertical: AppSpacing.xsPlus,
               ),
-              decoration: BoxDecoration(
-                color: active ? AppColors.navCapsule : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadius.navCapsule),
-                border: active
-                    ? Border.all(color: AppColors.navCapsuleBorder)
-                    : null,
-              ),
+              decoration: const BoxDecoration(),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,

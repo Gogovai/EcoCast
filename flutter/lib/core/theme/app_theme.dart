@@ -85,7 +85,7 @@ abstract final class AppTheme {
       brightness: brightness,
       colorScheme: ColorScheme(
         brightness: brightness,
-        primary: AppColors.evergreen,
+        primary: AppColors.amber,
         onPrimary: Colors.white,
         secondary: AppColors.amber,
         onSecondary: const Color(0xFF231803),
@@ -105,8 +105,8 @@ abstract final class AppTheme {
       ),
       pageTransitionsTheme: _transitions,
       splashFactory: _splashFactory,
-      splashColor: AppColors.evergreenBright.withValues(alpha: 0.10),
-      hoverColor: AppColors.evergreenBright.withValues(alpha: 0.055),
+      splashColor: AppColors.amber.withValues(alpha: 0.10),
+      hoverColor: AppColors.amber.withValues(alpha: 0.055),
       highlightColor: Colors.transparent,
       visualDensity: VisualDensity.standard,
 
@@ -133,8 +133,7 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.l),
-          side: BorderSide(color: border),
+          borderRadius: BorderRadius.circular(AppRadius.s),
         ),
       ),
 

@@ -4,9 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_gradients.dart';
 import '../../core/theme/app_radius.dart';
-import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 
@@ -43,17 +41,9 @@ class AuthActionButton extends StatelessWidget {
       height: AppSpacing.authButtonHeight,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: isPrimary ? AppGradients.primary : null,
-          color: !isPrimary ? (AppColors.surface) : null,
+          color: isPrimary ? AppColors.amber : AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.button),
-          border: !isPrimary
-              ? Border.all(
-                  color: isDark
-                      ? AppColors.darkTextPrimary.withValues(alpha: 0.08)
-                      : AppColors.lightTextPrimary.withValues(alpha: 0.08),
-                )
-              : null,
-          boxShadow: isPrimary ? AppShadows.buttonPrimary(AppColors.eco) : null,
+            border: isPrimary ? null : Border.all(color: AppColors.border),
         ),
         child: Material(
           color: Colors.transparent,
@@ -67,7 +57,7 @@ class AuthActionButton extends StatelessWidget {
                       height: 22,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        color: isPrimary ? Colors.white : AppColors.eco,
+                        color: isPrimary ? const Color(0xFF171717) : AppColors.amber,
                       ),
                     )
                   : Row(

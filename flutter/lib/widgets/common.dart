@@ -32,9 +32,7 @@ class GlassPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: backgroundColor ?? AppColors.surface,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: borderColor ?? AppColors.cardBorder,
-        ),
+        border: borderColor == null ? null : Border.all(color: borderColor!),
         boxShadow: AppColors.isLight
             ? [
                 BoxShadow(
@@ -83,13 +81,13 @@ class GlassIconButton extends StatelessWidget {
       label: tooltip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(radius ?? size / 2),
+          borderRadius: BorderRadius.zero,
         child: Container(
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: backgroundColor ?? AppColors.surfaceSubtle,
-            borderRadius: BorderRadius.circular(radius ?? size / 2),
+            color: backgroundColor ?? Colors.transparent,
+            borderRadius: BorderRadius.zero,
           ),
           child: Icon(icon, size: iconSize, color: color ?? AppColors.textSecondary),
         ),
