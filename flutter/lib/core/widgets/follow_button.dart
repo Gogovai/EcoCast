@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,9 +13,9 @@ import 'ecocast_icon.dart';
 
 /// Reusable EcoCast follow control backed by the real follow repository.
 ///
-/// Use [userId] for a profile follow or [podcastId] when the creator is
-/// represented by a podcast public id. The latter is resolved server-side to
-/// the creator UUID by [FollowRepository].
+/// [userId] follows a profile directly. [podcastId] resolves the podcast's
+/// owner server-side. Both support real follow/unfollow and profile follow
+/// state updates through Supabase.
 class FollowButton extends ConsumerStatefulWidget {
   const FollowButton({
     super.key,
@@ -46,6 +48,7 @@ class FollowButton extends ConsumerStatefulWidget {
 class _FollowButtonState extends ConsumerState<FollowButton> {
   bool? _following;
   bool _busy = false;
+  StreamSubscription<bool>? _statusSubscription;
 
   int? get _adapterPodcastId {
     final id = widget.userId;
@@ -66,6 +69,8 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
   void didUpdateWidget(covariant FollowButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.userId != oldWidget.userId || widget.podcastId != oldWidget.podcastId) {
+      _statusSubscription?.cancel();
+      _statusSubscription = null;
       if (_managed) _load();
     }
   }
@@ -79,7 +84,17 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
           : widget.userId != null
               ? await repo.isFollowingUser(widget.userId!)
               : await repo.isFollowing(widget.podcastId!);
-      if (mounted) setState(() => _following = value);
+      if (!mounted) return;
+      setState(() => _following = value);
+
+      // Direct profile follows have a realtime stream. Podcast-id follows are
+      // refreshed after each mutation because the repository resolves their
+      // owner server-side.
+      if (widget.userId != null && adapterId == null) {
+        _statusSubscription = repo.followStatusStream(widget.userId!).listen((value) {
+          if (mounted && !_busy) setState(() => _following = value);
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _following = false);
     }
@@ -125,6 +140,12 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  @override
+  void dispose() {
+    _statusSubscription?.cancel();
+    super.dispose();
   }
 
   @override
