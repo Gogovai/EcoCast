@@ -640,10 +640,11 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     // Only write state when there was something to tear down — this keeps
     // idle disconnects (e.g. from a widget dispose) from tripping Riverpod's
     // "modify during build" guard.
-    if (state.status != LiveVoiceStatus.idle ||
-        state.micEnabled ||
-        state.canPublish ||
-        state.speaking.isNotEmpty) {
+    if (ref.mounted &&
+        (state.status != LiveVoiceStatus.idle ||
+            state.micEnabled ||
+            state.canPublish ||
+            state.speaking.isNotEmpty)) {
       state = const LiveVoiceState();
     }
   }
