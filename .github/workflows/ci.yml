@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   flutter:
-    name: Flutter analyze / test / build
+    name: Flutter analyze / test / web build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -21,7 +21,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.6'
+          flutter-version: '3.47.2'
           channel: stable
           cache: true
 
@@ -34,8 +34,51 @@ jobs:
       - name: Test
         run: flutter test
 
-      - name: Build web (release)
+      - name: Build web
         run: flutter build web --release
+
+      - name: Build Android APK
+        run: flutter build apk --debug
+
+  windows-build:
+    name: Windows desktop build
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Build Windows
+        run: flutter build windows --release
+
+  apple-build:
+    name: Apple iOS build
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+      - name: Enable iOS
+        run: flutter config --enable-ios
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Build iOS without codesigning
+        run: flutter build ios --release --no-codesign
 
   supabase-sql:
     name: Supabase SQL sanity (pgTAP suites)
@@ -45,11 +88,9 @@ jobs:
       - name: Verify migration naming and required files
         working-directory: flutter/supabase
         run: |
-          # Fail if a migration is not in the authoritative directory.
           test -d migrations
           test -f tests/security_test.sql
           test -f tests/send_gift_test.sql
-          # Each migration must be UTF-8 text and non-empty.
           for f in migrations/*.sql; do
             test -s "$f" || { echo "empty migration: $f"; exit 1; }
           done
