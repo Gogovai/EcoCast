@@ -9,13 +9,6 @@ analyzer:
     - ios/**
     - web/**
 
-  # The legacy host repository keeps a compatibility import for conditional
-  # test implementations. It is intentionally retained until that legacy
-  # adapter is removed from the test surface.
-  errors:
-    unused_import: ignore
-
 linter:
   rules:
-    # Formatting/style diagnostics remain visible in IDEs but do not prevent
-    # the cross-platform release build from running.
+    # Keep the project on the standard Flutter lint set.
