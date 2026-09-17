@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import 'ecocast_icon.dart';
 
-/// Mirrors the React `SectionHeader` (`src/App.tsx`): a 17px section title
-/// with an optional eco "See All" action, padded 20px horizontally with a
-/// 14px bottom margin.
+/// Shared section heading used across home, discover, library and creator
+/// surfaces. Keeps heading hierarchy and secondary actions consistent.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -16,15 +17,11 @@ class SectionHeader extends StatelessWidget {
   });
 
   final String title;
-
-  /// Optional leading widget (e.g. a [LiveDot]) rendered before the title.
   final Widget? leading;
   final VoidCallback? onSeeAll;
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = AppColors.textPrimary;
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.xl,
@@ -33,13 +30,15 @@ class SectionHeader extends StatelessWidget {
         AppSpacing.mPlus,
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                if (leading != null) ...[leading!, const SizedBox(width: AppSpacing.xs)],
+                if (leading != null) ...[
+                  leading!,
+                  const SizedBox(width: AppSpacing.s),
+                ],
                 Flexible(
                   child: Text(
                     title,
@@ -48,35 +47,51 @@ class SectionHeader extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.section,
-                      fontWeight: FontWeight.w700,
-                      color: titleColor,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.35,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          if (onSeeAll != null)
-            Semantics(
-              label: 'See all $title',
-              button: true,
-              child: GestureDetector(
+          if (onSeeAll != null) ...[
+            const SizedBox(width: AppSpacing.s),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
                 onTap: onSeeAll,
-                behavior: HitTestBehavior.opaque,
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                  child: Text(
-                    'See All',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.cardTitle,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.amberDeep,
-                    ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s,
+                    vertical: AppSpacing.xsPlus,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'See all',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.cardTitle,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.amberDeep,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xxsPlus),
+                      EcoCastIcon(
+                        EcoCastIconType.forward,
+                        size: 14,
+                        color: AppColors.amberDeep,
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
