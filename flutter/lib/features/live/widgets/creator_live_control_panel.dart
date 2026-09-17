@@ -71,7 +71,10 @@ class CreatorLiveControlPanel extends ConsumerWidget {
     final telemetry = ref.watch(liveRoomTelemetryProvider);
     final comment = ref.watch(liveCommentProvider);
     final host = hostState.host;
-    final isLive = host?.isLive ?? true;
+    if (host == null) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
+    final isLive = host.isLive;
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(
@@ -179,14 +182,14 @@ class CreatorLiveControlPanel extends ConsumerWidget {
                       ),
                       children: [
                         _StatusCard(
-                          host: host ?? _placeholderState(),
+                          host: host,
                           isLive: isLive,
                           network: telemetry.stats?.network ??
                               NetworkQuality.excellent,
                         ),
                         const SizedBox(height: AppSpacing.m),
                         _SpeakersCard(
-                          host: host ?? _placeholderState(),
+                          host: host,
                           requests: hostState.requests,
                           audience: hostState.audience,
                         ),
@@ -196,7 +199,7 @@ class CreatorLiveControlPanel extends ConsumerWidget {
                           locked: host?.locked ?? false,
                         ),
                         const SizedBox(height: AppSpacing.m),
-                        _RoomCard(host: host ?? _placeholderState()),
+                        _RoomCard(host: host),
                         const SizedBox(height: AppSpacing.m),
                         _AudienceCard(
                           audience: hostState.audience,

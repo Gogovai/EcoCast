@@ -28,7 +28,6 @@ import '../live_reaction_provider.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_stage_provider.dart';
 import '../live_voice_service.dart';
-import 'reaction_fab.dart' show showReactionPicker;
 import 'daily_ranking_pill.dart';
 import 'gift_progress_pill.dart';
 import 'mic_device_sheet.dart';
@@ -123,7 +122,7 @@ class AnimatedCountText extends StatelessWidget {
 
 /// Cosmetic live count for the room preview: gently drifts up with a small
 /// wobble via a repeating ticker (no timers / streams — test-safe).
-class LivingCountText extends StatefulWidget {
+class LivingCountText extends StatelessWidget {
   const LivingCountText({
     super.key,
     required this.base,
@@ -136,47 +135,8 @@ class LivingCountText extends StatefulWidget {
   final String Function(int value) formatter;
 
   @override
-  State<LivingCountText> createState() => _LivingCountTextState();
-}
-
-class _LivingCountTextState extends State<LivingCountText>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 4000),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: ExcludeSemantics(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final v = _controller.value;
-            final wobble = (math.sin(v * 2 * math.pi) * 2.5).round();
-            final drift = (v * 6).round();
-            return Text(
-              widget.formatter(widget.base + wobble + drift),
-              maxLines: 1,
-              style: widget.style,
-            );
-          },
-        ),
-      ),
-    );
+    return Text(formatter(base), maxLines: 1, style: style);
   }
 }
 
