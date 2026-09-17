@@ -7,17 +7,7 @@ import '../../repositories/podcast_upload_repository.dart';
 import 'podcast_upload_data.dart';
 
 class PodcastUploadState {
-  const PodcastUploadState({
-    this.draft = const PodcastUploadDraft(),
-    this.progress,
-    this.categories = const [],
-    this.languages = const [],
-    this.countries = const [],
-    this.trendingTags = const [],
-    this.publishResult,
-    this.tagInput = '',
-  });
-
+  const PodcastUploadState({this.draft = const PodcastUploadDraft(), this.progress, this.categories = const [], this.languages = const [], this.countries = const [], this.trendingTags = const [], this.publishResult, this.tagInput = ''});
   final PodcastUploadDraft draft;
   final UploadProgress? progress;
   final List<PodcastCategory> categories;
@@ -27,10 +17,7 @@ class PodcastUploadState {
   final PublishResult? publishResult;
   final String tagInput;
 
-  bool get isPublishing =>
-      progress?.status == UploadStatus.publishing ||
-      progress?.status == UploadStatus.uploadingCover ||
-      progress?.status == UploadStatus.uploadingBanner;
+  bool get isPublishing => progress?.status == UploadStatus.publishing || progress?.status == UploadStatus.uploadingCover || progress?.status == UploadStatus.uploadingBanner;
   bool get isSavingDraft => progress?.status == UploadStatus.savingDraft;
   bool get isSuccess => progress?.status == UploadStatus.success;
   bool get hasError => progress?.status == UploadStatus.error;
@@ -43,35 +30,15 @@ class PodcastUploadState {
     if (draft.description.trim().isEmpty) e['description'] = 'Description is required';
     if (draft.description.trim().length > 4000) e['description'] = 'Description must be 4000 characters or less';
     if (draft.categoryId == null) e['category'] = 'Select a category';
-    if (draft.visibility == PodcastVisibility.scheduled && draft.scheduledDate == null) {
-      e['scheduled'] = 'Choose a publication date and time';
-    }
+    if (draft.visibility == PodcastVisibility.scheduled && draft.scheduledDate == null) e['scheduled'] = 'Choose a publication date and time';
     if (draft.tags.length > 20) e['tags'] = 'Maximum 20 tags';
     return e;
   }
 
   bool get hasErrors => errors.isNotEmpty;
 
-  PodcastUploadState copyWith({
-    PodcastUploadDraft? draft,
-    UploadProgress? progress,
-    List<PodcastCategory>? categories,
-    List<String>? languages,
-    List<String>? countries,
-    List<String>? trendingTags,
-    PublishResult? publishResult,
-    String? tagInput,
-  }) {
-    return PodcastUploadState(
-      draft: draft ?? this.draft,
-      progress: progress ?? this.progress,
-      categories: categories ?? this.categories,
-      languages: languages ?? this.languages,
-      countries: countries ?? this.countries,
-      trendingTags: trendingTags ?? this.trendingTags,
-      publishResult: publishResult ?? this.publishResult,
-      tagInput: tagInput ?? this.tagInput,
-    );
+  PodcastUploadState copyWith({PodcastUploadDraft? draft, UploadProgress? progress, List<PodcastCategory>? categories, List<String>? languages, List<String>? countries, List<String>? trendingTags, PublishResult? publishResult, String? tagInput}) {
+    return PodcastUploadState(draft: draft ?? this.draft, progress: progress ?? this.progress, categories: categories ?? this.categories, languages: languages ?? this.languages, countries: countries ?? this.countries, trendingTags: trendingTags ?? this.trendingTags, publishResult: publishResult ?? this.publishResult, tagInput: tagInput ?? this.tagInput);
   }
 }
 
@@ -86,23 +53,12 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
       if (ref.mounted) state = state.copyWith(progress: progress);
     });
     ref.onDispose(() => _progressSub?.cancel());
-    return PodcastUploadState(
-      draft: PodcastUploadDraft(createdAt: DateTime.now()),
-      categories: repo.getCategories(),
-      languages: repo.getLanguages(),
-      countries: repo.getCountries(),
-      trendingTags: repo.getTrendingTags(),
-    );
+    return PodcastUploadState(draft: PodcastUploadDraft(createdAt: DateTime.now()), categories: repo.getCategories(), languages: repo.getLanguages(), countries: repo.getCountries(), trendingTags: repo.getTrendingTags());
   }
 
   void _loadMetaData() {
     final repo = _repo;
-    state = state.copyWith(
-      categories: repo.getCategories(),
-      languages: repo.getLanguages(),
-      countries: repo.getCountries(),
-      trendingTags: repo.getTrendingTags(),
-    );
+    state = state.copyWith(categories: repo.getCategories(), languages: repo.getLanguages(), countries: repo.getCountries(), trendingTags: repo.getTrendingTags());
   }
 
   void updateTitle(String value) => state = state.copyWith(draft: state.draft.copyWith(title: value));
@@ -119,10 +75,7 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
   void updateVisibility(PodcastVisibility value) => state = state.copyWith(draft: state.draft.copyWith(visibility: value));
   void updateScheduledDate(DateTime? value) => state = state.copyWith(draft: state.draft.copyWith(scheduledDate: value));
 
-  static const XTypeGroup _imageTypes = XTypeGroup(
-    label: 'Images',
-    extensions: ['jpg', 'jpeg', 'png', 'webp'],
-  );
+  static const XTypeGroup _imageTypes = XTypeGroup(label: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp']);
 
   Future<void> pickCoverImage() async {
     try {
@@ -150,7 +103,6 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
 
   void removeCoverImage() => state = state.copyWith(draft: state.draft.copyWith(coverImagePath: null, coverImageBytes: null));
   void removeBannerImage() => state = state.copyWith(draft: state.draft.copyWith(bannerImagePath: null, bannerImageBytes: null));
-
   void updateTagInput(String value) => state = state.copyWith(tagInput: value);
 
   void addTag(String tag) {
@@ -159,9 +111,7 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
     state = state.copyWith(draft: state.draft.copyWith(tags: [...state.draft.tags, trimmed]), tagInput: '');
   }
 
-  void removeTag(String tag) => state = state.copyWith(
-        draft: state.draft.copyWith(tags: state.draft.tags.where((t) => t != tag).toList()),
-      );
+  void removeTag(String tag) => state = state.copyWith(draft: state.draft.copyWith(tags: state.draft.tags.where((t) => t != tag).toList()));
 
   void _setError(String message) {
     if (!ref.mounted) return;
@@ -171,12 +121,8 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
   String _friendlyError(Object error, String fallback) {
     final raw = error.toString();
     if (raw.startsWith('Bad state: ')) return raw.substring(11);
-    if (raw.contains('StorageException') || raw.contains('StorageApiException')) {
-      return 'Image upload failed. Check your connection and Storage permissions.';
-    }
-    if (raw.contains('PostgrestException')) {
-      return 'The podcast could not be saved. Check your podcast details and try again.';
-    }
+    if (raw.contains('StorageException') || raw.contains('StorageApiException')) return 'Image upload failed. Check your connection and Storage permissions.';
+    if (raw.contains('PostgrestException')) return 'The podcast could not be saved. Check your podcast details and try again.';
     return fallback;
   }
 
@@ -188,8 +134,7 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
     }
     try {
       final id = await _repo.saveDraft(state.draft);
-      if (!ref.mounted) return;
-      state = state.copyWith(draft: state.draft.copyWith(id: id));
+      if (ref.mounted) state = state.copyWith(draft: state.draft.copyWith(id: id));
     } catch (error) {
       _setError(_friendlyError(error, 'Could not save the podcast draft.'));
     }
@@ -202,9 +147,10 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
       return;
     }
     try {
-      final result = await _repo.publish(state.draft);
-      if (!ref.mounted) return;
-      state = state.copyWith(publishResult: result);
+      final result = state.draft.id != null && state.draft.id!.isNotEmpty
+          ? await _repo.updatePodcast(state.draft)
+          : await _repo.publish(state.draft);
+      if (ref.mounted) state = state.copyWith(publishResult: result);
     } catch (error) {
       _setError(_friendlyError(error, 'Could not publish the podcast.'));
     }
@@ -216,16 +162,8 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
     _progressSub = repo.uploadProgress.listen((progress) {
       if (ref.mounted) state = state.copyWith(progress: progress);
     });
-    ref.onDispose(() => _progressSub?.cancel());
-    state = PodcastUploadState(
-      draft: PodcastUploadDraft(createdAt: DateTime.now()),
-      categories: repo.getCategories(),
-      languages: repo.getLanguages(),
-      countries: repo.getCountries(),
-      trendingTags: repo.getTrendingTags(),
-    );
+    state = PodcastUploadState(draft: PodcastUploadDraft(createdAt: DateTime.now()), categories: repo.getCategories(), languages: repo.getLanguages(), countries: repo.getCountries(), trendingTags: repo.getTrendingTags());
   }
 }
 
-final podcastUploadProvider =
-    NotifierProvider<PodcastUploadNotifier, PodcastUploadState>(PodcastUploadNotifier.new);
+final podcastUploadProvider = NotifierProvider<PodcastUploadNotifier, PodcastUploadState>(PodcastUploadNotifier.new);
