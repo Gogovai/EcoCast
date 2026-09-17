@@ -88,9 +88,30 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     } finally { state = state.copyWith(isSending: false); }
   }
 
-  Future<void> pinComment(String id) async { final repo = ref.read(liveCommentRepositoryProvider); await repo.setPinned(_roomId, id, true); }
-  Future<void> unpinComment() async { final c = state.pinnedComment; if (c == null) return; await ref.read(liveCommentRepositoryProvider).setPinned(_roomId, c.id, false); }
-  Future<void> deleteComment(String id) async { await ref.read(liveCommentRepositoryProvider).deleteComment(_roomId, id); }
+  Future<void> pinComment(String id) async {
+    await ref.read(liveCommentRepositoryProvider).setPinned(_roomId, id, true);
+    final updated = state.comments.map((comment) => comment.copyWith(isPinned: comment.id == id)).toList(growable: false);
+    final pinned = updated.where((comment) => comment.id == id).firstOrNull;
+    state = state.copyWith(comments: updated, pinnedComment: pinned);
+  }
+
+  Future<void> unpinComment() async {
+    final c = state.pinnedComment;
+    if (c == null) return;
+    await ref.read(liveCommentRepositoryProvider).setPinned(_roomId, c.id, false);
+    final updated = state.comments.map((comment) => comment.id == c.id ? comment.copyWith(isPinned: false) : comment).toList(growable: false);
+    state = state.copyWith(comments: updated, clearPinned: true);
+  }
+
+  Future<void> deleteComment(String id) async {
+    await ref.read(liveCommentRepositoryProvider).deleteComment(_roomId, id);
+    final wasPinned = state.pinnedComment?.id == id;
+    state = state.copyWith(
+      comments: state.comments.where((comment) => comment.id != id).toList(growable: false),
+      clearPinned: wasPinned,
+    );
+  }
+
   Future<void> muteUser(String id, {String? reason}) async { final repo = ref.read(liveCommentRepositoryProvider); await repo.muteUser(_roomId, id, reason: reason); state = state.copyWith(mutedUsers: await repo.getMutedUsers(_roomId)); }
   Future<void> unmuteUser(String id) async { final repo = ref.read(liveCommentRepositoryProvider); await repo.unmuteUser(_roomId, id); state = state.copyWith(mutedUsers: await repo.getMutedUsers(_roomId)); }
   Future<void> blockUser(String id) async { await ref.read(liveCommentRepositoryProvider).blockUser(id); }
