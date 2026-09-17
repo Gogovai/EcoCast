@@ -3,36 +3,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/widgets/ecocast_icon.dart';
 import '../data/ecocast.dart';
-import '../features/home/home_data.dart';
 import '../features/profile/profile_data.dart';
-import '../repositories/follow_repository.dart';
-import '../repositories/podcast_repository.dart';
+import '../repositories.podcast_repository.dart';
 import '../repositories/profile_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/follow_button.dart';
 import '../widgets/mini_player.dart';
 
 final _publicProfileProvider =
     FutureProvider.family<ProfileView, String>((ref, username) {
-      return ref.watch(profileRepositoryProvider).getPublicProfile(username);
-    });
+  return ref.watch(profileRepositoryProvider).getPublicProfile(username);
+});
 
 final _creatorPodcastsProvider =
     FutureProvider.family<List<Podcast>, String>((ref, userId) {
-      return ref.watch(podcastRepositoryProvider).getPodcastsForCreator(userId);
-    });
-
-final _followUserProvider =
-    FutureProvider.family<bool, String>((ref, userId) {
-      return ref.watch(followRepositoryProvider).isFollowingUser(userId);
-    });
+  return ref.watch(podcastRepositoryProvider).getPodcastsForCreator(userId);
+});
 
 class CreatorProfileScreen extends ConsumerWidget {
   const CreatorProfileScreen({super.key, required this.username});
 
-  /// Username of the creator (with or without leading `@`).
   final String username;
 
   @override
@@ -42,9 +36,6 @@ class CreatorProfileScreen extends ConsumerWidget {
     final podcastsAsync = profile == null
         ? null
         : ref.watch(_creatorPodcastsProvider(profile.userId));
-    final following = profile == null
-        ? false
-        : (ref.watch(_followUserProvider(profile.userId)).value ?? false);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -56,77 +47,32 @@ class CreatorProfileScreen extends ConsumerWidget {
             children: [
               Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        GlassIconButton(
-                          icon: Icons.chevron_left,
-                          iconSize: 24,
-                          color: AppColors.textSecondary,
-                          onTap: () => context.pop(),
-                        ),
-                        Row(
-                          children: [
-                            GlassIconButton(
-                              icon: Icons.ios_share_outlined,
-                              color: AppColors.textSecondary,
-                            ),
-                            SizedBox(width: 12),
-                            GlassIconButton(
-                              icon: Icons.more_horiz,
-                              color: AppColors.textSecondary,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+                  _ProfileToolbar(onBack: () => context.pop()),
                   Expanded(
-                    child: profileAsync.isLoading && profile == null
-                        ? const Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.evergreen,
+                    child: profileAsync.when(
+                      loading: () => const _ProfileLoading(),
+                      error: (_, __) => _ProfileError(
+                        onRetry: () => ref.invalidate(
+                          _publicProfileProvider(username),
+                        ),
+                      ),
+                      data: (profile) => ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 150),
+                        children: [
+                          _CreatorHero(profile: profile),
+                          _CreatorPodcasts(
+                            podcasts: podcastsAsync?.value ?? const [],
+                            loading: podcastsAsync?.isLoading ?? false,
+                            onPodcastTap: (podcast) => context.push(
+                              AppRoutes.podcast.replaceFirst(
+                                ':id',
+                                '${podcast.id}',
+                              ),
                             ),
-                          )
-                        : ListView(
-                            padding: const EdgeInsets.only(bottom: 132),
-                            children: [
-                              if (profile != null)
-                                _CreatorHero(
-                                  profile: profile,
-                                  following: following,
-                                  onFollow: () async {
-                                    final repo = ref.read(
-                                      followRepositoryProvider,
-                                    );
-                                    if (following) {
-                                      await repo.unfollowUser(profile.userId);
-                                    } else {
-                                      await repo.followUser(profile.userId);
-                                    }
-                                    if (context.mounted) {
-                                      ref.invalidate(
-                                        _followUserProvider(profile.userId),
-                                      );
-                                    }
-                                  },
-                                ),
-                              if (profile != null)
-                                _CreatorPodcasts(
-                                  podcasts:
-                                      podcastsAsync?.value ?? const [],
-                                  onPodcastTap: (podcast) => context.push(
-                                    AppRoutes.podcast.replaceFirst(
-                                      ':id',
-                                      '${podcast.id}',
-                                    ),
-                                  ),
-                                  onPlay: null,
-                                ),
-                            ],
                           ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -139,152 +85,197 @@ class CreatorProfileScreen extends ConsumerWidget {
   }
 }
 
-class _CreatorHero extends StatelessWidget {
-  const _CreatorHero({
-    required this.profile,
-    required this.following,
-    required this.onFollow,
-  });
+class _ProfileToolbar extends StatelessWidget {
+  const _ProfileToolbar({required this.onBack});
 
-  final ProfileView profile;
-  final bool following;
-  final VoidCallback onFollow;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+      child: Row(
+        children: [
+          _ToolbarButton(
+            icon: EcoCastIconType.back,
+            label: 'Back',
+            onTap: onBack,
+          ),
+          const Spacer(),
+          _ToolbarButton(
+            icon: EcoCastIconType.share,
+            label: 'Share profile',
+            onTap: () {},
+          ),
+          const SizedBox(width: 8),
+          _ToolbarButton(
+            icon: EcoCastIconType.more,
+            label: 'More options',
+            onTap: () {},
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToolbarButton extends StatelessWidget {
+  const _ToolbarButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final EcoCastIconType icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: AppColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(13),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(13),
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Center(
+              child: EcoCastIcon(
+                icon,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CreatorHero extends StatelessWidget {
+  const _CreatorHero({required this.profile});
+
+  final ProfileView profile;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassPanel(
+      radius: 28,
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
       child: Column(
         children: [
-          Container(
-            width: 128,
-            height: 128,
-            padding: const EdgeInsets.all(4),
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.evergreen,
-            ),
-            child: Stack(
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.background,
-                  ),
-                  child: ClipOval(
-                    child: profile.avatarUrl.isEmpty
-                        ? ColoredBox(color: AppColors.surfaceSubtle)
-                        : Image.network(
-                            avatarUrl(profile.avatarUrl, width: 256),
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                ColoredBox(color: AppColors.surfaceSubtle),
-                          ),
-                  ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 116,
+                height: 116,
+                padding: const EdgeInsets.all(3),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.evergreen,
                 ),
-                if (profile.verified)
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: AppColors.evergreen,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.background,
-                          width: 4,
+                child: ClipOval(
+                  child: profile.avatarUrl.isEmpty
+                      ? ColoredBox(color: AppColors.surfaceSubtle)
+                      : Image.network(
+                          avatarUrl(profile.avatarUrl, width: 256),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => ColoredBox(
+                            color: AppColors.surfaceSubtle,
+                          ),
                         ),
+                ),
+              ),
+              if (profile.verified)
+                Positioned(
+                  right: -2,
+                  bottom: 2,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: AppColors.evergreen,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.surface,
+                        width: 3,
                       ),
-                      child: const Icon(
-                        Icons.verified,
+                    ),
+                    child: const Center(
+                      child: EcoCastIcon(
+                        EcoCastIconType.check,
                         size: 16,
                         color: Colors.white,
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           Text(
             profile.displayName,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: AppFonts.display,
-              fontSize: 30,
+              fontSize: 28,
+              height: 1.1,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.6,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: 280,
-            child: Text(
-              profile.bio.isEmpty
-                  ? '@${profile.username} on EcoCast'
-                  : profile.bio,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.5,
-                color: AppColors.textSecondary,
-              ),
+          const SizedBox(height: 6),
+          Text(
+            '@${profile.username}',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textTertiary,
             ),
           ),
-          const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _CreatorStat(value: profile.followers, label: 'FOLLOWERS'),
-              const SizedBox(width: 24, child: _CreatorDivider()),
-              _CreatorStat(value: profile.following, label: 'FOLLOWING'),
-              const SizedBox(width: 24, child: _CreatorDivider()),
-              _CreatorStat(
-                value: profile.verified ? 'Verified' : 'Creator',
-                label: profile.verified ? 'VERIFIED' : 'ROLE',
-                verified: profile.verified,
+          if (profile.bio.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Text(
+                profile.bio,
+                textAlign: TextAlign.center,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: AppColors.textSecondary,
+                ),
               ),
-            ],
-          ),
-          const SizedBox(height: 24),
+            ),
+          ],
+          const SizedBox(height: 22),
+          _CreatorStats(profile: profile),
+          const SizedBox(height: 20),
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
-                  onTap: onFollow,
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: following
-                          ? AppColors.border
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Center(
-                      child: Text(
-                        following ? 'Following' : 'Follow',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: following
-                              ? AppColors.textPrimary
-                              : Colors.black,
-                        ),
-                      ),
-                    ),
-                  ),
+                child: FollowButton(
+                  userId: profile.userId,
+                  height: 48,
                 ),
               ),
-              const SizedBox(width: 12),
-              GlassIconButton(
-                icon: Icons.mail_outline,
-                size: 48,
-                radius: 16,
-                color: AppColors.textPrimary,
+              const SizedBox(width: 10),
+              _HeroActionButton(
+                icon: EcoCastIconType.share,
+                label: 'Share',
+                onTap: () {},
               ),
             ],
           ),
@@ -294,16 +285,53 @@ class _CreatorHero extends StatelessWidget {
   }
 }
 
-class _CreatorStat extends StatelessWidget {
-  const _CreatorStat({
+class _CreatorStats extends StatelessWidget {
+  const _CreatorStats({required this.profile});
+
+  final ProfileView profile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _Stat(value: profile.followers, label: 'Followers'),
+          ),
+          Container(width: 1, height: 28, color: AppColors.divider),
+          Expanded(
+            child: _Stat(value: profile.following, label: 'Following'),
+          ),
+          Container(width: 1, height: 28, color: AppColors.divider),
+          Expanded(
+            child: _Stat(
+              value: profile.verified ? 'Verified' : 'Creator',
+              label: 'Status',
+              accent: profile.verified,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({
     required this.value,
     required this.label,
-    this.verified = false,
+    this.accent = false,
   });
 
   final String value;
   final String label;
-  final bool verified;
+  final bool accent;
 
   @override
   Widget build(BuildContext context) {
@@ -311,19 +339,20 @@ class _CreatorStat extends StatelessWidget {
       children: [
         Text(
           value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: verified ? AppColors.amberDeep : AppColors.textPrimary,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: accent ? AppColors.amberDeep : AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 3),
         Text(
           label,
           style: TextStyle(
             fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.5,
+            fontWeight: FontWeight.w600,
             color: AppColors.textTertiary,
           ),
         ),
@@ -332,57 +361,115 @@ class _CreatorStat extends StatelessWidget {
   }
 }
 
-class _CreatorDivider extends StatelessWidget {
-  const _CreatorDivider();
+class _HeroActionButton extends StatelessWidget {
+  const _HeroActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final EcoCastIconType icon;
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(width: 1, height: 24, color: AppColors.border);
+    return Material(
+      color: AppColors.surfaceSubtle,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+          width: 92,
+          height: 48,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              EcoCastIcon(icon, size: 18, color: AppColors.textSecondary),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
 class _CreatorPodcasts extends StatelessWidget {
   const _CreatorPodcasts({
     required this.podcasts,
+    required this.loading,
     required this.onPodcastTap,
-    required this.onPlay,
   });
 
   final List<Podcast> podcasts;
+  final bool loading;
   final ValueChanged<Podcast> onPodcastTap;
-  final VoidCallback? onPlay;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.only(top: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(bottom: 16),
-            child: SectionHeader(title: 'Podcasts'),
+          SectionHeader(
+            title: 'Podcasts',
+            actionLabel: podcasts.isEmpty ? null : '${podcasts.length} shows',
           ),
-          if (podcasts.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                'No podcasts yet — check back soon.',
-                style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+          const SizedBox(height: 14),
+          if (loading && podcasts.isEmpty)
+            const _PodcastLoading()
+          else if (podcasts.isEmpty)
+            GlassPanel(
+              radius: 18,
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Center(
+                      child: EcoCastIcon(
+                        EcoCastIconType.library,
+                        size: 20,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      'No podcasts published yet.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             )
           else
             for (final podcast in podcasts) ...[
-              GestureDetector(
+              _PodcastCard(
+                podcast: podcast,
                 onTap: () => onPodcastTap(podcast),
-                child: _PodcastCard(
-                  imageUrl: artworkUrl(podcast.cover),
-                  title: podcast.title,
-                  meta:
-                      '${podcast.episodes} Episodes • ${podcast.plays} Plays',
-                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
             ],
         ],
       ),
@@ -391,52 +478,170 @@ class _CreatorPodcasts extends StatelessWidget {
 }
 
 class _PodcastCard extends StatelessWidget {
-  const _PodcastCard({
-    required this.imageUrl,
-    required this.title,
-    required this.meta,
-  });
+  const _PodcastCard({required this.podcast, required this.onTap});
 
-  final String imageUrl;
-  final String title;
-  final String meta;
+  final Podcast podcast;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.cardBorder),
+          ),
+          child: Row(
+            children: [
+              ArtworkImage(
+                url: artworkUrl(podcast.cover),
+                width: 76,
+                height: 76,
+                radius: 14,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      podcast.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w750,
+                        height: 1.2,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      '${podcast.episodes} episodes • ${podcast.plays} plays',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const EcoCastIcon(
+                EcoCastIconType.forward,
+                size: 19,
+                color: AppColors.textDim,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileLoading extends StatelessWidget {
+  const _ProfileLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: CircularProgressIndicator(color: AppColors.evergreen),
+    );
+  }
+}
+
+class _ProfileError extends StatelessWidget {
+  const _ProfileError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: GlassPanel(
+          radius: 20,
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const EcoCastIcon(
+                EcoCastIconType.error,
+                size: 28,
+                color: AppColors.textTertiary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Profile unavailable',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'We could not load this creator profile.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextButton.icon(
+                onPressed: onRetry,
+                icon: const EcoCastIcon(
+                  EcoCastIconType.refresh,
+                  size: 16,
+                  color: AppColors.evergreenBright,
+                ),
+                label: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PodcastLoading extends StatelessWidget {
+  const _PodcastLoading();
 
   @override
   Widget build(BuildContext context) {
     return GlassPanel(
-      radius: 24,
-      padding: const EdgeInsets.all(16),
+      radius: 20,
+      padding: const EdgeInsets.all(20),
       child: Row(
         children: [
-          ArtworkImage(url: imageUrl, width: 80, height: 80, radius: 16),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  meta,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-              ],
+          const SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.evergreen,
             ),
           ),
-          const SizedBox(width: 8),
-          Icon(Icons.chevron_right, size: 24, color: AppColors.textDim),
+          const SizedBox(width: 12),
+          Text(
+            'Loading podcasts…',
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+            ),
+          ),
         ],
       ),
     );
