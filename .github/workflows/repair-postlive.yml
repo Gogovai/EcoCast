@@ -24,22 +24,34 @@ jobs:
           if "live_recording_editor_page.dart" not in s:
               s = s.replace("import '../../features/creator/episode_upload_page.dart';", "import '../../features/creator/episode_upload_page.dart';\nimport '../../features/creator/live_recording_editor_page.dart';")
           marker = """      // ── Legacy feature pages (kept for full parity) ─────────────\n"""
-          route = """      GoRoute(\n        path: AppRoutes.liveRecordingEditor,\n        pageBuilder: (_, state) => AppPageTransitions.slideUp(\n          LiveRecordingEditorPage(\n            episodeId: int.parse(state.pathParameters['id']!),\n          ),\n          state.uri.toString(),\n        ),\n      ),\n"""
+          route = """      GoRoute(\n        path: AppRoutes.liveRecordingEditor,\n        pageBuilder: (_, state) => AppPageTransitions.slideUp(\n          LiveRecordingEditorPage(episodeId: int.parse(state.pathParameters['id']!)),\n          state.uri.toString(),\n        ),\n      ),\n"""
           if "path: AppRoutes.liveRecordingEditor" not in s:
-              if marker not in s:
-                  raise SystemExit('router insertion marker not found')
+              if marker not in s: raise SystemExit('router insertion marker not found')
               s = s.replace(marker, route + marker, 1)
+          creator_marker = """        AppRoutes.creatorFollowers,\n"""
+          if "AppRoutes.liveRecordingEditor," not in s:
+              if creator_marker not in s: raise SystemExit('creator route marker not found')
+              s = s.replace(creator_marker, creator_marker + "        AppRoutes.liveRecordingEditor,\n", 1)
           router.write_text(s)
 
           live = Path('flutter/lib/features/live/live_room_screen.dart')
           s = live.read_text()
           if "import 'package:go_router/go_router.dart';" not in s:
               s = s.replace("import 'package:flutter_riverpod/flutter_riverpod.dart';", "import 'package:flutter_riverpod/flutter_riverpod.dart';\nimport 'package:go_router/go_router.dart';")
-          old = """  Future<void> _uploadRecording(List<int> bytes,int duration,String mimeType) async {try{final client=SupabaseConfig.tryResolveClient();if(client==null)throw StateError('Supabase unavailable');final result=await client.functions.invoke('finalize-live-recording',body:{'room_id':_room?.id??widget.roomId,'audio':base64Encode(bytes),'duration':duration,'mime_type':mimeType,'markers':LiveRecorder.instance.markers.map((m)=>m.toJson()).toList(growable:false)});debugPrint('[live_room] recording finalization: ${result.data}');}catch(e){debugPrint('[live_room] recording finalization failed: $e');if(mounted)_toast('Recording could not be published automatically.');}}"""
-          new = """  Future<void> _uploadRecording(List<int> bytes,int duration,String mimeType) async {\n    try {\n      final client=SupabaseConfig.tryResolveClient();\n      if(client==null)throw StateError('Supabase unavailable');\n      final result=await client.functions.invoke('finalize-live-recording',body:{'room_id':_room?.id??widget.roomId,'audio':base64Encode(bytes),'duration':duration,'mime_type':mimeType,'markers':LiveRecorder.instance.markers.map((m)=>m.toJson()).toList(growable:false)});\n      debugPrint('[live_room] recording finalization: ${result.data}');\n      if(!mounted)return;\n      final data=result.data;\n      final dynamic idValue=data is Map ? (data['episode_id'] ?? data['episodeId'] ?? data['public_id'] ?? data['publicId'] ?? data['episode'] is Map ? (data['episode']['PublicId'] ?? data['episode']['publicId']) : null) : null;\n      final episodeId=idValue is num ? idValue.toInt() : int.tryParse(idValue?.toString() ?? '');\n      if(episodeId!=null&&episodeId>0){\n        await context.push('/live-recording/$episodeId');\n      } else {\n        _toast('Recording saved. Open Creator Studio to finish its metadata.');\n      }\n    }catch(e){debugPrint('[live_room] recording finalization failed: $e');if(mounted)_toast('Recording could not be finalized. Please try again from Creator Studio.');}\n  }"""
-          if old not in s:
-              raise SystemExit('live recording method not found')
-          live.write_text(s.replace(old,new))
+
+          old_record = """  Future<void> _uploadRecording(List<int> bytes,int duration,String mimeType) async {try{final client=SupabaseConfig.tryResolveClient();if(client==null)throw StateError('Supabase unavailable');final result=await client.functions.invoke('finalize-live-recording',body:{'room_id':_room?.id??widget.roomId,'audio':base64Encode(bytes),'duration':duration,'mime_type':mimeType,'markers':LiveRecorder.instance.markers.map((m)=>m.toJson()).toList(growable:false)});debugPrint('[live_room] recording finalization: ${result.data}');}catch(e){debugPrint('[live_room] recording finalization failed: $e');if(mounted)_toast('Recording could not be published automatically.');}}"""
+          new_record = """  Future<void> _uploadRecording(List<int> bytes, int duration, String mimeType) async {\n    try {\n      final client = SupabaseConfig.tryResolveClient();\n      if (client == null) throw StateError('Supabase unavailable');\n      final result = await client.functions.invoke('finalize-live-recording', body: {\n        'room_id': _room?.id ?? widget.roomId,\n        'audio': base64Encode(bytes),\n        'duration': duration,\n        'mime_type': mimeType,\n        'markers': LiveRecorder.instance.markers.map((m) => m.toJson()).toList(growable: false),\n      });\n      debugPrint('[live_room] recording finalization: ${result.data}');\n      if (!mounted) return;\n      dynamic idValue;\n      final data = result.data;\n      if (data is Map) {\n        idValue = data['episode_id'] ?? data['episodeId'] ?? data['public_id'] ?? data['publicId'];\n        final nested = data['episode'];\n        if (idValue == null && nested is Map) idValue = nested['PublicId'] ?? nested['publicId'];\n      }\n      final episodeId = idValue is num ? idValue.toInt() : int.tryParse(idValue?.toString() ?? '');\n      if (episodeId != null && episodeId > 0) {\n        await context.push('/live-recording/$episodeId');\n      } else {\n        _toast('Recording saved. Open Creator Studio to finish its metadata.');\n      }\n    } catch (e) {\n      debugPrint('[live_room] recording finalization failed: $e');\n      if (mounted) _toast('Recording could not be finalized. Please try again from Creator Studio.');\n    }\n  }"""
+          if old_record in s:
+              s = s.replace(old_record, new_record, 1)
+
+          # Render the room as soon as the real room row resolves. Membership,
+          # realtime subscriptions and LiveKit continue in parallel so a slow
+          # RPC cannot leave the user staring at a spinner.
+          join_block = """      if (!_effectiveIsHost) {\n        await _repo.joinRoom(resolved.id);\n      }\n      if (!mounted) return;\n      setState(() {\n        _resolvedRoom = resolved;\n        _joined = true;\n        _resolving = false;\n      });\n      _startRealtime(resolved.id);\n      await _connectVoice(resolved);"""
+          parallel_block = """      if (!mounted) return;\n      setState(() {\n        _resolvedRoom = resolved;\n        _joined = true;\n        _resolving = false;\n      });\n      _startRealtime(resolved.id);\n      if (!_effectiveIsHost) {\n        try {\n          await _repo.joinRoom(resolved.id);\n        } catch (e) {\n          debugPrint('[live_room] membership join failed: $e');\n          if (mounted) _toast('Could not join the live room. Please try again.');\n        }\n      }\n      await _connectVoice(resolved);"""
+          if join_block in s:
+              s = s.replace(join_block, parallel_block, 1)
+          live.write_text(s)
           PY
       - name: Analyze
         working-directory: flutter
@@ -50,7 +62,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add flutter/lib/core/router/app_router.dart flutter/lib/features/live/live_room_screen.dart
-          git commit -m 'feat(live): open real recording editor after finalization' || exit 0
+          git commit -m 'feat(live): render rooms immediately and open recording editor' || exit 0
           git push origin HEAD:master
       - name: Remove workflow
         if: success()
