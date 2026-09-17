@@ -1,0 +1,42 @@
+name: repair-search-icon-ui
+on:
+  push:
+    paths:
+      - '.github/workflows/repair-search-icon-ui.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply branded search icons
+        shell: python
+        run: |
+          from pathlib import Path
+          p = Path('flutter/lib/core/widgets/apple_search_field.dart')
+          s = p.read_text()
+          if "import 'ecocast_icon.dart';" not in s:
+              s = s.replace("import '../theme/app_typography.dart';", "import '../theme/app_typography.dart';\nimport 'ecocast_icon.dart';")
+          s = s.replace("""              Icon(\n                Icons.search_rounded,\n                size: AppIconSizes.action,\n                color: textSecondary,\n              ),""", """              EcoCastIcon(\n                EcoCastIconType.search,\n                size: AppIconSizes.action,\n                color: textSecondary,\n              ),""")
+          s = s.replace("""                    child: Icon(\n                      Icons.close_rounded,\n                      size: 16,\n                      color: textSecondary,\n                    ),""", """                    child: EcoCastIcon(\n                      EcoCastIconType.close,\n                      size: 16,\n                      color: textSecondary,\n                    ),""")
+          p.write_text(s)
+      - name: Commit UI change
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flutter/lib/core/widgets/apple_search_field.dart
+          git commit -m "ui: use EcoCast icons in search field" || true
+          git push
+      - name: Remove repair workflow
+        shell: bash
+        run: |
+          rm -f .github/workflows/repair-search-icon-ui.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows/repair-search-icon-ui.yml
+          git commit -m "ci: remove temporary search icon repair workflow" || true
+          git push
