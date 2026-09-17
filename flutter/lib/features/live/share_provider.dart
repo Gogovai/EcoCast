@@ -1,13 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../repositories/share_repository.dart';
 import 'share_data.dart';
-
-// ═══════════════════════════════════════════════════════════════════
-// Share provider — manages the share sheet state: link, stats,
-// recent shares, invite code, and share actions.
-// ═══════════════════════════════════════════════════════════════════
 
 class ShareSheetState {
   const ShareSheetState({
@@ -52,29 +49,33 @@ class ShareSheetState {
       showQrCode: showQrCode ?? this.showQrCode,
       showStats: showStats ?? this.showStats,
       copiedLink: copiedLink ?? this.copiedLink,
-      lastSharedPlatform:
-          lastSharedPlatform != null ? lastSharedPlatform() : this.lastSharedPlatform,
+      lastSharedPlatform: lastSharedPlatform != null ? lastSharedPlatform() : this.lastSharedPlatform,
     );
   }
 }
 
 class ShareNotifier extends Notifier<ShareSheetState> {
+  Timer? _refreshTimer;
+  int? _roomId;
+
   ShareRepository get _repo => ref.read(shareRepositoryProvider);
 
   @override
   ShareSheetState build() {
+    ref.onDispose(() => _refreshTimer?.cancel());
     return const ShareSheetState();
   }
 
-  /// Load all initial data for the room.
   Future<void> loadData(int roomId) async {
+    _roomId = roomId;
+    _refreshTimer?.cancel();
     final results = await Future.wait([
       _repo.getShareLink(roomId),
       _repo.getInviteCode(roomId),
       _repo.getShareStats(roomId),
       _repo.getRecentShares(roomId),
     ]);
-
+    if (!ref.mounted) return;
     state = state.copyWith(
       shareLink: results[0] as String,
       inviteCode: results[1] as String,
@@ -82,68 +83,58 @@ class ShareNotifier extends Notifier<ShareSheetState> {
       recentShares: results[3] as List<ShareEvent>,
       isLoading: false,
     );
-  }
-
-  /// Copy the share link to clipboard.
-  Future<void> copyLink() async {
-    final link = state.shareLink;
-    if (link.isNotEmpty) {
-      await Clipboard.setData(ClipboardData(text: link));
-    }
-    state = state.copyWith(copiedLink: true);
-    Future.delayed(const Duration(seconds: 2), () {
-      if (state.copiedLink) {
-        state = state.copyWith(copiedLink: false);
-      }
+    _refreshTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      final id = _roomId;
+      if (id != null && ref.mounted) _refreshStats(id);
     });
   }
 
-  /// Share to a platform. Returns the URL to open.
-  Future<String?> shareToPlatform(
-    SharePlatform platform,
-    int roomId,
-    String roomTitle,
-  ) async {
+  Future<void> _refreshStats(int roomId) async {
+    try {
+      final results = await Future.wait([
+        _repo.getShareStats(roomId),
+        _repo.getRecentShares(roomId),
+      ]);
+      if (!ref.mounted || _roomId != roomId) return;
+      state = state.copyWith(
+        stats: () => results[0] as ShareStats,
+        recentShares: results[1] as List<ShareEvent>,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> copyLink() async {
+    final link = state.shareLink;
+    if (link.isNotEmpty) await Clipboard.setData(ClipboardData(text: link));
+    state = state.copyWith(copiedLink: true);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (ref.mounted && state.copiedLink) state = state.copyWith(copiedLink: false);
+    });
+  }
+
+  Future<String?> shareToPlatform(SharePlatform platform, int roomId, String roomTitle) async {
     await _repo.recordShare(roomId, platform);
-
-    state = state.copyWith(
-      lastSharedPlatform: () => platform,
-    );
-
+    state = state.copyWith(lastSharedPlatform: () => platform);
     if (platform == SharePlatform.copyLink) {
       await copyLink();
       return null;
     }
-
     if (platform == SharePlatform.qrCode) {
       state = state.copyWith(showQrCode: true);
       return null;
     }
-
-    if (platform == SharePlatform.nativeShare) {
-      // In a real app, use Share.share from share_plus.
-      return null;
-    }
-
-    // Return the URL for url_launcher.
     return _repo.getPlatformLink(platform, roomId, roomTitle);
   }
 
-  /// Toggle QR code view.
-  void toggleQrCode() {
-    state = state.copyWith(showQrCode: !state.showQrCode);
-  }
+  void toggleQrCode() => state = state.copyWith(showQrCode: !state.showQrCode);
+  void toggleStats() => state = state.copyWith(showStats: !state.showStats);
 
-  /// Toggle stats view.
-  void toggleStats() {
-    state = state.copyWith(showStats: !state.showStats);
-  }
-
-  /// Reset the sheet state.
   void reset() {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    _roomId = null;
     state = const ShareSheetState();
   }
 }
 
-final shareProvider =
-    NotifierProvider<ShareNotifier, ShareSheetState>(ShareNotifier.new);
+final shareProvider = NotifierProvider<ShareNotifier, ShareSheetState>(ShareNotifier.new);
