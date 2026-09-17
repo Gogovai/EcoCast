@@ -9,11 +9,6 @@ import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 
-/// Standard mini player shown on pushed detail screens (anchored above the
-/// bottom of the screen, mirroring the fixed bottom-[88px] position).
-///
-/// Reads the shared [playerProvider]: hidden while nothing is loaded, and
-/// reflects the real episode / artwork / progress / playing state.
 class MiniPlayerOverlay extends ConsumerWidget {
   const MiniPlayerOverlay({super.key});
 
@@ -22,16 +17,15 @@ class MiniPlayerOverlay extends ConsumerWidget {
     final player = ref.watch(playerProvider);
     final episode = player.episode;
     final podcast = player.podcast;
-    if (episode == null || podcast == null) {
-      return const SizedBox.shrink();
-    }
+    if (episode == null || podcast == null) return const SizedBox.shrink();
+
     return Positioned(
       left: 0,
       right: 0,
       bottom: 12,
       child: Align(
         alignment: Alignment.center,
-        heightFactor: 1.0,
+        heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             maxWidth: AppResponsive.maxMiniPlayerWidth,
@@ -51,7 +45,6 @@ class MiniPlayerOverlay extends ConsumerWidget {
   }
 }
 
-/// Small circular icon button used for the mini-player transport controls.
 class _MiniControl extends StatelessWidget {
   const _MiniControl({
     required this.icon,
@@ -65,14 +58,12 @@ class _MiniControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Full-height hit area: 64dp bar − 2×4dp padding = 56dp, comfortably
-    // above the 48dp minimum touch target while the glyph stays at [size].
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
       child: SizedBox(
-        width: 48,
-        height: double.infinity,
+        width: 42,
+        height: 48,
         child: Center(
           child: Icon(icon, size: size, color: AppColors.zinc300),
         ),
@@ -81,9 +72,6 @@ class _MiniControl extends StatelessWidget {
   }
 }
 
-/// Floating mini player: artwork, title / creator, skip-back / play-pause /
-/// skip-forward transport, a close button and a purple progress line at the
-/// bottom (from the EcoCast MiniPlayer component).
 class MiniPlayer extends ConsumerWidget {
   const MiniPlayer({
     super.key,
@@ -103,31 +91,21 @@ class MiniPlayer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final player = ref.watch(playerProvider);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap:
-            onTap ??
-            () {
-              if (player.episode != null) context.push(AppRoutes.player);
-            },
-        borderRadius: BorderRadius.circular(16),
+        onTap: onTap ?? () {
+          if (player.episode != null) context.push(AppRoutes.player);
+        },
+        borderRadius: BorderRadius.circular(10),
         child: Container(
-          height: 64,
-          // Tighter vertical padding so the full-height transport controls
-          // keep a ≥48dp hit area (bar height 64 − 2×4 = 56dp).
-          padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+          height: 68,
+          padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
           decoration: BoxDecoration(
             color: AppColors.surfaceElevated,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(color: AppColors.cardBorder),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.18),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
           ),
           child: Stack(
             children: [
@@ -135,11 +113,11 @@ class MiniPlayer extends ConsumerWidget {
                 children: [
                   ArtworkImage(
                     url: artworkUrl,
-                    width: 40,
-                    height: 40,
-                    radius: 8,
+                    width: 48,
+                    height: 48,
+                    radius: 6,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -155,55 +133,45 @@ class MiniPlayer extends ConsumerWidget {
                             color: AppColors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
                           subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 11,
                             color: AppColors.zinc400,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  // Playback controls: skip back 15s, play/pause, skip fwd.
                   _MiniControl(
-                    icon: Icons.skip_previous_rounded,
-                    size: 16,
+                    icon: Icons.replay_10_rounded,
+                    size: 19,
                     onTap: () => ref.read(playerProvider.notifier).skipBack(),
                   ),
-                  const SizedBox(width: 6),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  InkWell(
                     onTap: () => ref.read(playerProvider.notifier).togglePlay(),
+                    borderRadius: BorderRadius.circular(24),
                     child: SizedBox(
-                      width: 48,
-                      height: double.infinity,
+                      width: 44,
+                      height: 48,
                       child: Center(
                         child: Icon(
                           player.isPlaying
-                              ? Icons.pause_circle_filled
-                              : Icons.play_circle_filled,
-                          size: 28,
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 30,
                           color: AppColors.textPrimary,
                         ),
                       ),
                     ),
                   ),
                   _MiniControl(
-                    icon: Icons.skip_next_rounded,
-                    size: 16,
-                    onTap: () =>
-                        ref.read(playerProvider.notifier).skipForward(),
-                  ),
-                  // Close: stops playback and hides the mini player.
-                  _MiniControl(
-                    icon: Icons.close_rounded,
-                    size: 18,
-                    onTap: () => ref.read(playerProvider.notifier).stop(),
+                    icon: Icons.forward_10_rounded,
+                    size: 19,
+                    onTap: () => ref.read(playerProvider.notifier).skipForward(),
                   ),
                 ],
               ),
@@ -213,14 +181,14 @@ class MiniPlayer extends ConsumerWidget {
                 bottom: 0,
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(16),
+                    bottom: Radius.circular(10),
                   ),
                   child: SizedBox(
                     height: 2,
                     child: LinearProgressIndicator(
                       value: progress.clamp(0.0, 1.0),
                       backgroundColor: Colors.transparent,
-                      color: AppColors.amber,
+                      color: AppColors.evergreenBright,
                     ),
                   ),
                 ),
