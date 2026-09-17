@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/avatar.dart';
 import '../../../repositories/authentication_repository.dart';
-import '../../../repositories.live_host_repository.dart';
+import '../../../repositories/live_host_repository.dart';
 import '../../../repositories/podcast_repository.dart' show photoIdFromUrl;
 import '../comments/comments.dart';
 import '../live_data.dart';
@@ -57,21 +57,14 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     final voice = ref.watch(liveVoiceProvider);
     if (widget.isHost) _watchHostRequests(hostState.requests);
     if (stats == null) return const Scaffold(backgroundColor: Color(0xFF151515), body: Center(child: CircularProgressIndicator(strokeWidth: 2)));
-    return Scaffold(
-      backgroundColor: _P.page,
-      resizeToAvoidBottomInset: false,
-      body: SafeArea(
-        bottom: false,
-        child: Stack(children: [
-          Positioned.fill(child: _Artwork(url: widget.room.coverUrl)),
-          Positioned.fill(child: Container(color: _P.overlay)),
-          Positioned.fill(child: LayoutBuilder(builder: (context, constraints) => constraints.maxWidth >= 900
-              ? _DesktopRoom(room: widget.room, stats: stats, hostState: hostState.host, speakers: stats.speakers, isHost: widget.isHost, voice: voice, stage: stage, userId: _userId, userName: _userName, userAvatar: _userAvatar, replyTo: _replyTo, chatVisible: _chatVisible, showGreeting: _showGreeting, onReply: (c) => setState(() { _replyTo = c; }), onCancelReply: () => setState(() { _replyTo = null; }), onExit: widget.onExitRequest, onToggleChat: () => setState(() { _chatVisible = !_chatVisible; }), onRequestStage: _requestStage, onCancelStage: _cancelStage)
-              : _MobileRoom(room: widget.room, stats: stats, hostState: hostState.host, speakers: stats.speakers, isHost: widget.isHost, voice: voice, stage: stage, userId: _userId, userName: _userName, userAvatar: _userAvatar, replyTo: _replyTo, showGreeting: _showGreeting, onReply: (c) => setState(() { _replyTo = c; }), onCancelReply: () => setState(() { _replyTo = null; }), onExit: widget.onExitRequest, onToggleChat: () => setState(() { _chatVisible = !_chatVisible; }), onRequestStage: _requestStage, onCancelStage: _cancelStage))),
-          if (!widget.isHost) Positioned.fill(child: FloatingReactionsLayer(roomId: widget.room.id)),
-        ]),
-      ),
-    );
+    return Scaffold(backgroundColor: _P.page, resizeToAvoidBottomInset: false, body: SafeArea(bottom: false, child: Stack(children: [
+      Positioned.fill(child: _Artwork(url: widget.room.coverUrl)),
+      Positioned.fill(child: Container(color: _P.overlay)),
+      Positioned.fill(child: LayoutBuilder(builder: (context, constraints) => constraints.maxWidth >= 900
+          ? _DesktopRoom(room: widget.room, stats: stats, hostState: hostState.host, speakers: stats.speakers, isHost: widget.isHost, voice: voice, stage: stage, userId: _userId, userName: _userName, userAvatar: _userAvatar, replyTo: _replyTo, chatVisible: _chatVisible, showGreeting: _showGreeting, onReply: (c) => setState(() { _replyTo = c; }), onCancelReply: () => setState(() { _replyTo = null; }), onExit: widget.onExitRequest, onToggleChat: () => setState(() { _chatVisible = !_chatVisible; }), onRequestStage: _requestStage, onCancelStage: _cancelStage)
+          : _MobileRoom(room: widget.room, stats: stats, hostState: hostState.host, speakers: stats.speakers, isHost: widget.isHost, voice: voice, stage: stage, userId: _userId, userName: _userName, userAvatar: _userAvatar, replyTo: _replyTo, showGreeting: _showGreeting, onReply: (c) => setState(() { _replyTo = c; }), onCancelReply: () => setState(() { _replyTo = null; }), onExit: widget.onExitRequest, onToggleChat: () => setState(() { _chatVisible = !_chatVisible; }), onRequestStage: _requestStage, onCancelStage: _cancelStage))),
+      if (!widget.isHost) Positioned.fill(child: FloatingReactionsLayer(roomId: widget.room.id)),
+    ])));
   }
 
   void _watchHostRequests(List<SpeakerRequest> requests) {
