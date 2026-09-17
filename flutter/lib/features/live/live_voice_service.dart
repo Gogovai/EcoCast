@@ -572,11 +572,22 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     return q == -1 ? url : url.substring(0, q);
   }
 
+  /// Test hook: forces [LiveVoiceState.needsAudioUnlock] so widget tests can
+  /// exercise the unlock banner without a real browser autoplay block.
+  void debugForceAudioUnlockNeeded() {
+    state = state.copyWith(needsAudioUnlock: true);
+  }
+
   /// Unlocks remote-audio playback after the browser blocked autoplay. Must
   /// be invoked from a user gesture (the "Enable audio" button).
   Future<void> unlockAudio() async {
     final room = _room;
-    if (room == null) return;
+    if (room == null) {
+      // Nothing connected (tests / detached room): clear the banner so the
+      // UI never gets stuck on an unlock prompt that cannot be satisfied.
+      state = state.copyWith(needsAudioUnlock: false);
+      return;
+    }
     try {
       await room.startAudio();
       final hasRemote = _hasRemoteAudioTrack(room);

@@ -18,6 +18,7 @@ import 'package:ecocast/features/live/live_data.dart' show mockLiveRooms;
 import 'test_helpers.dart';
 import 'package:ecocast/features/live/comments/comment_input_widget.dart';
 import 'package:ecocast/features/live/live_room_screen.dart';
+import 'package:ecocast/features/live/live_voice_service.dart';
 import 'package:ecocast/repositories/reaction_repository.dart';
 import 'package:ecocast/features/live/widgets/podbean_live_room_layout.dart';
 import 'package:ecocast/features/player/player_provider.dart';
@@ -204,6 +205,10 @@ void main() {
     };
     for (final entry in routes.entries) {
       router.push(entry.key);
+      // go_router resolves the push on a later microtask, so one bare pump
+      // advances to the frame where the route is added before the page
+      // transition is given time to play out.
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(
         find.byType(entry.value),
@@ -324,6 +329,8 @@ void main() {
 
       final router = container.read(appRouterProvider);
       router.push(AppRoutes.profile);
+      // Bare pump first: the pushed route is added on a later frame.
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       // The Logout row sits at the bottom of the profile list — scroll to it.
@@ -582,6 +589,40 @@ void main() {
     router.go('/settings');
     await _pumpNavigation(tester);
     expect(find.byType(AuthScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('browser audio autoplay block shows an unlock banner', (
+    tester,
+  ) async {
+    await _pumpApp(
+      tester,
+      authenticated: true,
+      home: LiveRoomScreen(room: mockLiveRooms.first),
+      size: const Size(800, 1400),
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(LiveRoomScreen), findsOneWidget);
+
+    // Simulate the browser autoplay policy blocking remote audio: the voice
+    // service raises needsAudioUnlock and the room must surface one clear
+    // action instead of a silent dead room.
+    final container = ProviderScope.containerOf(tester.element(
+      find.byType(LiveRoomScreen),
+    ));
+    container.read(liveVoiceProvider.notifier).debugForceAudioUnlockNeeded();
+    await tester.pump();
+
+    expect(find.text('Your browser blocked autoplay.'), findsNothing);
+    expect(find.textContaining('blocked autoplay'), findsOneWidget);
+    expect(find.byKey(const ValueKey('audio-unlock-button')), findsOneWidget);
+
+    // The single tap unlocks audio and the banner disappears.
+    await tester.tap(find.byKey(const ValueKey('audio-unlock-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('audio-unlock-button')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

@@ -21,7 +21,6 @@ import '../features/player/player_provider.dart';
 import '../features/podcast/podcast_data.dart';
 import '../repositories/podcast_repository.dart';
 import '../responsive/responsive.dart';
-import '../widgets/mini_player.dart';
 
 final _discoverCategoriesProvider = FutureProvider<List<DiscoverCategory>>(
   (ref) => ref.watch(podcastRepositoryProvider).getDiscoverCategories(),
@@ -63,10 +62,8 @@ class DiscoverScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ResponsiveFrame(
-          child: Stack(
-            children: [
-              CustomScrollView(
-                slivers: [
+          child: CustomScrollView(
+            slivers: [
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                     sliver: SliverToBoxAdapter(
@@ -128,9 +125,6 @@ class DiscoverScreen extends ConsumerWidget {
                     const SliverFillRemaining(child: _EmptyState()),
                   const SliverToBoxAdapter(child: SizedBox(height: 128)),
                 ],
-              ),
-              const MiniPlayerOverlay(),
-            ],
           ),
         ),
       ),

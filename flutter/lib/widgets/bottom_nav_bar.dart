@@ -41,7 +41,12 @@ class BottomNavBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Center(
+        // heightFactor shrink-wraps the bar to its content height. A plain
+        // Center would expand to fill the whole body and starve the tab
+        // content of height (the Scaffold hands the expanded bar all space).
+        child: Align(
+          alignment: Alignment.center,
+          heightFactor: 1.0,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: AppResponsive.maxNavWidth),
             child: Padding(

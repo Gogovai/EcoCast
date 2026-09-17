@@ -77,7 +77,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return null;
       }
       if (location == AppRoutes.resetPassword) {
-        return isAuthenticated ? AppRoutes.discover : AppRoutes.login;
+        return isAuthenticated ? AppRoutes.home : AppRoutes.login;
       }
       if (!isAuthenticated && !isAuthRoute) {
         pendingRedirectPath = location;
@@ -86,7 +86,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (isAuthenticated && isAuthRoute && location != AppRoutes.splash) {
         final redirect = pendingRedirectPath;
         pendingRedirectPath = null;
-        return redirect ?? AppRoutes.discover;
+        return redirect ?? AppRoutes.home;
       }
       const creatorOnly = {
         AppRoutes.dashboard,
@@ -98,13 +98,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         AppRoutes.creatorComments,
         AppRoutes.creatorFollowers,
       };
-      if (creatorOnly.contains(location) && !isCreator) return AppRoutes.discover;
+      if (creatorOnly.contains(location) && !isCreator) return AppRoutes.home;
       return null;
     },
     routes: [
       GoRoute(path: AppRoutes.splash, pageBuilder: (_, state) => AppPageTransitions.fade(const SplashPage(), state.uri.toString())),
       GoRoute(path: '/', builder: (_, _) => const MainShell()),
-      GoRoute(path: AppRoutes.home, redirect: (_, _) => AppRoutes.discover),
+      GoRoute(path: AppRoutes.home, builder: (_, _) => const MainShell()),
       GoRoute(path: AppRoutes.login, pageBuilder: (_, state) => AppPageTransitions.fade(const AuthScreen(initialMode: AuthMode.signIn), state.uri.toString())),
       GoRoute(path: AppRoutes.register, pageBuilder: (_, state) => AppPageTransitions.fade(const AuthScreen(initialMode: AuthMode.createAccount), state.uri.toString())),
       GoRoute(path: AppRoutes.forgotPassword, pageBuilder: (_, state) => AppPageTransitions.fade(const ForgotPasswordPage(), state.uri.toString())),
