@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,11 +45,11 @@ abstract class CreatorProfileRepository {
 
   /// Upload a local image file as the profile picture and return its public
   /// URL (persists to the `avatars` Storage bucket when Supabase is wired).
-  Future<String> uploadAvatarImage(String localPath);
+  Future<String> uploadAvatarImage(Uint8List bytes, String extension);
 
   /// Upload a local image file as the cover/banner and return its public URL
   /// (persists to the `banners` Storage bucket when Supabase is wired).
-  Future<String> uploadCoverImage(String localPath);
+  Future<String> uploadCoverImage(Uint8List bytes, String extension);
 
   /// Replace the avatar image (remote URL).
   Future<CreatorProfileSettings> changeAvatar(String? url);
@@ -141,16 +140,12 @@ class MockCreatorProfileRepository implements CreatorProfileRepository {
       _apply(_settings.copyWith(displayName: displayName, username: username, bio: bio));
 
   @override
-  Future<String> uploadAvatarImage(String localPath) async {
-    await Future.delayed(const Duration(milliseconds: 350));
-    return 'https://storage.ecocast.app/avatars/mock_avatar_${DateTime.now().millisecondsSinceEpoch}.jpg';
-  }
+  Future<String> uploadAvatarImage(Uint8List bytes, String extension) =>
+      _uploadImage(bytes, extension, 'avatars');
 
   @override
-  Future<String> uploadCoverImage(String localPath) async {
-    await Future.delayed(const Duration(milliseconds: 350));
-    return 'https://storage.ecocast.app/banners/mock_banner_${DateTime.now().millisecondsSinceEpoch}.jpg';
-  }
+  Future<String> uploadCoverImage(Uint8List bytes, String extension) =>
+      _uploadImage(bytes, extension, 'banners');
 
   @override
   Future<CreatorProfileSettings> changeAvatar(String? url) =>
@@ -227,35 +222,29 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
     return user.id;
   }
 
-  /// Uploads a local image to a public bucket under `<uid>/...` and returns
-  /// its public URL. Mirrors the podcast-upload repository's storage flow.
-  Future<String> _uploadImage(String localPath, String bucket) async {
+  /// Uploads image bytes to a public bucket under `<uid>/...` and returns its public URL.
+  /// Byte-based uploads are used for every platform so browser builds never
+  /// depend on `dart:io` or a local filesystem path.
+  Future<String> _uploadImage(Uint8List bytes, String extension, String bucket) async {
     final uid = _userId;
-    final ext = localPath.contains('.')
-        ? localPath.split('.').last.toLowerCase()
-        : 'jpg';
-    final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$ext';
-
-    final file = File(localPath);
-    if (await file.exists()) {
-      await _client.storage.from(bucket).uploadBinary(
-            path,
-            await file.readAsBytes(),
-            fileOptions: FileOptions(
-              contentType: ext == 'png' ? 'image/png' : 'image/jpeg',
-            ),
-          );
-    } else {
-      // Unavailable local file (e.g. web) — record a placeholder object so
-      // the flow degrades gracefully instead of failing the upload.
-      await _client.storage.from(bucket).uploadBinary(
-            path,
-            Uint8List.fromList(const [0]),
-            fileOptions: const FileOptions(contentType: 'image/jpeg'),
-          );
-    }
+    final ext = extension.trim().toLowerCase().replaceFirst('.', '');
+    final safeExt = <String>{'jpg', 'jpeg', 'png', 'webp'}.contains(ext) ? ext : 'jpg';
+    final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+    await _client.storage.from(bucket).uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(
+        contentType: safeExt == 'png'
+            ? 'image/png'
+            : safeExt == 'webp'
+                ? 'image/webp'
+                : 'image/jpeg',
+        upsert: false,
+      ),
+    );
     return _client.storage.from(bucket).getPublicUrl(path);
   }
+
 
   // ── Serialization helpers ───────────────────────────────────────────
 

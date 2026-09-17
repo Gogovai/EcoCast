@@ -1235,9 +1235,13 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
     setState(() => _uploading = true);
     try {
       final repo = ref.read(creatorProfileRepositoryProvider);
+      final bytes = await file.readAsBytes();
+      final extension = file.name.contains('.')
+          ? file.name.split('.').last.toLowerCase()
+          : 'jpg';
       final url = isAvatar
-          ? await repo.uploadAvatarImage(file.path)
-          : await repo.uploadCoverImage(file.path);
+          ? await repo.uploadAvatarImage(bytes, extension)
+          : await repo.uploadCoverImage(bytes, extension);
       if (!mounted) return;
       setState(() {
         if (isAvatar) {
