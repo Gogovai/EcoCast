@@ -9,6 +9,7 @@ import '../../repositories/live_host_repository.dart';
 import '../../repositories/live_repository.dart';
 import 'comments/comments.dart';
 import 'live_data.dart';
+import 'live_host_data.dart';
 import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
 import 'live_recorder.dart';
@@ -22,7 +23,7 @@ class LiveRoomRouteArgs { const LiveRoomRouteArgs({required this.room, this.isHo
 class LiveRoomDeepLinkArgs { const LiveRoomDeepLinkArgs({required this.roomId, this.isHost=false}); final int roomId; final bool isHost; }
 class LiveRoomScreen extends ConsumerStatefulWidget { const LiveRoomScreen({super.key,this.room,this.isHost=false,this.roomId}); final LiveRoom? room; final bool isHost; final int? roomId; @override ConsumerState<LiveRoomScreen> createState()=>_LiveRoomScreenState(); }
 class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
-  LiveRoom? _resolvedRoom; bool _resolving=true; bool _failed=false; bool _joined=false; bool _roomEnded=false; bool _effectiveIsHost=false; Timer? _heartbeat;
+  LiveRoom? _resolvedRoom; bool _resolving=true; bool _failed=false; bool _joined=false; bool _roomEnded=false; bool _effectiveIsHost=false; Timer? _heartbeat; StreamSubscription<LiveStageStatus>? _stageSubscription;
   late final LiveVoiceNotifier _voice; late final LiveRepository _repo;
   LiveRoom? get _room=>widget.room??_resolvedRoom;
   @override void initState(){super.initState();_effectiveIsHost=widget.isHost;_voice=ref.read(liveVoiceProvider.notifier);_repo=ref.read(liveRepositoryProvider);WidgetsBinding.instance.addPostFrameCallback((_)=>_resolveAndEnter());}
@@ -39,13 +40,26 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       // transport work and must not block the visual room from appearing.
       setState((){_resolvedRoom=liveRoom;_joined=true;_resolving=false;});
       ref.read(liveCommentProvider.notifier).startListening(liveRoom.id);ref.read(liveReactionProvider.notifier).startListening(liveRoom.id);ref.read(liveHostProvider.notifier).startListening(liveRoom.id);ref.read(liveRoomTelemetryProvider.notifier).startListening(liveRoom.id);
-      if(_effectiveIsHost){await _repo.heartbeatRoom(liveRoom.id);_heartbeat=Timer.periodic(const Duration(seconds:30),(_){if(mounted&&!_roomEnded)_repo.heartbeatRoom(liveRoom.id).catchError((_){});});}else{try{await _repo.joinRoom(liveRoom.id);}catch(e){debugPrint('[live_room] membership join failed: $e');if(mounted)_toast('Could not join the live room. Please try again.');}}
+      if(_effectiveIsHost){await _repo.heartbeatRoom(liveRoom.id);_heartbeat=Timer.periodic(const Duration(seconds:30),(_){if(mounted&&!_roomEnded)_repo.heartbeatRoom(liveRoom.id).catchError((_){});});}
+      else{
+        try{
+          await _repo.joinRoom(liveRoom.id);
+          _stageSubscription = ref.read(liveHostRepositoryProvider).stageStatusStream(liveRoom.id).listen((stage) async {
+            if(!mounted || _roomEnded) return;
+            if(stage.status == StageStatus.speaker){
+              await _voice.setPublishEnabled(true);
+            } else if(stage.status == StageStatus.listener){
+              await _voice.setPublishEnabled(false);
+            }
+          }, onError: (Object error, StackTrace stack){debugPrint('[live_room] stage stream failed: $error');});
+        }catch(e){debugPrint('[live_room] membership join failed: $e');if(mounted)_toast('Could not join the live room. Please try again.');}
+      }
       if(!mounted)return;
       await _connectVoice(liveRoom);
     }catch(e){debugPrint('[live_room] entry failed: $e');if(mounted)setState((){_failed=true;_resolving=false;});}
   }
   Future<void> _connectVoice(LiveRoom room) async { final user=ref.read(currentUserProvider);if(user==null)return;try{await _voice.connect(room.id,canPublish:_effectiveIsHost,user:user);if(_effectiveIsHost&&mounted){final voiceRoom=_voice.room;if(voiceRoom!=null){final ok=await LiveRecorder.instance.start(voiceRoom);if(!ok)_toast('Live audio is active, but recording could not be started.');}}}catch(e){debugPrint('[live_room] voice connection failed: $e');if(mounted)_toast('Could not connect the live audio session.');} }
-  @override void dispose(){_heartbeat?.cancel();final roomId=_room?.id;WidgetsBinding.instance.addPostFrameCallback((_){try{_voice.disconnect();}catch(_){}try{ref.read(liveCommentProvider.notifier).stopListening();}catch(_){}try{ref.read(liveReactionProvider.notifier).stopListening();}catch(_){}try{ref.read(liveHostProvider.notifier).stopListening();}catch(_){}try{ref.read(liveRoomTelemetryProvider.notifier).stopListening();}catch(_){}if(roomId!=null&&roomId!=0&&!_effectiveIsHost)_repo.leaveRoom(roomId).catchError((_){});});super.dispose();}
+  @override void dispose(){_heartbeat?.cancel();_stageSubscription?.cancel();_stageSubscription=null;final roomId=_room?.id;WidgetsBinding.instance.addPostFrameCallback((_){try{_voice.disconnect();}catch(_){}try{ref.read(liveCommentProvider.notifier).stopListening();}catch(_){}try{ref.read(liveReactionProvider.notifier).stopListening();}catch(_){}try{ref.read(liveHostProvider.notifier).stopListening();}catch(_){}try{ref.read(liveRoomTelemetryProvider.notifier).stopListening();}catch(_){}if(roomId!=null&&roomId!=0&&!_effectiveIsHost)_repo.leaveRoom(roomId).catchError((_){});});super.dispose();}
   Future<void> _handleExitRequest() async {
     if(!_effectiveIsHost){Navigator.of(context).pop();return;}
     final action=await showModalBottomSheet<String>(context:context,backgroundColor:const Color(0xFF252525),builder:(context)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[const SizedBox(height:8),ListTile(title:const Text('Leave live room',style:TextStyle(color:Colors.white)),subtitle:const Text('The room stays live for listeners',style:TextStyle(color:Colors.white54)),onTap:()=>Navigator.pop(context,'leave')),ListTile(title:const Text('End live room',style:TextStyle(color:Color(0xFFFF624E))),subtitle:const Text('Ends the session for everyone',style:TextStyle(color:Colors.white54)),onTap:()=>Navigator.pop(context,'end')),ListTile(title:const Text('Cancel',style:TextStyle(color:Colors.white70)),onTap:()=>Navigator.pop(context)),const SizedBox(height:8)])));
