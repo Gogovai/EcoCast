@@ -149,11 +149,7 @@ class _LiveReactionFloatingButtonState
                       : _pressed
                       ? AppColors.coralHot.withValues(alpha: 0.28)
                       : AppColors.coral.withValues(alpha: 0.16),
-                  border: Border.all(
-                    color: _expanded
-                        ? AppColors.eco.withValues(alpha: 0.6)
-                        : AppColors.coral.withValues(alpha: 0.45),
-                  ),
+                  border: null,
                 ),
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 150),
@@ -220,7 +216,7 @@ class _ReactionOptionState extends State<_ReactionOption> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: widget.color.withValues(alpha: 0.18),
-              border: Border.all(color: widget.color.withValues(alpha: 0.5)),
+              border: null,
             ),
             child: Icon(widget.iconData, size: 20, color: widget.color),
           ),
