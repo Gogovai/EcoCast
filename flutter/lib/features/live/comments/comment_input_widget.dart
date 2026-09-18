@@ -13,7 +13,6 @@ import '../../../core/widgets/glass_container.dart';
 import '../../../repositories/live_host_repository.dart';
 import '../live_host_data.dart' show StageStatus;
 import '../live_stage_provider.dart';
-import '../live_voice_service.dart';
 import '../widgets/gift_sheet.dart';
 import '../widgets/share_sheet.dart';
 import 'comment_models.dart';
@@ -155,9 +154,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final voice = ref.watch(liveVoiceProvider);
-    final canSpeak = voice.canPublish || voice.micEnabled;
-    final isViewer = widget.currentUserRole == CommentAuthorRole.viewer && !canSpeak;
+    final isViewer = widget.currentUserRole == CommentAuthorRole.viewer;
     final media = MediaQuery.of(context);
     final keyboardInset = media.viewInsets.bottom;
     final safeBottom = keyboardInset > 0 ? 0.0 : media.padding.bottom;
@@ -288,15 +285,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                             onTap: () => showShareSheet(context, roomId: widget.roomId, roomTitle: 'Live show'),
                           ),
                           const SizedBox(width: 3),
-                          if (!isViewer && widget.showVoiceControl)
-                            _ComposerIconButton(
-                              tooltip: voice.micEnabled ? 'Mute microphone' : 'Unmute microphone',
-                              type: voice.micEnabled ? EcoCastIconType.mic : EcoCastIconType.micOff,
-                              size: controlSize,
-                              enabled: voice.canPublish || voice.micEnabled,
-                              onTap: () => ref.read(liveVoiceProvider.notifier).setMicrophoneEnabled(!voice.micEnabled),
-                            )
-                          else if (isViewer && widget.showVoiceControl && widget.roomJoined)
+                          if (isViewer && widget.showVoiceControl && widget.roomJoined)
                             _RaiseHandButton(roomId: widget.roomId, size: controlSize),
                           const SizedBox(width: 3),
                           if (widget.roomJoined)
