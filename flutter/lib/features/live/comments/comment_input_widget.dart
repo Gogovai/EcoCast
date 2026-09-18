@@ -32,6 +32,7 @@ class CommentInputWidget extends ConsumerStatefulWidget {
     this.onSendError,
     this.roomJoined = true,
     this.showVoiceControl = false,
+    this.showRoomActions = true,
   });
 
   final int roomId;
@@ -44,6 +45,7 @@ class CommentInputWidget extends ConsumerStatefulWidget {
   final ValueChanged<String>? onSendError;
   final bool roomJoined;
   final bool showVoiceControl;
+  final bool showRoomActions;
 
   @override
   ConsumerState<CommentInputWidget> createState() => _CommentInputWidgetState();
@@ -278,17 +280,19 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                                 : const SizedBox(width: 0, height: 36),
                           ),
                           const SizedBox(width: 3),
-                          _ComposerIconButton(
-                            tooltip: 'Share live show',
-                            type: EcoCastIconType.share,
-                            size: controlSize,
-                            onTap: () => showShareSheet(context, roomId: widget.roomId, roomTitle: 'Live show'),
-                          ),
-                          const SizedBox(width: 3),
+                          if (widget.showRoomActions) ...[
+                            _ComposerIconButton(
+                              tooltip: 'Share live show',
+                              type: EcoCastIconType.share,
+                              size: controlSize,
+                              onTap: () => showShareSheet(context, roomId: widget.roomId, roomTitle: 'Live show'),
+                            ),
+                            const SizedBox(width: 3),
+                          ],
                           if (isViewer && widget.showVoiceControl && widget.roomJoined)
                             _RaiseHandButton(roomId: widget.roomId, size: controlSize),
                           const SizedBox(width: 3),
-                          if (widget.roomJoined)
+                          if (widget.roomJoined && widget.showRoomActions)
                             _ComposerIconButton(
                               tooltip: 'Send a gift',
                               type: EcoCastIconType.gift,
