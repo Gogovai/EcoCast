@@ -25,8 +25,6 @@ class EcocastApp extends ConsumerWidget {
     ref.watch(authUserProvider);
 
     // EcoCast intentionally uses a single dark visual system.
-    const themeMode = ThemeMode.dark;
-
     return MaterialApp.router(
       title: 'EcoCast',
       debugShowCheckedModeBanner: false,
