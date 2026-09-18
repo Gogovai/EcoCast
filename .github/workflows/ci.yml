@@ -1,4 +1,5 @@
 name: CI
+# EcoCast live-room completion verification
 
 on:
   push:
