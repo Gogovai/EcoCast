@@ -14,7 +14,6 @@ import 'core/services/fcm_service.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/player/audio_engine.dart';
-import 'providers/theme_mode_provider.dart';
 import 'repositories/offline_cache_repository.dart';
 
 Future<void> main() async {
@@ -43,17 +42,7 @@ Future<void> main() async {
 
   await EcoCastAudioEngine.instance.init();
 
-  ThemeMode initialThemeMode = ThemeMode.system;
-  try {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(kThemeModePrefsKey);
-    initialThemeMode = ThemeMode.values.firstWhere(
-      (m) => m.name == saved,
-      orElse: () => ThemeMode.system,
-    );
-  } catch (_) {
-    // Best-effort — defaults to System.
-  }
+  const ThemeMode initialThemeMode = ThemeMode.dark;
 
   // AppColors is a legacy-compatible token layer used by existing widgets.
   // Initialize both ThemeData singletons under their intended brightness so
@@ -65,19 +54,13 @@ Future<void> main() async {
   assert(lightTheme.brightness == Brightness.light);
   assert(darkTheme.brightness == Brightness.dark);
 
-  final platformBrightness =
-      WidgetsBinding.instance.platformDispatcher.platformBrightness;
-  final effectiveBrightness = switch (initialThemeMode) {
-    ThemeMode.light => Brightness.light,
-    ThemeMode.dark => Brightness.dark,
-    ThemeMode.system => platformBrightness,
-  };
+  const effectiveBrightness = Brightness.dark;
   AppColors.setBrightness(effectiveBrightness);
 
   final container = ProviderContainer(
     overrides: [
       themeModeProvider.overrideWith(
-        () => ThemeModeNotifier(initialMode: initialThemeMode),
+        () => ThemeModeNotifier(initialMode: ThemeMode.dark),
       ),
     ],
   );
