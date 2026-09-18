@@ -26,7 +26,7 @@ class AudienceMember {
   final String name;
   final String avatar;
 
-  /// Membership role: host / co_host / speaker / listener.
+  /// Membership role: host / co_host / speaker / moderator / listener.
   final String role;
 
   /// Whether this member is currently on stage (speaker/co-host/host).
