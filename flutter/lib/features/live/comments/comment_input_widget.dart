@@ -2,14 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MaxLengthEnforcement;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_blur.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/ecocast_icon.dart';
-import '../../../core/widgets/glass_container.dart';
 import '../../../repositories/live_host_repository.dart';
 import '../live_host_data.dart' show StageStatus;
 import '../live_stage_provider.dart';
@@ -208,14 +205,11 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(AppSpacing.m, AppSpacing.xs, AppSpacing.m, AppSpacing.s),
-                child: GlassContainer(
-                  spec: GlassSpec(
-                    background: Colors.white.withValues(alpha: 0.09),
-                    blurSigma: AppBlur.glass,
-                    saturation: AppBlur.saturationGlass,
-                    borderColor: Colors.transparent,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF202124),
+                    borderRadius: BorderRadius.circular(AppRadius.xxl),
                   ),
-                  borderRadius: BorderRadius.circular(AppRadius.xxl),
                   padding: const EdgeInsets.fromLTRB(8, 5, 7, 5),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
