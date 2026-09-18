@@ -238,12 +238,15 @@ enum StageStatus {
 
 /// A snapshot of the current user's stage state in a room.
 class LiveStageStatus {
-  const LiveStageStatus(this.status, {this.message});
+  const LiveStageStatus(this.status, {this.message, this.isMuted = false});
 
   final StageStatus status;
 
   /// Human-readable context (e.g. the decline reason).
   final String? message;
+
+  /// Host-enforced mute state for the current speaker/co-host.
+  final bool isMuted;
 
   bool get isOnStage => status == StageStatus.speaker;
 }
