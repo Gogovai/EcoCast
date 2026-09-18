@@ -32,7 +32,7 @@ class CommentInputWidget extends ConsumerStatefulWidget {
     this.onCancelReply,
     this.onSendError,
     this.roomJoined = true,
-    this.showVoiceControl = true,
+    this.showVoiceControl = false,
   });
 
   final int roomId;
