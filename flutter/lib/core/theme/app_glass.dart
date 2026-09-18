@@ -28,15 +28,15 @@ class GlassSpec {
 abstract final class AppGlass {
   /// `.glass-light` — hover surfaces (dark-only; mirrors `.glass-dark`).
   static GlassSpec get light => GlassSpec(
-    background: AppColors.glassLightBackground,
+    background: const Color(0xFF17171C),
     blurSigma: AppBlur.glass,
     saturation: AppBlur.saturationGlassLight,
-    borderColor: const Color(0x1CFFFFFF),
+    borderColor: Colors.transparent,
   );
 
   /// `.glass-dark` — hover surfaces (blur 24, saturate 160%).
   static GlassSpec get dark => GlassSpec(
-    background: AppColors.glassDarkBackground,
+    background: const Color(0xFF17171C),
     blurSigma: AppBlur.glass,
     saturation: AppBlur.saturationGlass,
     borderColor: const Color(0x1CFFFFFF),
@@ -44,16 +44,16 @@ abstract final class AppGlass {
 
   /// `.glass-nav-light` — legacy alias of the dark nav glass.
   static GlassSpec get navLight => GlassSpec(
-    background: AppColors.glassNavLightBackground,
+    background: const Color(0xFF0F0F13),
     blurSigma: AppBlur.nav,
     saturation: AppBlur.saturationNav,
-    borderColor: const Color(0x1AFFFFFF),
+    borderColor: Colors.transparent,
     shadows: AppShadows.navLight,
   );
 
   /// `.glass-nav-dark` — nav + mini player (blur 40, saturate 180%).
   static GlassSpec get navDark => GlassSpec(
-    background: AppColors.glassNavDarkBackground,
+    background: const Color(0xFF0F0F13),
     blurSigma: AppBlur.nav,
     saturation: AppBlur.saturationNav,
     borderColor: const Color(0x1AFFFFFF),
@@ -62,10 +62,10 @@ abstract final class AppGlass {
 
   /// Live-room gift sheet `rgba(13,13,13,0.95)` + `blur(20px)`.
   static GlassSpec get sheet => GlassSpec(
-    background: AppColors.glassSheetBackground,
+    background: const Color(0xFF111116),
     blurSigma: AppBlur.sheet,
     saturation: AppBlur.saturationGlass,
-    borderColor: const Color(0x1FFFFFFF),
+    borderColor: Colors.transparent,
   );
 
   /// The nav variant matching the current brightness.
