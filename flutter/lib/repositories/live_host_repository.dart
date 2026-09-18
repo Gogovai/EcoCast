@@ -1516,7 +1516,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       // (object+json requires exactly one row), so pin to the newest.
       final member = await _client
           .from('live_room_members')
-          .select('"Role"')
+          .select('"Role","IsMuted"')
           .eq('RoomId', uuid)
           .eq('UserId', userId)
           .isFilter('"LeftAt"', null)
@@ -1525,7 +1525,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           .maybeSingle();
       final role = member?['Role'] as String?;
       if (role == 'host' || role == 'co_host' || role == 'speaker') {
-        controller.add(const LiveStageStatus(StageStatus.speaker));
+        controller.add(LiveStageStatus(StageStatus.speaker, isMuted: member?['IsMuted'] as bool? ?? false));
         return;
       }
       final pending = await _client
@@ -1555,7 +1555,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       if (record['user_id'] != userId) return;
       switch (record['status'] as String?) {
         case 'approved':
-          controller.add(const LiveStageStatus(StageStatus.speaker));
+          controller.add(LiveStageStatus(StageStatus.speaker));
         case 'rejected':
           controller.add(const LiveStageStatus(StageStatus.rejected));
         case 'pending':
