@@ -10,7 +10,6 @@ import '../features/settings/settings_provider.dart';
 import '../repositories/authentication_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../responsive/responsive.dart';
-import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/mini_player.dart';
 
