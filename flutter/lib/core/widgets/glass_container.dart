@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_glass.dart';
 
 /// Flat surface primitive retained under the legacy name so existing widgets
 /// keep compiling while EcoCast uses a non-glass visual language.
@@ -12,7 +13,7 @@ class GlassContainer extends StatelessWidget {
   });
 
   final Widget child;
-  final Object? spec;
+  final GlassSpec? spec;
   final BorderRadius borderRadius;
   final EdgeInsetsGeometry? padding;
 
