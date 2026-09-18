@@ -10,7 +10,6 @@ import '../features/settings/settings_provider.dart';
 import '../repositories/authentication_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../responsive/responsive.dart';
-import '../providers/theme_mode_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/mini_player.dart';
@@ -892,7 +891,6 @@ class _PrivacyCard extends StatelessWidget {
 
 class _AppearanceCard extends StatelessWidget {
   const _AppearanceCard({required this.textScale, required this.onTextScale});
-
   final double textScale;
   final ValueChanged<double> onTextScale;
 
@@ -903,18 +901,23 @@ class _AppearanceCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          const _ThemeModeSelector(),
-          const SizedBox(height: 24),
+          Row(
+            children: [
+              const Icon(Icons.dark_mode_outlined, color: AppColors.evergreenBright, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Dark mode',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                ),
+              ),
+              const Text('Always on', style: TextStyle(fontSize: 12, color: AppColors.textTertiary)),
+            ],
+          ),
+          const SizedBox(height: 20),
           Align(
             alignment: Alignment.centerLeft,
-            child: Text(
-              'Text Scaling',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
-              ),
-            ),
+            child: Text('Text Scaling', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.textPrimary)),
           ),
           Slider(
             value: textScale,
@@ -926,118 +929,6 @@ class _AppearanceCard extends StatelessWidget {
             onChanged: onTextScale,
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Dark / Light / System selector — live-wired to [themeModeProvider], so
-/// tapping an option re-themes the whole app instantly and the choice
-/// persists across restarts.
-class _ThemeModeSelector extends ConsumerWidget {
-  const _ThemeModeSelector();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(themeModeProvider);
-    final notifier = ref.read(themeModeProvider.notifier);
-    return Row(
-      children: [
-        Expanded(
-          child: _ThemeOption(
-            label: 'Dark',
-            dark: true,
-            selected: mode == ThemeMode.dark,
-            onTap: notifier.setDark,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _ThemeOption(
-            label: 'Light',
-            dark: false,
-            selected: mode == ThemeMode.light,
-            onTap: notifier.setLight,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _ThemeOption(
-            label: 'System',
-            dark: null,
-            selected: mode == ThemeMode.system,
-            onTap: notifier.setSystem,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ThemeOption extends StatelessWidget {
-  const _ThemeOption({
-    required this.label,
-    required this.dark,
-    required this.selected,
-    this.onTap,
-  });
-
-  final String label;
-
-  /// null = system (gradient preview)
-  final bool? dark;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      selected: selected,
-      child: GestureDetector(
-      onTap: onTap,
-      child: Column(
-      children: [
-        AspectRatio(
-          aspectRatio: 1,
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: selected
-                    ? AppColors.evergreen
-                    : Colors.white.withValues(alpha: 0.05),
-                width: selected ? 2 : 1,
-              ),
-              color: dark == false
-                  ? const Color(0xFFF4F4F5)
-                  : (dark == null ? AppColors.background : null),
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                color: dark == true
-                    ? AppColors.surfaceSubtle.withValues(alpha: 0.5)
-                    : (dark == false
-                        ? const Color(0xFFD4D4D8)
-                        : AppColors.textTertiary.withValues(alpha: 0.2)),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            color: selected ? AppColors.evergreenBright : AppColors.textTertiary,
-          ),
-        ),
-      ],
-      ),
       ),
     );
   }
