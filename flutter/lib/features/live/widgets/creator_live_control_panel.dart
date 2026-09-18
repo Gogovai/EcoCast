@@ -4,16 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/animations/app_animations.dart' show AppAnimations;
-import '../../../core/theme/app_blur.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_gradients.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_shadows.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/avatar.dart';
-import '../../../core/widgets/glass_container.dart';
 import '../../../core/widgets/sheet_chrome.dart';
 import '../comments/comments.dart';
 import '../live_data.dart';
@@ -46,20 +43,6 @@ Future<void> showCreatorLiveControlPanel(
   );
 }
 
-const _sheetGlass = GlassSpec(
-  background: Color(0xF20A0A19), // matches the live room sheet recipe
-  blurSigma: AppBlur.nav,
-  saturation: AppBlur.saturationGlass,
-  borderColor: Color(0x26FFFFFF),
-);
-
-const _cardGlass = GlassSpec(
-  background: Color(0x10FFFFFF),
-  blurSigma: AppBlur.glass,
-  saturation: AppBlur.saturationGlass,
-  borderColor: Color(0x22FFFFFF),
-);
-
 class CreatorLiveControlPanel extends ConsumerWidget {
   const CreatorLiveControlPanel({super.key, required this.room});
 
@@ -77,19 +60,12 @@ class CreatorLiveControlPanel extends ConsumerWidget {
     final isLive = host.isLive;
 
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(AppRadius.xxl),
-      ),
-      child: BackdropFilter(
-        filter: AppBlur.blur(AppBlur.nav),
-        child: Container(
-          decoration: BoxDecoration(
-            color: _sheetGlass.background,
-            border: Border(top: BorderSide(color: _sheetGlass.borderColor)),
-          ),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
+      child: Container(
+        decoration: const BoxDecoration(color: Color(0xFF0A0A0F)),
           child: SafeArea(
-            top: false,
-            child: SizedBox(
+          top: false,
+          child: SizedBox(
               height: MediaQuery.sizeOf(context).height * 0.88,
               child: Column(
                 children: [
@@ -1523,9 +1499,11 @@ class _GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassContainer(
-      spec: _cardGlass,
-      borderRadius: BorderRadius.circular(AppRadius.l),
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF17171C),
+        borderRadius: BorderRadius.circular(AppRadius.l),
+      ),
       padding: const EdgeInsets.all(AppSpacing.l),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
