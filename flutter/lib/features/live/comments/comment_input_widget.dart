@@ -214,7 +214,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                     background: Colors.white.withValues(alpha: 0.09),
                     blurSigma: AppBlur.glass,
                     saturation: AppBlur.saturationGlass,
-                    borderColor: Colors.white.withValues(alpha: 0.16),
+                    borderColor: Colors.transparent,
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.xxl),
                   padding: const EdgeInsets.fromLTRB(8, 5, 7, 5),
@@ -409,7 +409,7 @@ class _SendButton extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: active ? AppColors.eco : Colors.white.withValues(alpha: 0.10),
-            border: Border.all(color: active ? AppColors.eco : Colors.white.withValues(alpha: 0.16)),
+            border: null,
           ),
           child: Center(
             child: sending
@@ -437,7 +437,7 @@ class _ContextChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.11)),
+        border: null,
       ),
       child: Row(
         children: [
