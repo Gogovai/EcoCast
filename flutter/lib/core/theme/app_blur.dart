@@ -5,14 +5,14 @@ import 'dart:ui';
 /// `blur(20px)` gift sheet in `src/App.tsx`).
 abstract final class AppBlur {
   // ── Blur radii (px) ────────────────────────────────────────────────
-  static const double glass = 24;
-  static const double nav = 40;
-  static const double sheet = 20;
+  static const double glass = 0;
+  static const double nav = 0;
+  static const double sheet = 0;
 
   // ── Saturation multipliers (CSS 160% → 1.6) ────────────────────────
-  static const double saturationGlass = 1.6;
-  static const double saturationGlassLight = 1.8;
-  static const double saturationNav = 2.0;
+  static const double saturationGlass = 1.0;
+  static const double saturationGlassLight = 1.0;
+  static const double saturationNav = 1.0;
 
   /// Equivalent of CSS `blur(sigma px)`.
   static ImageFilter blur(double sigma) =>
