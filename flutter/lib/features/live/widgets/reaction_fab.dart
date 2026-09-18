@@ -338,7 +338,7 @@ class _SheetReactionButtonState extends State<_SheetReactionButton> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: widget.color.withValues(alpha: 0.2),
-                border: Border.all(color: widget.color.withValues(alpha: 0.5)),
+                border: null,
               ),
               child: Icon(widget.iconData, size: 28, color: widget.color),
             ),
