@@ -1448,10 +1448,20 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.rpc(
+    final result = await _client.rpc(
       'set_member_role',
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_role': role},
     );
+    if (result is Map && result['ok'] == false) {
+      final reason = result['reason'] as String? ?? 'role_change_failed';
+      throw StateError(switch (reason) {
+        'speaker_limit' => 'The stage is full.',
+        'not_authorized' => 'Only the host can change member roles.',
+        'cannot_change_host' => 'The host role cannot be changed.',
+        'invalid_role' => 'That role is not available.',
+        _ => 'Could not change the member role.',
+      });
+    }
     return _fetchHostState(roomId, uuid);
   }
 
