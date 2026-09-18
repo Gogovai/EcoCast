@@ -42,15 +42,8 @@ Future<void> main() async {
 
   await EcoCastAudioEngine.instance.init();
 
-  // AppColors is a legacy-compatible token layer used by existing widgets.
-  // Initialize both ThemeData singletons under their intended brightness so
-  // their construction cannot inherit the wrong global token state.
-  AppColors.setBrightness(Brightness.light);
-  final lightTheme = AppTheme.light;
+  // EcoCast is dark-only; initialize the shared token layer once.
   AppColors.setBrightness(Brightness.dark);
-  final darkTheme = AppTheme.dark;
-  assert(lightTheme.brightness == Brightness.light);
-  assert(darkTheme.brightness == Brightness.dark);
 
   const effectiveBrightness = Brightness.dark;
   AppColors.setBrightness(effectiveBrightness);
