@@ -1396,9 +1396,25 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   Future<void> requestToSpeak(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) return;
-    await _client.rpc('request_to_speak', params: {'p_room_id': uuid});
-    // Optimistic: the host queue may take a moment to surface the insert via
-    // realtime; flip our own HUD immediately.
+    final result = await _client.rpc(
+      'request_to_speak',
+      params: {'p_room_id': uuid},
+    );
+    if (result is Map && result['ok'] == false) {
+      final reason = result['reason'] as String? ?? 'request_failed';
+      throw StateError(switch (reason) {
+        'stage_requests_disabled' => 'Call-in is turned off right now.',
+        'speaker_limit' => 'The stage is full. Try again later.',
+        'already_pending' => 'Your call-in request is already pending.',
+        'already_speaker' => 'You are already on stage.',
+        'not_member' => 'Join the room before requesting to speak.',
+        'banned' => 'You cannot call in from this room.',
+        'room_locked' => 'This room is locked.',
+        'not_live' => 'The live room is no longer active.',
+        _ => 'Could not send your call-in request.',
+      });
+    }
+    // Only enter Pending after the server accepted the request.
     _emitStageLocal(roomId, StageStatus.pending);
   }
 
@@ -1406,8 +1422,13 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   Future<void> cancelRequestToSpeak(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) return;
-    await _client.rpc('cancel_speaker_request', params: {'p_room_id': uuid});
-    // Optimistic: the DELETE may lag behind via realtime; revert instantly.
+    final result = await _client.rpc(
+      'cancel_speaker_request',
+      params: {'p_room_id': uuid},
+    );
+    if (result is Map && result['ok'] == false) {
+      throw StateError('Could not cancel the call-in request.');
+    }
     _emitStageLocal(roomId, StageStatus.listener);
   }
 
