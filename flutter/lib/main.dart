@@ -42,8 +42,6 @@ Future<void> main() async {
 
   await EcoCastAudioEngine.instance.init();
 
-  const ThemeMode initialThemeMode = ThemeMode.dark;
-
   // AppColors is a legacy-compatible token layer used by existing widgets.
   // Initialize both ThemeData singletons under their intended brightness so
   // their construction cannot inherit the wrong global token state.
@@ -57,13 +55,7 @@ Future<void> main() async {
   const effectiveBrightness = Brightness.dark;
   AppColors.setBrightness(effectiveBrightness);
 
-  final container = ProviderContainer(
-    overrides: [
-      themeModeProvider.overrideWith(
-        () => ThemeModeNotifier(initialMode: ThemeMode.dark),
-      ),
-    ],
-  );
+  final container = ProviderContainer();
   await container.read(offlineSyncCoordinatorProvider).start();
 
   unawaited(container.read(fcmServiceProvider).start());
