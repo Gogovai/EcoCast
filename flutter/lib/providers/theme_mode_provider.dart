@@ -12,33 +12,22 @@ final themeModeProvider =
     NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
 
 class ThemeModeNotifier extends Notifier<ThemeMode> {
-  ThemeModeNotifier({this.initialMode = ThemeMode.system});
-
-  /// Restored value passed in at construction (boot-time override). The
-  /// notifier must never write `state` before it is mounted — the factory
-  /// supplies this field instead.
+  ThemeModeNotifier({this.initialMode = ThemeMode.dark});
   final ThemeMode initialMode;
 
   @override
-  ThemeMode build() => initialMode;
+  ThemeMode build() => ThemeMode.dark;
 
-  void setLight() => _set(ThemeMode.light);
+  void setLight() => _persistDark();
+  void setDark() => _persistDark();
+  void setSystem() => _persistDark();
+  void toggle() => _persistDark();
 
-  void setDark() => _set(ThemeMode.dark);
-
-  /// Follow the operating-system brightness.
-  void setSystem() => _set(ThemeMode.system);
-
-  void toggle() =>
-      _set(state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark);
-
-  Future<void> _set(ThemeMode mode) async {
-    state = mode;
+  Future<void> _persistDark() async {
+    state = ThemeMode.dark;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(kThemeModePrefsKey, mode.name);
-    } catch (_) {
-      // Persistence is best-effort; the in-memory theme still applies.
-    }
+      await prefs.setString(kThemeModePrefsKey, ThemeMode.dark.name);
+    } catch (_) {}
   }
 }
