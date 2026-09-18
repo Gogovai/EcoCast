@@ -85,8 +85,9 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   Future<void> _requestStage() async {
     try {
       await ref.read(liveHostRepositoryProvider).requestToSpeak(widget.room.id);
-    } catch (_) {
-      _toast('Could not send your call-in request.');
+    } catch (error) {
+      final message = error.toString().replaceFirst('Bad state: ', '');
+      _toast(message.isEmpty ? 'Could not send your call-in request.' : message);
     }
   }
 
