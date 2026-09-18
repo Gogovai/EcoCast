@@ -45,6 +45,8 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     ref.watch(currentUserProvider);
     final hostState = ref.watch(liveHostProvider);
     final telemetry = ref.watch(liveRoomTelemetryProvider);
+    final memberRole = ref.watch(liveRoomMyRoleProvider(widget.room.id)).value ?? 'listener';
+    final canModerateChat = widget.isHost || memberRole == 'moderator' || memberRole == 'co_host';
     final stats = telemetry.stats;
     final stage = ref.watch(liveStageStatusProvider(widget.room.id)).value;
     final voice = ref.watch(liveVoiceProvider);
@@ -61,6 +63,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
       stats: stats,
       hostState: hostState.host,
       isHost: widget.isHost,
+      canModerateChat: canModerateChat,
       voice: voice,
       stage: stage,
       userId: _userId,
@@ -110,7 +113,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
 class _RoomContent extends StatelessWidget {
   const _RoomContent({
     required this.room, required this.stats, required this.hostState, required this.isHost,
-    required this.voice, required this.stage, required this.userId, required this.userName,
+    required this.voice, required this.stage, required this.userId, required this.userName, required this.canModerateChat,
     required this.userAvatar, required this.replyTo, required this.showGreeting, required this.onReply,
     required this.onCancelReply, required this.onExit, required this.onRequestStage, required this.onCancelStage,
   });
@@ -120,6 +123,7 @@ class _RoomContent extends StatelessWidget {
   final LiveHostState? hostState;
   final bool isHost;
   final LiveVoiceState voice;
+  final bool canModerateChat;
   final LiveStageStatus? stage;
   final String userId;
   final String userName;
@@ -153,6 +157,7 @@ class _RoomContent extends StatelessWidget {
                   room: room,
                   userId: userId,
                   isHost: isHost,
+                  isModerator: canModerateChat,
                   replyTo: replyTo,
                   onReply: onReply,
                 ),
@@ -347,10 +352,11 @@ class _SpeakerSlot extends StatelessWidget {
 }
 
 class _Chat extends StatelessWidget {
-  const _Chat({required this.room, required this.userId, required this.isHost, required this.replyTo, required this.onReply});
+  const _Chat({required this.room, required this.userId, required this.isHost, required this.isModerator, required this.replyTo, required this.onReply});
   final LiveRoom room;
   final String userId;
   final bool isHost;
+  final bool isModerator;
   final LiveComment? replyTo;
   final ValueChanged<LiveComment> onReply;
 
@@ -359,7 +365,7 @@ class _Chat extends StatelessWidget {
     roomId: room.id,
     currentUserId: userId,
     isHost: isHost,
-    isModerator: isHost,
+    isModerator: isModerator,
     maxVisible: 12,
     bottomOffset: 2,
     onReplyToComment: onReply,
