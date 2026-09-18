@@ -47,7 +47,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           _stageSubscription = ref.read(liveHostRepositoryProvider).stageStatusStream(liveRoom.id).listen((stage) async {
             if(!mounted || _roomEnded) return;
             if(stage.status == StageStatus.speaker){
-              await _voice.setPublishEnabled(true);
+              await _voice.setPublishEnabled(!stage.isMuted);
             } else if(stage.status == StageStatus.listener){
               await _voice.setPublishEnabled(false);
             }
