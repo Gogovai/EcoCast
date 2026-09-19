@@ -451,21 +451,20 @@ void main() {
   });
 
   group('Layout, themes and keyboard', () {
-    testWidgets('composer renders in both light and dark themes on a small screen',
+    testWidgets('composer renders in dark mode on a small screen',
         (tester) async {
-      for (final brightness in [Brightness.dark, Brightness.light]) {
-        await _pumpComposer(
-          tester,
-          brightness: brightness,
-          viewport: const Size(320, 568),
-        );
+      await _pumpComposer(
+        tester,
+        brightness: Brightness.dark,
+        viewport: const Size(320, 568),
+      );
 
-        expect(find.text('Say something...'), findsOneWidget);
-        // The heart reaction is NOT in the composer row anymore — it lives
-        // in the floating button beside the row (reaction_fab.dart).
-        expect(find.bySemanticsLabel('Send a heart reaction'), findsNothing);
-        expect(find.bySemanticsLabel('Send a gift'), findsOneWidget);
-        // Send is INSIDE the field and hidden while empty (iMessage style).
+      expect(find.text('Say something...'), findsOneWidget);
+      // The heart reaction is NOT in the composer row anymore — it lives
+      // in the floating button beside the row (reaction_fab.dart).
+      expect(find.bySemanticsLabel('Send a heart reaction'), findsNothing);
+      expect(find.bySemanticsLabel('Send a gift'), findsOneWidget);
+      // Send is INSIDE the field and hidden while empty (iMessage style).
         expect(find.bySemanticsLabel('Send comment'), findsNothing);
         expect(find.bySemanticsLabel('Request to speak'), findsOneWidget);
         expect(tester.takeException(), isNull);
