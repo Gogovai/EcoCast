@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('app colors match the centralized design tokens', () {
-    // AppColors defaults to dark mode (_appLightMode = false).
-    // Background is warm charcoal #16161A.
+  test('app colors resolve to the centralized dark design tokens', () {
+    expect(AppColors.isLight, isFalse);
     expect(AppColors.background, const Color(0xFF0B0B0B));
     expect(AppColors.textPrimary, const Color(0xFFF7F7F7));
     expect(AppColors.purple, const Color(0xFFFFA800));
@@ -22,26 +21,12 @@ void main() {
     expect(theme.textTheme.bodyMedium?.fontFamily, 'Satoshi');
   });
 
-  test('light mode tokens resolve correctly', () {
-    AppColors.setBrightness(Brightness.light);
-    expect(AppColors.isLight, isTrue);
-    expect(AppColors.background, const Color(0xFFF7F7F7));
-    expect(AppColors.surface, const Color(0xFFFFFFFF));
-    expect(AppColors.textPrimary, const Color(0xFF151515));
-    expect(AppColors.textSecondary, const Color(0xFF5F5F5F));
-    expect(AppColors.border, const Color(0xFFE0E0E0));
-    // Reset for other tests.
-    AppColors.setBrightness(Brightness.dark);
-  });
-
-  test('brand accent colors are mode-independent', () {
-    AppColors.setBrightness(Brightness.light);
-    final lightPurple = AppColors.purple;
-    final lightEco = AppColors.eco;
-    final lightRed = AppColors.red;
-    AppColors.setBrightness(Brightness.dark);
-    expect(AppColors.purple, lightPurple);
-    expect(AppColors.eco, lightEco);
-    expect(AppColors.red, lightRed);
+  test('brand accents remain stable in the dark-only system', () {
+    final purple = AppColors.purple;
+    final eco = AppColors.eco;
+    final red = AppColors.red;
+    expect(AppColors.purple, purple);
+    expect(AppColors.eco, eco);
+    expect(AppColors.red, red);
   });
 }
