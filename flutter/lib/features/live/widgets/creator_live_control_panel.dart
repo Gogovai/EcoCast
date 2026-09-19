@@ -33,20 +33,22 @@ import 'mic_device_sheet.dart';
 Future<void> showCreatorLiveControlPanel(
   BuildContext context, {
   required LiveRoom room,
+  VoidCallback? onEndLive,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.55),
-    builder: (context) => CreatorLiveControlPanel(room: room),
+    builder: (context) => CreatorLiveControlPanel(room: room, onEndLive: onEndLive),
   );
 }
 
 class CreatorLiveControlPanel extends ConsumerWidget {
-  const CreatorLiveControlPanel({super.key, required this.room});
+  const CreatorLiveControlPanel({super.key, required this.room, this.onEndLive});
 
   final LiveRoom room;
+  final VoidCallback? onEndLive;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -162,6 +164,7 @@ class CreatorLiveControlPanel extends ConsumerWidget {
                           isLive: isLive,
                           network: telemetry.stats?.network ??
                               NetworkQuality.excellent,
+                          onEndLive: onEndLive,
                         ),
                         const SizedBox(height: AppSpacing.m),
                         _SpeakersCard(
@@ -211,11 +214,13 @@ class _StatusCard extends ConsumerWidget {
     required this.host,
     required this.isLive,
     required this.network,
+    this.onEndLive,
   });
 
   final LiveHostState host;
   final bool isLive;
   final NetworkQuality network;
+  final VoidCallback? onEndLive;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -230,8 +235,19 @@ class _StatusCard extends ConsumerWidget {
           isLive: isLive,
           onTap: () {
             if (isLive) {
-              notifier.endLive();
-              _toast(context, 'Live session ended');
+              if (onEndLive != null) {
+                // The room screen owns the destructive end-live flow because
+                // it also stops/finalizes recording and closes the room for
+                // every listener. Close this sheet before handing control
+                // back to the room.
+                Navigator.of(context).pop();
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => onEndLive!.call(),
+                );
+              } else {
+                notifier.endLive();
+                _toast(context, 'Live session ended');
+              }
             } else {
               notifier.startLive();
               _toast(context, 'You are now live');
