@@ -63,6 +63,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
       stats: stats,
       hostState: hostState.host,
       isHost: widget.isHost,
+      memberRole: memberRole,
       canModerateChat: canModerateChat,
       voice: voice,
       stage: stage,
@@ -113,7 +114,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
 class _RoomContent extends StatelessWidget {
   const _RoomContent({
     required this.room, required this.stats, required this.hostState, required this.isHost,
-    required this.voice, required this.stage, required this.userId, required this.userName, required this.canModerateChat,
+    required this.memberRole, required this.voice, required this.stage, required this.userId, required this.userName, required this.canModerateChat,
     required this.userAvatar, required this.replyTo, required this.showGreeting, required this.onReply,
     required this.onCancelReply, required this.onExit, required this.onRequestStage, required this.onCancelStage,
   });
@@ -122,6 +123,7 @@ class _RoomContent extends StatelessWidget {
   final LiveRoomStats stats;
   final LiveHostState? hostState;
   final bool isHost;
+  final String memberRole;
   final LiveVoiceState voice;
   final bool canModerateChat;
   final LiveStageStatus? stage;
@@ -166,6 +168,7 @@ class _RoomContent extends StatelessWidget {
               _BottomBar(
                 room: room,
                 isHost: isHost,
+                memberRole: memberRole,
                 voice: voice,
                 stage: stage,
                 giftsEnabled: hostState?.giftsEnabled ?? true,
@@ -412,7 +415,7 @@ class _HostControlStrip extends ConsumerWidget {
 
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
-    required this.room, required this.isHost, required this.voice, required this.stage,
+    required this.room, required this.isHost, required this.memberRole, required this.voice, required this.stage,
     required this.giftsEnabled, required this.callInEnabled, required this.onRequestStage,
     required this.onCancelStage, required this.onExit, required this.userId, required this.userName,
     required this.userAvatar, required this.replyTo, required this.onCancelReply,
@@ -420,6 +423,7 @@ class _BottomBar extends StatelessWidget {
 
   final LiveRoom room;
   final bool isHost;
+  final String memberRole;
   final LiveVoiceState voice;
   final LiveStageStatus? stage;
   final bool giftsEnabled;
@@ -436,6 +440,11 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = stage?.status ?? StageStatus.listener;
+    final commentRole = isHost || memberRole == 'co_host'
+        ? CommentAuthorRole.host
+        : memberRole == 'moderator'
+            ? CommentAuthorRole.moderator
+            : CommentAuthorRole.viewer;
     final callAction = switch (status) {
       StageStatus.speaker => _ActionSpec(Icons.call_end_rounded, 'Leave stage', onCancelStage),
       StageStatus.pending => _ActionSpec(Icons.hourglass_top_rounded, 'Cancel call-in', onCancelStage),
@@ -468,7 +477,7 @@ class _BottomBar extends StatelessWidget {
               currentUserId: userId,
               currentUserName: userName,
               currentUserAvatar: userAvatar,
-              currentUserRole: isHost ? CommentAuthorRole.host : CommentAuthorRole.viewer,
+              currentUserRole: commentRole,
               replyToComment: replyTo,
               onCancelReply: onCancelReply,
               roomJoined: true,
