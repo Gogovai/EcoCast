@@ -61,8 +61,30 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     }
     final updated = List<LiveComment>.from(state.comments);
     final index = updated.indexWhere((c) => c.id == comment.id);
-    if (index >= 0) updated[index] = comment; else updated.add(comment);
-    state = state.copyWith(comments: updated, pinnedComment: comment.isPinned ? comment : state.pinnedComment);
+    if (index >= 0) {
+      updated[index] = comment;
+    } else {
+      // Realtime rows receive a server UUID, while an optimistic local
+      // message uses a local-* id. Reconcile the two representations by
+      // matching the same sender/message within a short time window.
+      final optimisticIndex = updated.indexWhere(
+        (c) =>
+            c.id.startsWith('local-') &&
+            c.authorId == comment.authorId &&
+            c.text == comment.text &&
+            comment.timestamp.difference(c.timestamp).abs() <
+                const Duration(seconds: 15),
+      );
+      if (optimisticIndex >= 0) {
+        updated[optimisticIndex] = comment;
+      } else {
+        updated.add(comment);
+      }
+    }
+    state = state.copyWith(
+      comments: updated,
+      pinnedComment: comment.isPinned ? comment : state.pinnedComment,
+    );
   }
 
   Future<void> sendComment({int? roomId, required String authorId, required String authorName, required String authorAvatar, required CommentAuthorRole authorRole, required String text, String? replyToId, String? replyToName, List<String> mentionedUserIds = const []}) async {
@@ -78,6 +100,13 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
       for (var attempt = 1; attempt <= 3; attempt++) {
         try {
           await repo.sendComment(targetRoomId, comment);
+
+          // The server is the source of truth, but the sender should not
+          // have to wait for a Realtime round-trip to see a message they
+          // successfully sent. Add the local representation immediately.
+          // When Realtime delivers the canonical row, _onComment replaces
+          // this optimistic entry instead of creating a duplicate.
+          _onComment(comment);
           return;
         } on LiveSendException catch (e) {
           if (e.reason != 'not_member' || attempt == 3) rethrow;
