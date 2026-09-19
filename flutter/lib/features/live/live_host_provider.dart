@@ -252,26 +252,33 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
 
   Future<void> approveSpeakerRequest(String requestId) async {
     if (_disposed) return;
-    state = state.copyWith(
-      requests: state.requests.where((r) => r.id != requestId).toList(),
-    );
     await _apply(
       () => ref
           .read(liveHostRepositoryProvider)
           .approveSpeakerRequest(_roomId, requestId),
     );
+    // Only remove the request after the server accepted the operation.
+    // Realtime will normally remove it first; this fallback keeps the host
+    // queue correct when the status event arrives slightly later.
+    if (!_disposed && state.error == null) {
+      state = state.copyWith(
+        requests: state.requests.where((r) => r.id != requestId).toList(),
+      );
+    }
   }
 
   Future<void> rejectSpeakerRequest(String requestId) async {
     if (_disposed) return;
-    state = state.copyWith(
-      requests: state.requests.where((r) => r.id != requestId).toList(),
-    );
     await _apply(
       () => ref
           .read(liveHostRepositoryProvider)
           .rejectSpeakerRequest(_roomId, requestId),
     );
+    if (!_disposed && state.error == null) {
+      state = state.copyWith(
+        requests: state.requests.where((r) => r.id != requestId).toList(),
+      );
+    }
   }
 
   Future<void> muteAudienceMember(String userId) => _apply(
