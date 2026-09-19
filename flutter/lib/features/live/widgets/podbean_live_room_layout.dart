@@ -401,7 +401,7 @@ class _HostControlStrip extends ConsumerWidget {
           _SmallAction(
             icon: Icons.tune_rounded,
             label: 'Manage',
-            onTap: () => showCreatorLiveControlPanel(context, room: room),
+            onTap: () => showCreatorLiveControlPanel(context, room: room, onEndLive: onEndLive),
           ),
           const SizedBox(width: 8),
         ],
