@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('theme toggle changes provider state immediately', () {
+  test('theme mode is permanently dark', () {
     final container = ProviderContainer(
       overrides: [
         themeModeProvider.overrideWith(
@@ -14,12 +14,14 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    expect(container.read(themeModeProvider), ThemeMode.light);
-
-    container.read(themeModeProvider.notifier).toggle();
     expect(container.read(themeModeProvider), ThemeMode.dark);
 
-    container.read(themeModeProvider.notifier).toggle();
-    expect(container.read(themeModeProvider), ThemeMode.light);
+    final notifier = container.read(themeModeProvider.notifier);
+    notifier.setLight();
+    expect(container.read(themeModeProvider), ThemeMode.dark);
+    notifier.setSystem();
+    expect(container.read(themeModeProvider), ThemeMode.dark);
+    notifier.toggle();
+    expect(container.read(themeModeProvider), ThemeMode.dark);
   });
 }
