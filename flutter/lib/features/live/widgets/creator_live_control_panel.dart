@@ -25,7 +25,7 @@ import 'mic_device_sheet.dart';
 // ═══════════════════════════════════════════════════════════════════
 // Creator live control panel — visible only to hosts / co-hosts.
 //
-// A premium glass sheet over the live room. Every control talks to the
+// A flat dark control sheet over the live room. Every control talks to the
 // repository interfaces through the `liveHostProvider` / `liveCommentProvider`
 // notifiers — no backend yet.
 // ═══════════════════════════════════════════════════════════════════
