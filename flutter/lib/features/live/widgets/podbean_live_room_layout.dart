@@ -162,7 +162,7 @@ class _RoomContent extends StatelessWidget {
                   onReply: onReply,
                 ),
               ),
-              if (isHost) _HostControlStrip(room: room, voice: voice),
+              if (isHost) _HostControlStrip(room: room, voice: voice, onEndLive: onExit),
               _BottomBar(
                 room: room,
                 isHost: isHost,
@@ -203,7 +203,7 @@ class _Header extends StatelessWidget {
           _HeaderIcon(
             icon: isHost ? Icons.tune_rounded : Icons.arrow_back_rounded,
             tooltip: isHost ? 'Room controls' : 'Leave room',
-            onTap: isHost ? () => showCreatorLiveControlPanel(context, room: room) : onExit,
+            onTap: isHost ? () => showCreatorLiveControlPanel(context, room: room, onEndLive: onExit) : onExit,
           ),
           const SizedBox(width: 6),
           _Avatar(id: room.host.avatar, size: 36),
@@ -228,7 +228,7 @@ class _Header extends StatelessWidget {
             _HeaderIcon(
               icon: Icons.more_horiz_rounded,
               tooltip: 'More room controls',
-              onTap: () => showCreatorLiveControlPanel(context, room: room),
+              onTap: () => showCreatorLiveControlPanel(context, room: room, onEndLive: onExit),
             ),
         ],
       ),
@@ -374,9 +374,10 @@ class _Chat extends StatelessWidget {
 }
 
 class _HostControlStrip extends ConsumerWidget {
-  const _HostControlStrip({required this.room, required this.voice});
+  const _HostControlStrip({required this.room, required this.voice, required this.onEndLive});
   final LiveRoom room;
   final LiveVoiceState voice;
+  final VoidCallback onEndLive;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
