@@ -97,7 +97,7 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     final repo = ref.read(liveCommentRepositoryProvider);
     final comment = LiveComment(id: 'local-${DateTime.now().microsecondsSinceEpoch}', roomId: targetRoomId, authorId: authorId, authorName: authorName, authorAvatar: authorAvatar, authorRole: authorRole, text: trimmed, timestamp: DateTime.now(), replyToId: replyToId, replyToName: replyToName, mentionedUserIds: mentionedUserIds);
     try {
-      for (var attempt = 1; attempt <= 3; attempt++) {
+      for (var attempt = 1; attempt <= 5; attempt++) {
         try {
           await repo.sendComment(targetRoomId, comment);
 
@@ -111,7 +111,7 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
         } on LiveSendException catch (e) {
           if (e.reason != 'not_member' || attempt == 3) rethrow;
           debugPrint('[comment] membership not settled; retry $attempt');
-          await Future<void>.delayed(Duration(milliseconds: 350 * attempt));
+          await Future<void>.delayed(Duration(milliseconds: 400 * attempt));
         }
       }
     } finally { state = state.copyWith(isSending: false); }
