@@ -13,7 +13,7 @@ class _NavItem {
 const _items = [
   _NavItem('Discover', Icons.explore_outlined, Icons.explore),
   _NavItem('Charts', Icons.leaderboard_outlined, Icons.leaderboard),
-  _NavItem('Search', Icons.search_outlined, Icons.search),
+  _NavItem('Go Live', Icons.radio_button_checked_outlined, Icons.radio_button_checked),
   _NavItem('Feed', Icons.dynamic_feed_outlined, Icons.dynamic_feed),
   _NavItem('My Library', Icons.library_music_outlined, Icons.library_music),
 ];

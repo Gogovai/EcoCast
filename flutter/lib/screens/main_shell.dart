@@ -11,7 +11,6 @@ import 'charts_screen.dart';
 import 'discover_screen.dart';
 import 'feed_screen.dart';
 import 'library_screen.dart';
-import 'search_screen.dart';
 
 /// Tab index provider for the MainShell IndexedStack.
 /// Callers switch tabs by updating this provider instead of using GoRouter.
@@ -27,8 +26,8 @@ final mainShellTabProvider =
 
 /// Root shell for the five primary destinations with persistent playback.
 ///
-/// Tabs match Podbean's layout:
-///   0 = Discover, 1 = Charts, 2 = Search, 3 = Feed, 4 = My Library
+/// Bottom nav items:
+///   0 = Discover, 1 = Charts, 2 = Go Live (navigates to route), 3 = Feed, 4 = My Library
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -37,26 +36,39 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
-  late final List<Widget> _tabs = [
+  /// Only the tabs that live inside the IndexedStack.
+  /// Go Live (nav index 2) navigates to /live instead.
+  late final List<Widget> _pages = [
     const DiscoverScreen(),
     const ChartsScreen(),
-    const SearchScreen(),
     const FeedScreen(),
     const LibraryScreen(),
   ];
+
+  /// Maps a nav-bar index to the _pages index.
+  /// Returns -1 for tabs that navigate instead of showing a page.
+  int _navToPage(int navIndex) {
+    if (navIndex < 2) return navIndex; // 0→0, 1→1
+    if (navIndex == 2) return -1; // Go Live → route
+    return navIndex - 1; // 3→2, 4→3
+  }
 
   @override
   Widget build(BuildContext context) {
     final tabIndex = ref.watch(mainShellTabProvider);
     final player = ref.watch(playerProvider);
     final showMiniPlayer = player.episode != null;
+    final pageIndex = _navToPage(tabIndex);
 
     return Scaffold(
       body: ResponsiveFrame(
         child: Stack(
           fit: StackFit.expand,
           children: [
-            IndexedStack(index: tabIndex, children: _tabs),
+            IndexedStack(
+              index: pageIndex >= 0 ? pageIndex : 0,
+              children: _pages,
+            ),
             if (showMiniPlayer)
               Positioned(
                 left: 0,
@@ -86,6 +98,10 @@ class _MainShellState extends ConsumerState<MainShell> {
         currentIndex: tabIndex,
         onSelect: (i) {
           if (tabIndex == i) return;
+          if (_navToPage(i) == -1) {
+            context.push(AppRoutes.live);
+            return;
+          }
           ref.read(mainShellTabProvider.notifier).switchTo(i);
         },
       ),
