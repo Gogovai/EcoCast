@@ -47,10 +47,9 @@ Future<void> showCreatorLiveControlPanel(
 }
 
 class CreatorLiveControlPanel extends ConsumerWidget {
-  const CreatorLiveControlPanel({super.key, required this.room, this.onEndLive});
+  const CreatorLiveControlPanel({super.key, required this.room});
 
   final LiveRoom room;
-  final VoidCallback? onEndLive;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -172,7 +171,6 @@ class CreatorLiveControlPanel extends ConsumerWidget {
                           isLive: isLive,
                           network: telemetry.stats?.network ??
                               NetworkQuality.excellent,
-                          onEndLive: onEndLive,
                           room: room,
                         ),
                         const SizedBox(height: AppSpacing.m),
@@ -222,14 +220,12 @@ class _StatusCard extends ConsumerWidget {
     required this.host,
     required this.isLive,
     required this.network,
-    this.onEndLive,
     required this.room,
   });
 
   final LiveHostState host;
   final bool isLive;
   final NetworkQuality network;
-  final VoidCallback? onEndLive;
   final LiveRoom room;
 
   @override
@@ -245,19 +241,8 @@ class _StatusCard extends ConsumerWidget {
           isLive: isLive,
           onTap: () {
             if (isLive) {
-              if (onEndLive != null) {
-                // The room screen owns the destructive end-live flow because
-                // it also stops/finalizes recording and closes the room for
-                // every listener. Close this sheet before handing control
-                // back to the room.
-                Navigator.of(context).pop();
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => onEndLive!.call(),
-                );
-              } else {
-                notifier.endLive();
-                _toast(context, 'Live session ended');
-              }
+              notifier.endLive();
+              _toast(context, 'Live session ended');
             } else {
               notifier.startLive();
               _toast(context, 'You are now live');

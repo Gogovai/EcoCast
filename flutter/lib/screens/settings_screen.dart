@@ -10,7 +10,7 @@ import '../features/settings/settings_provider.dart';
 import '../repositories/authentication_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../responsive/responsive.dart';
-import '../core/theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../features/home/widgets/mini_player.dart';
 import '../features/player/player_provider.dart';
@@ -911,20 +911,6 @@ class _AppearanceCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          Row(
-            children: [
-              const Icon(Icons.dark_mode_outlined, color: AppColors.evergreenBright, size: 20),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Dark mode',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                ),
-              ),
-              const Text('Always on', style: TextStyle(fontSize: 12, color: AppColors.textTertiary)),
-            ],
-          ),
-          const SizedBox(height: 20),
           Align(
             alignment: Alignment.centerLeft,
             child: Text(

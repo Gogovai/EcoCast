@@ -3,14 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('app colors resolve to the centralized dark design tokens', () {
-    expect(AppColors.background, const Color(0xFF0B0B0B));
-    expect(AppColors.textPrimary, const Color(0xFFF7F7F7));
-    expect(AppColors.purple, const Color(0xFFFFA800));
-    expect(AppColors.purpleDark, const Color(0xFFFFA800));
-    expect(AppColors.purpleLight, const Color(0xFFFFB52E));
-    expect(AppColors.miniPlayerBg, const Color(0xFF1A1A1A));
-    expect(AppColors.surface, const Color(0xFF151515));
+  test('app colors match the centralized design tokens (dark-only)', () {
+    // EcoCast is dark-only: the tokens are compile-time constants.
+    expect(AppColors.background, const Color(0xFF1A1A2E));
+    expect(AppColors.textPrimary, const Color(0xFFFFFFFF));
+    expect(AppColors.purple, const Color(0xFF1DB954));
+    expect(AppColors.purpleDark, const Color(0xFF1DB954));
+    expect(AppColors.purpleLight, const Color(0xFF1DB954));
+    expect(AppColors.miniPlayerBg, const Color(0xFF16213E));
+    expect(AppColors.surface, const Color(0xFF16213E));
   });
 
   test('dark theme uses the EcoCast scaffold background', () {

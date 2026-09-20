@@ -69,31 +69,21 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     final updated = List<LiveComment>.from(state.comments);
     var index = updated.indexWhere((c) => c.id == comment.id);
     if (index < 0) {
-      // Realtime rows receive a server UUID, while an optimistic local
-      // message uses a local-* id. Reconcile the two representations by
-      // matching the same sender/message within a short time window.
-      index = updated.indexWhere(
-        (c) =>
-            c.id.startsWith('local-') &&
-            c.authorId == comment.authorId &&
-            c.text == comment.text &&
-            comment.timestamp.difference(c.timestamp).abs() <
-                const Duration(seconds: 15),
-      );
-    }
-    if (index < 0) {
       index = _pendingIndexOf(updated, comment);
     }
     if (index >= 0) {
+      // Confirming a send: keep the placeholder's feed key so the row the
+      // sender already sees is updated in place instead of duplicated.
+      final localRef = updated[index].clientRef;
+      if (localRef != null && comment.clientRef == null) {
+        comment = comment.copyWith(clientRef: localRef);
+      }
       _pendingLocalIds.remove(updated[index].id);
       updated[index] = comment;
     } else {
       updated.add(comment);
     }
-    state = state.copyWith(
-      comments: updated,
-      pinnedComment: comment.isPinned ? comment : state.pinnedComment,
-    );
+    state = state.copyWith(comments: updated, pinnedComment: comment.isPinned ? comment : state.pinnedComment);
   }
 
   /// Index of the in-flight placeholder that [comment] confirms — same author
@@ -160,13 +150,6 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
       for (var attempt = 1; attempt <= 3; attempt++) {
         try {
           await repo.sendComment(targetRoomId, comment);
-
-          // The server is the source of truth, but the sender should not
-          // have to wait for a Realtime round-trip to see a message they
-          // successfully sent. Add the local representation immediately.
-          // When Realtime delivers the canonical row, _onComment replaces
-          // this optimistic entry instead of creating a duplicate.
-          _onComment(comment);
           return;
         } on LiveSendException catch (e) {
           if (e.reason != 'not_member' || attempt == 3) rethrow;
