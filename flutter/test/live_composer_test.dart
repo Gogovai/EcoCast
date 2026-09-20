@@ -30,6 +30,8 @@ import 'package:ecocast/features/live/comments/comment_models.dart';
 import 'package:ecocast/features/live/comments/comment_overlay.dart';
 import 'package:ecocast/features/live/comments/comment_provider.dart';
 import 'package:ecocast/features/live/comments/comment_repository.dart';
+import 'package:ecocast/features/live/live_host_data.dart';
+import 'package:ecocast/repositories/live_host_repository.dart';
 
 import 'test_helpers.dart';
 
@@ -82,6 +84,18 @@ LiveComment _comment({
 ///
 /// [replyTo] / [onCancelReply] let the caller drive reply mode; when omitted
 /// the widget renders without a reply target.
+/// Minimal [LiveHostRepository] stand-in. The composer only resolves the
+/// provider and watches the stage stream, so every other member fails loud
+/// through [noSuchMethod] if a test ever reaches it.
+class _StubLiveHostRepository implements LiveHostRepository {
+  @override
+  Stream<LiveStageStatus> stageStatusStream(int roomId) =>
+      const Stream<LiveStageStatus>.empty();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Future<ProviderContainer> _pumpComposer(
   WidgetTester tester, {
   MockLiveCommentRepository? repository,
@@ -97,6 +111,7 @@ Future<ProviderContainer> _pumpComposer(
 
   final container = ProviderContainer(
     overrides: [
+      liveHostRepositoryProvider.overrideWithValue(_StubLiveHostRepository()),
       if (repository != null)
         liveCommentRepositoryProvider.overrideWithValue(repository),
     ],
@@ -147,6 +162,7 @@ Future<ValueNotifier<LiveComment?>> _pumpReplyComposer(
 
   final container = ProviderContainer(
     overrides: [
+      liveHostRepositoryProvider.overrideWithValue(_StubLiveHostRepository()),
       if (repository != null)
         liveCommentRepositoryProvider.overrideWithValue(repository),
     ],
