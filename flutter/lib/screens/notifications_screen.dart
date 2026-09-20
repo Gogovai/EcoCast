@@ -15,7 +15,8 @@ import '../repositories/notification_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
-import '../widgets/mini_player.dart';
+import '../features/home/widgets/mini_player.dart';
+import '../features/player/player_provider.dart';
 
 /// Notification Center converted exactly from the EcoCast notifications page,
 /// now fed by the shared [NotificationRepository] (Supabase `notifications`
@@ -167,10 +168,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       try {
         room = await ref.read(liveRepositoryProvider).getLiveRoom(roomId);
       } catch (_) {
-        room = mockLiveRooms.firstWhere(
-          (r) => r.id == roomId,
-          orElse: () => mockLiveRooms.first,
-        );
+        return;
       }
     }
     if (!mounted) return;
@@ -291,12 +289,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                   decoration: BoxDecoration(
                                     color: i == _filterIndex
                                         ? AppColors.evergreen
-                                        : AppColors.glassBg,
+                                        : AppColors.surface,
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
                                       color: i == _filterIndex
                                           ? Colors.transparent
-                                          : AppColors.glassBorder,
+                                          : AppColors.border,
                                     ),
                                   ),
                                   child: Text(
@@ -487,7 +485,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 ),
               ],
             ),
-            const MiniPlayerOverlay(),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: MiniPlayer(
+                onOpen: () => context.push(AppRoutes.player),
+                onClose: () => ref.read(playerProvider.notifier).stop(),
+              ),
+            ),
           ],
         ),
         ),
@@ -559,7 +565,7 @@ class _NotificationCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.glassBg,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
           border: unread
               ? const Border(
@@ -740,7 +746,7 @@ class _NotificationAction extends StatelessWidget {
         bg = AppColors.evergreen;
         fg = Colors.white;
       case _ActionStyle.glass:
-        bg = AppColors.glassBg;
+        bg = AppColors.surface;
         fg = AppColors.textPrimary;
     }
 

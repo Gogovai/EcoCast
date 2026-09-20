@@ -353,7 +353,7 @@ class _FeaturedLiveRoom extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(color: AppColors.border),
             boxShadow: const [
               BoxShadow(color: Colors.black54, blurRadius: 24),
             ],
@@ -749,7 +749,7 @@ class _PeopleYouFollow extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: AppColors.surfaceSubtle,
                     borderRadius: BorderRadius.circular(LiveRoomCardMetrics.radius),
-                    border: Border.all(color: AppColors.glassBorder),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: Column(
                     children: [

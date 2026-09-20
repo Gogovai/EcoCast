@@ -238,9 +238,8 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
 
   @override
   Future<void> init() async {
-    for (final area in CacheArea.values) {
-      await _boxFor(area);
-    }
+    // Open all Hive boxes in parallel instead of sequentially to reduce startup time.
+    await Future.wait(CacheArea.values.map((area) => _boxFor(area)));
   }
 
   Future<Box> _boxFor(CacheArea area) async {

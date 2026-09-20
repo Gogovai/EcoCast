@@ -269,6 +269,14 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
           child: RankedList(items: data.topEpisodes),
         ),
 
+        // Episode Comparison
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          sliver: SliverToBoxAdapter(
+            child: _buildEpisodeComparison(data.episodeComparison, isDark, textPrimary, textSecondary),
+          ),
+        ),
+
         // Live Statistics (always present — zeroed values when no data)
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -276,6 +284,16 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
             child: _buildLiveStats(data.liveStats, isDark, textPrimary, textSecondary),
           ),
         ),
+
+        // ── Engagement Intel ──
+        if (data.engagementIntel != null)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            sliver: SliverToBoxAdapter(
+              child: _buildEngagementIntel(data.engagementIntel!, isDark, textPrimary, textSecondary),
+            ),
+          ),
+
         _chartCard(
           show: data.avgListeningTime.isNotEmpty,
           title: 'Avg. Listening Time',
@@ -597,6 +615,433 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
           ],
         ),
       ],
+    );
+  }
+
+  // ── Engagement Intel ─────────────────────────────────────────────
+
+  Widget _buildEngagementIntel(
+    EngagementIntel intel,
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: AppSpacing.l),
+      padding: const EdgeInsets.all(AppSpacing.l),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.violet.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(AppRadius.s),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.insights_rounded, size: 12, color: AppColors.violet),
+                    const SizedBox(width: 4),
+                    Text(
+                      'ENGAGEMENT INTEL',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.micro,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.violet,
+                        letterSpacing: AppTypography.trackingWider,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${intel.summary.totalEngagementEvents} events',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.meta,
+                  color: textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.l),
+
+          // Summary row: avg completion rate
+          Row(
+            children: [
+              _buildEngagementStat(
+                'Avg Completion',
+                '${intel.summary.avgCompletionRate.toStringAsFixed(1)}%',
+                AppColors.eco,
+              ),
+              const SizedBox(width: AppSpacing.m),
+              _buildEngagementStat(
+                'Episodes',
+                '${intel.episodes.length}',
+                AppColors.sky,
+              ),
+            ],
+          ),
+
+          if (intel.episodes.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.l),
+            Text(
+              'Per-Episode Completion',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.meta,
+                fontWeight: FontWeight.w700,
+                color: textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s),
+            ...intel.episodes.take(8).map((ep) => _buildEpisodeEngagementRow(ep, textPrimary, textSecondary)),
+          ],
+
+          // Top pause points across all episodes
+          if (intel.episodes.any((e) => e.pausePoints.isNotEmpty)) ...[
+            const SizedBox(height: AppSpacing.l),
+            Text(
+              'Top Skip/Pause Points',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.meta,
+                fontWeight: FontWeight.w700,
+                color: textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s),
+            _buildPausePointsHeatmap(intel.episodes, textPrimary),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEngagementStat(String label, String value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.m),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(AppRadius.m),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              value,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.titleM,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.micro,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEpisodeEngagementRow(
+    EngagementEpisode ep,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    final completionPct = ep.completionRate;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Text(
+              ep.episodeTitle,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.meta,
+                color: textPrimary,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s),
+          // Completion bar
+          Expanded(
+            flex: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                // Progress bar
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(
+                    value: completionPct / 100.0,
+                    backgroundColor: Colors.white.withValues(alpha: 0.08),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      completionPct >= 70
+                          ? AppColors.eco
+                          : completionPct >= 40
+                              ? AppColors.gold
+                              : AppColors.coral,
+                    ),
+                    minHeight: 4,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${completionPct.toStringAsFixed(0)}% · ${ep.totalListeners} listeners',
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.micro - 1,
+                    color: textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPausePointsHeatmap(
+    List<EngagementEpisode> episodes,
+    Color textPrimary,
+  ) {
+    // Collect all pause points across episodes, bucket into minutes.
+    final Map<int, int> minuteBuckets = {};
+    for (final ep in episodes) {
+      for (final minute in ep.pausePoints) {
+        final bucket = (minute ~/ 5) * 5; // bucket into 5-min intervals
+        minuteBuckets[bucket] = (minuteBuckets[bucket] ?? 0) + 1;
+      }
+    }
+    if (minuteBuckets.isEmpty) return const SizedBox.shrink();
+
+    final sorted = minuteBuckets.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final maxCount = sorted.map((e) => e.value).reduce((a, b) => a > b ? a : b);
+
+    return SizedBox(
+      height: 60,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: sorted.take(12).map((entry) {
+          final fraction = maxCount > 0 ? entry.value / maxCount : 0.0;
+          final barHeight = 8.0 + (fraction * 40.0);
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text(
+                    '${entry.value}',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 8,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Container(
+                    height: barHeight,
+                    decoration: BoxDecoration(
+                      color: AppColors.violet.withValues(alpha: 0.4 + fraction * 0.6),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${entry.key}m',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 8,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // ── Episode Comparison ─────────────────────────────────────────
+
+  Widget _buildEpisodeComparison(
+    EpisodeComparison comparison,
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: AppSpacing.l),
+      padding: const EdgeInsets.all(AppSpacing.l),
+      decoration: BoxDecoration(
+        color: AppColors.darkCard,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: AppColors.eco.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.eco.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(AppRadius.s),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.compare_arrows_rounded, size: 10, color: AppColors.eco),
+                    SizedBox(width: 4),
+                    Text(
+                      'EPISODE COMPARISON',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.micro,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.eco,
+                        letterSpacing: AppTypography.trackingWider,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.l),
+          // Column headers
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.s),
+            child: Row(
+              children: [
+                const SizedBox(width: 100),
+                const Spacer(),
+                _comparisonHeader('Latest'),
+                const SizedBox(width: AppSpacing.m),
+                _comparisonHeader('Avg 10'),
+                const SizedBox(width: AppSpacing.m),
+                _comparisonHeader('Avg 50'),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: AppColors.divider),
+          // Metric rows
+          for (int i = 0; i < comparison.metrics.length; i++) ...[
+            _buildComparisonRow(comparison.metrics[i], i, textPrimary, textSecondary),
+            if (i < comparison.metrics.length - 1)
+              const Divider(height: 1, color: AppColors.divider, indent: 0),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _comparisonHeader(String label) {
+    return SizedBox(
+      width: 52,
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.micro,
+          fontWeight: FontWeight.w700,
+          color: AppColors.darkTextSecondary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildComparisonRow(
+    EpisodeComparisonMetric metric,
+    int index,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    final colors = [AppColors.eco, AppColors.sky, AppColors.indigo, AppColors.coral];
+    final color = colors[index % colors.length];
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 100,
+            child: Text(
+              metric.label,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.caption,
+                fontWeight: FontWeight.w600,
+                color: AppColors.darkTextPrimary,
+              ),
+            ),
+          ),
+          const Spacer(),
+          _comparisonValue(metric.latest, color),
+          const SizedBox(width: AppSpacing.m),
+          _comparisonValue(metric.avg10, AppColors.darkTextSecondary),
+          const SizedBox(width: AppSpacing.m),
+          _comparisonValue(metric.avg50, AppColors.darkTextSecondary),
+        ],
+      ),
+    );
+  }
+
+  Widget _comparisonValue(String value, Color color) {
+    return SizedBox(
+      width: 52,
+      child: Text(
+        value,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.caption,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
     );
   }
 

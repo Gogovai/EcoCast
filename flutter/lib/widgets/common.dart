@@ -22,15 +22,6 @@ class GlassPanel extends StatelessWidget {
         color: backgroundColor ?? AppColors.surface,
         borderRadius: BorderRadius.circular(radius),
         border: borderColor == null ? null : Border.all(color: borderColor!),
-        boxShadow: AppColors.isLight
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : null,
       ),
       child: child,
     );

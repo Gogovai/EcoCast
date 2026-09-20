@@ -258,7 +258,7 @@ class _ProfileHeader extends StatelessWidget {
                 size: 48,
                 radius: 16,
                 color: AppColors.textSecondary,
-                backgroundColor: AppColors.glassBg,
+                backgroundColor: AppColors.surface,
               ),
             ],
           ),
@@ -287,7 +287,7 @@ class _CreatorDashboardCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             color: AppColors.evergreen.withValues(alpha: 0.08),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(
             children: [
@@ -627,9 +627,9 @@ class _FollowedCreators extends ConsumerWidget {
                   width: 128,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.glassBg,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppColors.glassBorder),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: Column(
                     children: [
@@ -969,9 +969,9 @@ class _ActivityIcon extends StatelessWidget {
       width: 32,
       height: 32,
       decoration: BoxDecoration(
-        color: AppColors.glassBg,
+        color: AppColors.surface,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(color: AppColors.border),
       ),
       child: Icon(icon, size: 16, color: color),
     );

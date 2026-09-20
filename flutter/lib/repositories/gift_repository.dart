@@ -38,21 +38,4 @@ class SupabaseGiftRepository implements GiftRepository {
   void dispose(){for(final c in _controllers.values)c.close();for(final ch in _channels.values)_client.removeChannel(ch);_controllers.clear();_channels.clear();}
 }
 
-final giftRepositoryProvider=Provider<GiftRepository>((ref){final client=SupabaseConfig.tryResolveClient();if(client!=null){final repo=SupabaseGiftRepository(client:client);ref.onDispose(repo.dispose);return repo;}if(!SupabaseConfig.isConfigured)return MockGiftRepository();throw StateError('Supabase is configured but unavailable for live gifts.');});
-
-/// Test-only in-memory repository. Production never selects this implementation.
-class MockGiftRepository implements GiftRepository {
-  int _balance=500; final Map<int,StreamController<List<GiftEvent>>> _controllers={}; int _seq=0;
-  @override Future<int> getBalance() async=>_balance;
-  @override Future<List<Gift>> getGiftCatalog() async=>mockGiftCatalog;
-  @override Future<List<Gift>> getGiftsByCategory(GiftCategory category) async=>mockGiftCatalog.where((g)=>g.category==category).toList();
-  @override Future<List<Gift>> searchGifts(String query) async=>mockGiftCatalog.where((g)=>g.name.toLowerCase().contains(query.toLowerCase())).toList();
-  @override Future<List<RecentGift>> getRecentGifts() async=>const[];
-  @override Future<List<PinnedGift>> getPinnedGifts() async=>const[];
-  @override Future<List<TopSupporter>> getTopSupporters(int roomId) async=>const[];
-  @override Future<List<GiftStreak>> getGiftStreaks(int roomId) async=>const[];
-  @override Future<List<GiftBundle>> getGiftBundles() async=>const[];
-  @override Future<GiftSendResult> sendGift({required int roomId,required String giftId,required String recipientId,int quantity=1}) async {final gift=mockGiftCatalog.firstWhere((g)=>g.id==giftId,orElse:()=>mockGiftCatalog.first);final cost=gift.price*quantity;if(_balance<cost)return GiftSendResult(success:false,remainingBalance:_balance);_balance-=cost;final e=GiftEvent(id:'gift-${++_seq}',gift:gift,senderName:'You',senderAvatar:'',recipientName:'Host',quantity:quantity,timestamp:DateTime.now());_controllers[roomId]?.add([e]);return GiftSendResult(success:true,remainingBalance:_balance,gift:gift);}
-  @override Stream<List<GiftEvent>> giftStream(int roomId)=>_controllers.putIfAbsent(roomId,()=>StreamController<List<GiftEvent>>.broadcast()).stream;
-  void dispose(){for(final c in _controllers.values)c.close();_controllers.clear();}
-}
+final giftRepositoryProvider=Provider<GiftRepository>((ref){final client=SupabaseConfig.tryResolveClient();if(client!=null){final repo=SupabaseGiftRepository(client:client);ref.onDispose(repo.dispose);return repo;}if(!SupabaseConfig.isConfigured)throw StateError('Supabase is not configured. Build with production credentials.');throw StateError('Supabase is configured but unavailable for live gifts.');});

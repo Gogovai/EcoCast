@@ -3,7 +3,7 @@
 // Called by the Flutter app when a live room ends with a recording.
 // Receives audio bytes, uploads to Supabase Storage, creates an episode.
 //
-// POST { room_id: string, audio: base64, duration: number, mime_type: string }
+// POST { room_id: string, storage_path: string, duration: number, mime_type: string }
 // Returns { ok: boolean, episode_public_id?: number, error?: string }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -50,11 +50,11 @@ Deno.serve(async (req: Request) => {
     }
 
     // Parse request body.
-    const { room_id, audio, duration, mime_type, markers } = await req.json();
+    const { room_id, storage_path, duration, mime_type, markers } = await req.json();
 
-    if (!room_id || !audio) {
+    if (!room_id || !storage_path) {
       return new Response(
-        JSON.stringify({ ok: false, error: "Missing room_id or audio" }),
+        JSON.stringify({ ok: false, error: "Missing room_id or storage_path" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -110,39 +110,10 @@ Deno.serve(async (req: Request) => {
       // The referenced episode was deleted — fall through and recreate.
     }
 
-    // Decode base64 audio to bytes.
-    const audioBytes = Uint8Array.from(atob(audio), (c) => c.charCodeAt(0));
-
-    // Upload to Supabase Storage.
-    const ext = mime_type?.includes("webm")
-      ? "webm"
-      : mime_type?.includes("ogg")
-        ? "ogg"
-        : mime_type?.includes("mp4")
-          ? "m4a"
-          : "webm";
-
-    const storagePath = `${user.id}/${room_id}_${Date.now()}.${ext}`;
-
-    const { error: uploadError } = await serviceClient.storage
-      .from("audio")
-      .upload(storagePath, audioBytes, {
-        contentType: mime_type || "audio/webm",
-        upsert: false,
-      });
-
-    if (uploadError) {
-      console.error("[finalize-live] Upload failed:", uploadError);
-      return new Response(
-        JSON.stringify({ ok: false, error: "Upload failed: " + uploadError.message }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Get public URL.
+    // Get public URL for the already-uploaded file.
     const { data: urlData } = serviceClient.storage
       .from("audio")
-      .getPublicUrl(storagePath);
+      .getPublicUrl(storage_path);
 
     const audioUrl = urlData?.publicUrl;
     if (!audioUrl) {
@@ -239,7 +210,7 @@ Deno.serve(async (req: Request) => {
       .from("live_audio_rooms")
       .update({
         '"RecordingMetadata"': {
-          storage_path: storagePath,
+          storage_path: storage_path,
           audio_url: audioUrl,
           episode_public_id: episode["PublicId"],
           duration: durationSeconds,

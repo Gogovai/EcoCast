@@ -486,10 +486,16 @@ class LiveSendException implements Exception {
     'not_live' => 'The live room is no longer active.',
     'not_member' => 'You must join the room before sending messages.',
     'banned' => 'You have been banned from this room.',
+    'muted' => 'The host has muted you in this room.',
+    'chat_muted' => 'Chat is muted by the host.',
     'slow_mode' =>
       'Slow mode is active. Please wait before sending another message.',
+    'chat_restricted' =>
+      'You cannot send messages in this chat mode.',
     'followers_only' =>
       'This room is followers-only. Follow the host to send messages.',
+    'subscribers_only' =>
+      'This room is subscribers-only. Subscribe to the creator to send messages.',
     'reply_cross_room' => 'The message you are replying to was not found.',
     _ => 'Could not send: $reason',
   };

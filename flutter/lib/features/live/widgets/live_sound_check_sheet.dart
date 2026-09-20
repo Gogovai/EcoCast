@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_blur.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -103,12 +102,10 @@ class _LiveSoundCheckSheetState extends ConsumerState<LiveSoundCheckSheet> {
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(AppRadius.xxl),
       ),
-      child: BackdropFilter(
-        filter: AppBlur.blur(AppBlur.nav),
-        child: Container(
+      child: Container(
           decoration: const BoxDecoration(
-            color: Color(0xF20A0A19),
-            border: Border(top: BorderSide(color: Color(0x26FFFFFF))),
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.hairline)),
           ),
           child: SafeArea(
             top: false,
@@ -258,8 +255,7 @@ class _LiveSoundCheckSheetState extends ConsumerState<LiveSoundCheckSheet> {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -290,7 +286,7 @@ class _LevelMeter extends StatelessWidget {
                 duration: const Duration(milliseconds: 110),
                 height: i < lit ? 46 : 22,
                 decoration: BoxDecoration(
-                  color: i < lit ? _colorFor(i) : const Color(0x1FFFFFFF),
+                  color: i < lit ? _colorFor(i) : AppColors.hairline,
                   borderRadius: BorderRadius.circular(AppRadius.micro),
                   border: i == peakIndex && peak > 0
                       ? Border.all(color: AppColors.onImage, width: 1.2)

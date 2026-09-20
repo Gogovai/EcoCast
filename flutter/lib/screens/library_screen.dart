@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_typography.dart';
 import '../data/ecocast.dart';
 import '../features/home/home_data.dart';
 import '../features/library/playlist_data.dart';
@@ -145,27 +147,18 @@ class _LibraryHeader extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Your Library',
+                'MY LIBRARY',
                 style: TextStyle(
-                  fontFamily: AppFonts.display,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
                   color: AppColors.textPrimary,
                 ),
               ),
               Row(
                 children: [
                   GlassIconButton(icon: Icons.search, onTap: onSearch),
-                  const SizedBox(width: 12),
-                  GlassIconButton(
-                    icon: Icons.filter_list,
-                    onTap: () {
-                      // Filter cycles back to the "All" view — the tabs below
-                      // are the real filter surface.
-                      onTab(_LibraryTab.all);
-                    },
-                  ),
                 ],
               ),
             ],

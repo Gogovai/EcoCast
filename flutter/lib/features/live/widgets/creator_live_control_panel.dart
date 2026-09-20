@@ -11,7 +11,10 @@ import '../../../core/theme/app_shadows.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/avatar.dart';
+import 'solid_panel.dart';
 import '../../../core/widgets/sheet_chrome.dart';
+import '../bible/bible_control_sheet.dart';
+import 'background_music_sheet.dart';
 import '../comments/comments.dart';
 import '../live_data.dart';
 import '../live_host_data.dart';
@@ -19,13 +22,13 @@ import '../live_host_provider.dart';
 import '../live_recorder.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_voice_service.dart';
-import 'live_room_hud.dart';
+import 'live_hud_widgets.dart';
 import 'mic_device_sheet.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // Creator live control panel — visible only to hosts / co-hosts.
 //
-// A flat dark control sheet over the live room. Every control talks to the
+// A premium glass sheet over the live room. Every control talks to the
 // repository interfaces through the `liveHostProvider` / `liveCommentProvider`
 // notifiers — no backend yet.
 // ═══════════════════════════════════════════════════════════════════
@@ -33,14 +36,13 @@ import 'mic_device_sheet.dart';
 Future<void> showCreatorLiveControlPanel(
   BuildContext context, {
   required LiveRoom room,
-  VoidCallback? onEndLive,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.55),
-    builder: (context) => CreatorLiveControlPanel(room: room, onEndLive: onEndLive),
+    builder: (context) => CreatorLiveControlPanel(room: room),
   );
 }
 
@@ -62,15 +64,21 @@ class CreatorLiveControlPanel extends ConsumerWidget {
     final isLive = host.isLive;
 
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(AppRadius.xxl),
+      ),
+      // No blur: flat opaque sheet (Podbean reference style).
       child: Container(
-        decoration: const BoxDecoration(color: Color(0xFF0A0A0F)),
-          child: SafeArea(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.hairline)),
+        ),
+        child: SafeArea(
           top: false,
           child: SizedBox(
-              height: MediaQuery.sizeOf(context).height * 0.88,
-              child: Column(
-                children: [
+            height: MediaQuery.sizeOf(context).height * 0.88,
+            child: Column(
+              children: [
                   // ── Handle ─────────────────────────────────────
                   Container(
                     width: 36,
@@ -165,6 +173,7 @@ class CreatorLiveControlPanel extends ConsumerWidget {
                           network: telemetry.stats?.network ??
                               NetworkQuality.excellent,
                           onEndLive: onEndLive,
+                          room: room,
                         ),
                         const SizedBox(height: AppSpacing.m),
                         _SpeakersCard(
@@ -198,7 +207,6 @@ class CreatorLiveControlPanel extends ConsumerWidget {
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -215,12 +223,14 @@ class _StatusCard extends ConsumerWidget {
     required this.isLive,
     required this.network,
     this.onEndLive,
+    required this.room,
   });
 
   final LiveHostState host;
   final bool isLive;
   final NetworkQuality network;
   final VoidCallback? onEndLive;
+  final LiveRoom room;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -288,7 +298,6 @@ class _StatusCard extends ConsumerWidget {
           trailingLeading: const RecIndicator(),
           value: host.isRecording,
           onChanged: (v) async {
-            // Also start/stop the actual recorder, not just the DB flag.
             final recorder = LiveRecorder.instance;
             if (v) {
               final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
@@ -299,6 +308,26 @@ class _StatusCard extends ConsumerWidget {
               await recorder.stop();
             }
             await notifier.setRecording(v);
+          },
+        ),
+        _ActionRow(
+          icon: Icons.menu_book_rounded,
+          iconColor: AppColors.amber,
+          title: 'Bible Control',
+          subtitle: 'Display scriptures on-screen',
+          onTap: () {
+            Navigator.pop(context);
+            showBibleControlSheet(context, roomId: room.id);
+          },
+        ),
+        _ActionRow(
+          icon: Icons.music_note_rounded,
+          iconColor: AppColors.violet,
+          title: 'Background Music',
+          subtitle: 'Add ambient music to your live room',
+          onTap: () {
+            Navigator.pop(context);
+            showBackgroundMusicSheet(context);
           },
         ),
         _InfoRow(
@@ -378,7 +407,7 @@ class _LiveToggle extends StatelessWidget {
 // Speakers card — stage, invites, pending requests
 // ═══════════════════════════════════════════════════════════════════
 
-class _SpeakersCard extends ConsumerWidget {
+class _SpeakersCard extends ConsumerStatefulWidget {
   const _SpeakersCard({
     required this.host,
     required this.requests,
@@ -390,10 +419,20 @@ class _SpeakersCard extends ConsumerWidget {
   final List<AudienceMember> audience;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SpeakersCard> createState() => _SpeakersCardState();
+}
+
+class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
+  final Map<String, double> _volumes = {};
+
+  double _getVolume(String id) => _volumes[id] ?? 1.0;
+
+  @override
+  Widget build(BuildContext context) {
     final notifier = ref.read(liveHostProvider.notifier);
-    final stage = host.stage;
-    final audienceById = {for (final m in audience) m.id: m};
+    final voiceNotifier = ref.read(liveVoiceProvider.notifier);
+    final stage = widget.host.stage;
+    final audienceById = {for (final m in widget.audience) m.id: m};
 
     return _GlassCard(
       title: 'Speakers',
@@ -402,10 +441,10 @@ class _SpeakersCard extends ConsumerWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _StageCapPill(current: stage.length, max: host.maxSpeakers),
-          if (requests.isNotEmpty) ...[
+          _StageCapPill(current: stage.length, max: widget.host.maxSpeakers),
+          if (widget.requests.isNotEmpty) ...[
             const SizedBox(width: AppSpacing.s),
-            _QueueCountPill(count: requests.length),
+            _QueueCountPill(count: widget.requests.length),
           ],
         ],
       ),
@@ -414,6 +453,8 @@ class _SpeakersCard extends ConsumerWidget {
           _SpeakerRow(
             speaker: speaker,
             muted: audienceById[speaker.id]?.muted ?? false,
+            forceMuted: audienceById[speaker.id]?.forceMuted ?? false,
+            volume: _getVolume(speaker.id),
             onMute: speaker.isHost
                 ? null
                 : () {
@@ -426,6 +467,18 @@ class _SpeakersCard extends ConsumerWidget {
                       _toast(context, '${speaker.name} muted');
                     }
                   },
+            onVolumeChanged: speaker.isHost
+                ? null
+                : (v) {
+                    setState(() => _volumes[speaker.id] = v);
+                    voiceNotifier.setSpeakerVolume(speaker.id, v);
+                  },
+            onForceMute: speaker.isHost
+                ? null
+                : () {
+                    notifier.forceMuteAudienceMember(speaker.id);
+                    _toast(context, '${speaker.name} force muted');
+                  },
             onRemove: speaker.isHost
                 ? null
                 : () {
@@ -437,21 +490,21 @@ class _SpeakersCard extends ConsumerWidget {
         ],
         _ActionRow(
           icon: Icons.person_add_alt_1_rounded,
-          title: stage.length >= host.maxSpeakers
+          title: stage.length >= widget.host.maxSpeakers
               ? 'Speaker limit reached'
               : 'Invite speaker',
-          onTap: stage.length >= host.maxSpeakers
+          onTap: stage.length >= widget.host.maxSpeakers
               ? () => _toast(
                   context,
-                  'Speaker limit reached (${host.maxSpeakers})',
+                  'Speaker limit reached (${widget.host.maxSpeakers})',
                 )
-              : () => _showMemberPicker(context, ref, audience, stage),
+              : () => _showMemberPicker(context, ref, widget.audience, stage),
         ),
         const SizedBox(height: AppSpacing.m),
         const _SectionLabel('SPEAKER QUEUE'),
         const SizedBox(height: AppSpacing.xs),
         _SpeakerQueue(
-          requests: requests,
+          requests: widget.requests,
           onApprove: (request) {
             notifier.approveSpeakerRequest(request.id);
             _toast(context, '${request.name} joined the stage');
@@ -470,13 +523,21 @@ class _SpeakerRow extends StatelessWidget {
   const _SpeakerRow({
     required this.speaker,
     required this.muted,
+    this.forceMuted = false,
+    this.volume = 1.0,
     this.onMute,
+    this.onVolumeChanged,
+    this.onForceMute,
     this.onRemove,
   });
 
   final LiveSpeaker speaker;
   final bool muted;
+  final bool forceMuted;
+  final double volume;
   final VoidCallback? onMute;
+  final ValueChanged<double>? onVolumeChanged;
+  final VoidCallback? onForceMute;
   final VoidCallback? onRemove;
 
   @override
@@ -487,6 +548,9 @@ class _SpeakerRow extends StatelessWidget {
     if (speaker.isHost) {
       status = 'Host';
       statusColor = AppColors.onImageTertiary;
+    } else if (forceMuted) {
+      status = 'Force Muted';
+      statusColor = AppColors.coral;
     } else if (muted) {
       status = 'Muted';
       statusColor = AppColors.amber;
@@ -498,10 +562,17 @@ class _SpeakerRow extends StatelessWidget {
       statusColor = AppColors.onImageTertiary;
     }
 
-    final ringColor = muted
-        ? AppColors.amber
-        : (speaking ? AppColors.eco : Colors.white24);
-    return Row(
+    final ringColor = forceMuted
+        ? AppColors.coral
+        : (muted
+            ? AppColors.amber
+            : (speaking ? AppColors.eco : Colors.white24));
+    return GestureDetector(
+      onLongPress: (onForceMute != null && !speaker.isHost)
+          ? () => _showSpeakerContextMenu(context, onMute, onForceMute, onRemove)
+          : null,
+      behavior: HitTestBehavior.opaque,
+      child: Row(
       children: [
         Stack(
           clipBehavior: Clip.none,
@@ -592,6 +663,49 @@ class _SpeakerRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.xs),
         ],
+        if (onVolumeChanged != null) ...[
+          SizedBox(
+            width: 80,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Expanded(
+                  child: SliderTheme(
+                    data: SliderThemeData(
+                      trackHeight: 4,
+                      activeTrackColor: AppColors.accent,
+                      inactiveTrackColor: AppColors.surfaceSubtle,
+                      thumbColor: AppColors.accent,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 5,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 12,
+                      ),
+                      overlayColor: AppColors.accent.withValues(alpha: 0.16),
+                    ),
+                    child: Slider(
+                      value: volume,
+                      min: 0.0,
+                      max: 1.0,
+                      onChanged: onVolumeChanged,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${(volume * 100).round()}%',
+                  style: const TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.micro,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onImageSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+        ],
         if (onRemove != null)
           _SmallIconButton(
             icon: Icons.person_remove_alt_1_rounded,
@@ -600,6 +714,55 @@ class _SpeakerRow extends StatelessWidget {
             onTap: onRemove!,
           ),
       ],
+    ),
+    );
+  }
+
+  static void _showSpeakerContextMenu(
+    BuildContext context,
+    VoidCallback? onMute,
+    VoidCallback? onForceMute,
+    VoidCallback? onRemove,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _DarkSheet(
+        children: [
+          const _SectionLabel('SPEAKER OPTIONS'),
+          const SizedBox(height: AppSpacing.s),
+          if (onMute != null)
+            _ActionRow(
+              icon: Icons.mic_off_rounded,
+              iconColor: AppColors.amber,
+              title: 'Mute',
+              onTap: () {
+                Navigator.pop(sheetContext);
+                onMute();
+              },
+            ),
+          if (onForceMute != null)
+            _ActionRow(
+              icon: Icons.volume_off_rounded,
+              iconColor: AppColors.coral,
+              title: 'Force Mute',
+              onTap: () {
+                Navigator.pop(sheetContext);
+                onForceMute();
+              },
+            ),
+          if (onRemove != null)
+            _ActionRow(
+              icon: Icons.person_remove_alt_1_rounded,
+              iconColor: AppColors.coral,
+              title: 'Remove from stage',
+              onTap: () {
+                Navigator.pop(sheetContext);
+                onRemove();
+              },
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1063,7 +1226,7 @@ class _QueueCountPill extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// Chat moderation card — pin, slow, followers, subscribers
+// Chat moderation card — pin, slow, followers, fan club members
 // ═══════════════════════════════════════════════════════════════════
 
 class _ChatCard extends ConsumerWidget {
@@ -1107,8 +1270,8 @@ class _ChatCard extends ConsumerWidget {
         _SwitchRow(
           icon: Icons.workspace_premium_rounded,
           iconColor: AppColors.gold,
-          title: 'Subscribers-only chat',
-          subtitle: 'Only subscribers can send messages',
+          title: 'Fan Club members-only chat',
+          subtitle: 'Only fan club members can send messages',
           value: mode == ChatMode.subscribersOnly,
           onChanged: (v) => notifier.setChatMode(
             v ? ChatMode.subscribersOnly : ChatMode.normal,
@@ -1515,11 +1678,8 @@ class _GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF17171C),
-        borderRadius: BorderRadius.circular(AppRadius.l),
-      ),
+    return SolidPanel(
+      borderRadius: BorderRadius.circular(AppRadius.l),
       padding: const EdgeInsets.all(AppSpacing.l),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1564,16 +1724,19 @@ class _ActionRow extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.onTap,
+    this.iconColor,
     this.subtitle,
   });
 
   final IconData icon;
+  final Color? iconColor;
   final String title;
   final String? subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final color = iconColor ?? AppColors.onImageTertiary;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -1585,10 +1748,10 @@ class _ActionRow extends StatelessWidget {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
+                color: color.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: Icon(icon, size: 15, color: AppColors.onImageTertiary),
+              child: Icon(icon, size: 15, color: color),
             ),
             const SizedBox(width: AppSpacing.m),
             Expanded(
@@ -2210,44 +2373,44 @@ class _DarkSheet extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
+  Widget build(BuildContext context) {    return ClipRRect(
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(AppRadius.xl),
       ),
-      child: BackdropFilter(
-        filter: AppBlur.blur(AppBlur.nav),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.glassSheetBackground,
-            border: Border(top: BorderSide(color: Color(0x26FFFFFF))),
+      // No blur: flat opaque sheet (Podbean reference style).
+      child: Container(
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+            AppColors.glassSheetBackground,
+            AppColors.background,
           ),
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.sPlus,
-            AppSpacing.xl,
-            MediaQuery.paddingOf(context).bottom + AppSpacing.l,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 32,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(AppRadius.micro),
-                  ),
+          border: Border(top: BorderSide(color: AppColors.hairline)),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.sPlus,
+          AppSpacing.xl,
+          MediaQuery.paddingOf(context).bottom + AppSpacing.l,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 32,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(AppRadius.micro),
                 ),
               ),
-              const SizedBox(height: AppSpacing.m),
-              ...children,
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpacing.m),
+            ...children,
+          ],
         ),
-      ),
+        ),
     );
   }
 }

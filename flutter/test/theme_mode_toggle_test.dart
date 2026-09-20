@@ -4,24 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('theme mode is permanently dark', () {
-    final container = ProviderContainer(
-      overrides: [
-        themeModeProvider.overrideWith(
-          () => ThemeModeNotifier(initialMode: ThemeMode.light),
-        ),
-      ],
-    );
+  test('theme mode is always dark', () {
+    final container = ProviderContainer();
     addTearDown(container.dispose);
-
-    expect(container.read(themeModeProvider), ThemeMode.dark);
-
-    final notifier = container.read(themeModeProvider.notifier);
-    notifier.setLight();
-    expect(container.read(themeModeProvider), ThemeMode.dark);
-    notifier.setSystem();
-    expect(container.read(themeModeProvider), ThemeMode.dark);
-    notifier.toggle();
     expect(container.read(themeModeProvider), ThemeMode.dark);
   });
 }

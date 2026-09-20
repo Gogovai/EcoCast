@@ -9,7 +9,7 @@ import 'comment_models.dart';
 /// - Is the user muted?
 /// - Is the chat in slow mode? (requires a cooldown)
 /// - Is the chat followers-only? (requires following)
-/// - Is the chat subscribers-only? (requires subscription)
+/// - Is the chat fan-club-only? (requires fan club membership)
 /// - Is the chat muted? (no one can send)
 ///
 /// In mock mode, all checks return allowed except for blocked users and
@@ -60,7 +60,7 @@ class CommentModerationService {
 
       case ChatMode.subscribersOnly:
         if (!isSubscribed) {
-          return (false, 'Only subscribers can chat in this room', false);
+          return (false, 'Only fan club members can chat in this room', false);
         }
         return (true, null, false);
 

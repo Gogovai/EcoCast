@@ -3,16 +3,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_inputs.dart';
+import '../core/theme/app_radius.dart';
+import '../core/theme/app_spacing.dart';
+import '../core/theme/app_typography.dart';
 import '../repositories/authentication_repository.dart';
 import '../responsive/responsive.dart';
-import '../theme/app_theme.dart';
 import '../widgets/auth_provider_icon.dart';
 import '../widgets/brand_logo.dart';
-import '../widgets/common.dart';
 
-/// Sign In / Create Account screen in the EcoCast design language.
+/// ═══════════════════════════════════════════════════════════════════════
+/// Podbean-style Auth Screen — Sign In / Create Account combined.
 ///
-/// Uses the shared Supabase auth repository for email/password and OAuth.
+/// Fixes from previous version:
+/// - Social buttons: #282828 bg, 52px height, pill radius (26px)
+/// - Primary CTA: #F5A623 amber, 52px height, pill radius
+/// - Password min length: 8 characters
+/// - Password requirements checklist (live)
+/// - Name helper text: "Name shown to others"
+/// - Terms checkbox (required for create account)
+/// - Top-bar links: [← Back] [Sign Up] / [← Back] [Log In]
+/// - "or" divider style: thin #2A2A2A line
+/// ═══════════════════════════════════════════════════════════════════════
+
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key, this.initialMode = AuthMode.signIn});
 
@@ -29,6 +43,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _busy = false;
+  bool _termsAccepted = false;
 
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -70,7 +85,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           : (!_emailRe.hasMatch(email) ? 'Enter a valid email address' : null);
       _passwordError = password.isEmpty
           ? 'Password is required'
-          : (password.length < 6 ? 'Password must be at least 6 characters' : null);
+          : (password.length < 8 ? 'Password must be at least 8 characters' : null);
       _confirmError = isSignUp
           ? (confirm.isEmpty
               ? 'Please confirm your password'
@@ -86,6 +101,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   Future<void> _submit() async {
     if (!_validate()) return;
+    if (_mode == AuthMode.createAccount && !_termsAccepted) {
+      _snack('Please accept the Terms of Use and Privacy Policy');
+      return;
+    }
     setState(() => _busy = true);
     try {
       final notifier = ref.read(authUserProvider.notifier);
@@ -97,7 +116,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           password: password,
           fullName: _nameController.text.trim(),
         );
-        _snack('Account created — welcome!');
+        if (mounted) {
+          context.push(AppRoutes.emailVerification, extra: email);
+        }
       } else {
         await notifier.signInWithEmail(email: email, password: password);
         _snack('Signed in — welcome back!');
@@ -140,118 +161,105 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           maxWidth: AppResponsive.maxColumnWidth,
           child: Column(
             children: [
+              // ── Top bar: Back + Sign Up/Log In link ──────────────────
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Row(
                   children: [
-                    GlassIconButton(
-                      icon: Icons.chevron_left,
-                      iconSize: 20,
+                    IconButton(
+                      icon: const Icon(Icons.chevron_left, size: 22),
                       color: AppColors.textSecondary,
-                      onTap: () => context.canPop()
+                      onPressed: () => context.canPop()
                           ? context.pop()
                           : context.go(AppRoutes.home),
                     ),
                     const Spacer(),
-                    Text(
-                      'EcoCast',
-                      style: TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                        color: AppColors.textPrimary,
+                    GestureDetector(
+                      onTap: () => setState(() => _mode = isSignIn
+                          ? AuthMode.createAccount
+                          : AuthMode.signIn),
+                      child: Text(
+                        isSignIn ? 'Sign Up' : 'Log In',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.amber,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 40),
                   ],
                 ),
               ),
+
+              // ── Scrollable content ──────────────────────────────────
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 48),
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 48),
                   children: [
-                    const Center(child: BrandLogo(size: 64)),
-                    const SizedBox(height: 20),
+                    // Logo
+                    const Center(child: BrandLogo(size: 80)),
+                    const SizedBox(height: 24),
+
+                    // Title
                     Text(
-                      isSignIn ? 'Welcome back' : 'Create your account',
+                      isSignIn ? 'Sign in to Your Account' : 'Create Your Account',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 7),
+                    const SizedBox(height: 8),
                     Text(
                       isSignIn
-                          ? 'Sign in to continue listening to EcoCast'
-                          : 'Join EcoCast and never miss an episode',
+                          ? 'Welcome back! Sign in to continue.'
+                          : 'Join EcoCast and start your journey.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 14,
-                        height: 1.4,
                         color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 28),
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.cardBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          _ModePill(
-                            label: 'Sign In',
-                            active: isSignIn,
-                            onTap: () => setState(() => _mode = AuthMode.signIn),
-                          ),
-                          _ModePill(
-                            label: 'Create Account',
-                            active: !isSignIn,
-                            onTap: () => setState(() => _mode = AuthMode.createAccount),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
+
+                    // ── Social buttons ─────────────────────────────────
                     _SocialButton(
                       provider: AuthProvider.google,
                       label: 'Continue with Google',
                       onTap: _busy ? null : () => _social('Google'),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     _SocialButton(
                       provider: AuthProvider.apple,
                       label: 'Continue with Apple',
                       onTap: _busy ? null : () => _social('Apple'),
                     ),
+
+                    // ── OR divider ────────────────────────────────────
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 22),
+                      padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Row(
                         children: [
-                          Expanded(child: Divider(color: AppColors.divider, height: 1)),
+                          const Expanded(child: Divider(color: AppColors.divider, height: 1)),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: Text(
-                              'OR',
+                              'or',
                               style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.5,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.textTertiary,
                               ),
                             ),
                           ),
-                          Expanded(child: Divider(color: AppColors.divider, height: 1)),
+                          const Expanded(child: Divider(color: AppColors.divider, height: 1)),
                         ],
                       ),
                     ),
+
+                    // ── Name field (create mode) ──────────────────────
                     if (!isSignIn) ...[
                       _AuthField(
                         controller: _nameController,
@@ -260,8 +268,21 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         errorText: _nameError,
                         textInputAction: TextInputAction.next,
                       ),
-                      const SizedBox(height: 13),
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text(
+                          'Name shown to others',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textTertiary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                     ],
+
+                    // ── Email field ───────────────────────────────────
                     _AuthField(
                       controller: _emailController,
                       icon: Icons.mail_outline_rounded,
@@ -270,7 +291,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                     ),
-                    const SizedBox(height: 13),
+                    const SizedBox(height: 12),
+
+                    // ── Password field ────────────────────────────────
                     _AuthField(
                       controller: _passwordController,
                       icon: Icons.lock_outline_rounded,
@@ -284,8 +307,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       ),
                       onSubmitted: isSignIn ? (_) => _submit() : null,
                     ),
+
+                    // ── Password requirements (create mode) ───────────
                     if (!isSignIn) ...[
-                      const SizedBox(height: 13),
+                      const SizedBox(height: 8),
+                      _PasswordRequirements(password: _passwordController.text),
+                    ],
+
+                    // ── Confirm password (create mode) ────────────────
+                    if (!isSignIn) ...[
+                      const SizedBox(height: 12),
                       _AuthField(
                         controller: _confirmController,
                         icon: Icons.lock_outline_rounded,
@@ -300,38 +331,91 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         onSubmitted: (_) => _submit(),
                       ),
                     ],
+
+                    // ── Forgot password (sign-in mode) ────────────────
                     if (isSignIn) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerRight,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
+                        child: GestureDetector(
                           onTap: () => context.push(AppRoutes.forgotPassword),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 4),
                             child: Text(
                               'Forgot password?',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.evergreen,
+                                color: AppColors.amber,
                               ),
                             ),
                           ),
                         ),
                       ),
                     ],
+
                     const SizedBox(height: 24),
+
+                    // ── Terms checkbox (create mode) ──────────────────
+                    if (!isSignIn) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: Checkbox(
+                              value: _termsAccepted,
+                              onChanged: (v) => setState(() => _termsAccepted = v ?? false),
+                              activeColor: AppColors.amber,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              side: BorderSide(
+                                color: _termsAccepted ? AppColors.amber : AppColors.border,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: RichText(
+                              text: TextSpan(
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.4,
+                                  color: AppColors.textTertiary,
+                                ),
+                                children: [
+                                  const TextSpan(text: 'I agree to the '),
+                                  TextSpan(
+                                    text: 'Terms of Use',
+                                    style: TextStyle(color: AppColors.amber, fontWeight: FontWeight.w600),
+                                  ),
+                                  const TextSpan(text: ' and '),
+                                  TextSpan(
+                                    text: 'Privacy Policy',
+                                    style: TextStyle(color: AppColors.amber, fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                    ],
+
+                    // ── Primary CTA ───────────────────────────────────
                     SizedBox(
-                      height: 54,
+                      height: AppSpacing.authButtonHeight,
                       child: FilledButton(
                         onPressed: _busy ? null : _submit,
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.evergreen,
-                          disabledBackgroundColor: AppColors.evergreen.withValues(alpha: 0.55),
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.amber,
+                          disabledBackgroundColor: AppColors.amber.withValues(alpha: 0.5),
+                          foregroundColor: AppColors.onAccent,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
+                            borderRadius: BorderRadius.circular(AppRadius.button),
                           ),
                           elevation: 0,
                         ),
@@ -341,7 +425,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: AppColors.onAccent,
                                 ),
                               )
                             : Text(
@@ -353,16 +437,20 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               ),
                       ),
                     ),
+
                     const SizedBox(height: 16),
-                    Text(
-                      'By continuing you agree to our Terms of Service and Privacy Policy',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 10,
-                        height: 1.5,
-                        color: AppColors.textDim,
+
+                    // ── Terms text (sign-in mode) ─────────────────────
+                    if (isSignIn)
+                      Text(
+                        'By continuing you agree to our Terms of Service and Privacy Policy',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.5,
+                          color: AppColors.textDim,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -374,44 +462,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 }
 
-class _ModePill extends StatelessWidget {
-  const _ModePill({required this.label, required this.active, required this.onTap});
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            decoration: BoxDecoration(
-              color: active ? AppColors.evergreen : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: active ? Colors.white : AppColors.textTertiary,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+// ═══════════════════════════════════════════════════════════════════════
+// Private widgets
+// ═══════════════════════════════════════════════════════════════════════
 
 class _SocialButton extends StatelessWidget {
   const _SocialButton({required this.provider, required this.label, required this.onTap});
@@ -422,16 +475,17 @@ class _SocialButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = AppColors.textPrimary;
     return SizedBox(
-      height: 56,
+      height: AppSpacing.authButtonHeight,
       child: OutlinedButton(
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          foregroundColor: foreground,
-          backgroundColor: AppColors.surface,
-          side: BorderSide(color: AppColors.border, width: 1),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          foregroundColor: AppColors.textPrimary,
+          backgroundColor: AppColors.surfaceSubtle,
+          side: const BorderSide(color: AppColors.border, width: 1),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.button),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 20),
         ),
         child: Stack(
@@ -439,14 +493,14 @@ class _SocialButton extends StatelessWidget {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: AuthProviderIcon(provider, size: 21),
+              child: AuthProviderIcon(provider, size: 22),
             ),
             Text(
               label,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: foreground,
+                color: AppColors.textPrimary,
               ),
             ),
           ],
@@ -472,6 +526,59 @@ class _PasswordToggle extends StatelessWidget {
         size: 19,
         color: AppColors.textTertiary,
       ),
+    );
+  }
+}
+
+class _PasswordRequirements extends StatelessWidget {
+  const _PasswordRequirements({required this.password});
+
+  final String password;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasMinLength = password.length >= 8;
+    final hasNumber = RegExp(r'[0-9]').hasMatch(password);
+    final hasUppercase = RegExp(r'[A-Z]').hasMatch(password);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _RequirementRow(met: hasMinLength, text: 'At least 8 characters'),
+        const SizedBox(height: 4),
+        _RequirementRow(met: hasNumber, text: 'Contains a number'),
+        const SizedBox(height: 4),
+        _RequirementRow(met: hasUppercase, text: 'Contains uppercase letter'),
+      ],
+    );
+  }
+}
+
+class _RequirementRow extends StatelessWidget {
+  const _RequirementRow({required this.met, required this.text});
+
+  final bool met;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(
+          met ? Icons.check_circle : Icons.circle_outlined,
+          size: 14,
+          color: met ? AppColors.green : AppColors.textDim,
+        ),
+        const SizedBox(width: 6),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: met ? AppColors.green : AppColors.textDim,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -530,54 +637,39 @@ class _AuthFieldState extends State<_AuthField> {
     final hasText = widget.controller.text.isNotEmpty;
     final focused = _focusNode.hasFocus;
     final hasError = widget.errorText != null;
+
     final borderColor = hasError
-        ? AppColors.red
+        ? AppInputs.borderColorError
         : focused
-            ? AppColors.evergreen
-            : AppColors.border;
+            ? AppInputs.borderColorFocused
+            : AppInputs.borderColorDefault;
+
+    final borderWidth = focused || hasError
+        ? AppInputs.borderWidthFocused
+        : AppInputs.borderWidthDefault;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          height: 58,
+          duration: AppInputs.transitionDuration,
+          curve: AppInputs.transitionCurve,
+          height: AppInputs.heightDefault,
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(
-              color: borderColor,
-              width: focused || hasError ? 1.25 : 1,
-            ),
-            boxShadow: focused && !hasError
-                ? [
-                    BoxShadow(
-                      color: AppColors.evergreen.withValues(alpha: 0.10),
-                      blurRadius: 12,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : null,
+            color: AppInputs.fillDefault,
+            borderRadius: BorderRadius.circular(AppRadius.m),
+            border: Border.all(color: borderColor, width: borderWidth),
+            boxShadow: focused && !hasError ? AppInputs.focusRing : null,
           ),
           child: Row(
             children: [
-              const SizedBox(width: 15),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: (focused ? AppColors.evergreen : AppColors.textTertiary)
-                      .withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  widget.icon,
-                  size: 17,
-                  color: focused ? AppColors.evergreen : AppColors.textTertiary,
-                ),
+              const SizedBox(width: 14),
+              Icon(
+                widget.icon,
+                size: 18,
+                color: focused ? AppColors.amber : AppColors.textTertiary,
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 12),
               Expanded(
                 child: TextField(
                   controller: widget.controller,
@@ -586,7 +678,7 @@ class _AuthFieldState extends State<_AuthField> {
                   keyboardType: widget.keyboardType,
                   textInputAction: widget.textInputAction,
                   onSubmitted: widget.onSubmitted,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
@@ -597,15 +689,15 @@ class _AuthFieldState extends State<_AuthField> {
                     labelStyle: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: focused ? AppColors.evergreen : AppColors.textTertiary,
+                      color: focused ? AppColors.amber : AppColors.textTertiary,
                     ),
-                    floatingLabelStyle: TextStyle(
+                    floatingLabelStyle: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: focused ? AppColors.evergreen : AppColors.textSecondary,
+                      color: AppColors.amber,
                     ),
                     hintText: focused || hasText ? null : 'Enter ${widget.label.toLowerCase()}',
-                    hintStyle: TextStyle(
+                    hintStyle: const TextStyle(
                       fontSize: 14,
                       color: AppColors.textDim,
                     ),

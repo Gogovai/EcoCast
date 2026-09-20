@@ -1,8 +1,10 @@
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/theme/app_colors.dart';
 import '../core/utils/db_parse.dart';
 
 import '../core/config/supabase_config.dart';
@@ -13,11 +15,11 @@ import '../features/creator/creator_profile_data.dart';
 /// Covers every editable profile surface: identity fields, avatar/cover,
 /// bio, website, contact email, categories, languages, country, social /
 /// donation / podcast links, plus followers and visibility settings.
-/// Interface only — no backend. `MockCreatorProfileRepository` simulates
+/// Interface only â€” no backend. `MockCreatorProfileRepository` simulates
 /// the network with small delays and in-memory state, ready to be swapped
 /// for a Supabase-backed implementation.
 abstract class CreatorProfileRepository {
-  // ── Read ───────────────────────────────────────────────────────────
+  // â”€â”€ Read â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /// Load the full editable profile.
   Future<CreatorProfileSettings> getSettings();
@@ -25,7 +27,7 @@ abstract class CreatorProfileRepository {
   /// Whether a username is still available (excludes the current user).
   Future<bool> isUsernameAvailable(String username);
 
-  // ── Pick-list sources ──────────────────────────────────────────────
+  // â”€â”€ Pick-list sources â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Future<List<String>> getCategories();
   Future<List<String>> getLanguages();
@@ -34,9 +36,9 @@ abstract class CreatorProfileRepository {
   Future<List<DonationPlatform>> getDonationPlatforms();
   Future<List<PodcastPlatform>> getPodcastPlatforms();
 
-  // ── Mutations (each returns the refreshed settings) ────────────────
+  // â”€â”€ Mutations (each returns the refreshed settings) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-  /// Identity fields — display name, username, bio.
+  /// Identity fields â€” display name, username, bio.
   Future<CreatorProfileSettings> updateIdentity({
     required String displayName,
     required String username,
@@ -82,129 +84,7 @@ abstract class CreatorProfileRepository {
   );
 }
 
-/// Mock implementation backed by [mockCreatorProfileSettings].
-class MockCreatorProfileRepository implements CreatorProfileRepository {
-  CreatorProfileSettings _settings = mockCreatorProfileSettings;
-
-  @override
-  Future<CreatorProfileSettings> getSettings() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => _settings);
-
-  @override
-  Future<bool> isUsernameAvailable(String username) async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    // Mock: taken handles are pre-seeded; anything else is free.
-    const taken = {'sarahchen', 'alexrivera', 'ecocast', 'admin'};
-    return !taken.contains(username.toLowerCase());
-  }
-
-  @override
-  Future<List<String>> getCategories() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => mockProfileCategories);
-
-  @override
-  Future<List<String>> getLanguages() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => mockProfileLanguages);
-
-  @override
-  Future<List<String>> getCountries() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => mockProfileCountries);
-
-  @override
-  Future<List<SocialPlatform>> getSocialPlatforms() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => mockSocialPlatforms);
-
-  @override
-  Future<List<DonationPlatform>> getDonationPlatforms() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => mockDonationPlatforms);
-
-  @override
-  Future<List<PodcastPlatform>> getPodcastPlatforms() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => mockPodcastPlatforms);
-
-  Future<CreatorProfileSettings> _apply(
-    CreatorProfileSettings next, {
-    Duration delay = const Duration(milliseconds: 40),
-  }) async {
-    await Future.delayed(delay);
-    _settings = next;
-    return _settings;
-  }
-
-  @override
-  Future<CreatorProfileSettings> updateIdentity({
-    required String displayName,
-    required String username,
-    required String bio,
-  }) =>
-      _apply(_settings.copyWith(displayName: displayName, username: username, bio: bio));
-
-  @override
-  Future<String> uploadAvatarImage(Uint8List bytes, String extension) async {
-    await Future.delayed(const Duration(milliseconds: 350));
-    return 'https://storage.ecocast.app/avatars/mock_avatar_${DateTime.now().millisecondsSinceEpoch}.$extension';
-  }
-
-  @override
-  Future<String> uploadCoverImage(Uint8List bytes, String extension) async {
-    await Future.delayed(const Duration(milliseconds: 350));
-    return 'https://storage.ecocast.app/banners/mock_banner_${DateTime.now().millisecondsSinceEpoch}.$extension';
-  }
-
-  @override
-  Future<CreatorProfileSettings> changeAvatar(String? url) =>
-      _apply(_settings.copyWith(avatarUrl: url));
-
-  @override
-  Future<CreatorProfileSettings> changeCover(String? url) =>
-      _apply(_settings.copyWith(coverUrl: url));
-
-  @override
-  Future<CreatorProfileSettings> updateWebsite(String? website) =>
-      _apply(_settings.copyWith(website: website));
-
-  @override
-  Future<CreatorProfileSettings> updateContactEmail(String email) =>
-      _apply(_settings.copyWith(contactEmail: email));
-
-  @override
-  Future<CreatorProfileSettings> updateCountry(String country) =>
-      _apply(_settings.copyWith(country: country));
-
-  @override
-  Future<CreatorProfileSettings> updateCategories(List<String> categories) =>
-      _apply(_settings.copyWith(categories: categories));
-
-  @override
-  Future<CreatorProfileSettings> updateLanguages(List<String> languages) =>
-      _apply(_settings.copyWith(languages: languages));
-
-  @override
-  Future<CreatorProfileSettings> updateSocialLinks(List<SocialLink> links) =>
-      _apply(_settings.copyWith(socialLinks: links));
-
-  @override
-  Future<CreatorProfileSettings> updateDonationLinks(List<DonationLink> links) =>
-      _apply(_settings.copyWith(donationLinks: links));
-
-  @override
-  Future<CreatorProfileSettings> updatePodcastLinks(List<PodcastLink> links) =>
-      _apply(_settings.copyWith(podcastLinks: links));
-
-  @override
-  Future<CreatorProfileSettings> updateFollowersSettings(
-    FollowersSettings settings,
-  ) =>
-      _apply(_settings.copyWith(followers: settings));
-
-  @override
-  Future<CreatorProfileSettings> updateVisibilitySettings(
-    VisibilitySettings settings,
-  ) =>
-      _apply(_settings.copyWith(visibility: settings));
-}
-
-// ── Supabase implementation ────────────────────────────────────────────
+// â”€â”€ Supabase implementation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// Supabase-backed implementation.
 ///
@@ -249,8 +129,56 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
     return _client.storage.from(bucket).getPublicUrl(path);
   }
 
+  // -- Platform lookup tables (inline) --
 
-  // ── Serialization helpers ───────────────────────────────────────────
+  static const _socialPlatforms = [
+    SocialPlatform(name: 'Instagram', handleHint: 'instagram', icon: Icons.photo_camera_rounded, color: AppColors.rose),
+    SocialPlatform(name: 'X (Twitter)', handleHint: 'x.com/', icon: Icons.alternate_email_rounded, color: AppColors.sky),
+    SocialPlatform(name: 'TikTok', handleHint: 'tiktok.com/@', icon: Icons.music_note_rounded, color: AppColors.coral),
+    SocialPlatform(name: 'YouTube', handleHint: 'youtube.com/@', icon: Icons.play_circle_rounded, color: AppColors.coralHot),
+    SocialPlatform(name: 'LinkedIn', handleHint: 'linkedin.com/in/', icon: Icons.work_rounded, color: AppColors.indigo),
+    SocialPlatform(name: 'Facebook', handleHint: 'facebook.com/', icon: Icons.facebook_rounded, color: AppColors.indigo),
+    SocialPlatform(name: 'Twitch', handleHint: 'twitch.tv/', icon: Icons.live_tv_rounded, color: AppColors.violet),
+    SocialPlatform(name: 'Threads', handleHint: 'threads.net/@', icon: Icons.forum_rounded, color: AppColors.eco),
+  ];
+
+  static const _donationPlatforms = [
+    DonationPlatform(name: 'PayPal', urlHint: 'paypal.me/', icon: Icons.account_balance_wallet_rounded, color: AppColors.sky),
+    DonationPlatform(name: 'Ko-fi', urlHint: 'ko-fi.com/', icon: Icons.coffee_rounded, color: AppColors.amber),
+    DonationPlatform(name: 'Patreon', urlHint: 'patreon.com/', icon: Icons.favorite_rounded, color: AppColors.coral),
+    DonationPlatform(name: 'Buy Me a Coffee', urlHint: 'buymeacoffee.com/', icon: Icons.local_cafe_rounded, color: AppColors.orange),
+    DonationPlatform(name: 'Cash App', urlHint: 'cash.app/', icon: Icons.attach_money_rounded, color: AppColors.eco),
+  ];
+
+  static const _podcastPlatforms = [
+    PodcastPlatform(name: 'Spotify', icon: Icons.graphic_eq_rounded, color: AppColors.eco),
+    PodcastPlatform(name: 'Apple Podcasts', icon: Icons.podcasts_rounded, color: AppColors.violet),
+    PodcastPlatform(name: 'Google Podcasts', icon: Icons.headphones_rounded, color: AppColors.sky),
+    PodcastPlatform(name: 'YouTube Music', icon: Icons.queue_music_rounded, color: AppColors.coralHot),
+    PodcastPlatform(name: 'Amazon Music', icon: Icons.music_video_rounded, color: AppColors.orange),
+    PodcastPlatform(name: 'Overcast', icon: Icons.radio_rounded, color: AppColors.indigo),
+  ];
+
+  static const _categories = [
+    'Podcast', 'Church', 'Education', 'Technology', 'Business', 'Comedy',
+    'Sports', 'Health', 'Music', 'News', 'Motivation', 'Photography',
+    'Lifestyle', 'Food', 'Gaming', 'Science', 'Finance',
+  ];
+
+  static const _languages = [
+    'English', 'Spanish', 'French', 'German', 'Portuguese', 'Italian',
+    'Russian', 'Hindi', 'Mandarin', 'Japanese', 'Korean', 'Arabic',
+    'Dutch', 'Swahili', 'Yoruba', 'Zulu', 'Filipino', 'Vietnamese',
+    'Thai', 'Indonesian',
+  ];
+
+  static const _countries = [
+    'United States', 'United Kingdom', 'Canada', 'Nigeria', 'Ghana',
+    'Kenya', 'South Africa', 'India', 'Germany', 'France', 'Spain',
+    'Brazil', 'Mexico', 'Japan', 'South Korea', 'Australia',
+    'Philippines', 'Indonesia',
+  ];
+  // â”€â”€ Serialization helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   static Map<String, dynamic> _socialLinkToJson(SocialLink link) => {
         'platform': link.platform.name,
@@ -260,9 +188,9 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
 
   static SocialLink _socialLinkFromJson(Map<String, dynamic> json) {
     final name = json['platform'] as String? ?? '';
-    final platform = mockSocialPlatforms.firstWhere(
+    final platform = _socialPlatforms.firstWhere(
       (p) => p.name == name,
-      orElse: () => mockSocialPlatforms.first,
+      orElse: () => _socialPlatforms.first,
     );
     return SocialLink(
       platform: platform,
@@ -279,9 +207,9 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
 
   static DonationLink _donationLinkFromJson(Map<String, dynamic> json) {
     final name = json['platform'] as String? ?? '';
-    final platform = mockDonationPlatforms.firstWhere(
+    final platform = _donationPlatforms.firstWhere(
       (p) => p.name == name,
-      orElse: () => mockDonationPlatforms.first,
+      orElse: () => _donationPlatforms.first,
     );
     return DonationLink(
       platform: platform,
@@ -297,9 +225,9 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
 
   static PodcastLink _podcastLinkFromJson(Map<String, dynamic> json) {
     final name = json['platform'] as String? ?? '';
-    final platform = mockPodcastPlatforms.firstWhere(
+    final platform = _podcastPlatforms.firstWhere(
       (p) => p.name == name,
-      orElse: () => mockPodcastPlatforms.first,
+      orElse: () => _podcastPlatforms.first,
     );
     return PodcastLink(
       platform: platform,
@@ -347,7 +275,7 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
   ) =>
       links.map(toJson).toList();
 
-  // ── Read ───────────────────────────────────────────────────────────
+  // â”€â”€ Read â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   @override
   Future<CreatorProfileSettings> getSettings() async {
@@ -411,30 +339,30 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
     return row == null;
   }
 
-  // ── Pick-list sources (mock constants) ─────────────────────────────
+  // â”€â”€ Pick-list sources (inline constants) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   @override
-  Future<List<String>> getCategories() async => mockProfileCategories;
+  Future<List<String>> getCategories() async => _categories;
 
   @override
-  Future<List<String>> getLanguages() async => mockProfileLanguages;
+  Future<List<String>> getLanguages() async => _languages;
 
   @override
-  Future<List<String>> getCountries() async => mockProfileCountries;
+  Future<List<String>> getCountries() async => _countries;
 
   @override
   Future<List<SocialPlatform>> getSocialPlatforms() async =>
-      mockSocialPlatforms;
+      _socialPlatforms;
 
   @override
   Future<List<DonationPlatform>> getDonationPlatforms() async =>
-      mockDonationPlatforms;
+      _donationPlatforms;
 
   @override
   Future<List<PodcastPlatform>> getPodcastPlatforms() async =>
-      mockPodcastPlatforms;
+      _podcastPlatforms;
 
-  // ── Mutations ──────────────────────────────────────────────────────
+  // â”€â”€ Mutations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Future<CreatorProfileSettings> _applyProfile(
     Map<String, dynamic> patch,
@@ -550,7 +478,7 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
       _applyCreator({'visibility_settings': _visibilityToJson(settings)});
 }
 
-// ── Riverpod provider ────────────────────────────────────────────────
+// â”€â”€ Riverpod provider â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 final creatorProfileRepositoryProvider = Provider<CreatorProfileRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -558,7 +486,7 @@ final creatorProfileRepositoryProvider = Provider<CreatorProfileRepository>((ref
     return SupabaseCreatorProfileRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockCreatorProfileRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

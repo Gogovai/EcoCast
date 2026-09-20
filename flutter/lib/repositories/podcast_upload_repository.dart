@@ -4,15 +4,16 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
 import '../features/creator/podcast_upload_data.dart';
 
-// ═══════════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // Abstract repository
-// ═══════════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 abstract class PodcastUploadRepository {
   /// Upload cover image bytes and return its public Storage URL.
@@ -49,131 +50,13 @@ abstract class PodcastUploadRepository {
   List<String> getTrendingTags();
 }
 
-// ═══════════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // Mock implementation
-// ═══════════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
-class MockPodcastUploadRepository implements PodcastUploadRepository {
-  final _progressController = StreamController<UploadProgress>.broadcast();
-  int _draftCounter = 0;
-
-  @override
-  Future<String> uploadCoverBytes(Uint8List bytes, String ext) async {
-    // Simulate upload steps
-    final steps = simulateUploadProgress();
-    for (final step in steps) {
-      _progressController.add(step);
-      await Future.delayed(const Duration(milliseconds: 400));
-    }
-    return 'https://storage.ecocast.app/covers/mock_cover_${DateTime.now().millisecondsSinceEpoch}.jpg';
-  }
-
-  @override
-  Future<String> uploadBannerBytes(Uint8List bytes, String ext) async {
-    final steps = simulateUploadProgress();
-    for (final step in steps) {
-      _progressController.add(step);
-      await Future.delayed(const Duration(milliseconds: 350));
-    }
-    return 'https://storage.ecocast.app/banners/mock_banner_${DateTime.now().millisecondsSinceEpoch}.jpg';
-  }
-
-  @override
-  Future<String> saveDraft(PodcastUploadDraft draft) async {
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.savingDraft,
-      progress: 0.5,
-      message: 'Saving draft...',
-    ));
-    await Future.delayed(const Duration(milliseconds: 600));
-    _draftCounter++;
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.savingDraft,
-      progress: 1.0,
-      message: 'Draft saved!',
-    ));
-    return 'draft_$_draftCounter';
-  }
-
-  @override
-  Future<PublishResult> publish(PodcastUploadDraft draft) async {
-    // Simulate cover upload first
-    if (draft.coverImageBytes != null) {
-      await uploadCoverBytes(draft.coverImageBytes!, 'jpg');
-    }
-    // Simulate publishing
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.publishing,
-      progress: 0.0,
-      message: 'Publishing podcast...',
-    ));
-    await Future.delayed(const Duration(milliseconds: 800));
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.publishing,
-      progress: 0.6,
-      message: 'Almost there...',
-    ));
-    await Future.delayed(const Duration(milliseconds: 500));
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.success,
-      progress: 1.0,
-      message: 'Podcast published successfully!',
-    ));
-    return PublishResult(
-      podcastId: 'pod_${DateTime.now().millisecondsSinceEpoch}',
-      title: draft.title,
-      publishedAt: DateTime.now(),
-    );
-  }
-
-  @override
-  Future<PublishResult> updatePodcast(PodcastUploadDraft draft) async {
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.publishing,
-      progress: 0.4,
-      message: 'Updating podcast...',
-    ));
-    await Future.delayed(const Duration(milliseconds: 500));
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.success,
-      progress: 1.0,
-      message: 'Podcast updated successfully!',
-    ));
-    return PublishResult(
-      podcastId: draft.id ?? 'pod_${DateTime.now().millisecondsSinceEpoch}',
-      title: draft.title,
-      publishedAt: DateTime.now(),
-    );
-  }
-
-  @override
-  Future<void> deletePodcast(String podcastId) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-  }
-
-  @override
-  Stream<UploadProgress> get uploadProgress => _progressController.stream;
-
-  @override
-  List<PodcastCategory> getCategories() => mockCategories;
-
-  @override
-  List<String> getLanguages() => mockLanguages;
-
-  @override
-  List<String> getCountries() => mockCountries;
-
-  @override
-  List<String> getTrendingTags() => mockTrendingTags;
-
-  void dispose() {
-    _progressController.close();
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // Supabase implementation
-// ═══════════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 /// Supabase-backed implementation.
 ///
@@ -181,7 +64,7 @@ class MockPodcastUploadRepository implements PodcastUploadRepository {
 /// `banners`) and persists podcasts in the `podcasts` table with draft /
 /// published / scheduled status. Returns app-facing `PublicId` values (as
 /// strings) from `saveDraft` / `publish` / `updatePodcast`, and accepts
-/// them in `deletePodcast` — matching the `Podcast` int ids used by the UI.
+/// them in `deletePodcast` Ã¢â‚¬â€ matching the `Podcast` int ids used by the UI.
 class SupabasePodcastUploadRepository implements PodcastUploadRepository {
   SupabasePodcastUploadRepository({SupabaseClient? client})
       : _client = client ?? Supabase.instance.client;
@@ -213,10 +96,10 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
   }
 
   /// Resolves the draft category id to the display name used in the
-  /// `podcasts` table (e.g. `tech` → `Technology`).
+  /// `podcasts` table (e.g. `tech` Ã¢â€ â€™ `Technology`).
   String _categoryName(String? categoryId) {
     if (categoryId == null) return 'Other';
-    for (final c in mockCategories) {
+    for (final c in getCategories()) {
       if (c.id == categoryId) return c.name;
     }
     return categoryId;
@@ -444,21 +327,44 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
   }
 
   @override
-  List<PodcastCategory> getCategories() => mockCategories;
+  List<PodcastCategory> getCategories() => const [
+    PodcastCategory(id: 'tech', name: 'Technology', icon: Icons.laptop_mac_rounded, color: 0xFF6366F1),
+    PodcastCategory(id: 'health', name: 'Health', icon: Icons.favorite_rounded, color: 0xFF10B981),
+    PodcastCategory(id: 'business', name: 'Business', icon: Icons.trending_up_rounded, color: 0xFFF59E0B),
+    PodcastCategory(id: 'comedy', name: 'Comedy', icon: Icons.sentiment_very_satisfied_rounded, color: 0xFFEF4444),
+    PodcastCategory(id: 'science', name: 'Science', icon: Icons.science_rounded, color: 0xFF8B5CF6),
+    PodcastCategory(id: 'finance', name: 'Finance', icon: Icons.attach_money_rounded, color: 0xFF10B981),
+    PodcastCategory(id: 'education', name: 'Education', icon: Icons.school_rounded, color: 0xFF3B82F6),
+    PodcastCategory(id: 'music', name: 'Music', icon: Icons.music_note_rounded, color: 0xFFEC4899),
+    PodcastCategory(id: 'news', name: 'News', icon: Icons.article_rounded, color: 0xFF64748B),
+    PodcastCategory(id: 'sports', name: 'Sports', icon: Icons.sports_rounded, color: 0xFFF97316),
+  ];
 
   @override
-  List<String> getLanguages() => mockLanguages;
+  List<String> getLanguages() => const [
+    'English', 'Spanish', 'French', 'German', 'Portuguese',
+    'Italian', 'Russian', 'Hindi', 'Mandarin', 'Japanese',
+    'Korean', 'Arabic', 'Dutch', 'Swahili', 'Yoruba',
+  ];
 
   @override
-  List<String> getCountries() => mockCountries;
+  List<String> getCountries() => const [
+    'United States', 'United Kingdom', 'Canada', 'Nigeria', 'Ghana',
+    'Kenya', 'South Africa', 'India', 'Germany', 'France', 'Spain',
+    'Brazil', 'Mexico', 'Japan', 'South Korea', 'Australia',
+  ];
 
   @override
-  List<String> getTrendingTags() => mockTrendingTags;
+  List<String> getTrendingTags() => const [
+    'interview', 'storytelling', 'deep-dive', 'tutorial',
+    'behind-the-scenes', 'qa', 'solo', 'guest', 'recap',
+    'bonus', 'highlight', 'discussion', 'debate', 'review', 'news',
+  ];
 }
 
-// ═══════════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // Riverpod providers
-// ═══════════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 final podcastUploadRepositoryProvider = Provider<PodcastUploadRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -466,7 +372,7 @@ final podcastUploadRepositoryProvider = Provider<PodcastUploadRepository>((ref) 
     return SupabasePodcastUploadRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockPodcastUploadRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

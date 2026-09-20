@@ -419,8 +419,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         color: AppColors.textPrimary,
       ),
       decoration: InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(
+        hintText: label,
+        hintStyle: TextStyle(
           fontFamily: AppTypography.fontFamily,
           fontSize: AppTypography.body,
           color: AppColors.textTertiary,
@@ -434,30 +434,22 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             : null,
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: AppColors.surface,
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          borderSide: BorderSide(
-            color: isDark
-                ? AppColors.darkTextPrimary.withValues(alpha: 0.08)
-                : AppColors.lightTextPrimary.withValues(alpha: 0.08),
-          ),
+        fillColor: AppColors.surfaceSubtle,
+        enabledBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: AppColors.border),
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          borderSide: const BorderSide(color: AppColors.eco, width: 1.5),
+        focusedBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: AppColors.eco, width: 1.5),
         ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          borderSide: const BorderSide(color: AppColors.coral),
+        errorBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: AppColors.coral),
         ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          borderSide: const BorderSide(color: AppColors.coral, width: 1.5),
+        focusedErrorBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: AppColors.coral, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.l,
-          vertical: AppSpacing.m,
+          horizontal: 16,
+          vertical: 14,
         ),
       ),
     );

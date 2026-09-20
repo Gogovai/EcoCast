@@ -3,54 +3,45 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ecocast/core/config/app_environment.dart';
 import 'package:ecocast/core/config/supabase_config.dart';
 
-/// Run this file three ways to prove the environment switch is explicit:
-///   flutter test test/environment_config_test.dart                          (expects development)
+/// The active environment is selected explicitly at build time:
+///   flutter test test/environment_config_test.dart                          (development)
 ///   flutter test test/environment_config_test.dart --dart-define=APP_ENV=staging
 ///   flutter test test/environment_config_test.dart --dart-define=APP_ENV=production
+///
+/// Credential contract: an explicit `--dart-define=SUPABASE_URL` /
+/// `SUPABASE_ANON_KEY` always wins. With no defines, **every** environment
+/// falls back to the EcoCast production project — there is no placeholder
+/// default, so [SupabaseConfig.isConfigured] is true and
+/// [SupabaseConfig.configWarning] is null for a plain build.
 void main() {
+  // True only for a plain `flutter test` run (no --dart-define), which is the
+  // only configuration where the fallback defaults below are observable.
+  const noDefines = String.fromEnvironment('APP_ENV') == '' &&
+      String.fromEnvironment('SUPABASE_URL') == '';
+
   test('environment defaults to development when not explicitly set', () {
-    // This branch only runs when the test is launched WITHOUT any defines —
-    // proving there is no silent production default.
-    if (const String.fromEnvironment('APP_ENV') == '' &&
-        const String.fromEnvironment('SUPABASE_URL') == '') {
-      expect(AppEnvironment.current, AppEnvironment.development);
-      // Development defaults to placeholders → demo mode, never production.
-      expect(SupabaseConfig.isConfigured, isFalse);
-      expect(SupabaseConfig.configWarning, isNotNull);
-      expect(SupabaseConfig.url == SupabaseConfig.productionUrl, isFalse);
-    }
+    if (!noDefines) return;
+    // The label is still never inferred — only APP_ENV=production opts in.
+    expect(AppEnvironment.current, AppEnvironment.development);
+    expect(SupabaseConfig.env, AppEnvironment.development);
   });
 
-  test('environment is explicitly selected and config is consistent', () {
-    final env = AppEnvironment.current;
-    switch (env) {
-      case AppEnvironment.production:
-        // Explicit production build resolves to the production project.
-        expect(SupabaseConfig.url, SupabaseConfig.productionUrl);
-        expect(SupabaseConfig.isConfigured, isTrue);
-        expect(SupabaseConfig.configWarning, isNull);
-      case AppEnvironment.staging:
-        // Staging has no hardcoded default → demo mode until a real URL is
-        // provided.
-        expect(SupabaseConfig.isConfigured, isFalse);
-        expect(SupabaseConfig.configWarning, isNotNull);
-      case AppEnvironment.development:
-        expect(SupabaseConfig.isConfigured, isFalse);
-        expect(SupabaseConfig.configWarning, isNotNull);
-    }
+  test('every environment falls back to the production project', () {
+    if (!noDefines) return;
+    expect(SupabaseConfig.url, SupabaseConfig.productionUrl);
+    expect(SupabaseConfig.anonKey, SupabaseConfig.productionAnonKey);
+    expect(SupabaseConfig.isConfigured, isTrue);
+    expect(SupabaseConfig.configWarning, isNull);
   });
 
-  test('non-production environments refuse the production project', () {
-    // When a non-production build is (mis)configured with the production URL
-    // — explicitly or by accident — it must NOT connect: demo mode + warning.
-    // Run with: --dart-define=SUPABASE_URL=https://rxhtbajuimtfnjbqhfji.supabase.co
-    //           --dart-define=SUPABASE_ANON_KEY=<anything>
-    if (AppEnvironment.current != AppEnvironment.production &&
-        SupabaseConfig.url == SupabaseConfig.productionUrl) {
-      expect(SupabaseConfig.isConfigured, isFalse,
-          reason: 'development/staging must never connect to production');
+  test('isConfigured and configWarning are exact inverses', () {
+    if (SupabaseConfig.isConfigured) {
+      expect(SupabaseConfig.configWarning, isNull);
+      expect(SupabaseConfig.url, isNot(contains('your-project')));
+      expect(SupabaseConfig.anonKey, isNot(contains('your-anon')));
+    } else {
+      // Only reachable when placeholder credentials are supplied via defines.
       expect(SupabaseConfig.configWarning, isNotNull);
-      expect(SupabaseConfig.configWarning, contains('APP_ENV'));
     }
   });
 }

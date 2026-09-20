@@ -4,10 +4,14 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart' as ja;
 
+import '../../repositories/ad_repository.dart';
 import '../../repositories/podcast_repository.dart';
 import '../home/home_data.dart';
 import '../podcast/podcast_data.dart';
 import 'audio_engine.dart';
+import 'intelligent_speed_service.dart';
+import 'engagement_tracker.dart';
+import 'volume_boost_service.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // Shared playback state for the full player and the floating mini player.
@@ -43,6 +47,13 @@ class PlayerState {
     this.engineDurationSeconds,
     this.sleepMinutes,
     this.volume = 1.0,
+    this.volumeBoostLevel = 0,
+    this.intelligentSpeedEnabled = false,
+    this.currentAd,
+    this.isPlayingAd = false,
+    this.adQueue = const [],
+    this.midRollTriggered = const {},
+    this.isLiked = false,
   });
 
   final Podcast? podcast;
@@ -61,6 +72,29 @@ class PlayerState {
 
   /// Volume boost level (0.0–2.0).
   final double volume;
+
+  /// Volume boost level: 0 = Off, 1 = Low, 2 = Med, 3 = High.
+  final int volumeBoostLevel;
+
+  /// When true, detected silence gaps are automatically skipped during
+  /// playback (Podbean-style "Intelligent Speed").
+  final bool intelligentSpeedEnabled;
+
+  /// The ad currently being played (null when no ad is playing).
+  final Ad? currentAd;
+
+  /// Whether the player is currently playing an ad (not the episode).
+  final bool isPlayingAd;
+
+  /// Ads queued for the current episode, ordered by placement position.
+  final List<Ad> adQueue;
+
+  /// Set of mid-roll trigger thresholds (0.25, 0.5, 0.75) already fired
+  /// for the current episode so each triggers only once.
+  final Set<double> midRollTriggered;
+
+  /// Whether the current episode is liked/favorited.
+  final bool isLiked;
 
   /// Duration derived from the engine, the episode's exact duration, or the
   /// episode's "N min" label (in that order).
@@ -88,6 +122,13 @@ class PlayerState {
     int? engineDurationSeconds,
     int? sleepMinutes,
     double? volume,
+    int? volumeBoostLevel,
+    bool? intelligentSpeedEnabled,
+    Ad? currentAd,
+    bool? isPlayingAd,
+    List<Ad>? adQueue,
+    Set<double>? midRollTriggered,
+    bool? isLiked,
   }) {
     return PlayerState(
       podcast: podcast ?? this.podcast,
@@ -100,6 +141,14 @@ class PlayerState {
       engineDurationSeconds: engineDurationSeconds ?? this.engineDurationSeconds,
       sleepMinutes: sleepMinutes ?? this.sleepMinutes,
       volume: volume ?? this.volume,
+      volumeBoostLevel: volumeBoostLevel ?? this.volumeBoostLevel,
+      intelligentSpeedEnabled:
+          intelligentSpeedEnabled ?? this.intelligentSpeedEnabled,
+      currentAd: currentAd ?? this.currentAd,
+      isPlayingAd: isPlayingAd ?? this.isPlayingAd,
+      adQueue: adQueue ?? this.adQueue,
+      midRollTriggered: midRollTriggered ?? this.midRollTriggered,
+      isLiked: isLiked ?? this.isLiked,
     );
   }
 }
@@ -123,6 +172,15 @@ class PlayerNotifier extends Notifier<PlayerState> {
   /// 0:00 forever despite showing "playing".
   Timer? _simTicker;
 
+  /// Silence gaps detected from waveform data for the current episode.
+  List<SilenceGap> _silenceGaps = const [];
+
+  /// Index into [_silenceGaps] of the next gap to potentially skip.
+  int _nextGapIndex = 0;
+
+  /// Whether the player is currently restoring an ad (prevents re-entrant).
+  bool _restoringAd = false;
+
   @override
   PlayerState build() {
     ref.watch(podcastRepositoryProvider);
@@ -133,6 +191,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _durSub?.cancel();
       _playSub?.cancel();
       _completedSub?.cancel();
+      EngagementTracker.instance.dispose();
     });
     _attachEngineStreams();
     return const PlayerState(
@@ -148,9 +207,29 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final engine = EcoCastAudioEngine.instance;
     _posSub = engine.positionStream.listen((position) {
       if (!ref.mounted) return;
-      state = state.copyWith(
-        positionSeconds: position.inSeconds.clamp(0, state.durationSeconds),
-      );
+      final seconds =
+          position.inSeconds.clamp(0, state.durationSeconds);
+      state = state.copyWith(positionSeconds: seconds);
+
+      // Intelligent Speed: auto-skip past silence gaps.
+      if (state.intelligentSpeedEnabled &&
+          _nextGapIndex < _silenceGaps.length) {
+        final gap = _silenceGaps[_nextGapIndex];
+        // If the player has entered a silence gap, seek to its end.
+        if (seconds >= gap.start && seconds < gap.end) {
+          final seekTo = gap.end.ceil().clamp(0, state.durationSeconds);
+          EcoCastAudioEngine.instance.seek(Duration(seconds: seekTo));
+          state = state.copyWith(positionSeconds: seekTo);
+        }
+        // Advance the index past any gaps we've moved beyond.
+        while (_nextGapIndex < _silenceGaps.length &&
+            _silenceGaps[_nextGapIndex].end <= seconds) {
+          _nextGapIndex++;
+        }
+      }
+
+      // Ad Marketplace: check mid-roll thresholds.
+      if (!state.isPlayingAd) _checkMidRollAds();
     });
     _durSub = engine.durationStream.listen((duration) {
       if (!ref.mounted) return;
@@ -169,9 +248,25 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _completedSub = engine.completedStream.listen((_) {
       if (!ref.mounted) return;
       if (state.repeat != PlayerRepeatMode.off) return;
+      _recordEngagement('complete');
+      // Record ad completion if an ad was playing.
+      if (state.isPlayingAd && state.currentAd != null) {
+        try {
+          final adRepo = ref.read(adRepositoryProvider);
+          adRepo.recordImpression(
+            state.currentAd!.id,
+            state.episode?.id?.toString(),
+            'complete',
+          );
+        } catch (_) {}
+      }
       _playRecorded = false;
       _engineActive = false;
       _syncSimTicker();
+      // Play post-roll ad if available.
+      if (state.adQueue.isNotEmpty && !_restoringAd) {
+        _playPostRollAd();
+      }
       state = const PlayerState(isPlaying: false);
     });
   }
@@ -197,18 +292,37 @@ class PlayerNotifier extends Notifier<PlayerState> {
   void _tickSim() {
     if (!ref.mounted) return;
     final max = state.durationSeconds;
-    final next = (state.positionSeconds + state.speed).round().clamp(0, max);
+    var next = (state.positionSeconds + state.speed).round().clamp(0, max);
+
+    // Intelligent Speed: skip silence gaps in simulated transport too.
+    if (state.intelligentSpeedEnabled &&
+        _nextGapIndex < _silenceGaps.length) {
+      final gap = _silenceGaps[_nextGapIndex];
+      if (next >= gap.start && next < gap.end) {
+        next = gap.end.ceil().clamp(0, max);
+      }
+      while (_nextGapIndex < _silenceGaps.length &&
+          _silenceGaps[_nextGapIndex].end <= next) {
+        _nextGapIndex++;
+      }
+    }
+
     if (next >= max) {
       // Episode finished in the simulated transport.
       if (state.repeat != PlayerRepeatMode.off) {
         state = state.copyWith(positionSeconds: 0);
         return;
       }
+      _recordEngagement('complete');
       _savePosition();
       _playRecorded = false;
       _engineActive = false;
       _simTicker?.cancel();
       _simTicker = null;
+      // Play post-roll ad if available.
+      if (state.adQueue.isNotEmpty && !_restoringAd) {
+        _playPostRollAd();
+      }
       state = const PlayerState(isPlaying: false);
       return;
     }
@@ -216,6 +330,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
     // Persist progress in modest intervals (>= 30s, every 15s) so
     // "Continue Listening" survives a restart without spamming the API.
     if (next >= 30 && next % 15 == 0) _savePosition();
+
+    // Ad Marketplace: check mid-roll thresholds in simulated transport.
+    if (!state.isPlayingAd) _checkMidRollAds();
   }
 
   /// Stops playback and clears the current episode — hides the mini player.
@@ -246,11 +363,23 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Future<void> start(Podcast podcast, Episode episode) async {
     _playRecorded = false;
     _cancelSleepTimer();
-    state = PlayerState(podcast: podcast, episode: episode, isPlaying: true);
+    _silenceGaps = const [];
+    _nextGapIndex = 0;
+    state = PlayerState(
+      podcast: podcast,
+      episode: episode,
+      isPlaying: true,
+      intelligentSpeedEnabled: state.intelligentSpeedEnabled,
+    );
     _syncSimTicker();
     _recordPlay();
+    _recordEngagement('play');
     await _restorePosition();
     await _loadIntoEngine(podcast, episode);
+    if (state.intelligentSpeedEnabled) _loadSilenceGaps();
+    // Load ads for the episode (pre-roll + mid-roll + post-roll).
+    final episodeUuid = episode.id?.toString();
+    if (episodeUuid != null) _loadAdsForEpisode(episodeUuid);
   }
 
   /// Starts playback of [episode] at an exact [position] — the Library
@@ -263,6 +392,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
   ) async {
     _playRecorded = false;
     _cancelSleepTimer();
+    _silenceGaps = const [];
+    _nextGapIndex = 0;
     final maxSeconds = episode.durationSeconds ?? 0;
     state = PlayerState(
       podcast: podcast,
@@ -271,14 +402,21 @@ class PlayerNotifier extends Notifier<PlayerState> {
       positionSeconds: maxSeconds > 0
           ? position.inSeconds.clamp(0, maxSeconds)
           : position.inSeconds.clamp(0, 1 << 31),
+      intelligentSpeedEnabled: state.intelligentSpeedEnabled,
     );
     _recordPlay();
+    _recordEngagement('play');
     await _loadIntoEngine(podcast, episode);
+    if (state.intelligentSpeedEnabled) _loadSilenceGaps();
+    final episodeUuid = episode.id?.toString();
+    if (episodeUuid != null) _loadAdsForEpisode(episodeUuid);
   }
 
   void setEpisode(Episode episode) {
     _playRecorded = false;
     _cancelSleepTimer();
+    _silenceGaps = const [];
+    _nextGapIndex = 0;
     state = PlayerState(
       podcast: state.podcast,
       episode: episode,
@@ -288,12 +426,18 @@ class PlayerNotifier extends Notifier<PlayerState> {
       shuffle: state.shuffle,
       repeat: state.repeat,
       sleepMinutes: null,
+      intelligentSpeedEnabled: state.intelligentSpeedEnabled,
     );
     _syncSimTicker();
     _recordPlay();
     _restorePosition();
     final podcast = state.podcast;
-    if (podcast != null) _loadIntoEngine(podcast, episode);
+    if (podcast != null) {
+      _loadIntoEngine(podcast, episode);
+      if (state.intelligentSpeedEnabled) _loadSilenceGaps();
+    }
+    final episodeUuid = episode.id?.toString();
+    if (episodeUuid != null) _loadAdsForEpisode(episodeUuid);
   }
 
   // ── Transport ────────────────────────────────────────────────────────
@@ -305,11 +449,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
       if (wasPlaying) {
         engine.pause();
         _savePosition();
+        _recordEngagement('pause');
       } else {
         engine.play();
+        _recordEngagement('play');
       }
     } else if (wasPlaying) {
       _savePosition();
+      _recordEngagement('pause');
     }
     state = state.copyWith(isPlaying: !wasPlaying);
     _syncSimTicker();
@@ -328,6 +475,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final next = state.positionSeconds - 15;
     final seconds = next < 0 ? 0 : next;
     state = state.copyWith(positionSeconds: seconds);
+    _recordEngagement('seek_backward');
     if (_engineActive) {
       EcoCastAudioEngine.instance.seek(Duration(seconds: seconds));
     }
@@ -338,6 +486,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final max = state.durationSeconds;
     final seconds = next > max ? max : next;
     state = state.copyWith(positionSeconds: seconds);
+    _recordEngagement('seek_forward');
     if (_engineActive) {
       EcoCastAudioEngine.instance.seek(Duration(seconds: seconds));
     }
@@ -345,11 +494,59 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   void setSpeed(double speed) {
     state = state.copyWith(speed: speed);
+    _recordEngagement('speed_change');
     if (_engineActive) EcoCastAudioEngine.instance.setSpeed(speed);
   }
 
   void setVolume(double volume) {
     state = state.copyWith(volume: volume.clamp(0.0, 2.0));
+  }
+
+  /// Toggles Intelligent Speed (silence removal). When enabled, waveform
+  /// data is scanned for dead-air gaps and the player auto-seeks past them.
+  void toggleIntelligentSpeed() {
+    final next = !state.intelligentSpeedEnabled;
+    state = state.copyWith(intelligentSpeedEnabled: next);
+    if (next) {
+      _loadSilenceGaps();
+    } else {
+      _silenceGaps = const [];
+      _nextGapIndex = 0;
+    }
+  }
+
+  /// Loads silence gaps from the current episode's waveform data.
+  Future<void> _loadSilenceGaps() async {
+    final episodeId = state.episode?.id;
+    if (episodeId == null) return;
+    try {
+      final waveform =
+          await ref.read(podcastRepositoryProvider).getWaveform(episodeId);
+      if (!ref.mounted) return;
+      _silenceGaps = IntelligentSpeedService.detectGaps(
+        waveform,
+        durationSeconds: state.durationSeconds,
+      );
+      _nextGapIndex = 0;
+    } catch (_) {
+      _silenceGaps = const [];
+      _nextGapIndex = 0;
+    }
+  }
+
+  /// Cycles volume boost: Off -> Low -> Med -> High -> Off.
+  void cycleVolumeBoost() {
+    final next = (state.volumeBoostLevel + 1) % 4;
+    setVolumeBoostLevel(next);
+  }
+
+  /// Sets the volume boost level directly (0 = Off, 1 = Low, 2 = Med, 3 = High).
+  void setVolumeBoostLevel(int level) {
+    state = state.copyWith(volumeBoostLevel: level.clamp(0, 3));
+    if (_engineActive) {
+      EcoCastAudioEngine.instance
+          .setVolumeBoost(VolumeBoostService.multiplierForLevel(level));
+    }
   }
 
   void toggleShuffle() {
@@ -373,6 +570,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
         repeat == PlayerRepeatMode.one,
       );
     }
+  }
+
+  void toggleLike() {
+    final liked = !state.isLiked;
+    state = state.copyWith(isLiked: liked);
   }
 
   // ── Queue ────────────────────────────────────────────────────────
@@ -433,6 +635,198 @@ class PlayerNotifier extends Notifier<PlayerState> {
   void _cancelSleepTimer() {
     _sleepTimer?.cancel();
     _sleepTimer = null;
+  }
+
+  // ── Ad Marketplace ─────────────────────────────────────────────────
+
+  /// Fetches and queues ads for the current episode. Called when playback
+  /// starts or when the episode changes. Separates pre-roll, mid-roll, and
+  /// post-roll placements.
+  Future<void> _loadAdsForEpisode(String episodeId) async {
+    try {
+      final adRepo = ref.read(adRepositoryProvider);
+      final ads = await adRepo.getAdsForEpisode(episodeId);
+      if (!ref.mounted || ads.isEmpty) return;
+      state = state.copyWith(adQueue: ads);
+    } catch (_) {
+      // Ad loading is best-effort; never block episode playback.
+    }
+  }
+
+  /// Called during playback to check whether a mid-roll ad should fire at
+  /// the 25%, 50%, or 75% thresholds. Returns immediately if an ad is
+  /// already playing or if the threshold was already triggered.
+  void _checkMidRollAds() {
+    if (state.isPlayingAd || state.adQueue.isEmpty) return;
+    if (state.durationSeconds <= 0) return;
+    final fraction = state.progress;
+    const thresholds = [0.25, 0.5, 0.75];
+    for (final t in thresholds) {
+      if (fraction >= t && !state.midRollTriggered.contains(t)) {
+        _triggerMidRollAd(t);
+        return;
+      }
+    }
+  }
+
+  /// Triggers a mid-roll ad at the given [threshold]. Pauses episode
+  /// playback, plays the ad, then resumes the episode.
+  Future<void> _triggerMidRollAd(double threshold) async {
+    if (_restoringAd) return;
+    _restoringAd = true;
+
+    // Pick the first ad from the queue that qualifies as mid-roll.
+    final ad = state.adQueue.firstOrNull;
+    if (ad == null) {
+      _restoringAd = false;
+      return;
+    }
+
+    final newTriggered = Set<double>.from(state.midRollTriggered)
+      ..add(threshold);
+    final savedPosition = state.positionSeconds;
+    final savedEpisode = state.episode;
+    final savedPodcast = state.podcast;
+
+    state = state.copyWith(
+      currentAd: ad,
+      isPlayingAd: true,
+      midRollTriggered: newTriggered,
+    );
+
+    // Record impression.
+    try {
+      final adRepo = ref.read(adRepositoryProvider);
+      await adRepo.recordImpression(
+        ad.id,
+        savedEpisode?.id?.toString(),
+        'impression',
+      );
+    } catch (_) {}
+
+    // Play the ad audio through the engine.
+    await _playAdAudio(ad);
+
+    // After the ad finishes, resume the episode.
+    _restoringAd = false;
+    state = state.copyWith(
+      currentAd: null,
+      isPlayingAd: false,
+      podcast: savedPodcast,
+      episode: savedEpisode,
+      positionSeconds: savedPosition,
+    );
+    if (_engineActive) {
+      EcoCastAudioEngine.instance.seek(Duration(seconds: savedPosition));
+    }
+    _syncSimTicker();
+  }
+
+  /// Plays an ad's audio through the engine, awaiting completion.
+  Future<void> _playAdAudio(Ad ad) async {
+    final engine = EcoCastAudioEngine.instance;
+    try {
+      await engine.init();
+      final handler = engine.handler;
+      if (handler == null) {
+        // Simulate ad duration when engine is unavailable.
+        await Future.delayed(Duration(seconds: ad.durationSeconds));
+        return;
+      }
+      await handler.playSequence([
+        engine.mediaItemFor(
+          audioUrl: ad.audioUrl,
+          title: ad.title,
+          artist: 'Advertisement',
+          coverUrl: ad.imageUrl,
+          durationSeconds: ad.durationSeconds,
+        ),
+      ]);
+      // Wait for the ad to finish playing.
+      await for (final state
+          in handler.player.processingStateStream) {
+        if (state == ja.ProcessingState.completed) break;
+      }
+    } catch (_) {
+      // On error, just wait the ad duration.
+      await Future.delayed(Duration(seconds: ad.durationSeconds));
+    }
+  }
+
+  /// Plays the post-roll ad after the episode completes. Called from the
+  /// completion handler when there are remaining ads in the queue.
+  Future<void> _playPostRollAd() async {
+    if (_restoringAd || state.adQueue.isEmpty) return;
+    _restoringAd = true;
+
+    final ad = state.adQueue.firstOrNull;
+    if (ad == null) {
+      _restoringAd = false;
+      return;
+    }
+
+    state = state.copyWith(currentAd: ad, isPlayingAd: true);
+
+    try {
+      final adRepo = ref.read(adRepositoryProvider);
+      await adRepo.recordImpression(
+        ad.id,
+        state.episode?.id?.toString(),
+        'impression',
+      );
+    } catch (_) {}
+
+    await _playAdAudio(ad);
+
+    _restoringAd = false;
+    state = state.copyWith(
+      currentAd: null,
+      isPlayingAd: false,
+    );
+  }
+
+  /// Handles a user click/tap on the currently-playing ad overlay.
+  void onAdClicked() {
+    final ad = state.currentAd;
+    if (ad == null) return;
+    try {
+      final adRepo = ref.read(adRepositoryProvider);
+      adRepo.recordImpression(
+        ad.id,
+        state.episode?.id?.toString(),
+        'click',
+      );
+    } catch (_) {}
+  }
+
+  /// Skips the current ad and resumes episode playback.
+  void skipAd() {
+    if (!state.isPlayingAd) return;
+    final ad = state.currentAd;
+    if (ad != null) {
+      try {
+        final adRepo = ref.read(adRepositoryProvider);
+        adRepo.recordImpression(
+          ad.id,
+          state.episode?.id?.toString(),
+          'complete',
+        );
+      } catch (_) {}
+    }
+    // Stop the ad audio and restore episode state.
+    EcoCastAudioEngine.instance.stop();
+    _restoringAd = false;
+    final savedPosition = state.positionSeconds;
+    state = state.copyWith(
+      currentAd: null,
+      isPlayingAd: false,
+      positionSeconds: savedPosition,
+    );
+    if (_engineActive && state.episode != null) {
+      final engine = EcoCastAudioEngine.instance;
+      engine.seek(Duration(seconds: savedPosition));
+    }
+    _syncSimTicker();
   }
 
   // ── Engine ──────────────────────────────────────────────────────────
@@ -561,6 +955,18 @@ class PlayerNotifier extends Notifier<PlayerState> {
     } catch (_) {
       // Best-effort persistence.
     }
+  }
+
+  /// Sends an engagement event to the batched tracker.
+  void _recordEngagement(String eventType) {
+    final episode = state.episode;
+    final episodeId = episode?.id;
+    if (episodeId == null) return;
+    EngagementTracker.instance.record(
+      eventType: eventType,
+      episodeId: episodeId.toString(),
+      positionSeconds: state.positionSeconds.toDouble(),
+    );
   }
 
   Duration _durationOf(Episode? episode) =>

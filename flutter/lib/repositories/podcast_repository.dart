@@ -1,17 +1,14 @@
-import 'dart:ui' show Color;
-
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/utils/db_parse.dart';
+import '../core/widgets/platform_icon.dart';
 
 import '../core/config/supabase_config.dart';
 import '../core/theme/app_colors.dart';
-import '../features/discover/discover_data.dart'
-    show mockDiscoverCategories, mockDiscoverHashtags, mockFeaturedCollections;
 import '../features/discover/discover_models.dart';
 import '../features/home/home_data.dart';
-import '../features/live/live_data.dart' show LiveRoom, mockLiveRooms;
 import '../features/podcast/podcast_data.dart';
 
 /// Extracts an Unsplash photo id from a full `images.unsplash.com` URL so the
@@ -28,7 +25,7 @@ String photoIdFromUrl(String url) {
   return url;
 }
 
-/// An in-progress episode with its saved resume position — the Home
+/// An in-progress episode with its saved resume position Ã¢â‚¬â€ the Home
 /// "Continue Listening" row.
 class ContinueEntry {
   const ContinueEntry({
@@ -42,7 +39,7 @@ class ContinueEntry {
   final Duration position;
   final Duration duration;
 
-  /// The episode's podcast, when resolvable — lets the Home row resume
+  /// The episode's podcast, when resolvable Ã¢â‚¬â€ lets the Home row resume
   /// playback directly instead of only deep-linking to the detail page.
   final Podcast? podcast;
 
@@ -85,7 +82,7 @@ class LibraryHistoryEntry {
   bool get inProgress => progress > 0 && progress < 1;
 }
 
-/// A downloaded episode with its podcast — the Library "Downloads" section.
+/// A downloaded episode with its podcast Ã¢â‚¬â€ the Library "Downloads" section.
 class LibraryDownload {
   const LibraryDownload({required this.podcast, required this.episode});
 
@@ -119,7 +116,7 @@ abstract class PodcastRepository {
   /// Browse categories.
   Future<List<HomeCategory>> getCategories();
 
-  // ── Home dashboard ───────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Home dashboard Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Creators ranked by followers / plays / likes / activity for the Home
   /// "Popular Creators" section (real ranking, no mock order).
@@ -133,17 +130,17 @@ abstract class PodcastRepository {
   /// Latest episodes from followed podcasts (for "New Episodes" home section).
   Future<List<Episode>> getNewEpisodes({int limit = 10});
 
-  // ── Search ───────────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Search Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Podcasts matching a free-text query (title / subtitle / description).
   Future<List<Podcast>> searchPodcasts(String query);
 
-  // ── Discover (Sprint 3) ──────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Discover (Sprint 3) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Grouped, typo-tolerant search across podcasts / episodes / creators /
   /// live rooms / hashtags / categories. Returns up to [limit] per group.
   /// Each section can be paginated independently via its own offset (falls
-  /// back to [offset] when null) — lazy loading per section.
+  /// back to [offset] when null) Ã¢â‚¬â€ lazy loading per section.
   Future<DiscoverSearchResults> discoverSearch(
     String query, {
     int limit = 6,
@@ -181,7 +178,7 @@ abstract class PodcastRepository {
   /// Distinct languages among published podcasts (filter options).
   Future<List<String>> getPodcastLanguages();
 
-  // ── Search history (persistent, capped at 20, backend-synced) ────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Search history (persistent, capped at 20, backend-synced) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// The signed-in user's recent searches, pinned first, then recency.
   Future<List<SearchHistoryEntry>> getSearchHistory();
@@ -199,7 +196,7 @@ abstract class PodcastRepository {
   /// sorts to the top of the recent-searches row.
   Future<void> setSearchPinned(String query, {required bool pinned});
 
-  // ── Discover (Sprint 12: trending / suggestions / saved / feed) ────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Discover (Sprint 12: trending / suggestions / saved / feed) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Backend-computed trending across podcasts / episodes / creators /
   /// hashtags / categories / live rooms using rolling 7-day windows.
@@ -230,7 +227,7 @@ abstract class PodcastRepository {
   /// Personalized feed served from the server-side recommendation cache.
   Future<List<Podcast>> getPersonalFeed({int limit = 12});
 
-  // ── Following ─────────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Following Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Podcasts the signed-in user follows.
   Future<List<Podcast>> getFollowingPodcasts();
@@ -241,7 +238,7 @@ abstract class PodcastRepository {
   /// Toggle follow state for a podcast.
   Future<void> toggleFollow(int podcastId);
 
-  // ── Bookmarks ─────────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Bookmarks Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Podcasts the signed-in user bookmarked.
   Future<List<Podcast>> getBookmarkedPodcasts();
@@ -252,7 +249,7 @@ abstract class PodcastRepository {
   /// Toggle bookmark state for a podcast.
   Future<void> toggleBookmark(int podcastId);
 
-  // ── Likes ─────────────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Likes Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Podcasts the signed-in user liked.
   Future<List<Podcast>> getLikedPodcasts();
@@ -263,7 +260,7 @@ abstract class PodcastRepository {
   /// Toggle like state for a podcast.
   Future<void> toggleLike(int podcastId);
 
-  // ── Play counts / continue listening / history ─────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Play counts / continue listening / history Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Records a play for an episode (bumps counters and updates the
   /// user's listening history / continue-listening position).
@@ -285,7 +282,7 @@ abstract class PodcastRepository {
   /// Episodes still in progress (continue listening).
   Future<List<Episode>> getContinueListening();
 
-  /// Episodes still in progress with their saved resume positions — the
+  /// Episodes still in progress with their saved resume positions Ã¢â‚¬â€ the
   /// Home "Continue Listening" row. Hidden when empty.
   Future<List<ContinueEntry>> getContinueEntries();
 
@@ -293,7 +290,7 @@ abstract class PodcastRepository {
   Future<List<Episode>> getHistory();
 
   /// Full listening history with podcast context, resume position and the
-  /// last-played timestamp — the Library "History" section.
+  /// last-played timestamp Ã¢â‚¬â€ the Library "History" section.
   Future<List<LibraryHistoryEntry>> getHistoryEntries();
 
   /// Removes one history entry (best-effort no-op when the episode was
@@ -303,12 +300,12 @@ abstract class PodcastRepository {
   /// Clears the listener's entire listening history.
   Future<void> clearHistory();
 
-  // ── Downloads ─────────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Downloads Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Episodes the signed-in user downloaded.
   Future<List<Episode>> getDownloadedEpisodes();
 
-  /// Downloaded episodes with their podcasts — the Library "Downloads"
+  /// Downloaded episodes with their podcasts Ã¢â‚¬â€ the Library "Downloads"
   /// section (covers + titles render without extra lookups).
   Future<List<LibraryDownload>> getDownloadedEntries();
 
@@ -318,7 +315,7 @@ abstract class PodcastRepository {
   /// Toggle download state for an episode.
   Future<void> toggleDownload(int episodeId);
 
-  // ── Episode engagement ────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Episode engagement Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Whether the episode is liked by the signed-in user.
   Future<bool> isEpisodeLiked(int episodeId);
@@ -332,7 +329,7 @@ abstract class PodcastRepository {
   /// Toggle bookmark state for an episode.
   Future<void> toggleEpisodeBookmark(int episodeId);
 
-  // ── Playback resume / recently played ─────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Playback resume / recently played Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Resume position for an episode (`listening_history` position), or
   /// `Duration.zero` when the user never played it.
@@ -341,13 +338,13 @@ abstract class PodcastRepository {
   /// Recently played episodes (most recently updated first).
   Future<List<Episode>> getRecentlyPlayed();
 
-  // ── Episode statistics ────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Episode statistics Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Aggregated statistics for an episode (plays / likes / comments /
   /// downloads / bookmarks).
   Future<EpisodeStats?> getEpisodeStats(int episodeId);
 
-  // ── Waveform metadata ─────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Waveform metadata Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Waveform amplitude metadata for an episode, or `null` when absent.
   Future<List<double>?> getWaveform(int episodeId);
@@ -356,642 +353,7 @@ abstract class PodcastRepository {
   Future<void> saveWaveform(int episodeId, List<double> waveform);
 }
 
-/// Mock implementation backed by the current [mockPodcasts] / [mockEpisodes]
-/// / [mockHeroItems] / [mockHomeCategories] constants.
-class MockPodcastRepository implements PodcastRepository {
-  MockPodcastRepository() {
-    _seedHistory();
-  }
-
-  /// Mutable in-memory history seeded from the demo fixtures (demo mode /
-  /// widget tests) so delete / clear operations have real state to act on.
-  final List<LibraryHistoryEntry> _history = [];
-
-  /// Mutable downloaded set so remove / add flows are observable in tests.
-  final List<LibraryDownload> _downloaded = [];
-
-  void _seedHistory() {
-    const seeds = [
-      (0, 1, Duration(minutes: 32), Duration(minutes: 42)),
-      (4, 3, Duration(minutes: 16), Duration(minutes: 38)),
-      (3, 0, Duration(minutes: 51), Duration(minutes: 58)),
-      (5, 2, Duration(minutes: 7), Duration(minutes: 47)),
-    ];
-    for (var i = 0; i < seeds.length; i++) {
-      final (podcastIndex, episodeIndex, position, duration) = seeds[i];
-      _history.add(
-        LibraryHistoryEntry(
-          episode: mockEpisodes[episodeIndex],
-          podcast: mockPodcasts[podcastIndex],
-          position: position,
-          duration: duration,
-          playedAt: DateTime.now().subtract(Duration(hours: 2 + i * 20)),
-        ),
-      );
-    }
-    _downloaded.addAll([
-      LibraryDownload(podcast: mockPodcasts[0], episode: mockEpisodes[0]),
-      LibraryDownload(podcast: mockPodcasts[2], episode: mockEpisodes[1]),
-      LibraryDownload(podcast: mockPodcasts[4], episode: mockEpisodes[3]),
-    ]);
-  }
-  @override
-  Future<List<Podcast>> getPodcasts() async =>
-      Future.delayed(const Duration(milliseconds: 50), () => mockPodcasts);
-
-  @override
-  Future<List<Podcast>> getPodcastsForCreator(String creatorUserId) async =>
-      Future.delayed(
-        const Duration(milliseconds: 50),
-        () => mockPodcasts.where((p) => p.creator == 'Sarah Chen').toList(),
-      );
-
-  @override
-  Future<Podcast> getPodcast(int id) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return mockPodcasts.firstWhere(
-      (p) => p.id == id,
-      orElse: () => mockPodcasts.first,
-    );
-  }
-
-  @override
-  Future<List<Episode>> getEpisodes(int podcastId) async =>
-      Future.delayed(const Duration(milliseconds: 40), () => mockEpisodes);
-
-  @override
-  Future<List<Podcast>> getPodcastsByCategory(String category) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    if (category == 'All') return mockPodcasts;
-    return mockPodcasts.where((p) => p.category == category).toList();
-  }
-
-  @override
-  Future<List<Podcast>> getTrendingPodcasts({
-    int limit = 10,
-    int offset = 0,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 50));
-    return mockPodcasts.skip(offset).take(limit).toList();
-  }
-
-  @override
-  Future<List<HeroItem>> getHeroItems() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockHeroItems);
-
-  @override
-  Future<List<HomeCategory>> getCategories() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockHomeCategories,
-      );
-
-  @override
-  Future<List<Podcast>> searchPodcasts(String query) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return mockPodcasts;
-    return mockPodcasts
-        .where(
-          (p) =>
-              p.title.toLowerCase().contains(q) ||
-              p.description.toLowerCase().contains(q) ||
-              p.creator.toLowerCase().contains(q),
-        )
-        .toList();
-  }
-
-  // ── Discover (Sprint 3) — mock ────────────────────────────────────────
-
-  @override
-  Future<DiscoverSearchResults> discoverSearch(
-    String query, {
-    int limit = 6,
-    int offset = 0,
-    int? podcastOffset,
-    int? episodeOffset,
-    int? creatorOffset,
-    int? roomOffset,
-    int? hashtagOffset,
-    int? categoryOffset,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return const DiscoverSearchResults();
-
-    final podcasts = mockPodcasts
-        .where(
-          (p) =>
-              p.title.toLowerCase().contains(q) ||
-              p.description.toLowerCase().contains(q) ||
-              p.creator.toLowerCase().contains(q),
-        )
-        .skip(offset)
-        .take(limit)
-        .toList();
-    final creators = mockCreators
-        .where((c) => c.name.toLowerCase().contains(q))
-        .skip(offset)
-        .take(limit)
-        .toList();
-    final hashtags = mockDiscoverHashtags
-        .where((h) => h.tag.toLowerCase().contains(q))
-        .skip(offset)
-        .take(limit)
-        .toList();
-    final categories = mockDiscoverCategories
-        .where((c) => c.name.toLowerCase().contains(q))
-        .skip(offset)
-        .take(limit)
-        .toList();
-    final liveRooms = mockLiveRooms
-        .where((r) =>
-            r.title.toLowerCase().contains(q) ||
-            r.category.toLowerCase().contains(q))
-        .skip(offset)
-        .take(limit)
-        .map(_roomToHit)
-        .toList();
-    final episodes = mockEpisodes
-        .where((e) => e.title.toLowerCase().contains(q))
-        .take(limit)
-        .map(
-          (e) => EpisodeHit(
-            episodeId: e.id ?? 0,
-            title: e.title,
-            durationSeconds: e.durationSeconds ?? 0,
-            publishedAt: DateTime.now(),
-            plays: 0,
-            podcastId: mockPodcasts.first.id,
-            podcastTitle: mockPodcasts.first.title,
-          ),
-        )
-        .toList();
-
-    return DiscoverSearchResults(
-      podcasts: podcasts,
-      episodes: episodes,
-      creators: creators,
-      liveRooms: liveRooms,
-      hashtags: hashtags,
-      categories: categories,
-    );
-  }
-
-  static DiscoverLiveRoom _roomToHit(LiveRoom room) => DiscoverLiveRoom(
-        id: room.id,
-        title: room.title,
-        hostName: room.host.name,
-        hostAvatar: room.host.avatar,
-        category: room.category,
-        listenerCount: int.tryParse(room.listeners.replaceAll(',', '')) ?? 0,
-      );
-
-  @override
-  Future<List<DiscoverCategory>> getDiscoverCategories() async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockDiscoverCategories,
-      );
-
-  @override
-  Future<List<DiscoverHashtag>> getTrendingHashtags({int limit = 10}) async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockDiscoverHashtags.take(limit).toList(),
-      );
-
-  @override
-  Future<List<FeaturedCollection>> getFeaturedCollections() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockFeaturedCollections,
-      );
-
-  @override
-  Future<DiscoverShelves> getDiscoverShelves() async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    return DiscoverShelves(
-      newest: mockPodcasts.take(6).toList(),
-      trending: mockPodcasts.take(6).toList(),
-      popular: mockPodcasts.take(6).toList(),
-      editors: mockPodcasts.take(6).toList(),
-      recommended: mockPodcasts.skip(2).take(6).toList(),
-    );
-  }
-
-  @override
-  Future<List<Podcast>> getFilteredPodcasts(
-    DiscoverFilters filters, {
-    int limit = 30,
-    int offset = 0,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    var list = mockPodcasts;
-    if (filters.category != null && filters.category != 'All') {
-      list = list.where((p) => p.category == filters.category).toList();
-    }
-    if (filters.hashtag != null) {
-      list = list.where((p) => p.title.contains(filters.hashtag!)).toList();
-    }
-    if (filters.minMinutes != null) {
-      list = list.where((p) => p.duration != '—').toList();
-    }
-    switch (filters.sort) {
-      case DiscoverSort.newest:
-        list = [...list].reversed.toList();
-      case DiscoverSort.popular:
-        break;
-      case DiscoverSort.oldest:
-        list = list.toList();
-    }
-    return list.skip(offset).take(limit).toList();
-  }
-
-  @override
-  Future<List<String>> getPodcastLanguages() async =>
-      Future.delayed(
-        const Duration(milliseconds: 15),
-        () => ['English', 'Spanish', 'Hindi'],
-      );
-
-  // In-memory search history (per-instance so each provider container /
-  // test starts clean; capped at 20 to mirror the backend contract).
-  final List<String> _searchHistory = <String>[];
-
-  /// Queries pinned in the recent-searches row (Sprint 12).
-  final Set<String> _pinned = {};
-
-  @override
-  Future<List<SearchHistoryEntry>> getSearchHistory() async {
-    await Future.delayed(const Duration(milliseconds: 10));
-    final pinned =
-        _searchHistory.where((e) => _pinned.contains(e.toLowerCase())).toList();
-    final rest = _searchHistory
-        .where((e) => !_pinned.contains(e.toLowerCase()))
-        .toList();
-    return [
-      for (final q in [...pinned, ...rest])
-        SearchHistoryEntry(query: q, isPinned: _pinned.contains(q.toLowerCase())),
-    ];
-  }
-
-  @override
-  Future<void> addSearchHistory(String query) async {
-    await Future.delayed(const Duration(milliseconds: 10));
-    final q = query.trim();
-    if (q.isEmpty) return;
-    _searchHistory
-      ..removeWhere((e) => e.toLowerCase() == q.toLowerCase())
-      ..insert(0, q);
-    if (_searchHistory.length > 20) {
-      _searchHistory.removeRange(20, _searchHistory.length);
-    }
-  }
-
-  @override
-  Future<void> deleteSearchHistory(String query) async {
-    await Future.delayed(const Duration(milliseconds: 10));
-    final key = query.trim().toLowerCase();
-    _searchHistory.removeWhere((e) => e.toLowerCase() == key);
-    _pinned.remove(key);
-  }
-
-  @override
-  Future<void> clearSearchHistory() async {
-    await Future.delayed(const Duration(milliseconds: 10));
-    _searchHistory.clear();
-    _pinned.clear();
-  }
-
-  @override
-  Future<void> setSearchPinned(String query, {required bool pinned}) async {
-    await Future.delayed(const Duration(milliseconds: 10));
-    final key = query.trim().toLowerCase();
-    if (pinned) {
-      _pinned.add(key);
-    } else {
-      _pinned.remove(key);
-    }
-  }
-
-  // ── Discover (Sprint 12) — mock ──────────────────────────────────────
-
-  /// Seed trending searches (matches the backend contract).
-  static const List<TrendingSearch> mockTrendingSearches = [
-    TrendingSearch(query: 'ai', searchCount: 1284),
-    TrendingSearch(query: 'mindfulness', searchCount: 987),
-    TrendingSearch(query: 'startup', searchCount: 862),
-    TrendingSearch(query: 'finance', searchCount: 740),
-    TrendingSearch(query: 'space', searchCount: 655),
-  ];
-
-  /// In-memory saved searches (per-instance, like search history) — starts
-  /// empty so browse mode hides the section until the user saves a search.
-  final List<SavedSearch> _savedSearches = [];
-
-  @override
-  Future<TrendingResults> getTrending({int limit = 10}) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return TrendingResults(
-      podcasts: mockPodcasts.take(limit).toList(),
-      episodes: mockEpisodes
-          .take(limit)
-          .map(
-            (e) => EpisodeHit(
-              episodeId: e.id ?? 0,
-              title: e.title,
-              durationSeconds: e.durationSeconds ?? 0,
-              publishedAt: DateTime.now(),
-              plays: 0,
-              podcastId: mockPodcasts.first.id,
-              podcastTitle: mockPodcasts.first.title,
-            ),
-          )
-          .toList(),
-      creators: mockCreators.take(limit).toList(),
-      hashtags: mockDiscoverHashtags.take(limit).toList(),
-      categories: mockDiscoverCategories.take(limit).toList(),
-      liveRooms: mockLiveRooms.take(limit).map(_roomToHit).toList(),
-    );
-  }
-
-  @override
-  Future<SearchSuggestionSet> getSearchSuggestions(
-    String query, {
-    int limit = 5,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return const SearchSuggestionSet();
-    return SearchSuggestionSet(
-      recent: _searchHistory
-          .where((e) => e.toLowerCase().startsWith(q))
-          .take(3)
-          .toList(),
-      trending: mockTrendingSearches
-          .where((t) => t.query.startsWith(q))
-          .take(limit)
-          .toList(),
-      podcasts: mockPodcasts
-          .where((p) => p.title.toLowerCase().startsWith(q))
-          .take(limit)
-          .map(
-            (p) => PodcastSuggestion(
-              title: p.title,
-              creatorName: p.creator,
-              creatorAvatar: p.cover,
-            ),
-          )
-          .toList(),
-      creators: mockCreators
-          .where((c) => c.name.toLowerCase().startsWith(q))
-          .take(limit)
-          .toList(),
-      hashtags: mockDiscoverHashtags
-          .where((h) => h.tag.toLowerCase().startsWith(q))
-          .take(limit)
-          .toList(),
-    );
-  }
-
-  @override
-  Future<List<TrendingSearch>> getTrendingSearches({int limit = 12}) async =>
-      Future.delayed(
-        const Duration(milliseconds: 20),
-        () => mockTrendingSearches.take(limit).toList(),
-      );
-
-  @override
-  Future<List<SavedSearch>> getSavedSearches() async {
-    await Future.delayed(const Duration(milliseconds: 15));
-    return List.of(_savedSearches);
-  }
-
-  @override
-  Future<void> saveSearch(String query, {String? title}) async {
-    await Future.delayed(const Duration(milliseconds: 15));
-    final q = query.trim();
-    if (q.isEmpty) return;
-    _savedSearches.removeWhere((s) => s.query.toLowerCase() == q.toLowerCase());
-    _savedSearches.insert(
-      0,
-      SavedSearch(
-        id: DateTime.now().microsecondsSinceEpoch & 0x7fffffff,
-        query: q,
-        title: (title == null || title.trim().isEmpty) ? q : title.trim(),
-        createdAt: DateTime.now(),
-      ),
-    );
-  }
-
-  @override
-  Future<void> deleteSavedSearch(String query) async {
-    await Future.delayed(const Duration(milliseconds: 15));
-    _savedSearches.removeWhere(
-      (s) => s.query.toLowerCase() == query.trim().toLowerCase(),
-    );
-  }
-
-  @override
-  Future<void> renameSavedSearch(int id, String title) async {
-    await Future.delayed(const Duration(milliseconds: 15));
-    final index = _savedSearches.indexWhere((s) => s.id == id);
-    if (index != -1) {
-      final s = _savedSearches[index];
-      _savedSearches[index] = SavedSearch(
-        id: s.id,
-        query: s.query,
-        title: title.trim().isEmpty ? s.query : title.trim(),
-        createdAt: s.createdAt,
-      );
-    }
-  }
-
-  @override
-  Future<List<Podcast>> getPersonalFeed({int limit = 12}) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return mockPodcasts.skip(2).take(limit).toList();
-  }
-
-  @override
-  Future<List<Podcast>> getFollowingPodcasts() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockPodcasts.take(3).toList());
-
-  @override
-  Future<bool> isFollowing(int podcastId) async => false;
-
-  @override
-  Future<void> toggleFollow(int podcastId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-
-  @override
-  Future<List<Podcast>> getBookmarkedPodcasts() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockPodcasts.take(2).toList());
-
-  @override
-  Future<bool> isBookmarked(int podcastId) async => false;
-
-  @override
-  Future<void> toggleBookmark(int podcastId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-
-  @override
-  Future<List<Podcast>> getLikedPodcasts() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockPodcasts.take(2).toList());
-
-  @override
-  Future<bool> isLiked(int podcastId) async => false;
-
-  @override
-  Future<void> toggleLike(int podcastId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-
-  @override
-  Future<void> recordPlay(
-    int episodeId, {
-    Duration? position,
-    Duration? duration,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-
-  @override
-  Future<void> savePosition(
-    int episodeId, {
-    required Duration position,
-    Duration? duration,
-  }) async {}
-
-  @override
-  Future<List<Episode>> getContinueListening() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockEpisodes.take(2).toList());
-
-  @override
-  Future<List<ContinueEntry>> getContinueEntries() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return [
-      ContinueEntry(
-        episode: mockEpisodes[0],
-        position: const Duration(minutes: 12),
-        duration: const Duration(minutes: 42),
-        podcast: mockPodcasts[0],
-      ),
-      ContinueEntry(
-        episode: mockEpisodes[1],
-        position: const Duration(minutes: 31),
-        duration: const Duration(minutes: 58),
-        podcast: mockPodcasts[1],
-      ),
-    ];
-  }
-
-  @override
-  Future<List<Creator>> getPopularCreators() async =>
-      Future.delayed(const Duration(milliseconds: 40), () => mockCreators);
-
-  @override
-  Future<List<Podcast>> getRecommendedPodcasts() async {
-    await Future.delayed(const Duration(milliseconds: 45));
-    return mockPodcasts.skip(2).take(6).toList();
-  }
-
-  @override
-  Future<List<Episode>> getNewEpisodes({int limit = 10}) async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    return mockEpisodes.take(limit).toList();
-  }
-
-  @override
-  Future<List<Episode>> getHistory() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockEpisodes);
-
-  @override
-  Future<List<LibraryHistoryEntry>> getHistoryEntries() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return [..._history];
-  }
-
-  @override
-  Future<void> removeHistoryEntry(int episodeId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _history.removeWhere((e) => e.episode.id == episodeId);
-  }
-
-  @override
-  Future<void> clearHistory() async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _history.clear();
-  }
-
-  @override
-  Future<List<Episode>> getDownloadedEpisodes() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockEpisodes.take(2).toList());
-
-  @override
-  Future<List<LibraryDownload>> getDownloadedEntries() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return [..._downloaded];
-  }
-
-  @override
-  Future<bool> isDownloaded(int episodeId) async =>
-      _downloaded.any((d) => d.episode.id == episodeId);
-
-  @override
-  Future<void> toggleDownload(int episodeId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    final existing = _downloaded.where((d) => d.episode.id == episodeId).toList();
-    if (existing.isNotEmpty) {
-      _downloaded.removeWhere((d) => d.episode.id == episodeId);
-      return;
-    }
-    final episode = mockEpisodes.firstWhere(
-      (e) => e.id == episodeId,
-      orElse: () => mockEpisodes.first,
-    );
-    _downloaded.add(LibraryDownload(podcast: mockPodcasts.first, episode: episode));
-  }
-
-  @override
-  Future<bool> isEpisodeLiked(int episodeId) async => false;
-
-  @override
-  Future<void> toggleEpisodeLike(int episodeId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-
-  @override
-  Future<bool> isEpisodeBookmarked(int episodeId) async => false;
-
-  @override
-  Future<void> toggleEpisodeBookmark(int episodeId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-
-  @override
-  Future<Duration> getResumePosition(int episodeId) async => Duration.zero;
-
-  @override
-  Future<List<Episode>> getRecentlyPlayed() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockEpisodes);
-
-  @override
-  Future<EpisodeStats?> getEpisodeStats(int episodeId) async => null;
-
-  @override
-  Future<List<double>?> getWaveform(int episodeId) async => null;
-
-  @override
-  Future<void> saveWaveform(int episodeId, List<double> waveform) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-}
-
-// ── Supabase implementation ────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Supabase implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Supabase-backed implementation reading from the `podcasts` / `episodes`
 /// tables (EF-style, PascalCase columns) and the engagement tables
@@ -1051,7 +413,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     '"IsPremium"',
   ];
 
-  // ── Read: podcasts ────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Read: podcasts Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   Future<List<Podcast>> _fetchPodcasts({
     String? category,
@@ -1152,7 +514,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     }).toList();
   }
 
-  // ── Read: episodes ────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Read: episodes Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   Future<String?> _podcastUuidByPublicId(int publicId) async {
     final row = await _client
@@ -1199,9 +561,10 @@ class SupabasePodcastRepository implements PodcastRepository {
         audioUrl: row['AudioUrl'] as String?,
         durationSeconds: _intervalSeconds(row['Duration']),
         isPremium: row['IsPremium'] as bool? ?? false,
+        description: row['Description'] as String?,
       );
 
-  // ── Interface: read ───────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: read Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<Podcast>> getPodcasts() => _fetchPodcasts();
@@ -1247,7 +610,7 @@ class SupabasePodcastRepository implements PodcastRepository {
   @override
   Future<List<HeroItem>> getHeroItems() async {
     final top = await _fetchPodcasts(trending: true, limit: 4);
-    if (top.isEmpty) return mockHeroItems;
+    if (top.isEmpty) return const [];
     const badges = ['Trending', 'LIVE', 'Featured', 'LIVE'];
     const badgeColors = [AppColors.indigo, AppColors.coral, AppColors.eco, AppColors.coral];
     const gradients = [
@@ -1262,7 +625,7 @@ class SupabasePodcastRepository implements PodcastRepository {
       return HeroItem(
         id: p.id,
         title: p.title,
-        subtitle: '${p.creator} · ${p.category}',
+        subtitle: '${p.creator} Ã‚Â· ${p.category}',
         cover: p.cover,
         badge: badges[i % badges.length],
         badgeColor: badgeColors[i % badgeColors.length],
@@ -1273,10 +636,16 @@ class SupabasePodcastRepository implements PodcastRepository {
   }
 
   @override
-  Future<List<HomeCategory>> getCategories() async =>
-      Future.value(mockHomeCategories);
+  Future<List<HomeCategory>> getCategories() async => const [
+    HomeCategory(label: 'Technology', icon: AppIcon(Icons.laptop_mac_rounded), color: AppColors.indigo),
+    HomeCategory(label: 'Health', icon: AppIcon(Icons.self_improvement_rounded), color: AppColors.eco),
+    HomeCategory(label: 'Business', icon: AppIcon(Icons.show_chart_rounded), color: AppColors.amber),
+    HomeCategory(label: 'Comedy', icon: AppIcon(Icons.sentiment_very_satisfied_rounded), color: AppColors.coral),
+    HomeCategory(label: 'Science', icon: AppIcon(Icons.science_rounded), color: AppColors.purple),
+    HomeCategory(label: 'Finance', icon: AppIcon(Icons.attach_money_rounded), color: AppColors.emerald),
+  ];
 
-  // ── Interface: home dashboard ───────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: home dashboard Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<Creator>> getPopularCreators() async {
@@ -1301,7 +670,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         }).toList();
       }
     } catch (_) {
-      // RPC not applied yet — fall back to the client-side ranking below.
+      // RPC not applied yet Ã¢â‚¬â€ fall back to the client-side ranking below.
     }
     return _popularCreatorsFallback();
   }
@@ -1370,7 +739,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         return await _mapPodcastRows(rows.cast<Map<String, dynamic>>());
       }
     } catch (_) {
-      // RPC not applied yet — fall back to trending below.
+      // RPC not applied yet Ã¢â‚¬â€ fall back to trending below.
     }
     // New listener / RPC missing: trending is the sensible default feed.
     return await getTrendingPodcasts(limit: 12);
@@ -1401,6 +770,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         plays: '',
         audioUrl: r['audio_url'] as String?,
         durationSeconds: (r['duration_seconds'] as num?)?.toInt(),
+        description: null,
       )).toList();
     } catch (_) {
       return [];
@@ -1472,13 +842,13 @@ class SupabasePodcastRepository implements PodcastRepository {
     return result;
   }
 
-  // ── Interface: search ─────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: search Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<Podcast>> searchPodcasts(String query) =>
       _fetchPodcasts(search: query);
 
-  // ── Interface: discover (Sprint 3) ────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: discover (Sprint 3) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Maps a creator search row (`discover_search` / `get_popular_creators`)
   /// onto the UI [Creator] model.
@@ -1607,6 +977,7 @@ class SupabasePodcastRepository implements PodcastRepository {
       newest: await shelf('newest'),
       trending: await shelf('trending'),
       popular: await shelf('popular'),
+      charts: await shelf('charts'),
       editors: await shelf('editors'),
       recommended: await shelf('recommended'),
     );
@@ -1638,7 +1009,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         .toList();
   }
 
-  // ── Interface: search history ─────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: search history Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<SearchHistoryEntry>> getSearchHistory() async {
@@ -1679,7 +1050,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     await _client.rpc('clear_search_history');
   }
 
-  // ── Interface: discover (Sprint 12) ──────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: discover (Sprint 12) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<TrendingResults> getTrending({int limit = 10}) async {
@@ -1775,7 +1146,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     );
   }
 
-  // ── Interface: following ──────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: following Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<Podcast>> getFollowingPodcasts() =>
@@ -1789,7 +1160,7 @@ class SupabasePodcastRepository implements PodcastRepository {
   Future<void> toggleFollow(int podcastId) =>
       _toggleEngagement('podcast_follows', podcastId);
 
-  // ── Interface: bookmarks ──────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: bookmarks Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<Podcast>> getBookmarkedPodcasts() =>
@@ -1803,7 +1174,7 @@ class SupabasePodcastRepository implements PodcastRepository {
   Future<void> toggleBookmark(int podcastId) =>
       _toggleEngagement('bookmarks', podcastId, contentType: 'podcast');
 
-  // ── Interface: likes ──────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: likes Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<Podcast>> getLikedPodcasts() =>
@@ -1817,7 +1188,7 @@ class SupabasePodcastRepository implements PodcastRepository {
   Future<void> toggleLike(int podcastId) =>
       _toggleEngagement('likes', podcastId, contentType: 'podcast');
 
-  // ── Engagement helpers ────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Engagement helpers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   Future<List<Podcast>> _podcastsForEngagement(
     String table, {
@@ -1825,7 +1196,7 @@ class SupabasePodcastRepository implements PodcastRepository {
   }) async {
     final uid = _userId;
     // podcast_follows stores `podcast_id`; bookmarks/likes store
-    // `content_id` — select only the column that exists on the table.
+    // `content_id` Ã¢â‚¬â€ select only the column that exists on the table.
     final column = contentType == null ? 'podcast_id' : 'content_id';
     var query = _client.from(table).select(column).eq('user_id', uid);
     if (contentType != null) {
@@ -1922,7 +1293,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     }
   }
 
-  // ── Interface: play counts / continue listening / history ──────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: play counts / continue listening / history Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<void> recordPlay(
@@ -2071,7 +1442,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     await _client.rpc('clear_listening_history');
   }
 
-  // ── Interface: downloads ───────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: downloads Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<Episode>> getDownloadedEpisodes() async {
@@ -2178,7 +1549,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     }
   }
 
-  // ── Episode engagement ────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Episode engagement Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Generic exists-check for episode content engagement rows
   /// (`content_type = 'episode'`).
@@ -2240,7 +1611,7 @@ class SupabasePodcastRepository implements PodcastRepository {
   Future<void> toggleEpisodeBookmark(int episodeId) =>
       _toggleEpisodeEngagement('bookmarks', episodeId);
 
-  // ── Playback resume / recently played ─────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Playback resume / recently played Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<Duration> getResumePosition(int episodeId) async {
@@ -2271,7 +1642,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     return _fetchEpisodes(episodeUuids: episodeIds);
   }
 
-  // ── Episode statistics ────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Episode statistics Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<EpisodeStats?> getEpisodeStats(int episodeId) async {
@@ -2298,7 +1669,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     );
   }
 
-  // ── Waveform metadata ─────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Waveform metadata Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<double>?> getWaveform(int episodeId) async {
@@ -2325,7 +1696,7 @@ class SupabasePodcastRepository implements PodcastRepository {
   }
 }
 
-// ── Formatting helpers ───────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Formatting helpers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Parses a PostgREST interval (e.g. `"00:42:00"`, `"42:00"` or `"PT42M"`)
 /// into whole minutes.
@@ -2357,9 +1728,9 @@ int _intervalSeconds(Object? value) {
   return int.tryParse(s) ?? 0;
 }
 
-/// Formats whole minutes as `"42 min"` / `"1h 5m"` / `"—"`.
+/// Formats whole minutes as `"42 min"` / `"1h 5m"` / `"Ã¢â‚¬â€"`.
 String _formatMinutes(int minutes) {
-  if (minutes <= 0) return '—';
+  if (minutes <= 0) return 'Ã¢â‚¬â€';
   if (minutes >= 60) {
     final h = minutes ~/ 60;
     final m = minutes % 60;
@@ -2391,7 +1762,7 @@ String _formatDate(DateTime? date) {
   return '${months[date.month - 1]} ${date.day}, ${date.year}';
 }
 
-// ── Riverpod providers ────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod providers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final podcastRepositoryProvider = Provider<PodcastRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -2399,7 +1770,7 @@ final podcastRepositoryProvider = Provider<PodcastRepository>((ref) {
     return SupabasePodcastRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockPodcastRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

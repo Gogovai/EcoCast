@@ -90,6 +90,7 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
           date: '',
           plays: '',
           audioUrl: item.audioUrl,
+          description: null,
         ),
       );
       if (!mounted) return;
@@ -118,6 +119,7 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
         date: '',
         plays: '',
         audioUrl: item.audioUrl,
+        description: null,
       );
       if (!mounted) return;
       ref.read(playerProvider.notifier).start(podcast, episode);

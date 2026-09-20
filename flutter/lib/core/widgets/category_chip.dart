@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../animations/app_animations.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
-import '../theme/app_shadows.dart';
-import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 
 /// Mirrors the React Discover category chips (`src/App.tsx`): a rounded pill
@@ -39,22 +37,13 @@ class CategoryChip extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppAnimations.toggle,
           curve: AppAnimations.springOut,
-          // React `8px 18px` pill padding.
-          padding: const EdgeInsets.symmetric(
-            horizontal: 18,
-            vertical: AppSpacing.s,
-          ),
-          // Audiomack-style selected state: gold-tinted capsule + gold
-          // active text — no colored border, no heavy shadow, no gradient.
+          constraints: const BoxConstraints.tightFor(height: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.circle),
-            color: selected ? AppColors.accentSoft : AppColors.containerFill,
-            border: Border.all(
-              color: selected ? AppColors.accentLine : AppColors.cardBorder,
-            ),
-            boxShadow: selected
-                ? null
-                : (isDark ? null : AppShadows.chipRest),
+            color: selected
+                ? AppColors.amber
+                : AppColors.surfaceSubtle,
           ),
           child: Text(
             label,

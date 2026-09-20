@@ -7,13 +7,12 @@ import 'package:go_router/go_router.dart';
 import '../../core/animations/app_animations.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_glass.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/glass_container.dart';
 import '../../core/widgets/live_badge.dart';
 import '../../repositories/studio_repository.dart';
+import '../../screens/main_shell.dart';
 import 'studio_data.dart';
 import 'studio_provider.dart';
 
@@ -44,34 +43,6 @@ String _formatCompact(int value) {
 //   • Recent notifications & transactions
 // ═══════════════════════════════════════════════════════════════════
 
-/// Glass spec for the studio — brightness-aware.
-GlassSpec _studioGlass(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-    ? const GlassSpec(
-        background: Color(0x14FFFFFF),
-        blurSigma: 16,
-        saturation: 1.6,
-        borderColor: Color(0x1AFFFFFF),
-      )
-    : GlassSpec(
-        background: AppColors.glassBg,
-        blurSigma: 16,
-        saturation: 1.6,
-        borderColor: AppColors.glassBorder,
-      );
-
-GlassSpec _statGlass(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-    ? const GlassSpec(
-        background: Color(0x10FFFFFF),
-        blurSigma: 12,
-        saturation: 1.4,
-        borderColor: Color(0x14FFFFFF),
-      )
-    : GlassSpec(
-        background: AppColors.glassBg,
-        blurSigma: 12,
-        saturation: 1.4,
-        borderColor: AppColors.glassBorder,
-      );
 
 class CreatorStudioPage extends ConsumerStatefulWidget {
   const CreatorStudioPage({super.key});
@@ -262,9 +233,11 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: GlassContainer(
-                    spec: _studioGlass(context),
-                    borderRadius: BorderRadius.circular(AppRadius.l),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.l),
+                    ),
                     padding: const EdgeInsets.all(AppSpacing.l),
                     child: Column(
                       children: [
@@ -580,13 +553,13 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                 icon: Icons.live_tv_rounded,
                 label: 'Go\nLive',
                 color: AppColors.coralHot,
-                onTap: () => context.go(AppRoutes.live),
+                onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(1),
               ),
               _ActionTile(
                 icon: Icons.library_music_rounded,
                 label: 'Manage\nPodcasts',
                 color: AppColors.indigo,
-                onTap: () => context.go(AppRoutes.library),
+                onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(3),
               ),
               _ActionTile(
                 icon: Icons.attach_money_rounded,
@@ -612,6 +585,24 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                 color: AppColors.violet,
                 onTap: () => context.push(AppRoutes.creatorFollowers),
               ),
+              _ActionTile(
+                icon: Icons.favorite_rounded,
+                label: 'Patron\nProgram',
+                color: AppColors.coral,
+                onTap: () => context.push(AppRoutes.patronProgram),
+              ),
+              _ActionTile(
+                icon: Icons.campaign_rounded,
+                label: 'Ad\nMarketplace',
+                color: AppColors.indigo,
+                onTap: () => context.push(AppRoutes.adMarketplace),
+              ),
+              _ActionTile(
+                icon: Icons.groups_rounded,
+                label: 'Fan\nClub',
+                color: AppColors.violet,
+                onTap: () => context.push(AppRoutes.fanClub),
+              ),
             ],
           ),
         ],
@@ -632,9 +623,11 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
         AppSpacing.xl,
         0,
       ),
-      child: GlassContainer(
-        spec: _studioGlass(context),
-        borderRadius: BorderRadius.circular(AppRadius.l),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.l),
+        ),
         padding: const EdgeInsets.all(AppSpacing.mPlus),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -776,9 +769,11 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
         AppSpacing.xl,
         0,
       ),
-      child: GlassContainer(
-        spec: _studioGlass(context),
-        borderRadius: BorderRadius.circular(AppRadius.l),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.l),
+        ),
         padding: const EdgeInsets.all(AppSpacing.mPlus),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -964,9 +959,11 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
         children: [
           const _SectionTitle(title: 'Recent Notifications'),
           const SizedBox(height: AppSpacing.m),
-          GlassContainer(
-            spec: _studioGlass(context),
-            borderRadius: BorderRadius.circular(AppRadius.l),
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.l),
+            ),
             padding: const EdgeInsets.all(AppSpacing.m),
             child: Column(
               children: [
@@ -1006,9 +1003,11 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
         children: [
           const _SectionTitle(title: 'Recent Transactions'),
           const SizedBox(height: AppSpacing.m),
-          GlassContainer(
-            spec: _studioGlass(context),
-            borderRadius: BorderRadius.circular(AppRadius.l),
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.l),
+            ),
             padding: const EdgeInsets.all(AppSpacing.m),
             child: Column(
               children: [
@@ -1070,9 +1069,11 @@ class _WalletPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: GlassContainer(
-        spec: _statGlass(context),
-        borderRadius: BorderRadius.circular(AppRadius.m),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.m),
+        ),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.m,
           vertical: AppSpacing.s,
@@ -1120,9 +1121,11 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassContainer(
-      spec: _statGlass(context),
-      borderRadius: BorderRadius.circular(AppRadius.m),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.m),
+      ),
       padding: const EdgeInsets.all(AppSpacing.s),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1201,9 +1204,11 @@ class _ActionTileState extends State<_ActionTile> {
       child: AnimatedScale(
         scale: _pressed ? 0.92 : 1.0,
         duration: AppAnimations.press,
-        child: GlassContainer(
-          spec: _statGlass(context),
-          borderRadius: BorderRadius.circular(AppRadius.m),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.m),
+          ),
           padding: const EdgeInsets.all(AppSpacing.xs),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1247,9 +1252,11 @@ class _AnalyticsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassContainer(
-      spec: _statGlass(context),
-      borderRadius: BorderRadius.circular(AppRadius.m),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.m),
+      ),
       padding: const EdgeInsets.all(AppSpacing.s),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1378,9 +1385,11 @@ class _EpisodeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassContainer(
-      spec: _statGlass(context),
-      borderRadius: BorderRadius.circular(AppRadius.m),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.m),
+      ),
       padding: const EdgeInsets.all(AppSpacing.s),
       child: Row(
         children: [
@@ -1471,9 +1480,11 @@ class _LiveSessionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassContainer(
-      spec: _statGlass(context),
-      borderRadius: BorderRadius.circular(AppRadius.m),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.m),
+      ),
       padding: const EdgeInsets.all(AppSpacing.s),
       child: Row(
         children: [
@@ -1649,8 +1660,11 @@ class _ContentSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassContainer(            spec: _studioGlass(context),
-      borderRadius: BorderRadius.circular(AppRadius.l),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.l),
+      ),
       padding: const EdgeInsets.all(AppSpacing.m),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

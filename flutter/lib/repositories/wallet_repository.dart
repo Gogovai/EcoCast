@@ -3,9 +3,9 @@ library;
 /// Wallet / earnings / payout repository.
 ///
 /// Abstract interface with two implementations:
-///   • `MockWalletRepository` — in-memory demo state (used in demo mode /
+///   Ã¢â‚¬Â¢ `MockWalletRepository` Ã¢â‚¬â€ in-memory demo state (used in demo mode /
 ///     widget tests when no backend is configured).
-///   • `SupabaseWalletRepository` — reads the creator economy tables
+///   Ã¢â‚¬Â¢ `SupabaseWalletRepository` Ã¢â‚¬â€ reads the creator economy tables
 ///     (`coins`, `creator_wallets`, `wallet_transactions`,
 ///     `payout_methods`, `withdrawals`) through the SECURITY DEFINER RPCs
 ///     (`get_wallet_snapshot`, `purchase_coins`, `request_withdrawal`).
@@ -42,7 +42,7 @@ abstract class WalletRepository {
 
   /// Purchase coins. Demo mode credits immediately; Supabase mode creates a
   /// Stripe Checkout session (coins are credited by the webhook after
-  /// payment — the app never credits coins itself). [countryCode] selects
+  /// payment Ã¢â‚¬â€ the app never credits coins itself). [countryCode] selects
   /// the native price/currency charged by the Edge Function.
   Future<CoinPurchaseResult> purchaseCoins({
     required int coins,
@@ -52,7 +52,7 @@ abstract class WalletRepository {
 
   /// Purchase coins via mobile money (Paystack). Demo mode credits
   /// immediately and returns a mock reference; Supabase mode initiates a
-  /// Paystack charge and returns its reference — the user confirms the
+  /// Paystack charge and returns its reference Ã¢â‚¬â€ the user confirms the
   /// USSD/STK push on their phone and the webhook credits the coins.
   /// [countryCode] selects the native GHS price charged by the Edge
   /// Function (mobile money is a Ghana channel).
@@ -68,204 +68,7 @@ abstract class WalletRepository {
   Future<MobileMoneyChargeStatus> mobileMoneyChargeStatus(String reference);
 }
 
-/// Mock implementation with in-memory state.
-class MockWalletRepository implements WalletRepository {
-  WalletBalance _balance = mockWalletBalance;
-  final List<WalletTransaction> _transactions = [...mockWalletTransactions];
-  final List<WithdrawalRecord> _history = [...mockWithdrawalHistory];
-  int _nextId = 100;
-
-  @override
-  Future<WalletBalance> getBalance() async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    return _balance;
-  }
-
-  @override
-  Future<List<EarningsBreakdown>> getEarningsBreakdown() async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    return mockEarningsBreakdown;
-  }
-
-  @override
-  Future<List<WalletTransaction>> getTransactions() async {
-    await Future.delayed(const Duration(milliseconds: 50));
-    return [..._transactions];
-  }
-
-  @override
-  Future<List<WithdrawalMethod>> getWithdrawalMethods() async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    return mockWithdrawalMethods;
-  }
-
-  @override
-  Future<List<WithdrawalRecord>> getWithdrawalHistory() async {
-    await Future.delayed(const Duration(milliseconds: 50));
-    return [..._history];
-  }
-
-  @override
-  Future<WithdrawalResult> requestWithdrawal(WithdrawalRequest request) async {
-    await Future.delayed(const Duration(milliseconds: 120));
-    if (request.amount <= 0 || request.amount > _balance.available) {
-      return const WithdrawalResult(
-        success: false,
-        message: 'Amount exceeds available balance',
-      );
-    }
-
-    final method = mockWithdrawalMethods
-        .firstWhere((m) => m.id == request.methodId, orElse: () => mockWithdrawalMethods.first);
-
-    final record = WithdrawalRecord(
-      id: 'w${_nextId++}',
-      amount: request.amount,
-      method: method.type,
-      methodDetail: method.detail,
-      status: WithdrawalStatus.pending,
-      requestedAt: DateTime.now(),
-    );
-    _history.insert(0, record);
-
-    _balance = _balance.copyWith(
-      total: _balance.total - request.amount,
-      available: _balance.available - request.amount,
-      pending: _balance.pending + request.amount,
-    );
-
-    _transactions.insert(
-      0,
-      WalletTransaction(
-        id: 't${_nextId++}',
-        type: WalletTransactionType.withdrawal,
-        title: 'Withdrawal to ${method.name}',
-        subtitle: method.detail,
-        amount: request.amount,
-        positive: false,
-        date: DateTime.now(),
-      ),
-    );
-
-    return WithdrawalResult(success: true, message: 'Withdrawal requested', record: record);
-  }
-
-  /// Native per-country prices mirroring the `coin_package_prices` seeds
-  /// (GH / NG / KE / TZ / UG / ZA); every other country falls back to USD.
-  static List<CoinPackage> _packagesForCountry(String countryCode) {
-    const native = {
-      'GH': [
-        CoinPackage(coins: 500, price: 75.00, currency: 'GHS'),
-        CoinPackage(coins: 1000, price: 145.00, currency: 'GHS'),
-        CoinPackage(coins: 2000, price: 275.00, currency: 'GHS'),
-        CoinPackage(coins: 5000, price: 650.00, currency: 'GHS'),
-      ],
-      'NG': [
-        CoinPackage(coins: 500, price: 7000.00, currency: 'NGN'),
-        CoinPackage(coins: 1000, price: 13500.00, currency: 'NGN'),
-        CoinPackage(coins: 2000, price: 25000.00, currency: 'NGN'),
-        CoinPackage(coins: 5000, price: 60000.00, currency: 'NGN'),
-      ],
-      'KE': [
-        CoinPackage(coins: 500, price: 640.00, currency: 'KES'),
-        CoinPackage(coins: 1000, price: 1250.00, currency: 'KES'),
-        CoinPackage(coins: 2000, price: 2400.00, currency: 'KES'),
-        CoinPackage(coins: 5000, price: 5750.00, currency: 'KES'),
-      ],
-      'TZ': [
-        CoinPackage(coins: 500, price: 13200.00, currency: 'TZS'),
-        CoinPackage(coins: 1000, price: 26500.00, currency: 'TZS'),
-        CoinPackage(coins: 2000, price: 50000.00, currency: 'TZS'),
-        CoinPackage(coins: 5000, price: 119000.00, currency: 'TZS'),
-      ],
-      'UG': [
-        CoinPackage(coins: 500, price: 18400.00, currency: 'UGX'),
-        CoinPackage(coins: 1000, price: 36800.00, currency: 'UGX'),
-        CoinPackage(coins: 2000, price: 70000.00, currency: 'UGX'),
-        CoinPackage(coins: 5000, price: 166000.00, currency: 'UGX'),
-      ],
-      'ZA': [
-        CoinPackage(coins: 500, price: 81.00, currency: 'ZAR'),
-        CoinPackage(coins: 1000, price: 161.00, currency: 'ZAR'),
-        CoinPackage(coins: 2000, price: 307.00, currency: 'ZAR'),
-        CoinPackage(coins: 5000, price: 727.00, currency: 'ZAR'),
-      ],
-    };
-    final rows = native[countryCode.toUpperCase()];
-    if (rows != null) return rows;
-    return const [
-      CoinPackage(coins: 500, price: 4.99),
-      CoinPackage(coins: 1000, price: 9.99),
-      CoinPackage(coins: 2000, price: 18.99),
-      CoinPackage(coins: 5000, price: 44.99),
-    ];
-  }
-
-  @override
-  Future<List<CoinPackage>> getCoinPackages({String countryCode = 'US'}) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return _packagesForCountry(countryCode);
-  }
-
-  @override
-  Future<CoinPurchaseResult> purchaseCoins({
-    required int coins,
-    required int amountCents,
-    required String countryCode,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _balance = _balance.copyWith(coins: _balance.coins + coins);
-    _transactions.insert(
-      0,
-      WalletTransaction(
-        id: 't${_nextId++}',
-        type: WalletTransactionType.topUp,
-        title: 'Coins purchase',
-        subtitle: 'Completed',
-        amount: coins.toDouble(),
-        positive: true,
-        amountLabelOverride: '+$coins coins',
-        date: DateTime.now(),
-      ),
-    );
-    return const CoinPurchaseResult.purchased();
-  }
-
-  @override
-  Future<CoinPurchaseResult> purchaseCoinsMobileMoney({
-    required int coins,
-    required MobileMoneyProvider provider,
-    required String phone,
-    required String countryCode,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _balance = _balance.copyWith(coins: _balance.coins + coins);
-    _transactions.insert(
-      0,
-      WalletTransaction(
-        id: 't${_nextId++}',
-        type: WalletTransactionType.topUp,
-        title: 'Coins purchase',
-        subtitle: '${provider.label} · $phone',
-        amount: coins.toDouble(),
-        positive: true,
-        amountLabelOverride: '+$coins coins',
-        date: DateTime.now(),
-      ),
-    );
-    // A mock reference the provider's poll resolves to `success` on the
-    // first check — exercises the full confirmation flow in demo mode.
-    return const CoinPurchaseResult.mobileMoney('mock-paystack-ref');
-  }
-
-  @override
-  Future<MobileMoneyChargeStatus> mobileMoneyChargeStatus(String reference) async {
-    await Future.delayed(const Duration(milliseconds: 50));
-    return MobileMoneyChargeStatus.success;
-  }
-}
-
-// ── Supabase implementation ────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Supabase implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Supabase-backed implementation.
 ///
@@ -273,7 +76,7 @@ class MockWalletRepository implements WalletRepository {
 /// own the money math (`get_wallet_snapshot`, `purchase_coins`,
 /// `request_withdrawal`) and the owner-scoped SELECT tables
 /// (`wallet_transactions`, `payout_methods`, `withdrawals`). The earnings
-/// breakdown by source has no backing table yet — it stays on the demo
+/// breakdown by source has no backing table yet Ã¢â‚¬â€ it stays on the demo
 /// constants, matching how the creator repository keeps presentation copy.
 class SupabaseWalletRepository implements WalletRepository {
   SupabaseWalletRepository({SupabaseClient? client})
@@ -289,7 +92,7 @@ class SupabaseWalletRepository implements WalletRepository {
     return user.id;
   }
 
-  // ── Balance ─────────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Balance Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   Future<Map<String, dynamic>> _snapshot() async {
     final result = await _client.rpc('get_wallet_snapshot');
@@ -318,7 +121,7 @@ class SupabaseWalletRepository implements WalletRepository {
   Future<WalletBalance> getBalance() async => _balanceFromSnapshot(await _snapshot());
 
   /// Earnings by source derived from the ledger (gift / podcast / live /
-  /// referral rows) — never mock data.
+  /// referral rows) Ã¢â‚¬â€ never mock data.
   @override
   Future<List<EarningsBreakdown>> getEarningsBreakdown() async {
     final rows = await _client
@@ -351,7 +154,7 @@ class SupabaseWalletRepository implements WalletRepository {
     ];
   }
 
-  // ── Transactions ────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Transactions Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<WalletTransaction>> getTransactions() async {
@@ -371,7 +174,7 @@ class SupabaseWalletRepository implements WalletRepository {
         type == WalletTransactionType.podcast ||
         type == WalletTransactionType.live ||
         type == WalletTransactionType.referral;
-    // Coin purchases are stored in coins (not currency) — label them as such.
+    // Coin purchases are stored in coins (not currency) Ã¢â‚¬â€ label them as such.
     final isTopUp = type == WalletTransactionType.topUp;
     final rawAmount = (row['Amount'] as num?)?.toDouble() ?? 0;
     return WalletTransaction(
@@ -412,7 +215,7 @@ class SupabaseWalletRepository implements WalletRepository {
         WalletTransactionType.refund => 'Purchase refund',
       };
 
-  // ── Payout methods ──────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Payout methods Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<WithdrawalMethod>> getWithdrawalMethods() async {
@@ -439,7 +242,7 @@ class SupabaseWalletRepository implements WalletRepository {
         _ => WithdrawalMethodType.bank,
       };
 
-  // ── Withdrawal history ──────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Withdrawal history Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<WithdrawalRecord>> getWithdrawalHistory() async {
@@ -462,8 +265,8 @@ class SupabaseWalletRepository implements WalletRepository {
     }).toList();
   }
 
-  /// The DB stores the payout detail in `Note` (e.g. `MTN Mobile Money ·
-  /// +233 …`); infer the method kind from its wording.
+  /// The DB stores the payout detail in `Note` (e.g. `MTN Mobile Money Ã‚Â·
+  /// +233 Ã¢â‚¬Â¦`); infer the method kind from its wording.
   static WithdrawalMethodType _methodTypeFromDetail(String note) {
     final n = note.toLowerCase();
     if (n.contains('mobile') || n.contains('momo') || n.contains('mtn')) {
@@ -483,7 +286,7 @@ class SupabaseWalletRepository implements WalletRepository {
         _ => WithdrawalStatus.pending,
       };
 
-  // ── Withdrawal request ──────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Withdrawal request Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<WithdrawalResult> requestWithdrawal(WithdrawalRequest request) async {
@@ -528,11 +331,11 @@ class SupabaseWalletRepository implements WalletRepository {
         _ => 'Withdrawal could not be processed. Please try again.',
       };
 
-  // ── Coin packages + purchase ───────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Coin packages + purchase Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Packages come from the `get_coin_packages(p_country)` RPC, which
   /// resolves the native price/currency for the caller's country (USD
-  /// `PriceAmount` fallback) — exactly what the Edge Functions charge.
+  /// `PriceAmount` fallback) Ã¢â‚¬â€ exactly what the Edge Functions charge.
   @override
   Future<List<CoinPackage>> getCoinPackages({String countryCode = 'US'}) async {
     final rows = await _client.rpc('get_coin_packages', params: {
@@ -549,7 +352,7 @@ class SupabaseWalletRepository implements WalletRepository {
     }).where((p) => p.coins > 0 && p.price > 0).toList();
   }
 
-  /// Real purchases go through the Stripe Checkout Edge Function — the app
+  /// Real purchases go through the Stripe Checkout Edge Function Ã¢â‚¬â€ the app
   /// never credits coins directly (the old `purchase_coins` RPC is revoked
   /// for clients). Returns a Checkout URL for the OS browser.
   @override
@@ -571,12 +374,12 @@ class SupabaseWalletRepository implements WalletRepository {
       }
       throw StateError('Checkout session did not return a URL.');
     } catch (_) {
-      // Payments not configured/deployed — surface a graceful message.
+      // Payments not configured/deployed Ã¢â‚¬â€ surface a graceful message.
       throw StateError('Payments are not configured yet.');
     }
   }
 
-  /// Real purchases go through the `mobile-money-checkout` Edge Function —
+  /// Real purchases go through the `mobile-money-checkout` Edge Function Ã¢â‚¬â€
   /// the app never credits coins directly (the webhook does after the user
   /// confirms the USSD/STK push). Returns the Paystack charge reference.
   @override
@@ -600,7 +403,7 @@ class SupabaseWalletRepository implements WalletRepository {
       }
       throw StateError('Paystack did not return a reference.');
     } catch (_) {
-      // Edge function not configured/deployed — surface a graceful message.
+      // Edge function not configured/deployed Ã¢â‚¬â€ surface a graceful message.
       throw StateError('Mobile money is not configured yet.');
     }
   }
@@ -619,13 +422,13 @@ class SupabaseWalletRepository implements WalletRepository {
         _ => MobileMoneyChargeStatus.pending,
       };
     } catch (_) {
-      // Transient lookup failures keep the charge as pending — the poll
+      // Transient lookup failures keep the charge as pending Ã¢â‚¬â€ the poll
       // will retry rather than declare a live charge failed.
       return MobileMoneyChargeStatus.pending;
     }
   }
 
-  // ── Helpers ─────────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Helpers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   static DateTime? _parseDate(Object? value) {
     if (value is DateTime) return value.toLocal();
@@ -641,7 +444,7 @@ class SupabaseWalletRepository implements WalletRepository {
       };
 }
 
-// ── Riverpod provider ────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod provider Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final walletRepositoryProvider = Provider<WalletRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -649,7 +452,7 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
     return SupabaseWalletRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockWalletRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

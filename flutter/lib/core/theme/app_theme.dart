@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'app_borders.dart';
 import 'app_colors.dart';
-import 'app_elevation.dart';
 import 'app_radius.dart';
 import 'app_spacing.dart';
 import 'app_typography.dart';
@@ -88,7 +87,7 @@ abstract final class AppTheme {
         primary: AppColors.amber,
         onPrimary: Colors.white,
         secondary: AppColors.amber,
-        onSecondary: const Color(0xFF231803),
+        onSecondary: AppColors.onAccent,
         error: AppColors.red,
         onError: Colors.white,
         surface: surface,
@@ -162,7 +161,7 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: card,
         surfaceTintColor: Colors.transparent,
-        elevation: AppElevation.flat,
+        elevation: 0,
         shadowColor: Colors.black.withValues(alpha: isDark ? 0.35 : 0.16),
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         shape: RoundedRectangleBorder(
@@ -241,7 +240,7 @@ abstract final class AppTheme {
           minimumSize: const Size(0, AppSpacing.secondaryButtonHeight),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
           backgroundColor: AppColors.amber,
-          foregroundColor: const Color(0xFF231803),
+          foregroundColor: AppColors.onAccent,
           disabledBackgroundColor: fill,
           disabledForegroundColor: textTertiary,
           textStyle: TextStyle(
@@ -314,7 +313,7 @@ abstract final class AppTheme {
 
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: AppColors.amber,
-        foregroundColor: const Color(0xFF231803),
+        foregroundColor: AppColors.onAccent,
         elevation: 2,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.l),

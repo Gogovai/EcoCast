@@ -65,7 +65,14 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
   final ScrollController _scrollController = ScrollController();
   final List<LiveComment> _displayedComments = [];
   Timer? _cleanupTimer;
-  int _lastCommentCount = 0;
+
+  /// Feed keys already handed to the AnimatedList.
+  ///
+  /// Keyed by identity rather than by feed length: the feed is not
+  /// append-only (moderation deletes and soft-delete sentinels remove rows),
+  /// so a length-based diff fell out of sync after any removal and silently
+  /// dropped the next comment — including the viewer's own sent message.
+  final Set<String> _renderedKeys = <String>{};
 
   /// Last presence event already shown in the chat. The telemetry provider
   /// caps its event history, so new events are detected by identity — never
@@ -144,7 +151,8 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     var inserted = false;
 
-    // Add new comments that arrived since last build.
+    // Sync the visible feed with the provider's comment list (see
+    // [_renderedKeys] for why this diffs by identity, not by length).
     // Newest-first ordering: each new comment is inserted at index 0, and
     // with `reverse: true` index 0 renders at the BOTTOM — so the newest
     // comment sits just above the input bar and older ones flow upward,
@@ -153,15 +161,22 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     // Join notices in the comment stream are skipped: join/leave presence is
     // delivered by the telemetry stream below, so the two sources never
     // double-announce the same listener.
-    final currentCount = state.comments.length;
-    if (currentCount > _lastCommentCount) {
-      for (var i = _lastCommentCount; i < currentCount; i++) {
-        final comment = state.comments[i];
+    for (final comment in state.comments) {
+      if (_renderedKeys.add(comment.feedKey)) {
         if (comment.isJoin) continue;
         _insertEntry(comment);
         inserted = true;
+        continue;
       }
-      _lastCommentCount = currentCount;
+      // The row already exists: refresh it in place. This is how a sent
+      // message's optimistic placeholder turns into its server-confirmed
+      // copy without the feed rendering the same text twice.
+      final index = _displayedComments.indexWhere(
+        (c) => c.feedKey == comment.feedKey,
+      );
+      if (index >= 0 && !identical(_displayedComments[index], comment)) {
+        _displayedComments[index] = comment;
+      }
     }
 
     // Add listener presence that arrived since last build — one chat entry

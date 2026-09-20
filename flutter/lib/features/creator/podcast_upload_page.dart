@@ -6,13 +6,11 @@ import 'package:go_router/go_router.dart';
 import '../../core/animations/app_animations.dart';
 import '../../core/theme/app_borders.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_glass.dart';
 import '../../core/theme/app_gradients.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/glass_container.dart';
 import '../../core/widgets/sheet_chrome.dart';
 import 'podcast_upload_data.dart';
 import 'podcast_upload_provider.dart';
@@ -648,9 +646,11 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
           children: [
             _buildSectionLabel('Title', Icons.title_rounded, true, textPrimary),
             const SizedBox(height: AppSpacing.s),
-            GlassContainer(
-              spec: AppGlass.sheet,
-              borderRadius: BorderRadius.circular(AppRadius.m),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.m),
+              ),
               padding: EdgeInsets.zero,
               child: TextFormField(
                 controller: _titleController,
@@ -707,9 +707,11 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
           children: [
             _buildSectionLabel('Subtitle', Icons.short_text_rounded, false, textPrimary),
             const SizedBox(height: AppSpacing.s),
-            GlassContainer(
-              spec: AppGlass.sheet,
-              borderRadius: BorderRadius.circular(AppRadius.m),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.m),
+              ),
               padding: EdgeInsets.zero,
               child: TextFormField(
                 controller: _subtitleController,
@@ -765,9 +767,11 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
           children: [
             _buildSectionLabel('Description', Icons.description_rounded, true, textPrimary),
             const SizedBox(height: AppSpacing.s),
-            GlassContainer(
-              spec: AppGlass.sheet,
-              borderRadius: BorderRadius.circular(AppRadius.m),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.m),
+              ),
               padding: EdgeInsets.zero,
               child: TextFormField(
                 controller: _descriptionController,
@@ -881,9 +885,11 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
     required ValueChanged<String> onChanged,
     TextInputType? keyboardType,
   }) {
-    return GlassContainer(
-      spec: AppGlass.sheet,
-      borderRadius: BorderRadius.circular(AppRadius.m),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.m),
+      ),
       padding: EdgeInsets.zero,
       child: TextFormField(
         controller: controller,
@@ -1086,9 +1092,11 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
       child: SlideTransition(
         position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
             .animate(CurvedAnimation(parent: _progressAnimation, curve: const Interval(0.35, 0.75, curve: Curves.easeOut))),
-        child: GlassContainer(
-          spec: AppGlass.sheet,
-          borderRadius: BorderRadius.circular(AppRadius.m),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.m),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.m),
           child: Row(
             children: [
@@ -1250,9 +1258,11 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
             _buildSectionLabel('Tags', Icons.label_rounded, false, textPrimary),
             const SizedBox(height: AppSpacing.s),
             // Tag input
-            GlassContainer(
-              spec: AppGlass.sheet,
-              borderRadius: BorderRadius.circular(AppRadius.m),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.m),
+              ),
               padding: EdgeInsets.zero,
               child: Row(
                 children: [
@@ -1738,9 +1748,11 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
       child: Container(
         color: Colors.black.withValues(alpha: 0.6),
         child: Center(
-          child: GlassContainer(
-            spec: AppGlass.sheet,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+            ),
             padding: const EdgeInsets.all(AppSpacing.xxl),
             child: Column(
               mainAxisSize: MainAxisSize.min,

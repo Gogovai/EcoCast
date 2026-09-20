@@ -23,9 +23,8 @@ final reactionRepositoryProvider=Provider<ReactionRepository>((ref){
   if(client!=null) return SupabaseReactionRepository(client:client);
   // This branch is only reachable when Supabase is not initialized (tests/local
   // widget harnesses). A configured production build always uses Supabase.
-  if(!SupabaseConfig.isConfigured) return MockReactionRepository();
+  if(!SupabaseConfig.isConfigured) throw StateError('Supabase is not configured. Build with production credentials.');
   throw StateError('Supabase is configured but unavailable for live reactions.');
 });
 
-/// In-memory repository used only by unit/widget tests; production never selects it.
-class MockReactionRepository implements ReactionRepository { final Map<int,StreamController<List<LiveReaction>>> _controllers={};final Map<int,List<LiveReaction>> _recent={};int _seq=0;@override List<ReactionType> getReactionTypes()=>ReactionType.values;@override Stream<List<LiveReaction>> reactionStream(int roomId)=>_controllers.putIfAbsent(roomId,()=>StreamController<List<LiveReaction>>.broadcast(onListen:(){final r=_recent[roomId];if(r!=null&&r.isNotEmpty)_controllers[roomId]?.add(List.of(r));})).stream;@override Future<void> sendReaction(int roomId,ReactionType type) async {final e=LiveReaction(id:++_seq,type:type,timestamp:DateTime.now());final list=_recent.putIfAbsent(roomId,()=>[]);list.add(e);if(list.length>40)list.removeAt(0);_controllers[roomId]?.add([e]);}void dispose(){for(final c in _controllers.values)c.close();_controllers.clear();}}
+

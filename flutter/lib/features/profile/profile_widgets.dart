@@ -90,8 +90,6 @@ class ProfileOutlineButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Tooltip(
       message: label,
       triggerMode: TooltipTriggerMode.longPress,
@@ -105,9 +103,7 @@ class ProfileOutlineButton extends StatelessWidget {
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(AppRadius.thumb),
             border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : Colors.black.withValues(alpha: 0.10),
+              color: const Color(0xFF707070),
             ),
           ),
           child: Text(

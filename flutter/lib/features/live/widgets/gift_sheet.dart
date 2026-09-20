@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/animations/app_animations.dart';
-import '../../../core/theme/app_blur.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_gradients.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/glass_container.dart';
+import 'solid_panel.dart';
 import '../../../features/wallet/wallet_provider.dart';
 import '../../../features/wallet/wallet_sheets.dart';
 import '../../../repositories/authentication_repository.dart';
@@ -52,14 +50,6 @@ void showGiftSheet(
   );
 }
 
-// ── Glass spec for the gift sheet (matches React `gift-sheet` class) ──
-
-final GlassSpec _sheetGlass = GlassSpec(
-  background: AppColors.glassSheetBackground,
-  blurSigma: AppBlur.sheet,
-  saturation: AppBlur.saturationGlass,
-  borderColor: Color(0x1FFFFFFF),
-);
 
 // ═══════════════════════════════════════════════════════════════════
 // Host widget — loads the catalog on mount, wraps in glass.
@@ -119,8 +109,7 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
         minChildSize: 0.4,
         maxChildSize: 0.92,
         builder: (context, scrollController) {
-          return GlassContainer(
-            spec: _sheetGlass,
+          return SolidPanel(
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(AppRadius.xxl),
             ),

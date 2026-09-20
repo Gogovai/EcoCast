@@ -40,6 +40,9 @@ dependencies:
   # Supabase
   supabase_flutter: ^2.17.2
 
+  # Direct HTTP client (Bible API + other REST lookups)
+  http: ^1.2.0
+
   # OAuth (Google/Apple) goes through Supabase's browser-based
   # signInWithOAuth flow — no native sign-in plugins needed.
 
@@ -56,11 +59,13 @@ dependencies:
   # Share / open URLs
   url_launcher: ^6.3.1
   file_selector: ^1.1.0
+  image_picker: ^1.1.2
   record: ^6.1.2
   path_provider: ^2.1.5
   just_audio: ^0.10.6
   audio_service: ^0.18.19
   permission_handler: ^13.0.2
+  speech_to_text: ^7.0.0
   livekit_client: ^2.11.0
   flutter_secure_storage: ^11.0.0
   local_auth: ^3.0.2

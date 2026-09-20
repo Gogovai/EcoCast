@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
-
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Gift system data models.
 //
 // Every gift is a typed, priced asset that viewers send during live
 // streams. The repository interface is Supabase-ready; mock data
 // simulates the catalog for the premium glass bottom sheet.
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// Gift categories for the horizontal filter bar.
 enum GiftCategory {
@@ -80,7 +78,7 @@ enum GiftAnimationType {
       };
 }
 
-/// A combo bundle — send multiple gifts at once for a bonus.
+/// A combo bundle â€” send multiple gifts at once for a bonus.
 class GiftBundle {
   const GiftBundle({
     required this.id,
@@ -186,260 +184,7 @@ class GiftSendResult {
   final double? comboMultiplier;
 }
 
-// ═══════════════════════════════════════════════════════════════════
-// Mock catalog — 20+ gifts across all categories.
-// ═══════════════════════════════════════════════════════════════════
-
-const List<Gift> mockGiftCatalog = [
-  // ── Hearts ──────────────────────────────────────────────────
-  Gift(
-    id: 'heart',
-    name: 'Heart',
-    price: 1,
-    icon: Icons.favorite_rounded,
-    color: AppColors.coral,
-    category: GiftCategory.hearts,
-  ),
-  Gift(
-    id: 'fire_heart',
-    name: 'Fire Heart',
-    price: 5,
-    icon: Icons.local_fire_department_rounded,
-    color: AppColors.orange,
-    category: GiftCategory.hearts,
-    isAnimated: true,
-    animationType: GiftAnimationType.sparkle,
-  ),
-  Gift(
-    id: 'sparkling_heart',
-    name: 'Sparkling Heart',
-    price: 10,
-    icon: Icons.auto_awesome_rounded,
-    color: AppColors.rose,
-    category: GiftCategory.hearts,
-    isAnimated: true,
-    animationType: GiftAnimationType.heartBurst,
-  ),
-  Gift(
-    id: 'rainbow_heart',
-    name: 'Rainbow Heart',
-    price: 25,
-    icon: Icons.palette_rounded,
-    color: AppColors.violet,
-    category: GiftCategory.hearts,
-    isAnimated: true,
-    animationType: GiftAnimationType.rainbow,
-  ),
-
-  // ── Celebration ─────────────────────────────────────────────
-  Gift(
-    id: 'clap',
-    name: 'Clap',
-    price: 2,
-    icon: Icons.front_hand_rounded,
-    color: AppColors.amber,
-    category: GiftCategory.celebration,
-  ),
-  Gift(
-    id: 'party',
-    name: 'Party',
-    price: 15,
-    icon: Icons.celebration_rounded,
-    color: AppColors.gold,
-    category: GiftCategory.celebration,
-    isAnimated: true,
-    animationType: GiftAnimationType.firework,
-  ),
-  Gift(
-    id: 'confetti',
-    name: 'Confetti',
-    price: 20,
-    icon: Icons.celebration_rounded,
-    color: AppColors.ecoLight,
-    category: GiftCategory.celebration,
-    isAnimated: true,
-    animationType: GiftAnimationType.firework,
-  ),
-  Gift(
-    id: 'trophy',
-    name: 'Trophy',
-    price: 50,
-    icon: Icons.emoji_events_rounded,
-    color: AppColors.gold,
-    category: GiftCategory.celebration,
-  ),
-
-  // ── Animals ─────────────────────────────────────────────────
-  Gift(
-    id: 'paw',
-    name: 'Paw',
-    price: 3,
-    icon: Icons.pets_rounded,
-    color: AppColors.amber,
-    category: GiftCategory.animals,
-  ),
-  Gift(
-    id: 'butterfly',
-    name: 'Butterfly',
-    price: 8,
-    icon: Icons.flutter_dash_rounded,
-    color: AppColors.violet,
-    category: GiftCategory.animals,
-  ),
-  Gift(
-    id: 'dolphin',
-    name: 'Dolphin',
-    price: 12,
-    icon: Icons.water_rounded,
-    color: AppColors.sky,
-    category: GiftCategory.animals,
-  ),
-
-  // ── Food ────────────────────────────────────────────────────
-  Gift(
-    id: 'cake',
-    name: 'Cake',
-    price: 5,
-    icon: Icons.cake_rounded,
-    color: AppColors.rose,
-    category: GiftCategory.food,
-  ),
-  Gift(
-    id: 'coffee',
-    name: 'Coffee',
-    price: 4,
-    icon: Icons.local_cafe_rounded,
-    color: AppColors.amber,
-    category: GiftCategory.food,
-  ),
-  Gift(
-    id: 'lollipop',
-    name: 'Lollipop',
-    price: 6,
-    icon: Icons.icecream_rounded,
-    color: AppColors.coral,
-    category: GiftCategory.food,
-  ),
-
-  // ── Popular ─────────────────────────────────────────────────
-  Gift(
-    id: 'star',
-    name: 'Star',
-    price: 3,
-    icon: Icons.star_rounded,
-    color: AppColors.gold,
-    category: GiftCategory.popular,
-  ),
-  Gift(
-    id: 'thumbs_up',
-    name: 'Thumbs Up',
-    price: 1,
-    icon: Icons.thumb_up_alt_rounded,
-    color: AppColors.ecoLight,
-    category: GiftCategory.popular,
-  ),
-  Gift(
-    id: 'fire',
-    name: 'Fire',
-    price: 7,
-    icon: Icons.whatshot_rounded,
-    color: AppColors.orange,
-    category: GiftCategory.popular,
-  ),
-
-  // ── Premium ─────────────────────────────────────────────────
-  Gift(
-    id: 'diamond',
-    name: 'Diamond',
-    price: 100,
-    icon: Icons.diamond_rounded,
-    color: AppColors.sky,
-    category: GiftCategory.premium,
-    isAnimated: true,
-    animationType: GiftAnimationType.sparkle,
-  ),
-  Gift(
-    id: 'rocket',
-    name: 'Rocket',
-    price: 75,
-    icon: Icons.rocket_launch_rounded,
-    color: AppColors.ecoLight,
-    category: GiftCategory.premium,
-    isAnimated: true,
-    animationType: GiftAnimationType.explode,
-  ),
-  Gift(
-    id: 'crown',
-    name: 'Crown',
-    price: 200,
-    icon: Icons.workspace_premium_rounded,
-    color: AppColors.gold,
-    category: GiftCategory.premium,
-    isAnimated: true,
-    animationType: GiftAnimationType.firework,
-  ),
-];
-
-/// Mock top supporters for the room.
-const List<TopSupporter> mockTopSupporters = [
-  TopSupporter(
-    userId: 'u1',
-    userName: 'Marcus Reed',
-    userAvatar: '1534528741775-53994a69daeb',
-    totalCoins: 2450,
-    giftCount: 87,
-    rank: 1,
-  ),
-  TopSupporter(
-    userId: 'u2',
-    userName: 'Priya Nair',
-    userAvatar: '1517841905240-472988babdf9',
-    totalCoins: 1820,
-    giftCount: 63,
-    rank: 2,
-  ),
-  TopSupporter(
-    userId: 'u3',
-    userName: 'Alex Kim',
-    userAvatar: '1524504388940-b1c1722653e1',
-    totalCoins: 980,
-    giftCount: 34,
-    rank: 3,
-  ),
-  TopSupporter(
-    userId: 'u4',
-    userName: 'Jordan Lee',
-    userAvatar: '1438761681033-6461ffad8d80',
-    totalCoins: 750,
-    giftCount: 28,
-    rank: 4,
-  ),
-];
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// Mock combo bundles.
-const List<GiftBundle> mockGiftBundles = [
-  GiftBundle(
-    id: 'combo_5x_heart',
-    name: '5x Heart',
-    giftId: 'heart',
-    quantity: 5,
-    totalPrice: 4,
-    bonusText: 'Save 20%',
-  ),
-  GiftBundle(
-    id: 'combo_10x_heart',
-    name: '10x Heart',
-    giftId: 'heart',
-    quantity: 10,
-    totalPrice: 7,
-    bonusText: 'Save 30%',
-  ),
-  GiftBundle(
-    id: 'combo_5x_fire',
-    name: '5x Fire',
-    giftId: 'fire',
-    quantity: 5,
-    totalPrice: 30,
-    bonusText: 'Save 14%',
-  ),
-];

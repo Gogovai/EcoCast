@@ -10,11 +10,13 @@ import '../../../core/widgets/ecocast_icon.dart';
 import '../../../repositories/live_host_repository.dart';
 import '../live_host_data.dart' show StageStatus;
 import '../live_stage_provider.dart';
+import '../live_voice_service.dart';
 import '../widgets/gift_sheet.dart';
 import '../widgets/share_sheet.dart';
 import 'comment_models.dart';
 import 'comment_provider.dart';
 import 'comment_repository.dart' show LiveSendException;
+import 'room_membership_provider.dart';
 
 class CommentInputWidget extends ConsumerStatefulWidget {
   const CommentInputWidget({
@@ -28,8 +30,7 @@ class CommentInputWidget extends ConsumerStatefulWidget {
     this.onCancelReply,
     this.onSendError,
     this.roomJoined = true,
-    this.showVoiceControl = false,
-    this.showRoomActions = true,
+    this.showVoiceControl = true,
   });
 
   final int roomId;
@@ -42,7 +43,6 @@ class CommentInputWidget extends ConsumerStatefulWidget {
   final ValueChanged<String>? onSendError;
   final bool roomJoined;
   final bool showVoiceControl;
-  final bool showRoomActions;
 
   @override
   ConsumerState<CommentInputWidget> createState() => _CommentInputWidgetState();
@@ -104,6 +104,11 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
             replyToId: widget.replyToComment?.id,
             replyToName: widget.replyToComment?.authorName,
             mentionedUserIds: mentionedIds,
+            // Fan-club members pass the "members only" chat gate (§14).
+            isSubscribed: ref
+                    .read(roomFanClubMembershipProvider(widget.roomId))
+                    .value ??
+                false,
           );
       if (!mounted) return;
       _controller.clear();
@@ -126,7 +131,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
     const emojis = ['😀', '😂', '😍', '😎', '😊', '👏', '❤️', '🔥', '🎉', '🙏', '👍', '🙌', '💯', '🤣', '😅', '🥰', '🤔', '😮', '😢', '💚', '💛', '🎙️', '🎧', '✨'];
     final emoji = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF202024),
+      backgroundColor: AppColors.surface,
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: GridView.builder(
@@ -153,7 +158,13 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final isViewer = widget.currentUserRole == CommentAuthorRole.viewer;
+    // Kick off the membership probe on first frame so a fan-club member is
+    // not briefly rejected by the "members only" chat gate on their first
+    // message (§14).
+    ref.watch(roomFanClubMembershipProvider(widget.roomId));
+    final voice = ref.watch(liveVoiceProvider);
+    final canSpeak = voice.canPublish || voice.micEnabled;
+    final isViewer = widget.currentUserRole == CommentAuthorRole.viewer && !canSpeak;
     final media = MediaQuery.of(context);
     final keyboardInset = media.viewInsets.bottom;
     final safeBottom = keyboardInset > 0 ? 0.0 : media.padding.bottom;
@@ -207,8 +218,8 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                 padding: const EdgeInsets.fromLTRB(AppSpacing.m, AppSpacing.xs, AppSpacing.m, AppSpacing.s),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: const Color(0xFF202124),
-                    borderRadius: BorderRadius.circular(AppRadius.xxl),
+                    color: AppColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(24),
                   ),
                   padding: const EdgeInsets.fromLTRB(8, 5, 7, 5),
                   child: LayoutBuilder(
@@ -274,19 +285,25 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                                 : const SizedBox(width: 0, height: 36),
                           ),
                           const SizedBox(width: 3),
-                          if (widget.showRoomActions) ...[
+                          _ComposerIconButton(
+                            tooltip: 'Share live show',
+                            type: EcoCastIconType.share,
+                            size: controlSize,
+                            onTap: () => showShareSheet(context, roomId: widget.roomId, roomTitle: 'Live show'),
+                          ),
+                          const SizedBox(width: 3),
+                          if (!isViewer && widget.showVoiceControl)
                             _ComposerIconButton(
-                              tooltip: 'Share live show',
-                              type: EcoCastIconType.share,
+                              tooltip: voice.micEnabled ? 'Mute microphone' : 'Unmute microphone',
+                              type: voice.micEnabled ? EcoCastIconType.mic : EcoCastIconType.micOff,
                               size: controlSize,
-                              onTap: () => showShareSheet(context, roomId: widget.roomId, roomTitle: 'Live show'),
-                            ),
-                            const SizedBox(width: 3),
-                          ],
-                          if (isViewer && widget.showVoiceControl && widget.roomJoined)
+                              enabled: voice.canPublish || voice.micEnabled,
+                              onTap: () => ref.read(liveVoiceProvider.notifier).setMicrophoneEnabled(!voice.micEnabled),
+                            )
+                          else if (isViewer && widget.showVoiceControl && widget.roomJoined)
                             _RaiseHandButton(roomId: widget.roomId, size: controlSize),
                           const SizedBox(width: 3),
-                          if (widget.roomJoined && widget.showRoomActions)
+                          if (widget.roomJoined)
                             _ComposerIconButton(
                               tooltip: 'Send a gift',
                               type: EcoCastIconType.gift,
@@ -396,12 +413,12 @@ class _SendButton extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: active ? AppColors.eco : Colors.white.withValues(alpha: 0.10),
-            border: null,
+            border: Border.all(color: active ? AppColors.eco : Colors.white.withValues(alpha: 0.16)),
           ),
           child: Center(
             child: sending
                 ? SizedBox(width: size * .4, height: size * .4, child: const CircularProgressIndicator(strokeWidth: 2, color: AppColors.onImage))
-                : EcoCastIcon(EcoCastIconType.send, size: size * .42, color: active ? const Color(0xFF161616) : AppColors.onImageTertiary),
+                : EcoCastIcon(EcoCastIconType.send, size: size * .42, color: active ? AppColors.onAccent : AppColors.onImageTertiary),
           ),
         ),
       ),
@@ -424,7 +441,7 @@ class _ContextChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: null,
+        border: Border.all(color: Colors.white.withValues(alpha: 0.11)),
       ),
       child: Row(
         children: [

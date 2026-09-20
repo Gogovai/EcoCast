@@ -1,6 +1,6 @@
-import '../home/home_data.dart';
-
 // Live-room data models. Production room data comes from Supabase.
+
+import '../home/home_data.dart';
 
 class LiveRoom {
   const LiveRoom({required this.id, required this.title, required this.host, required this.category, required this.listeners, required this.pinnedMessage, this.coverUrl});
@@ -25,12 +25,6 @@ class LiveViewerEvent { const LiveViewerEvent({required this.id,required this.na
 class ListenerViewer { const ListenerViewer({required this.id,required this.name,required this.avatar}); final String id,name,avatar; }
 int parseListeners(String value) => int.tryParse(value.replaceAll(',', '')) ?? 0;
 
-/// Legacy fixture retained only for widget/unit tests. Production live discovery never reads this list.
-final List<LiveRoom> mockLiveRooms = [
-  LiveRoom(id: 1, title: 'EcoCast Live', host: mockCreators.first, category: 'Technology', listeners: '24', pinnedMessage: 'Welcome to the live room.'),
-];
-
-/// Legacy fallback used only by MockLiveHostRepository in tests.
 LiveRoomStats fallbackRoomStats(LiveRoom room) => LiveRoomStats(
   listeners: parseListeners(room.listeners), peakListeners: parseListeners(room.listeners), online: parseListeners(room.listeners),
   startedAt: DateTime.now().subtract(const Duration(minutes: 5)), network: NetworkQuality.excellent, hostSpeaking: true,

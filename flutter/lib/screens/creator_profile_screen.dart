@@ -13,7 +13,8 @@ import '../repositories/profile_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
-import '../widgets/mini_player.dart';
+import '../features/home/widgets/mini_player.dart';
+import '../features/player/player_provider.dart';
 
 final _publicProfileProvider = FutureProvider.family<ProfileView, String>((
   ref,
@@ -79,7 +80,15 @@ class CreatorProfileScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              const MiniPlayerOverlay(),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: MiniPlayer(
+                  onOpen: () => context.push(AppRoutes.player),
+                  onClose: () => ref.read(playerProvider.notifier).stop(),
+                ),
+              ),
             ],
           ),
         ),

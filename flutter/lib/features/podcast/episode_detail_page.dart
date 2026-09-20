@@ -1,0 +1,901 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radius.dart';
+import '../../core/theme/app_shadows.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_typography.dart';
+import '../../core/widgets/app_network_image.dart';
+import '../../repositories/comment_repository.dart';
+import '../../repositories/podcast_repository.dart';
+import '../home/home_data.dart';
+import '../player/player_provider.dart';
+import 'podcast_data.dart';
+
+/// Fetches comments for the current episode.
+final episodeCommentsProvider =
+    FutureProvider.family<List<Comment>, int>((ref, episodeId) async {
+  final repo = ref.read(commentRepositoryProvider);
+  return repo.getComments(episodeId);
+});
+
+/// Podbean-style episode detail page.
+///
+/// Shows cover art, episode metadata, playback actions, expandable notes,
+/// and a comments section. Takes an [Episode] and [Podcast] directly so it
+/// can be pushed onto the stack without an extra async load.
+class EpisodeDetailPage extends ConsumerStatefulWidget {
+  const EpisodeDetailPage({
+    super.key,
+    required this.episode,
+    required this.podcast,
+  });
+
+  final Episode episode;
+  final Podcast podcast;
+
+  @override
+  ConsumerState<EpisodeDetailPage> createState() => _EpisodeDetailPageState();
+}
+
+class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
+  bool _bookmarked = false;
+  bool _downloaded = false;
+  bool _expandedNotes = false;
+  final TextEditingController _commentController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEngagement();
+  }
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadEngagement() async {
+    final id = widget.episode.id;
+    if (id == null) return;
+    final repo = ref.read(podcastRepositoryProvider);
+    try {
+      final results = await Future.wait<bool>([
+        repo.isEpisodeBookmarked(id),
+        repo.isDownloaded(id),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _bookmarked = results[0];
+        _downloaded = results[1];
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _toggleBookmark() async {
+    final id = widget.episode.id;
+    if (id == null) return;
+    final repo = ref.read(podcastRepositoryProvider);
+    setState(() => _bookmarked = !_bookmarked);
+    try {
+      await repo.toggleEpisodeBookmark(id);
+    } catch (_) {
+      if (mounted) setState(() => _bookmarked = !_bookmarked);
+    }
+  }
+
+  Future<void> _toggleDownload() async {
+    final id = widget.episode.id;
+    if (id == null) return;
+    final repo = ref.read(podcastRepositoryProvider);
+    setState(() => _downloaded = !_downloaded);
+    try {
+      await repo.toggleDownload(id);
+    } catch (_) {
+      if (mounted) setState(() => _downloaded = !_downloaded);
+    }
+  }
+
+  void _share() {
+    final id = widget.episode.id ?? 0;
+    Clipboard.setData(
+      ClipboardData(text: 'https://ecocast.vercel.app/episode/$id'),
+    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Link copied'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  void _playEpisode() {
+    ref.read(playerProvider.notifier).start(widget.podcast, widget.episode);
+  }
+
+  void _openPodcastDetail() {
+    context.push('/podcast/${widget.podcast.id}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final playerState = ref.watch(playerProvider);
+    final isCurrentlyPlaying =
+        playerState.episode?.id == widget.episode.id && playerState.isPlaying;
+    final hasProgress = playerState.episode?.id == widget.episode.id &&
+        playerState.positionSeconds > 0;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Column(
+        children: [
+          _buildTopBar(),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              padding: const EdgeInsets.only(
+                bottom: AppSpacing.xxxl,
+              ),
+              child: Column(
+                children: [
+                  const SizedBox(height: AppSpacing.l),
+                  _buildCoverArt(),
+                  const SizedBox(height: AppSpacing.xl),
+                  _buildEpisodeTitle(),
+                  const SizedBox(height: AppSpacing.s),
+                  _buildPodcastName(),
+                  const SizedBox(height: AppSpacing.xs),
+                  _buildCreatorName(),
+                  const SizedBox(height: AppSpacing.m),
+                  _buildMetadataRow(),
+                  if (hasProgress) ...[
+                    const SizedBox(height: AppSpacing.m),
+                    _buildProgressBar(playerState),
+                  ],
+                  const SizedBox(height: AppSpacing.xl),
+                  _buildActionRow(isCurrentlyPlaying),
+                  const SizedBox(height: AppSpacing.xxl),
+                  _buildEpisodeNotes(),
+                  const SizedBox(height: AppSpacing.xxl),
+                  _buildCommentsSection(),
+                ],
+              ),
+            ),
+          ),
+          _buildCommentInput(),
+        ],
+      ),
+    );
+  }
+
+  // ── Top bar ────────────────────────────────────────────────────────
+
+  Widget _buildTopBar() {
+    final topInset = MediaQuery.paddingOf(context).top;
+    return Container(
+      padding: EdgeInsets.only(top: topInset),
+      color: AppColors.background,
+      child: SizedBox(
+        height: 52,
+        child: Row(
+          children: [
+            const SizedBox(width: AppSpacing.xs),
+            IconButton(
+              icon: const Icon(Icons.arrow_back_rounded, size: 22),
+              color: AppColors.textPrimary,
+              onPressed: () => context.pop(),
+            ),
+            Expanded(
+              child: Text(
+                widget.episode.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.bodyL,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.ios_share_rounded, size: 20),
+              color: AppColors.textPrimary,
+              onPressed: _share,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Cover art ──────────────────────────────────────────────────────
+
+  Widget _buildCoverArt() {
+    final coverUrl =
+        'https://images.unsplash.com/photo-${widget.podcast.cover}'
+        '?w=400&h=400&fit=crop&auto=format';
+    return Center(
+      child: Container(
+        width: 200,
+        height: 200,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.4),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: AppNetworkImage(url: coverUrl),
+      ),
+    );
+  }
+
+  // ── Episode title ──────────────────────────────────────────────────
+
+  Widget _buildEpisodeTitle() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+      child: Text(
+        widget.episode.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.titleL,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+          letterSpacing: AppTypography.trackingTightSmall,
+        ),
+      ),
+    );
+  }
+
+  // ── Podcast name (tappable) ───────────────────────────────────────
+
+  Widget _buildPodcastName() {
+    return GestureDetector(
+      onTap: _openPodcastDetail,
+      child: Text(
+        widget.podcast.title,
+        style: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.body,
+          fontWeight: FontWeight.w500,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+
+  // ── Creator name ───────────────────────────────────────────────────
+
+  Widget _buildCreatorName() {
+    return Text(
+      widget.podcast.creator,
+      style: const TextStyle(
+        fontFamily: AppTypography.fontFamily,
+        fontSize: AppTypography.caption,
+        fontWeight: FontWeight.w400,
+        color: AppColors.textTertiary,
+      ),
+    );
+  }
+
+  // ── Metadata pill badges ──────────────────────────────────────────
+
+  Widget _buildMetadataRow() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _PillBadge(icon: Icons.schedule_rounded, label: widget.episode.duration),
+        const SizedBox(width: AppSpacing.s),
+        _PillBadge(icon: Icons.calendar_today_rounded, label: widget.episode.date),
+        const SizedBox(width: AppSpacing.s),
+        _PillBadge(icon: Icons.headphones_rounded, label: widget.episode.plays),
+      ],
+    );
+  }
+
+  // ── Progress bar (amber) ──────────────────────────────────────────
+
+  Widget _buildProgressBar(PlayerState playerState) {
+    final fraction = playerState.progress.clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxxl),
+      child: Column(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: SizedBox(
+              height: 4,
+              child: LinearProgressIndicator(
+                value: fraction,
+                backgroundColor: AppColors.surfaceSubtle,
+                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.amber),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _formatDuration(playerState.positionSeconds),
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.micro,
+                  color: AppColors.textTertiary,
+                ),
+              ),
+              Text(
+                _formatDuration(playerState.durationSeconds),
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.micro,
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Action buttons row ────────────────────────────────────────────
+
+  Widget _buildActionRow(bool isCurrentlyPlaying) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: _playEpisode,
+              child: Container(
+                height: 52,
+                decoration: BoxDecoration(
+                  color: AppColors.amber,
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  boxShadow: AppShadows.buttonPrimary(AppColors.amber),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      isCurrentlyPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      isCurrentlyPlaying ? 'PAUSE' : 'PLAY',
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.button,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        letterSpacing: AppTypography.trackingWider,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s),
+          _ActionButton(
+            icon: _downloaded ? Icons.download_done_rounded : Icons.download_rounded,
+            isActive: _downloaded,
+            onTap: _toggleDownload,
+          ),
+          const SizedBox(width: AppSpacing.s),
+          _ActionButton(
+            icon: Icons.ios_share_rounded,
+            isActive: false,
+            onTap: _share,
+          ),
+          const SizedBox(width: AppSpacing.s),
+          _ActionButton(
+            icon: _bookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+            isActive: _bookmarked,
+            onTap: _toggleBookmark,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Episode notes (expandable) ────────────────────────────────────
+
+  static final _timestampRegex = RegExp(r'(\d{1,2}:\d{2}(?::\d{2})?)');
+
+  int _parseTimestampToSeconds(String ts) {
+    final parts = ts.split(':');
+    if (parts.length == 2) {
+      return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+    } else if (parts.length == 3) {
+      return int.parse(parts[0]) * 3600 +
+          int.parse(parts[1]) * 60 +
+          int.parse(parts[2]);
+    }
+    return 0;
+  }
+
+  Widget _buildEpisodeNotes() {
+    final notes = widget.episode.description ?? 'No description available.';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'NOTES',
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.caption,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textTertiary,
+              letterSpacing: AppTypography.trackingWider,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.m),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.s),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  _buildNotesTextSpan(notes),
+                  maxLines: _expandedNotes ? null : 6,
+                  overflow:
+                      _expandedNotes ? TextOverflow.visible : TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: AppSpacing.s),
+                GestureDetector(
+                  onTap: () => setState(() => _expandedNotes = !_expandedNotes),
+                  child: Text(
+                    _expandedNotes ? 'Show less' : 'Show more',
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.caption,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.eco,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  TextSpan _buildNotesTextSpan(String notes) {
+    final baseStyle = const TextStyle(
+      fontFamily: AppTypography.fontFamily,
+      fontSize: AppTypography.body,
+      fontWeight: FontWeight.w400,
+      color: AppColors.textSecondary,
+      height: 1.6,
+    );
+
+    final matches = _timestampRegex.allMatches(notes).toList();
+    if (matches.isEmpty) {
+      return TextSpan(text: notes, style: baseStyle);
+    }
+
+    final children = <TextSpan>[];
+    var lastEnd = 0;
+
+    for (final match in matches) {
+      if (match.start > lastEnd) {
+        children.add(TextSpan(
+          text: notes.substring(lastEnd, match.start),
+          style: baseStyle,
+        ));
+      }
+
+      final timestamp = match.group(0)!;
+      children.add(TextSpan(
+        text: timestamp,
+        style: baseStyle.copyWith(
+          color: AppColors.amber,
+          fontWeight: FontWeight.w600,
+        ),
+        recognizer: _makeSeekRecognizer(timestamp),
+      ));
+
+      lastEnd = match.end;
+    }
+
+    if (lastEnd < notes.length) {
+      children.add(TextSpan(
+        text: notes.substring(lastEnd),
+        style: baseStyle,
+      ));
+    }
+
+    return TextSpan(children: children);
+  }
+
+  TapGestureRecognizer? _makeSeekRecognizer(String timestamp) {
+    final totalSeconds = widget.episode.durationSeconds ?? 0;
+    if (totalSeconds <= 0) return null;
+
+    return TapGestureRecognizer()
+      ..onTap = () {
+        final seconds = _parseTimestampToSeconds(timestamp);
+        final fraction = (seconds / totalSeconds).clamp(0.0, 1.0);
+        ref.read(playerProvider.notifier).seek(fraction);
+      };
+  }
+
+  // ── Comments section ──────────────────────────────────────────────
+
+  Widget _buildCommentsSection() {
+    final episodeId = widget.episode.id;
+    if (episodeId == null) {
+      return const SizedBox.shrink();
+    }
+    final commentsAsync = ref.watch(episodeCommentsProvider(episodeId));
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'COMMENTS',
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.caption,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textTertiary,
+              letterSpacing: AppTypography.trackingWider,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.m),
+          commentsAsync.when(
+            loading: () => const Center(
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacing.l),
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+            error: (e, _) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.l),
+                child: Text(
+                  'Failed to load comments',
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.body,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+              ),
+            ),
+            data: (comments) {
+              if (comments.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.l),
+                    child: Text(
+                      'No comments yet. Be the first!',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.body,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (int i = 0; i < comments.length; i++) ...[
+                    _CommentItem(
+                      name: comments[i].authorName,
+                      timeAgo: comments[i].timeAgo,
+                      text: comments[i].text,
+                      avatarUrl: comments[i].authorAvatar,
+                    ),
+                    if (i < comments.length - 1) const _CommentDivider(),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Comment input bar ─────────────────────────────────────────────
+
+  Widget _buildCommentInput() {
+    return Container(
+      padding: EdgeInsets.only(
+        left: AppSpacing.l,
+        right: AppSpacing.l,
+        top: AppSpacing.s,
+        bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.s,
+      ),
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        border: Border(
+          top: BorderSide(color: AppColors.divider, width: 0.5),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(AppRadius.button),
+              ),
+              child: TextField(
+                controller: _commentController,
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.body,
+                  color: AppColors.textPrimary,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Add a comment...',
+                  hintStyle: const TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.body,
+                    color: AppColors.textTertiary,
+                  ),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.l,
+                    vertical: AppSpacing.s,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: AppColors.amber,
+              shape: BoxShape.circle,
+            ),
+            child: IconButton(
+              icon: const Icon(Icons.send_rounded, size: 18),
+              color: Colors.white,
+              padding: EdgeInsets.zero,
+              onPressed: () async {
+                final text = _commentController.text.trim();
+                if (text.isEmpty) return;
+                final episodeId = widget.episode.id;
+                if (episodeId == null) return;
+                _commentController.clear();
+                try {
+                  await ref
+                      .read(commentRepositoryProvider)
+                      .postComment(episodeId, text);
+                  ref.invalidate(episodeCommentsProvider(episodeId));
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to post comment: $e'),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                }
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDuration(int seconds) {
+    final m = seconds ~/ 60;
+    final s = seconds % 60;
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+}
+
+// ── Pill badge (metadata) ───────────────────────────────────────────
+
+class _PillBadge extends StatelessWidget {
+  const _PillBadge({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(AppRadius.button),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: AppColors.textSecondary),
+          const SizedBox(width: AppSpacing.xxs),
+          Text(
+            label,
+            style: const TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.micro,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Action icon button ──────────────────────────────────────────────
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.icon,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceSubtle,
+          borderRadius: BorderRadius.circular(AppRadius.button),
+        ),
+        child: Icon(
+          icon,
+          size: 20,
+          color: isActive ? AppColors.amber : AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+// ── Comment item ────────────────────────────────────────────────────
+
+class _CommentItem extends StatelessWidget {
+  const _CommentItem({
+    required this.name,
+    required this.timeAgo,
+    required this.text,
+    required this.avatarUrl,
+  });
+
+  final String name;
+  final String timeAgo;
+  final String text;
+  final String avatarUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipOval(
+            child: SizedBox(
+              width: 32,
+              height: 32,
+              child: AppNetworkImage(url: avatarUrl),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.caption,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.s),
+                    Text(
+                      timeAgo,
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.micro,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  text,
+                  style: const TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.bodyS,
+                    fontWeight: FontWeight.w400,
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Comment divider ─────────────────────────────────────────────────
+
+class _CommentDivider extends StatelessWidget {
+  const _CommentDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: AppSpacing.xxs),
+      child: Divider(
+        height: 1,
+        thickness: 0.5,
+        color: AppColors.divider,
+      ),
+    );
+  }
+}

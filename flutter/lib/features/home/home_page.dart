@@ -30,9 +30,11 @@ import '../discover/discover_launch.dart';
 import '../live/live_data.dart';
 import '../live/live_room_screen.dart' show LiveRoomRouteArgs;
 import '../player/player_provider.dart';
+import '../../screens/main_shell.dart';
 import '../search/search_overlay.dart' show SearchSurface;
 import 'home_data.dart';
 import 'home_models.dart';
+import '../podcast/podcast_data.dart' show Episode;
 import 'home_provider.dart';
 import 'widgets/hero_carousel.dart';
 import 'widgets/podcast_card.dart';
@@ -145,7 +147,22 @@ class _HomePageState extends ConsumerState<HomePage> {
   void _openPodcast(int id) =>
       context.push(AppRoutes.podcast.replaceFirst(':id', '$id'));
 
-  void _goToTab(String route) => context.go(route);
+  /// Switches to the matching [MainShell] tab when the destination is one of
+  /// the five shell tabs (0=Discover, 1=Charts, 2=Search, 3=Feed,
+  /// 4=Library); otherwise pushes the route over the shell so the bottom nav
+  /// stays available (Live and Profile are not shell tabs).
+  void _goToTab(String route) {
+    const tabRoutes = {
+      AppRoutes.discover: 0,
+      AppRoutes.library: 4,
+    };
+    final tabIndex = tabRoutes[route];
+    if (tabIndex != null) {
+      ref.read(mainShellTabProvider.notifier).switchTo(tabIndex);
+    } else {
+      context.push(route);
+    }
+  }
 
   void _openPlayer() => context.push(AppRoutes.player);
 
@@ -312,6 +329,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final creatorsAsync = ref.watch(popularCreatorsProvider);
     final liveAsync = ref.watch(liveNowProvider);
     final recommendationsAsync = ref.watch(recommendationsProvider);
+    final newEpisodesAsync = ref.watch(newEpisodesProvider);
     final heroAsync = ref.watch(homeHeroProvider);
     final player = ref.watch(playerProvider);
 
@@ -375,6 +393,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                         _buildPopularCreators(creatorsAsync, isDark),
                         _buildLiveNow(liveAsync, isDark),
                         _buildRecommended(recommendationsAsync, isDark),
+                        _buildNewEpisodes(newEpisodesAsync, isDark),
                         _buildCategories(isDark),
                       ],
                     ),
@@ -836,6 +855,38 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ],
                   ],
                 ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ── New Episodes (vertical list, Podbean-style) ───────────────────
+
+  Widget _buildNewEpisodes(AsyncValue<List<Episode>> async, bool isDark) {
+    return async.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (episodes) {
+        if (episodes.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.section),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader(title: 'New Episodes'),
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                itemCount: episodes.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 2),
+                itemBuilder: (context, index) {
+                  final episode = episodes[index];
+                  return _NewEpisodeTile(episode: episode);
+                },
               ),
             ],
           ),
@@ -1391,6 +1442,96 @@ class _CreatorCard extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════
 // Browse-category tile
 // ═══════════════════════════════════════════════════════════════════
+/// Podbean-style new episode tile: 56×56 cover + title + podcast name + time ago.
+class _NewEpisodeTile extends StatelessWidget {
+  const _NewEpisodeTile({required this.episode});
+
+  final Episode episode;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        // Navigate to episode detail or play
+      },
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            // 56×56 cover placeholder
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(AppRadius.s),
+              ),
+              child: const Icon(
+                Icons.podcasts_rounded,
+                size: 28,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            // Title + episode number + time
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    episode.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.body,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Episode ${episode.number}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.micro,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    episode.date,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.micro,
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            // Duration
+            Text(
+              episode.duration,
+              style: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.micro,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CategoryTile extends StatelessWidget {
   const _CategoryTile({
     required this.category,

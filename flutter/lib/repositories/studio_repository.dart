@@ -8,13 +8,13 @@ import '../core/config/supabase_config.dart';
 import '../core/theme/app_colors.dart';
 import '../features/creator/studio_data.dart';
 
-// ═══════════════════════════════════════════════════════════════════
-// Creator Studio repository — abstract interface + implementations.
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
+// Creator Studio repository Ã¢â‚¬â€ abstract interface + implementations.
 //
 // Provides all data for the Creator Studio dashboard: overview stats,
 // episodes, live sessions, analytics, achievements, notifications,
 // transactions, drafts, and scheduled content.
-// ═══════════════════════════════════════════════════════════════════
+// Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 abstract class StudioRepository {
   /// Dashboard overview with stats, wallet balance, and revenue.
@@ -65,94 +65,7 @@ abstract class StudioRepository {
   void subscribeToChanges();
 }
 
-/// Mock implementation (demo mode / widget tests).
-class MockStudioRepository implements StudioRepository {
-  @override
-  Future<StudioOverview> getOverview() async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    return mockStudioOverview;
-  }
-
-  @override
-  Future<List<StudioEpisode>> getLatestEpisodes() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return mockLatestEpisodes();
-  }
-
-  @override
-  Future<List<StudioLiveSession>> getLatestLiveSessions() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return mockLatestLiveSessions();
-  }
-
-  @override
-  Future<List<PinnedAnalytics>> getPinnedAnalytics() async {
-    await Future.delayed(const Duration(milliseconds: 25));
-    return mockPinnedAnalytics;
-  }
-
-  @override
-  Future<List<AnalyticsPoint>> getWeeklyAnalytics() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return mockWeeklyPlays;
-  }
-
-  @override
-  Future<CreatorLevel> getCreatorLevel() async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    return mockCreatorLevel;
-  }
-
-  @override
-  Future<List<StudioAchievement>> getAchievements() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return mockAchievements();
-  }
-
-  @override
-  Future<VerificationStatus> getVerificationStatus() async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    return mockVerificationStatus;
-  }
-
-  @override
-  Future<List<StudioNotification>> getNotifications() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return mockNotifications();
-  }
-
-  @override
-  Future<List<StudioTransaction>> getTransactions() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return mockTransactions();
-  }
-
-  @override
-  Future<List<StudioEpisode>> getDrafts() async {
-    await Future.delayed(const Duration(milliseconds: 25));
-    return mockDrafts();
-  }
-
-  @override
-  Future<List<StudioEpisode>> getScheduled() async {
-    await Future.delayed(const Duration(milliseconds: 25));
-    return mockScheduled();
-  }
-
-  @override
-  Future<bool> deleteEpisode(int publicId) async {
-    await Future.delayed(const Duration(milliseconds: 80));
-    return true;
-  }
-
-  @override
-  Stream<void> get onStudioChanges => const Stream.empty();
-
-  @override
-  void subscribeToChanges() {}
-}
-
-// ── Supabase implementation ────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Supabase implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Supabase-backed implementation.
 ///
@@ -161,7 +74,7 @@ class MockStudioRepository implements StudioRepository {
 /// owner-scoped tables (`podcasts`, `episodes`, `live_audio_rooms`,
 /// `creator_profiles`, `notifications`, `wallet_transactions`). Creator
 /// level, achievements, and draft/scheduled lists are derived from real
-/// metrics — no hardcoded values.
+/// metrics Ã¢â‚¬â€ no hardcoded values.
 class SupabaseStudioRepository implements StudioRepository {
   SupabaseStudioRepository({SupabaseClient? client})
       : _client = client ?? Supabase.instance.client;
@@ -219,7 +132,7 @@ class SupabaseStudioRepository implements StudioRepository {
     return user.id;
   }
 
-  // ── Shared reads ──────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Shared reads Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   Future<Map<String, dynamic>> _dashboard() async {
     final result = await _client.rpc('get_creator_dashboard');
@@ -231,7 +144,7 @@ class SupabaseStudioRepository implements StudioRepository {
     return result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
   }
 
-  /// Podcasts owned by the current user (id → row).
+  /// Podcasts owned by the current user (id Ã¢â€ â€™ row).
   Future<Map<String, Map<String, dynamic>>> _myPodcasts() async {
     final rows = await _client
         .from('podcasts')
@@ -240,7 +153,7 @@ class SupabaseStudioRepository implements StudioRepository {
     return {for (final r in rows) r['Id'] as String: r};
   }
 
-  // ── Overview ──────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Overview Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<StudioOverview> getOverview() async {
@@ -285,7 +198,7 @@ class SupabaseStudioRepository implements StudioRepository {
     );
   }
 
-  // ── Content ───────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Content Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<StudioEpisode>> getLatestEpisodes() async {
@@ -346,7 +259,7 @@ class SupabaseStudioRepository implements StudioRepository {
     }).toList();
   }
 
-  // ── Analytics ─────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Analytics Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<PinnedAnalytics>> getPinnedAnalytics() async {
@@ -405,7 +318,7 @@ class SupabaseStudioRepository implements StudioRepository {
     }).toList();
   }
 
-  /// `+12%` / `-4%` / `''` — latest series point vs the previous one.
+  /// `+12%` / `-4%` / `''` Ã¢â‚¬â€ latest series point vs the previous one.
   static String _trend(List<AnalyticsPoint> series) {
     if (series.length < 2) return '';
     final prev = series[series.length - 2].value;
@@ -429,7 +342,7 @@ class SupabaseStudioRepository implements StudioRepository {
     }).toList();
   }
 
-  // ── Level / achievements ──────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Level / achievements Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<CreatorLevel> getCreatorLevel() async {
@@ -449,8 +362,8 @@ class SupabaseStudioRepository implements StudioRepository {
       title: title,
       xp: plays,
       xpToNext: next,
-      color: mockCreatorLevel.color,
-      icon: mockCreatorLevel.icon,
+      color: AppColors.indigo,
+      icon: Icons.workspace_premium_rounded,
     );
   }
 
@@ -463,16 +376,13 @@ class SupabaseStudioRepository implements StudioRepository {
     final episodes = await _publishedEpisodeCount();
     final verified = await _isVerified();
 
-    final templates = {for (final a in mockAchievements()) a.id: a};
-
-    StudioAchievement build(String id, {required bool unlocked, int? progress, int? maxProgress}) {
-      final t = templates[id]!;
+    StudioAchievement build(String id, String title, String description, {required bool unlocked, int? progress, int? maxProgress, IconData icon = Icons.emoji_events_rounded, Color color = AppColors.gold}) {
       return StudioAchievement(
-        id: t.id,
-        title: t.title,
-        description: t.description,
-        icon: t.icon,
-        color: t.color,
+        id: id,
+        title: title,
+        description: description,
+        icon: icon,
+        color: color,
         unlockedAt: unlocked ? DateTime.now() : null,
         progress: progress,
         maxProgress: maxProgress,
@@ -480,24 +390,12 @@ class SupabaseStudioRepository implements StudioRepository {
     }
 
     return [
-      build('first_episode', unlocked: episodes > 0),
-      build('hundred_followers',
-          unlocked: followers >= 100,
-          progress: followers.clamp(0, 100).toInt(),
-          maxProgress: 100),
-      build('thousand_plays',
-          unlocked: plays >= 1000,
-          progress: plays.clamp(0, 1000).toInt(),
-          maxProgress: 1000),
-      build('ten_thousand_followers',
-          unlocked: followers >= 10000,
-          progress: followers.clamp(0, 10000).toInt(),
-          maxProgress: 10000),
-      build('live_master',
-          unlocked: sessions >= 50,
-          progress: sessions.clamp(0, 50).toInt(),
-          maxProgress: 50),
-      build('verified', unlocked: verified),
+      build('first_episode', 'First Episode', 'Publish your first episode', icon: Icons.mic_rounded, color: AppColors.eco, unlocked: episodes > 0),
+      build('hundred_followers', '100 Followers', 'Reach 100 followers', icon: Icons.people_rounded, color: AppColors.sky, unlocked: followers >= 100, progress: followers.clamp(0, 100).toInt(), maxProgress: 100),
+      build('thousand_plays', '1,000 Plays', 'Reach 1,000 total plays', icon: Icons.play_circle_rounded, color: AppColors.coral, unlocked: plays >= 1000, progress: plays.clamp(0, 1000).toInt(), maxProgress: 1000),
+      build('ten_thousand_followers', '10K Followers', 'Reach 10,000 followers', icon: Icons.stars_rounded, color: AppColors.violet, unlocked: followers >= 10000, progress: followers.clamp(0, 10000).toInt(), maxProgress: 10000),
+      build('live_master', 'Live Master', 'Host 50 live sessions', icon: Icons.record_voice_over_rounded, color: AppColors.amber, unlocked: sessions >= 50, progress: sessions.clamp(0, 50).toInt(), maxProgress: 50),
+      build('verified', 'Verified Creator', 'Get verified', icon: Icons.verified_rounded, color: AppColors.sky, unlocked: verified),
     ];
   }
 
@@ -531,7 +429,7 @@ class SupabaseStudioRepository implements StudioRepository {
     );
   }
 
-  // ── Notifications / transactions ──────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Notifications / transactions Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<List<StudioNotification>> getNotifications() async {
@@ -591,7 +489,7 @@ class SupabaseStudioRepository implements StudioRepository {
     });
   }
 
-  // ── Drafts / scheduled ────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Drafts / scheduled Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   Future<List<StudioEpisode>> _episodesByStatus(String status) async {
     final podcasts = await _myPodcasts();
@@ -638,7 +536,7 @@ class SupabaseStudioRepository implements StudioRepository {
     return rows.isNotEmpty;
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Helpers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   static DateTime? _date(Object? value) {
     if (value is DateTime) return value.toLocal();
@@ -719,7 +617,7 @@ class SupabaseStudioRepository implements StudioRepository {
       };
 }
 
-// ── Riverpod providers ────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod providers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final studioRepositoryProvider = Provider<StudioRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -727,7 +625,7 @@ final studioRepositoryProvider = Provider<StudioRepository>((ref) {
     return SupabaseStudioRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockStudioRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

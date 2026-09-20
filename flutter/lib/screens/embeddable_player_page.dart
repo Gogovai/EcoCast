@@ -13,7 +13,7 @@ class EmbeddablePlayerPage extends StatefulWidget {
 
 class _EmbeddablePlayerPageState extends State<EmbeddablePlayerPage> {
   Color _primaryColor = const Color(0xFF6A1B9A);
-  Color _backgroundColor = const Color(0xFF121212);
+  Color _backgroundColor = AppColors.background;
   bool _showArtwork = true;
   bool _showProgress = true;
   String _selectedType = 'single';
@@ -256,7 +256,7 @@ class _EmbeddablePlayerPageState extends State<EmbeddablePlayerPage> {
               const Color(0xFF1565C0),
               const Color(0xFF2E7D32),
               const Color(0xFFC62828),
-              const Color(0xFF121212),
+              AppColors.background,
               const Color(0xFFFFFFFF),
             ];
             final idx = colors.indexWhere((c) => c.toARGB32() == color.toARGB32());

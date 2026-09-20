@@ -184,7 +184,7 @@ class SupabaseCreatorRepository implements CreatorRepository {
     return Creator(
       // The model's id is an int with no DB equivalent for a user UUID; it is
       // only carried through the UI and never used to fetch or navigate.
-      id: mockProfileCreator.id,
+      id: 0,
       name: name.isEmpty ? handle : name,
       handle: handle,
       avatar: dbAvatar,
@@ -301,74 +301,102 @@ class SupabaseCreatorRepository implements CreatorRepository {
   bool isVerified() => _isVerified;
 
   @override
-  Future<List<CreatorBenefit>> getBenefits() async => Future.delayed(
-    const Duration(milliseconds: 30),
-    () => mockCreatorBenefits,
-  );
+  Future<List<CreatorBenefit>> getBenefits() async => const [
+    CreatorBenefit(icon: Icons.attach_money_rounded, color: AppColors.eco, title: 'Earn on every listen', subtitle: 'Gifts, tips & paid follows'),
+    CreatorBenefit(icon: Icons.sensors_rounded, color: AppColors.coral, title: 'Go live anytime', subtitle: 'Host rooms with thousands'),
+    CreatorBenefit(icon: Icons.insights_rounded, color: AppColors.indigo, title: 'Deep analytics', subtitle: 'Know what your audience loves'),
+    CreatorBenefit(icon: Icons.groups_rounded, color: AppColors.amber, title: 'Grow a community', subtitle: 'Followers turn into fans'),
+  ];
 
   @override
-  Future<List<String>> getRequirements() async => Future.delayed(
-    const Duration(milliseconds: 20),
-    () => mockCreatorRequirements,
-  );
+  Future<List<String>> getRequirements() async => const [
+    'A verified email address',
+    'Public profile & profile photo',
+    '18+ and a valid payout account',
+    'At least one published episode or live stream',
+  ];
 
   @override
-  Future<List<String>> getCreatorCategories() async => Future.delayed(
-    const Duration(milliseconds: 20),
-    () => mockCreatorCategories,
-  );
+  Future<List<String>> getCreatorCategories() async => const [
+    'Technology',
+    'Business',
+    'Health',
+    'Comedy',
+    'Science',
+    'Finance',
+    'Music',
+    'Education',
+  ];
 
   @override
-  Future<List<String>> getVerificationSteps() async => Future.delayed(
-    const Duration(milliseconds: 20),
-    () => mockVerificationSteps,
-  );
+  Future<List<String>> getVerificationSteps() async => const [
+    'Government-issued ID',
+    'Selfie match check',
+    'Review within 48 hours',
+    'Verified badge on your profile',
+  ];
 
   @override
-  Future<List<EconomyStat>> getEconomyStats() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockEconomyStats);
+  Future<List<EconomyStat>> getEconomyStats() async => const [
+    EconomyStat(value: '\$2.4M', label: 'Paid to creators'),
+    EconomyStat(value: '48h', label: 'Payout speed'),
+    EconomyStat(value: '0%', label: 'Platform fee on tips'),
+  ];
 
   @override
-  Future<List<EarningsRow>> getEarningsRows() async =>
-      Future.delayed(const Duration(milliseconds: 30), () => mockEarningsRows);
+  Future<List<EarningsRow>> getEarningsRows() async => const [
+    EarningsRow(icon: Icons.card_giftcard_rounded, color: AppColors.gold, label: 'Gifts & tips', value: '\$412.00', percent: 0.42),
+    EarningsRow(icon: Icons.favorite_rounded, color: AppColors.rose, label: 'Paid follows', value: '\$268.00', percent: 0.27),
+    EarningsRow(icon: Icons.radio_rounded, color: AppColors.coral, label: 'Live rooms', value: '\$196.00', percent: 0.20),
+    EarningsRow(icon: Icons.mic_rounded, color: AppColors.indigo, label: 'Ad revenue', value: '\$108.00', percent: 0.11),
+  ];
 
   @override
-  String getEarningsTotal() => mockEarningsTotal;
+  String getEarningsTotal() => '\$984.00';
 
   @override
-  Future<List<VerificationLevel>> getVerificationLevels() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockVerificationLevels,
-      );
+  Future<List<VerificationLevel>> getVerificationLevels() async => [
+    VerificationLevel(kind: CreatorLevel.normal, title: 'Normal', tagline: 'Just getting started', icon: Icons.person_outline_rounded, color: AppColors.textTertiary, priceLabel: 'Free', hasBadge: false, highlights: ['Standard profile', 'Basic analytics', 'Standard payout limits']),
+    VerificationLevel(kind: CreatorLevel.verified, title: 'Verified', tagline: 'Blue badge & trust', icon: Icons.verified_rounded, color: AppColors.sky, priceLabel: 'Free', hasBadge: true, highlights: ['Blue badge on your profile', 'Higher visibility in feeds', 'Priority support']),
+    VerificationLevel(kind: CreatorLevel.premium, title: 'Premium Verified', tagline: 'Everything, elevated', icon: Icons.workspace_premium_rounded, color: AppColors.gold, priceLabel: '\$4.99/mo', hasBadge: true, highlights: ['Premium badge + glow', '2× payout limits & lower fees', 'Early access to new features']),
+  ];
 
   @override
-  Future<List<VerificationStep>> getVerificationProgress() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockVerificationChecklist,
-      );
+  Future<List<VerificationStep>> getVerificationProgress() async => const [
+    VerificationStep(title: 'Documents uploaded', subtitle: 'Government ID + proof of address', icon: Icons.description_rounded, color: AppColors.indigo, done: true),
+    VerificationStep(title: 'Identity check', subtitle: 'Selfie match · takes ~2 minutes', icon: Icons.face_retouching_natural_rounded, color: AppColors.sky, done: true),
+    VerificationStep(title: 'Human review', subtitle: 'Usually completed within 48 hours', icon: Icons.hourglass_top_rounded, color: AppColors.amber, done: false),
+    VerificationStep(title: 'Badge goes live', subtitle: 'Your badge appears on your profile', icon: Icons.verified_rounded, color: AppColors.eco, done: false),
+  ];
 
   @override
-  Future<List<DocumentSlot>> getDocumentSlots() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => mockDocumentSlots);
+  Future<List<DocumentSlot>> getDocumentSlots() async => const [
+    DocumentSlot(title: 'Government ID', subtitle: 'Passport or driver licence', icon: Icons.badge_rounded, color: AppColors.indigo, documentType: 'government_id', uploaded: true),
+    DocumentSlot(title: 'Proof of address', subtitle: 'Utility bill · last 3 months', icon: Icons.home_rounded, color: AppColors.sky, documentType: 'proof_of_address', uploaded: false),
+  ];
 
   @override
-  Future<List<VerificationBenefit>> getVerificationBenefits() async =>
-      Future.delayed(
-        const Duration(milliseconds: 30),
-        () => mockVerificationBenefits,
-      );
+  Future<List<VerificationBenefit>> getVerificationBenefits() async => const [
+    VerificationBenefit(icon: Icons.verified_rounded, color: AppColors.sky, title: 'Blue badge', subtitle: 'An instantly recognizable checkmark on your profile.'),
+    VerificationBenefit(icon: Icons.visibility_rounded, color: AppColors.indigo, title: 'More visibility', subtitle: 'Ranked higher in search results and discovery feeds.'),
+    VerificationBenefit(icon: Icons.trending_up_rounded, color: AppColors.eco, title: 'Better payouts', subtitle: 'Higher withdrawal limits and lower platform fees.'),
+    VerificationBenefit(icon: Icons.support_agent_rounded, color: AppColors.amber, title: 'Priority support', subtitle: 'Faster human help whenever you need it.'),
+  ];
 
   @override
-  Future<List<CreatorTier>> getCreatorTiers() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => mockCreatorTiers);
+  Future<List<CreatorTier>> getCreatorTiers() async => const [
+    CreatorTier(level: 1, name: 'New Voice', minXp: 0),
+    CreatorTier(level: 2, name: 'Rising', minXp: 500),
+    CreatorTier(level: 3, name: 'Established', minXp: 1500),
+    CreatorTier(level: 4, name: 'Star', minXp: 4000),
+    CreatorTier(level: 5, name: 'Icon', minXp: 10000),
+  ];
 
   @override
-  int getCurrentTierLevel() => mockCurrentTierLevel;
+  int getCurrentTierLevel() => 3;
 
   @override
-  double getCurrentXp() => mockCurrentXp;
+  double getCurrentXp() => 2450;
 
   @override
   Future<bool> activateCreator() async {

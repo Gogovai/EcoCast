@@ -8,10 +8,11 @@
 /// flutter build --dart-define=APP_ENV=production --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
 /// ```
 ///
-/// **There is no silent production default.** When `APP_ENV` is absent (or
-/// set to an unknown value) the app runs as [development] with placeholder
-/// credentials (demo mode). It will NEVER silently connect to the production
-/// Supabase project — production must always be requested explicitly.
+/// When `APP_ENV` is absent (or set to an unknown value) [current] is
+/// [development]. This selects the label only: the Supabase config layer
+/// falls back to the production project for every environment, so pass
+/// explicit `SUPABASE_URL` / `SUPABASE_ANON_KEY` defines to target a
+/// non-production project.
 enum AppEnvironment {
   development,
   staging,

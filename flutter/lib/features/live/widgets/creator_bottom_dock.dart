@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/glass_container.dart';
+import 'solid_panel.dart';
 import '../live_data.dart';
 import '../live_host_provider.dart';
 import '../live_recorder.dart';
@@ -328,17 +327,7 @@ class _DockCircleButton extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              GlassContainer(
-                spec: GlassSpec(
-                  background: active
-                      ? activeColor.withValues(alpha: 0.18)
-                      : Colors.white.withValues(alpha: 0.08),
-                  blurSigma: 20,
-                  saturation: 1.5,
-                  borderColor: active
-                      ? activeColor.withValues(alpha: 0.45)
-                      : Colors.white.withValues(alpha: 0.12),
-                ),
+              SolidPanel(
                 borderRadius: BorderRadius.circular(AppRadius.circle),
                 child: SizedBox(
                   width: size,
@@ -360,7 +349,7 @@ class _DockCircleButton extends StatelessWidget {
                       color: AppColors.red,
                       borderRadius: BorderRadius.circular(AppRadius.circle),
                       border: Border.all(
-                        color: const Color(0xFF15151A),
+                        color: AppColors.background,
                         width: 1.5,
                       ),
                     ),

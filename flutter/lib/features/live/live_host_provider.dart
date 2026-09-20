@@ -293,6 +293,12 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
             .unmuteAudienceMember(_roomId, userId),
       );
 
+  Future<void> forceMuteAudienceMember(String userId) => _apply(
+        () => ref
+            .read(liveHostRepositoryProvider)
+            .forceMuteAudienceMember(_roomId, userId),
+      );
+
   Future<void> removeAudienceMember(String userId) => _apply(
         () => ref
             .read(liveHostRepositoryProvider)

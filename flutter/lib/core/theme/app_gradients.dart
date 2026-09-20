@@ -11,25 +11,24 @@ import 'app_colors.dart';
 /// [AppColors] directly and must never introduce a gradient.
 /// ═══════════════════════════════════════════════════════════════════════
 abstract final class AppGradients {
-  /// Was the brand gradient — now a flat amber CTA fill.
+  /// Was the brand gradient — now a flat green CTA fill.
   static const LinearGradient primary = LinearGradient(
     colors: [AppColors.amber, AppColors.amber],
   );
 
-  /// Flat soft amber fill (nav active capsule).
+  /// Flat soft green fill (nav active capsule).
   static const LinearGradient primarySoft = LinearGradient(
     colors: [AppColors.amberSoft, AppColors.amberSoft],
   );
 
-  /// Flat amber-tinted surface fill.
+  /// Flat green-tinted surface fill.
   static const LinearGradient softBrand = LinearGradient(
     colors: [AppColors.amberSoft, AppColors.amberSoft],
   );
 
   /// Flat elevated surface (wallet balance card).
   static LinearGradient get wallet => LinearGradient(
-        colors: _mode ? [AppColors.surfaceElevated, AppColors.surfaceElevated]
-                     : [AppColors.surfaceElevated, AppColors.surfaceElevated],
+        colors: [AppColors.surfaceElevated, AppColors.surfaceElevated],
       );
 
   /// Flat surface (live room background).
@@ -37,12 +36,12 @@ abstract final class AppGradients {
         colors: [AppColors.background, AppColors.background],
       );
 
-  /// Flat amber fill (Join Stage button).
+  /// Flat green fill (Join Stage button).
   static const LinearGradient liveButton = LinearGradient(
     colors: [AppColors.amber, AppColors.amber],
   );
 
-  /// Flat amber-tinted fill (Send Gift button).
+  /// Flat green-tinted fill (Send Gift button).
   static const LinearGradient giftButton = LinearGradient(
     colors: [AppColors.amberSoft, AppColors.amberSoft],
   );
@@ -52,12 +51,12 @@ abstract final class AppGradients {
         colors: [AppColors.surfaceElevated, AppColors.surfaceElevated],
       );
 
-  /// Flat amber fill (verified badge).
+  /// Flat green fill (verified badge).
   static const LinearGradient verifiedBadge = LinearGradient(
     colors: [AppColors.amber, AppColors.amber],
   );
 
-  /// Flat amber fill (premium badge).
+  /// Flat gold fill (premium badge).
   static const LinearGradient premiumBadge = LinearGradient(
     colors: [AppColors.gold, AppColors.gold],
   );
@@ -111,14 +110,11 @@ abstract final class AppGradients {
 
   static List<LinearGradient> get onboardingLight => onboardingDark;
 
-  /// The onboarding background for a given step and brightness.
+  /// The onboarding background for a given step (dark-only).
   static LinearGradient onboardingBackground({
-    required bool dark,
     required int step,
   }) =>
-      (dark ? onboardingDark : onboardingLight)[step];
-
-  static bool get _mode => AppColors.isLight;
+      onboardingDark[step];
 
   static LinearGradient _flat(Color color) => LinearGradient(
         colors: [color, color],

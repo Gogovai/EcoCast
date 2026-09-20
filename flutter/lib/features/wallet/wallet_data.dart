@@ -1,16 +1,15 @@
 library;
 
-/// Wallet data models and mock data.
 ///
-/// No backend — repository interfaces only. Ready for Supabase integration.
+/// No backend â€” repository interfaces only. Ready for Supabase integration.
 
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Core models
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// The user's full wallet snapshot.
 class WalletBalance {
@@ -131,18 +130,18 @@ class CoinPackage {
   final int coins;
   final double price;
 
-  /// ISO 4217 code (USD / GHS / NGN / KES / …).
+  /// ISO 4217 code (USD / GHS / NGN / KES / â€¦).
   final String currency;
 
   int get amountCents => (price * 100).round();
 
-  /// Human-readable price with the right symbol (e.g. `GH₵145`, `₦13,500`,
+  /// Human-readable price with the right symbol (e.g. `GHâ‚µ145`, `â‚¦13,500`,
   /// `KSh 1,250`, `TSh 26,500`, `USh 36,800`, `R161`, `$9.99`).
   String get priceLabel {
     final amount = _formatPrice(price);
     return switch (currency.toUpperCase()) {
-      'GHS' => 'GH₵$amount',
-      'NGN' => '₦$amount',
+      'GHS' => 'GHâ‚µ$amount',
+      'NGN' => 'â‚¦$amount',
       'KES' => 'KSh $amount',
       'TZS' => 'TSh $amount',
       'UGX' => 'USh $amount',
@@ -248,8 +247,8 @@ class CoinPurchaseResult {
   final String? mobileMoneyReference;
 
   /// Mobile money only: the user did not confirm the push within the poll
-  /// window. The charge may still complete — the webhook credits coins
-  /// automatically — but the UI stops waiting.
+  /// window. The charge may still complete â€” the webhook credits coins
+  /// automatically â€” but the UI stops waiting.
   final bool timedOut;
 }
 
@@ -385,145 +384,4 @@ class WithdrawalResult {
   final WithdrawalRecord? record;
 }
 
-// ═══════════════════════════════════════════════════════════════════
-// Mock data
-// ═══════════════════════════════════════════════════════════════════
 
-const WalletBalance mockWalletBalance = WalletBalance(
-  total: 1284.4,
-  available: 842.5,
-  pending: 441.9,
-  coins: 2350,
-  diamonds: 128,
-  revenue: 1284.4,
-);
-
-const List<EarningsBreakdown> mockEarningsBreakdown = [
-  EarningsBreakdown(source: EarningsSource.gifts, amount: 612.4, monthlyChange: 24.6),
-  EarningsBreakdown(source: EarningsSource.podcasts, amount: 428.9, monthlyChange: 12.2),
-  EarningsBreakdown(source: EarningsSource.live, amount: 243.1, monthlyChange: -4.8),
-];
-
-final List<WalletTransaction> mockWalletTransactions = [
-  WalletTransaction(
-    id: 't1',
-    type: WalletTransactionType.gift,
-    title: 'Diamond gift — Priya Nair',
-    subtitle: 'Live room · 2 min ago',
-    amount: 5.0,
-    date: DateTime(2026, 8, 4, 14, 32),
-  ),
-  WalletTransaction(
-    id: 't2',
-    type: WalletTransactionType.live,
-    title: 'Live earnings',
-    subtitle: 'Midnight Show · session payout',
-    amount: 86.4,
-    date: DateTime(2026, 8, 4, 9, 5),
-  ),
-  WalletTransaction(
-    id: 't3',
-    type: WalletTransactionType.podcast,
-    title: 'Podcast revenue',
-    subtitle: 'AI Frontiers · Ep 42 ad share',
-    amount: 124.0,
-    date: DateTime(2026, 8, 3, 18, 40),
-  ),
-  WalletTransaction(
-    id: 't4',
-    type: WalletTransactionType.gift,
-    title: 'Rocket gift — Marcus Reed',
-    subtitle: 'Live room · 1h ago',
-    amount: 7.5,
-    date: DateTime(2026, 8, 3, 13, 22),
-  ),
-  WalletTransaction(
-    id: 't5',
-    type: WalletTransactionType.withdrawal,
-    title: 'Withdrawal to Chase ··4821',
-    subtitle: 'Bank transfer',
-    amount: 250.0,
-    positive: false,
-    date: DateTime(2026, 8, 2, 11, 0),
-  ),
-  WalletTransaction(
-    id: 't6',
-    type: WalletTransactionType.topUp,
-    title: 'Coins purchase',
-    subtitle: '2,000 coins pack',
-    amount: 19.99,
-    positive: false,
-    date: DateTime(2026, 8, 1, 20, 15),
-  ),
-  WalletTransaction(
-    id: 't7',
-    type: WalletTransactionType.referral,
-    title: 'Referral bonus',
-    subtitle: 'Sofia Chen joined via your link',
-    amount: 2.5,
-    date: DateTime(2026, 7, 30, 16, 45),
-  ),
-];
-
-const List<WithdrawalMethod> mockWithdrawalMethods = [
-  WithdrawalMethod(
-    id: 'bank_chase',
-    type: WithdrawalMethodType.bank,
-    name: 'Chase Bank',
-    detail: '•••• 4821 · Alex Rivera',
-    isDefault: true,
-  ),
-  WithdrawalMethod(
-    id: 'bank_boa',
-    type: WithdrawalMethodType.bank,
-    name: 'Bank of America',
-    detail: '•••• 9034 · Alex Rivera',
-  ),
-  WithdrawalMethod(
-    id: 'momo',
-    type: WithdrawalMethodType.mobileMoney,
-    name: 'MTN Mobile Money',
-    detail: '+233 24 555 1234',
-  ),
-  WithdrawalMethod(
-    id: 'card_visa',
-    type: WithdrawalMethodType.card,
-    name: 'Visa Debit',
-    detail: '•••• 7702 · expires 09/28',
-  ),
-];
-
-final List<WithdrawalRecord> mockWithdrawalHistory = [
-  WithdrawalRecord(
-    id: 'w1',
-    amount: 250.0,
-    method: WithdrawalMethodType.bank,
-    methodDetail: 'Chase ·•4821',
-    status: WithdrawalStatus.completed,
-    requestedAt: DateTime(2026, 7, 25, 10, 0),
-  ),
-  WithdrawalRecord(
-    id: 'w2',
-    amount: 120.0,
-    method: WithdrawalMethodType.mobileMoney,
-    methodDetail: 'MTN ·•1234',
-    status: WithdrawalStatus.processing,
-    requestedAt: DateTime(2026, 7, 28, 15, 30),
-  ),
-  WithdrawalRecord(
-    id: 'w3',
-    amount: 400.0,
-    method: WithdrawalMethodType.card,
-    methodDetail: 'Visa ·•7702',
-    status: WithdrawalStatus.pending,
-    requestedAt: DateTime(2026, 7, 30, 9, 20),
-  ),
-  WithdrawalRecord(
-    id: 'w4',
-    amount: 85.0,
-    method: WithdrawalMethodType.bank,
-    methodDetail: 'Chase ·•4821',
-    status: WithdrawalStatus.completed,
-    requestedAt: DateTime(2026, 7, 18, 12, 45),
-  ),
-];

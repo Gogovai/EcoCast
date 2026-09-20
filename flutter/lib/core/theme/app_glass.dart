@@ -1,74 +1,23 @@
-import 'package:flutter/material.dart';
+import 'dart:ui';
 
-import 'app_blur.dart';
-import 'app_colors.dart';
-import 'app_shadows.dart';
-
-/// One glassmorphism recipe — mirrors a `.glass-*` class in `src/index.css`.
-class GlassSpec {
-  const GlassSpec({
-    required this.background,
-    required this.blurSigma,
-    required this.saturation,
-    required this.borderColor,
-    this.shadows = const [],
-  });
-
-  final Color background;
-  final double blurSigma;
-  final double saturation;
-  final Color borderColor;
-  final List<BoxShadow> shadows;
-}
-
-/// The complete set of glass recipes from the React source of truth.
+/// Glass/blur visual primitives — stubbed out.
 ///
-/// Specs are getters (not `static const`) because their background color
-/// resolves to the current brightness mode at call time.
+/// EcoCast uses a flat, opaque design language. The blur & saturation
+/// utilities from the old glass system are retained only as no-op stubs so
+/// call sites that reference `AppGlass` keep compiling during the migration.
 abstract final class AppGlass {
-  /// `.glass-light` — hover surfaces (dark-only; mirrors `.glass-dark`).
-  static GlassSpec get light => GlassSpec(
-    background: const Color(0xFF17171C),
-    blurSigma: AppBlur.glass,
-    saturation: AppBlur.saturationGlassLight,
-    borderColor: Colors.transparent,
-  );
+  static const double blurRadius = 0;
+  static const double saturation = 1.0;
 
-  /// `.glass-dark` — hover surfaces (blur 24, saturate 160%).
-  static GlassSpec get dark => GlassSpec(
-    background: const Color(0xFF17171C),
-    blurSigma: AppBlur.glass,
-    saturation: AppBlur.saturationGlass,
-    borderColor: const Color(0x1CFFFFFF),
-  );
+  static ImageFilter blur(double sigma) =>
+      ImageFilter.blur(sigmaX: 0, sigmaY: 0);
 
-  /// `.glass-nav-light` — legacy alias of the dark nav glass.
-  static GlassSpec get navLight => GlassSpec(
-    background: const Color(0xFF0F0F13),
-    blurSigma: AppBlur.nav,
-    saturation: AppBlur.saturationNav,
-    borderColor: Colors.transparent,
-    shadows: AppShadows.navLight,
-  );
-
-  /// `.glass-nav-dark` — nav + mini player (blur 40, saturate 180%).
-  static GlassSpec get navDark => GlassSpec(
-    background: const Color(0xFF0F0F13),
-    blurSigma: AppBlur.nav,
-    saturation: AppBlur.saturationNav,
-    borderColor: const Color(0x1AFFFFFF),
-    shadows: AppShadows.navDark,
-  );
-
-  /// Live-room gift sheet `rgba(13,13,13,0.95)` + `blur(20px)`.
-  static GlassSpec get sheet => GlassSpec(
-    background: const Color(0xFF111116),
-    blurSigma: AppBlur.sheet,
-    saturation: AppBlur.saturationGlass,
-    borderColor: Colors.transparent,
-  );
-
-  /// The nav variant matching the current brightness.
-  static GlassSpec navFor(Brightness brightness) =>
-      brightness == Brightness.dark ? navDark : navLight;
+  static ColorFilter saturationFilter(double s) {
+    return ColorFilter.matrix(<double>[
+      1, 0, 0, 0, 0,
+      0, 1, 0, 0, 0,
+      0, 0, 1, 0, 0,
+      0, 0, 0, 1, 0,
+    ]);
+  }
 }

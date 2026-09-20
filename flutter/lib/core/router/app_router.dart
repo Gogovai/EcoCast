@@ -11,6 +11,8 @@ import '../../features/admin/admin_users_page.dart';
 import '../../features/auth/forgot_password_page.dart';
 import '../../features/auth/oauth_callback_page.dart';
 import '../../features/auth/reset_password_page.dart';
+import '../../screens/email_verification_page.dart';
+import '../../screens/profile_setup_page.dart';
 import '../../features/creator/creator_analytics_page.dart';
 import '../../features/creator/creator_comments_page.dart';
 import '../../features/creator/creator_followers_page.dart';
@@ -18,11 +20,20 @@ import '../../features/creator/creator_register_page.dart';
 import '../../features/creator/creator_studio_page.dart';
 import '../../features/creator/creator_verification_page.dart';
 import '../../features/creator/episode_upload_page.dart';
+import '../../features/creator/patron_program_page.dart';
+import '../../features/ambient/ambient_page.dart';
+import '../../features/audiobooks/audiobook_detail_page.dart';
+import '../../features/audiobooks/audiobooks_page.dart';
+import '../../features/community/community_page.dart';
+import '../../features/creator/fan_club_page.dart';
+import '../../features/creator/ad_marketplace_page.dart';
 import '../../features/creator/live_recording_editor_page.dart';
 import '../../features/creator/podcast_upload_page.dart';
 import '../../features/creator/withdrawal_page.dart';
+import '../../features/live/live_page.dart';
 import '../../features/live/live_room_screen.dart';
 import '../../features/settings/settings_subpages.dart';
+import '../../features/onboarding/onboarding_page.dart';
 import '../../features/splash/splash_page.dart';
 import '../../features/wallet/wallet_page.dart';
 import '../../repositories/authentication_repository.dart';
@@ -71,6 +82,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == AppRoutes.register ||
           location == AppRoutes.forgotPassword ||
           location == AppRoutes.splash ||
+          location == AppRoutes.onboarding ||
           location == AppRoutes.callback;
       if (recoveryPending) {
         if (location != AppRoutes.resetPassword) return AppRoutes.resetPassword;
@@ -97,18 +109,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         AppRoutes.liveRecordingEditor,
         AppRoutes.creatorComments,
         AppRoutes.creatorFollowers,
+        AppRoutes.patronProgram,
+        AppRoutes.adMarketplace,
+        AppRoutes.fanClub,
       };
       if (creatorOnly.contains(location) && !isCreator) return AppRoutes.home;
       return null;
     },
     routes: [
       GoRoute(path: AppRoutes.splash, pageBuilder: (_, state) => AppPageTransitions.fade(const SplashPage(), state.uri.toString())),
+      GoRoute(path: AppRoutes.onboarding, pageBuilder: (_, state) => AppPageTransitions.fade(const OnboardingPage(), state.uri.toString())),
       GoRoute(path: '/', builder: (_, _) => const MainShell()),
       GoRoute(path: AppRoutes.home, builder: (_, _) => const MainShell()),
       GoRoute(path: AppRoutes.login, pageBuilder: (_, state) => AppPageTransitions.fade(const AuthScreen(initialMode: AuthMode.signIn), state.uri.toString())),
       GoRoute(path: AppRoutes.register, pageBuilder: (_, state) => AppPageTransitions.fade(const AuthScreen(initialMode: AuthMode.createAccount), state.uri.toString())),
       GoRoute(path: AppRoutes.forgotPassword, pageBuilder: (_, state) => AppPageTransitions.fade(const ForgotPasswordPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.resetPassword, pageBuilder: (_, state) => AppPageTransitions.fade(const ResetPasswordPage(), state.uri.toString())),
+      GoRoute(path: AppRoutes.emailVerification, pageBuilder: (_, state) => AppPageTransitions.fade(EmailVerificationPage(email: state.extra as String? ?? ''), state.uri.toString())),
+      GoRoute(path: AppRoutes.profileSetup, pageBuilder: (_, state) => AppPageTransitions.fade(const ProfileSetupPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.callback, pageBuilder: (_, state) => AppPageTransitions.fade(const OAuthCallbackPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.publicProfile, pageBuilder: (_, state) => AppPageTransitions.slideRight(CreatorProfileScreen(username: state.pathParameters['username']!), state.uri.toString())),
       GoRoute(path: AppRoutes.podcast, pageBuilder: (_, state) => AppPageTransitions.slideRight(PodcastDetailsScreen(podcastId: int.parse(state.pathParameters['id']!)), state.uri.toString())),
@@ -117,9 +135,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.liveRoom, pageBuilder: (_, state) => AppPageTransitions.slideUp(LiveRoomScreen(room: (state.extra as LiveRoomRouteArgs?)?.room, isHost: (state.extra as LiveRoomRouteArgs?)?.isHost ?? false), state.uri.toString())),
       GoRoute(path: '${AppRoutes.liveRoom}/:id', pageBuilder: (_, state) => AppPageTransitions.slideUp(LiveRoomScreen(roomId: int.tryParse(state.pathParameters['id'] ?? ''), isHost: (state.extra as LiveRoomDeepLinkArgs?)?.isHost ?? false), state.uri.toString())),
       GoRoute(path: AppRoutes.discover, pageBuilder: (_, state) => AppPageTransitions.slideRight(DiscoverScreen(initialFilter: state.uri.queryParameters['filter']), state.uri.toString())),
+      GoRoute(path: AppRoutes.live, pageBuilder: (_, state) => AppPageTransitions.slideRight(const LivePage(), state.uri.toString())),
       GoRoute(path: AppRoutes.search, pageBuilder: (_, state) => AppPageTransitions.slideUp(SearchScreen(initialQuery: state.extra as String?), state.uri.toString())),
       GoRoute(path: AppRoutes.notifications, pageBuilder: (_, state) => AppPageTransitions.slideRight(const NotificationsScreen(), state.uri.toString())),
       GoRoute(path: AppRoutes.settings, pageBuilder: (_, state) => AppPageTransitions.slideRight(const SettingsScreen(), state.uri.toString())),
+      GoRoute(path: AppRoutes.community, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Community', child: CommunityPage()), state.uri.toString())),
+      GoRoute(path: AppRoutes.fanClub, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Fan Club', child: FanClubPage()), state.uri.toString())),
+      GoRoute(path: AppRoutes.ambient, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Ambient Relaxation', child: AmbientPage()), state.uri.toString())),
+      GoRoute(path: AppRoutes.audiobooks, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Audiobooks', child: AudiobooksPage()), state.uri.toString())),
+      GoRoute(path: '${AppRoutes.audiobooks}/:id', pageBuilder: (_, state) => AppPageTransitions.slideRight(DetailScaffold(title: 'Audiobook', child: AudiobookDetailPage(audiobookId: state.pathParameters['id']!)), state.uri.toString())),
       GoRoute(path: AppRoutes.profile, pageBuilder: (_, state) => AppPageTransitions.slideRight(ProfileScreen(), state.uri.toString())),
       GoRoute(path: AppRoutes.wallet, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Wallet', child: WalletPage()), state.uri.toString())),
       GoRoute(path: AppRoutes.settingsBlocked, pageBuilder: (_, state) => AppPageTransitions.slideRight(const BlockedUsersPage(), state.uri.toString())),
@@ -135,6 +159,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.withdrawal, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Withdrawals', child: WithdrawalPage()), state.uri.toString())),
       GoRoute(path: AppRoutes.creatorComments, pageBuilder: (_, state) => AppPageTransitions.slideRight(const CreatorCommentsPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.creatorFollowers, pageBuilder: (_, state) => AppPageTransitions.slideRight(const CreatorFollowersPage(), state.uri.toString())),
+      GoRoute(path: AppRoutes.patronProgram, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Patron Program', child: PatronProgramPage()), state.uri.toString())),
+      GoRoute(path: AppRoutes.adMarketplace, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Ad Marketplace', child: AdMarketplacePage()), state.uri.toString())),
       GoRoute(path: AppRoutes.admin, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminHubPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.adminDashboard, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminDashboardPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.adminUsers, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminUsersPage(), state.uri.toString())),

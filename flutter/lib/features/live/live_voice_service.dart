@@ -10,6 +10,8 @@ import '../../core/config/livekit_config.dart';
 import '../../core/config/supabase_config.dart';
 import '../../core/services/app_user.dart';
 import '../../repositories/live_repository.dart';
+import '_live_audio_volume_native.dart'
+    if (dart.library.js) '_live_audio_volume_web.dart' as audio_volume;
 import 'live_data.dart';
 
 /// Connection status of the live voice room (LiveKit transport).
@@ -657,6 +659,43 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             state.canPublish ||
             state.speaking.isNotEmpty)) {
       state = const LiveVoiceState();
+    }
+  }
+
+  /// Sets the playback volume (0.0–1.0) for a remote speaker's audio track.
+  /// Called by the host to independently control each speaker's volume.
+  ///
+  /// On web this sets the HTML `<audio>` element's volume property via the
+  /// SDK-managed audio layer. On native platforms it is stored but the native
+  /// audio engine does not expose per-track volume — the slider still reflects
+  /// the host's intended level.
+  void setSpeakerVolume(String identity, double volume) {
+    final room = _room;
+    if (room == null) return;
+    final clamped = volume.clamp(0.0, 1.0);
+    for (final pub in room.remoteParticipants.values) {
+      if (pub.identity == identity) {
+        for (final audioPub in pub.audioTrackPublications) {
+          final track = audioPub.track;
+          if (track != null) {
+            final cid = _trackCid(track);
+            if (cid != null) {
+              audio_volume.setAudioTrackVolume(cid, clamped);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /// Extracts the track CID (content id) used by LiveKit to name its
+  /// internal audio elements.
+  String? _trackCid(covariant Object track) {
+    try {
+      // Track.getCid() returns the SDK-assigned content identifier.
+      return (track as dynamic).getCid() as String?;
+    } catch (_) {
+      return null;
     }
   }
 

@@ -1,6 +1,6 @@
 library;
 
-/// Data models and mock data for the Episode Upload flow.
+/// Data models for the Episode Upload flow.
 ///
 /// No backend — repository interfaces only. Ready for Supabase integration.
 
@@ -8,9 +8,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Enums
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// Episode visibility options.
 enum EpisodeVisibility {
@@ -35,11 +35,11 @@ enum EpisodeUploadStatus {
   error,
 }
 
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Data models
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-/// A podcast the signed-in creator owns — the target for publishing an
+/// A podcast the signed-in creator owns â€” the target for publishing an
 /// episode (loaded from the backend, never hardcoded in the page).
 class PodcastChoice {
   const PodcastChoice({
@@ -130,7 +130,7 @@ class EpisodeDraft {
   final List<String> tags;
   final EpisodeVisibility visibility;
 
-  /// Premium (subscriber-only) episode — mapped to `episodes.IsPremium`.
+  /// Premium (subscriber-only) episode â€” mapped to `episodes.IsPremium`.
   /// Hidden behind the paywall for non-subscribers and excluded from the
   /// public RSS feed.
   final bool isPremium;
@@ -230,63 +230,4 @@ class EpisodePublishResult {
   final DateTime publishedAt;
 }
 
-// ═══════════════════════════════════════════════════════════════════
-// Mock data
-// ═══════════════════════════════════════════════════════════════════
 
-/// Trending tags for episode suggestions.
-const List<String> mockEpisodeTags = [
-  'interview',
-  'storytelling',
-  'deep-dive',
-  'tutorial',
-  'behind-the-scenes',
-  'qa',
-  'solo',
-  'guest',
-  'recap',
-  'bonus',
-  'highlight',
-  'discussion',
-  'debate',
-  'review',
-  'news',
-];
-
-/// Mock chapters for a sample episode.
-List<ChapterMarker> mockChapters() => [
-  const ChapterMarker(
-    title: 'Introduction',
-    startTime: Duration.zero,
-    endTime: Duration(minutes: 2, seconds: 30),
-  ),
-  const ChapterMarker(
-    title: 'Main Topic',
-    startTime: Duration(minutes: 2, seconds: 30),
-    endTime: Duration(minutes: 15),
-  ),
-  const ChapterMarker(
-    title: 'Guest Interview',
-    startTime: Duration(minutes: 15),
-    endTime: Duration(minutes: 28),
-  ),
-  const ChapterMarker(
-    title: 'Closing Thoughts',
-    startTime: Duration(minutes: 28),
-    endTime: Duration(minutes: 32),
-  ),
-];
-
-/// Simulate episode upload progress events.
-List<EpisodeUploadProgress> simulateEpisodeUploadProgress() {
-  return [
-    const EpisodeUploadProgress(status: EpisodeUploadStatus.uploadingAudio, progress: 0.0, message: 'Uploading audio...'),
-    const EpisodeUploadProgress(status: EpisodeUploadStatus.uploadingAudio, progress: 0.25, message: 'Uploading audio...'),
-    const EpisodeUploadProgress(status: EpisodeUploadStatus.uploadingAudio, progress: 0.5, message: 'Uploading audio...'),
-    const EpisodeUploadProgress(status: EpisodeUploadStatus.uploadingAudio, progress: 0.75, message: 'Uploading audio...'),
-    const EpisodeUploadProgress(status: EpisodeUploadStatus.uploadingAudio, progress: 1.0, message: 'Audio uploaded!'),
-    const EpisodeUploadProgress(status: EpisodeUploadStatus.publishing, progress: 0.0, message: 'Publishing episode...'),
-    const EpisodeUploadProgress(status: EpisodeUploadStatus.publishing, progress: 0.5, message: 'Publishing episode...'),
-    const EpisodeUploadProgress(status: EpisodeUploadStatus.success, progress: 1.0, message: 'Episode published!'),
-  ];
-}

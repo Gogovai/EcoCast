@@ -11,6 +11,7 @@ import '../../core/theme/app_typography.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/utils/auth_errors.dart';
 import '../../repositories/authentication_repository.dart';
+import '../../widgets/brand_logo.dart';
 
 /// Password reset page — sends a reset email via Supabase.
 class ForgotPasswordPage extends ConsumerStatefulWidget {
@@ -102,8 +103,12 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
         children: [
           const SizedBox(height: AppSpacing.xxl),
 
+          // Logo
+          const Center(child: BrandLogo(size: 60)),
+          const SizedBox(height: AppSpacing.xxl),
+
           Text(
-            'Forgot Password',
+            'Reset Password',
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
               fontSize: AppTypography.headlineL,
@@ -249,7 +254,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             child: GestureDetector(
               onTap: () => context.pop(),
               child: Text(
-                'Back to Sign In',
+                'Remember your password? Log In',
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.body,
@@ -320,32 +325,46 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
         SizedBox(
           width: double.infinity,
           height: AppSpacing.authButtonHeight,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: AppGradients.primary,
-              borderRadius: BorderRadius.circular(AppRadius.button),
-              boxShadow: AppShadows.buttonPrimary(AppColors.eco),
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => context.pop(),
+          child: FilledButton(
+            onPressed: () => context.pop(),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.amber,
+              foregroundColor: AppColors.onAccent,
+              shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.button),
-                child: const Center(
-                  child: Text(
-                    'Back to Sign In',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.button,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+              ),
+              elevation: 0,
+            ),
+            child: const Text(
+              'Back to Sign In',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.button,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
         ),
+
+        const SizedBox(height: AppSpacing.l),
+
+        // Resend email button
+        Center(
+          child: GestureDetector(
+            onTap: _isLoading ? null : _handleReset,
+            child: Text(
+              'Resend Email',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.body,
+                fontWeight: FontWeight.w600,
+                color: isDark ? AppColors.ecoLight : AppColors.eco,
+              ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: AppSpacing.xl),
       ],
     );
   }

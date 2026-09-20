@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'comment_models.dart';
+import 'comment_moderation_service.dart';
 import 'comment_repository.dart';
 
 class LiveCommentState {
@@ -28,6 +29,11 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   StreamSubscription<LiveComment>? _subscription;
   int _roomId = 0;
 
+  /// Placeholder ids of optimistic sends that the server echo has not
+  /// confirmed yet. Cleared on room change / stop so a leftover placeholder
+  /// can never be matched by another room's stream.
+  final Set<String> _pendingLocalIds = <String>{};
+
   @override
   LiveCommentState build() { ref.onDispose(_disposeSubscription); return const LiveCommentState(); }
 
@@ -35,14 +41,15 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     if (_roomId == roomId && _subscription != null) return;
     _subscription?.cancel();
     _roomId = roomId;
+    _pendingLocalIds.clear();
     state = const LiveCommentState();
     final repo = ref.read(liveCommentRepositoryProvider);
     _subscription = repo.commentStream(roomId).listen(_onComment);
     _loadInitialState(roomId);
   }
 
-  void stopListening() { _subscription?.cancel(); _subscription = null; _roomId = 0; try { state = const LiveCommentState(); } catch (_) {} }
-  void _disposeSubscription() { _subscription?.cancel(); _subscription = null; }
+  void stopListening() { _subscription?.cancel(); _subscription = null; _roomId = 0; _pendingLocalIds.clear(); try { state = const LiveCommentState(); } catch (_) {} }
+  void _disposeSubscription() { _subscription?.cancel(); _subscription = null; _pendingLocalIds.clear(); }
 
   Future<void> _loadInitialState(int roomId) async {
     final repo = ref.read(liveCommentRepositoryProvider);
@@ -60,14 +67,12 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
       return;
     }
     final updated = List<LiveComment>.from(state.comments);
-    final index = updated.indexWhere((c) => c.id == comment.id);
-    if (index >= 0) {
-      updated[index] = comment;
-    } else {
+    var index = updated.indexWhere((c) => c.id == comment.id);
+    if (index < 0) {
       // Realtime rows receive a server UUID, while an optimistic local
       // message uses a local-* id. Reconcile the two representations by
       // matching the same sender/message within a short time window.
-      final optimisticIndex = updated.indexWhere(
+      index = updated.indexWhere(
         (c) =>
             c.id.startsWith('local-') &&
             c.authorId == comment.authorId &&
@@ -75,11 +80,15 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
             comment.timestamp.difference(c.timestamp).abs() <
                 const Duration(seconds: 15),
       );
-      if (optimisticIndex >= 0) {
-        updated[optimisticIndex] = comment;
-      } else {
-        updated.add(comment);
-      }
+    }
+    if (index < 0) {
+      index = _pendingIndexOf(updated, comment);
+    }
+    if (index >= 0) {
+      _pendingLocalIds.remove(updated[index].id);
+      updated[index] = comment;
+    } else {
+      updated.add(comment);
     }
     state = state.copyWith(
       comments: updated,
@@ -87,17 +96,68 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     );
   }
 
-  Future<void> sendComment({int? roomId, required String authorId, required String authorName, required String authorAvatar, required CommentAuthorRole authorRole, required String text, String? replyToId, String? replyToName, List<String> mentionedUserIds = const []}) async {
+  /// Index of the in-flight placeholder that [comment] confirms — same author
+  /// and text, not confirmed yet. Returns -1 when the echo is unrelated.
+  int _pendingIndexOf(List<LiveComment> comments, LiveComment comment) {
+    if (_pendingLocalIds.isEmpty) return -1;
+    // First try exact match (author + text).
+    var index = comments.indexWhere(
+      (c) =>
+          _pendingLocalIds.contains(c.id) &&
+          c.authorId == comment.authorId &&
+          c.text == comment.text,
+    );
+    if (index >= 0) return index;
+    // Fallback: match by author + timestamp proximity (within 5 seconds)
+    // to handle text encoding differences between local and server versions.
+    return comments.indexWhere(
+      (c) =>
+          _pendingLocalIds.contains(c.id) &&
+          c.authorId == comment.authorId &&
+          c.timestamp.difference(comment.timestamp).inSeconds.abs() < 5,
+    );
+  }
+
+  Future<void> sendComment({int? roomId, required String authorId, required String authorName, required String authorAvatar, required CommentAuthorRole authorRole, required String text, String? replyToId, String? replyToName, List<String> mentionedUserIds = const [], bool isSubscribed = false}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isSending) return;
     final targetRoomId = _roomId != 0 ? _roomId : (roomId ?? 0);
     if (targetRoomId == 0) throw const LiveSendException('room_not_found');
+
+    // Enforce chat mode restrictions.
+    final moderation = ref.read(commentModerationServiceProvider);
+    final isHost = authorRole == CommentAuthorRole.host;
+    final isModerator = authorRole == CommentAuthorRole.moderator;
+    final isMuted = state.mutedUsers.any((m) => m.userId == authorId);
+    final isBlocked = state.blockedUsers.any((b) => b.userId == authorId);
+    final lastComment = state.comments
+        .where((c) => c.authorId == authorId && !c.isSystem)
+        .map((c) => c.timestamp)
+        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    final (allowed, reason, _) = moderation.check(
+      mode: state.chatMode,
+      isBlocked: isBlocked,
+      isMuted: isMuted,
+      isFollowing: true,
+      isSubscribed: isSubscribed,
+      isHost: isHost,
+      isModerator: isModerator,
+      lastCommentTime: lastComment,
+    );
+    if (!allowed) throw LiveSendException(reason ?? 'chat_restricted');
+
     if (_roomId != targetRoomId) startListening(targetRoomId);
     state = state.copyWith(isSending: true);
     final repo = ref.read(liveCommentRepositoryProvider);
-    final comment = LiveComment(id: 'local-${DateTime.now().microsecondsSinceEpoch}', roomId: targetRoomId, authorId: authorId, authorName: authorName, authorAvatar: authorAvatar, authorRole: authorRole, text: trimmed, timestamp: DateTime.now(), replyToId: replyToId, replyToName: replyToName, mentionedUserIds: mentionedUserIds);
+    final localId = 'local-${DateTime.now().microsecondsSinceEpoch}';
+    final comment = LiveComment(id: localId, clientRef: localId, roomId: targetRoomId, authorId: authorId, authorName: authorName, authorAvatar: authorAvatar, authorRole: authorRole, text: trimmed, timestamp: DateTime.now(), replyToId: replyToId, replyToName: replyToName, mentionedUserIds: mentionedUserIds);
+    // Render the message straight away — the room must never look like the
+    // send did nothing while the RPC and its realtime echo are in flight.
+    // The echo replaces this placeholder in place (see [_onComment]).
+    _pendingLocalIds.add(localId);
+    state = state.copyWith(comments: [...state.comments, comment]);
     try {
-      for (var attempt = 1; attempt <= 5; attempt++) {
+      for (var attempt = 1; attempt <= 3; attempt++) {
         try {
           await repo.sendComment(targetRoomId, comment);
 
@@ -111,9 +171,14 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
         } on LiveSendException catch (e) {
           if (e.reason != 'not_member' || attempt == 3) rethrow;
           debugPrint('[comment] membership not settled; retry $attempt');
-          await Future<void>.delayed(Duration(milliseconds: 400 * attempt));
+          await Future<void>.delayed(Duration(milliseconds: 350 * attempt));
         }
       }
+    } catch (_) {
+      // A rejected send must not leave a ghost message in the feed.
+      _pendingLocalIds.remove(localId);
+      state = state.copyWith(comments: state.comments.where((c) => c.feedKey != localId).toList(growable: false));
+      rethrow;
     } finally { state = state.copyWith(isSending: false); }
   }
 

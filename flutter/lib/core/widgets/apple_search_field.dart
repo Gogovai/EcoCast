@@ -4,7 +4,6 @@ import '../animations/app_animations.dart';
 import '../icons/icon_sizes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
-import '../theme/app_shadows.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import 'ecocast_icon.dart';
@@ -112,7 +111,7 @@ class _AppleSearchFieldState extends State<AppleSearchField> {
           color: _focused ? AppColors.accentLine : AppColors.cardBorder,
           width: _focused ? 1.1 : 0.8,
         ),
-        boxShadow: AppColors.isLight ? AppShadows.cardHover : null,
+        // Dark-only: no elevation shadow (see AppColors docs).
       ),
       child: Material(
         color: Colors.transparent,

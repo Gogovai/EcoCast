@@ -68,6 +68,23 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
     final peakListeners = (data['peak_listeners'] as num?)?.toInt() ?? 0;
     final totalReactions = (data['total_reactions'] as num?)?.toInt() ?? 0;
 
+    // Engagement Intel — separate RPC so it degrades gracefully.
+    EngagementIntel? engagementIntel;
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId != null) {
+        final intelResult = await _client.rpc('get_engagement_intel', params: {
+          'p_creator_id': userId,
+          'p_days': 30,
+        });
+        if (intelResult is Map) {
+          engagementIntel = _parseEngagementIntel(Map<String, dynamic>.from(intelResult));
+        }
+      }
+    } catch (_) {
+      // Engagement intel is best-effort; never block the dashboard.
+    }
+
     return CreatorAnalyticsDashboard(
       summary: [
         AnalyticsStat(
@@ -95,8 +112,6 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
           color: AppColors.coral,
         ),
       ],
-      // Audience curves aggregated by the backend from listening_history
-      // over the creator's episodes.
       dailyListeners: _points(data['daily_listeners']),
       weeklyListeners: _points(data['weekly_listeners']),
       monthlyListeners: _points(data['monthly_listeners']),
@@ -112,12 +127,12 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
         totalReactions: totalReactions,
       ),
       avgListeningTime: _points(data['avg_listening_time']),
-      // Countries / devices / traffic sources are not tracked in the schema
-      // yet — the page renders its empty state for these.
       countries: const [],
       devices: const [],
       trafficSources: const [],
       topSupporters: _topSupporters(data['top_supporters']),
+      episodeComparison: const EpisodeComparison(metrics: []),
+      engagementIntel: engagementIntel,
     );
   }
 
@@ -156,6 +171,42 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
         icon: Icons.workspace_premium_rounded,
       );
     }).toList();
+  }
+
+  static EngagementIntel _parseEngagementIntel(Map<String, dynamic> data) {
+    final episodesRaw = data['episodes'];
+    final episodes = episodesRaw is List
+        ? episodesRaw.whereType<Map>().map((e) {
+            final pausePointsRaw = e['pause_points'];
+            final pausePoints = pausePointsRaw is List
+                ? pausePointsRaw.whereType<num>().map((p) => p.toInt()).toList()
+                : <int>[];
+            return EngagementEpisode(
+              episodeId: e['episode_id'] as String? ?? '',
+              episodeTitle: e['episode_title'] as String? ?? '',
+              totalListeners: (e['total_listeners'] as num?)?.toInt() ?? 0,
+              avgConsumptionPct: (e['avg_consumption_pct'] as num?)?.toDouble() ?? 0,
+              completionRate: (e['completion_rate'] as num?)?.toDouble() ?? 0,
+              avgListenSeconds: (e['avg_listen_seconds'] as num?)?.toDouble() ?? 0,
+              skipForwardCount: (e['skip_forward_count'] as num?)?.toInt() ?? 0,
+              skipBackwardCount: (e['skip_backward_count'] as num?)?.toInt() ?? 0,
+              pausePoints: pausePoints,
+            );
+          }).toList()
+        : <EngagementEpisode>[];
+
+    final summaryRaw = data['summary'];
+    final summaryMap = summaryRaw is Map
+        ? Map<String, dynamic>.from(summaryRaw)
+        : <String, dynamic>{};
+
+    return EngagementIntel(
+      episodes: episodes,
+      summary: EngagementSummary(
+        avgCompletionRate: (summaryMap['avg_completion_rate'] as num?)?.toDouble() ?? 0,
+        totalEngagementEvents: (summaryMap['total_engagement_events'] as num?)?.toInt() ?? 0,
+      ),
+    );
   }
 
   static String _formatCount(int count) {

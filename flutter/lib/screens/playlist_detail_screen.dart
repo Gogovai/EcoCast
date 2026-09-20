@@ -10,7 +10,9 @@ import '../repositories/playlist_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
-import '../widgets/mini_player.dart';
+import '../core/router/app_routes.dart';
+import '../features/home/widgets/mini_player.dart';
+import '../features/player/player_provider.dart';
 
 final _playlistProvider =
     FutureProvider.family<Playlist?, int>((ref, id) {
@@ -52,6 +54,7 @@ class PlaylistDetailScreen extends ConsumerWidget {
       date: '',
       plays: '',
       audioUrl: item.audioUrl,
+      description: null,
     );
     return (podcast, episode);
   }
@@ -181,7 +184,15 @@ class PlaylistDetailScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const MiniPlayerOverlay(),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: MiniPlayer(
+                onOpen: () => context.push(AppRoutes.player),
+                onClose: () => ref.read(playerProvider.notifier).stop(),
+              ),
+            ),
           ],
         ),
         ),
@@ -215,7 +226,7 @@ class _PlaylistHero extends StatelessWidget {
             height: 200,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(32),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(color: AppColors.border),
               color: playlist?.color.withValues(alpha: 0.2) ??
                   AppColors.surfaceSubtle,
               boxShadow: [
@@ -308,7 +319,7 @@ class _PlaylistHero extends StatelessWidget {
                 width: double.infinity,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: AppColors.glassBg,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: AppColors.evergreen.withValues(alpha: 0.2),

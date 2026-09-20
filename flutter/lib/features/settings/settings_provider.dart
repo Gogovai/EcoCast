@@ -254,6 +254,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
       'gift_alerts' => s.copyWith(giftAlerts: v as bool),
       'wifi_only' => s.copyWith(wifiOnly: v as bool),
       'auto_download' => s.copyWith(autoDownload: v as bool),
+      'auto_download_limit' => s.copyWith(autoDownloadLimit: value as String),
       'delete_finished_downloads' =>
         s.copyWith(deleteFinishedDownloads: v as bool),
       'download_quality' => s.copyWith(downloadQuality: value as String),
@@ -279,6 +280,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
       'screen_reader_labels' => s.copyWith(screenReaderLabels: v as bool),
       'color_blind_mode' => s.copyWith(colorBlindMode: v as bool),
       'button_scaling' => s.copyWith(buttonScaling: value as String),
+      'sleep_timer_default' => s.copyWith(sleepTimerDefault: value as String),
       _ => s,
     };
   }

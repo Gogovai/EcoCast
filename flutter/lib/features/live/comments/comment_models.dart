@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 /// Who sent the comment.
 enum CommentAuthorRole {
   viewer,
+  speaker,
   host,
   moderator,
   system,
@@ -38,6 +39,7 @@ class LiveComment {
     this.giftLabel,
     this.replyToId,
     this.replyToName,
+    this.clientRef,
     this.mentionedUserIds = const [],
   });
 
@@ -66,6 +68,18 @@ class LiveComment {
   final String? replyToId;
   final String? replyToName;
 
+  /// Local placeholder id of the optimistic send this comment confirms.
+  ///
+  /// A sent message is rendered immediately with a local id; when the
+  /// realtime echo arrives the notifier copies that local id here. The feed
+  /// keys rows on [feedKey] so the confirmed message keeps its slot instead
+  /// of being rendered a second time.
+  final String? clientRef;
+
+  /// Stable key for feed rows: the placeholder id while a send is
+  /// unconfirmed, the server id once it is.
+  String get feedKey => clientRef ?? id;
+
   /// User IDs mentioned with @.
   final List<String> mentionedUserIds;
 
@@ -79,6 +93,7 @@ class LiveComment {
     String? text,
     String? replyToId,
     String? replyToName,
+    String? clientRef,
   }) {
     return LiveComment(
       id: id,
@@ -99,6 +114,7 @@ class LiveComment {
       giftLabel: giftLabel,
       replyToId: replyToId ?? this.replyToId,
       replyToName: replyToName ?? this.replyToName,
+      clientRef: clientRef,
       mentionedUserIds: mentionedUserIds,
     );
   }

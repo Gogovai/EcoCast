@@ -68,34 +68,4 @@ class SupabaseLiveRepository implements LiveRepository {
   Future<void> _setupViewers(int id,StreamController<LiveViewerEvent> c) async {final u=await _uuid(id);if(u==null||c.isClosed)return;final rows=await _client.from('live_room_presence').select('"UserId"').eq('RoomId',u).eq('"Status"','online').limit(10);final ids=rows.map((r)=>r['UserId'] as String).toList();if(ids.isNotEmpty){final ps=await _client.from('profiles').select('id,display_name,avatar_url').inFilter('id',ids);for(final p in ps){if(!c.isClosed)c.add(LiveViewerEvent(id:p['id'] as String,name:p['display_name'] as String? ?? 'Listener',avatar:photoIdFromUrl(p['avatar_url'] as String? ?? ''),joined:true,timestamp:DateTime.now()));}}final ch=_client.channel('live-presence:$id').onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'live_room_presence',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'RoomId',value:u),callback:(p) async {final r=p.eventType==PostgresChangeEvent.delete?p.oldRecord:p.newRecord;final uid=r['UserId'] as String?;if(uid==null)return;final prof=await _client.from('profiles').select('display_name,avatar_url').eq('id',uid).maybeSingle();if(!c.isClosed)c.add(LiveViewerEvent(id:uid,name:prof?['display_name'] as String? ?? 'Listener',avatar:photoIdFromUrl(prof?['avatar_url'] as String? ?? ''),joined:p.eventType!=PostgresChangeEvent.delete&&(r['Status'] as String? ?? 'online')=='online',timestamp:DateTime.now()));}).subscribe();c.onCancel=()=>_client.removeChannel(ch);}
 }
 
-/// Test-only in-memory repository. It is selected only when Supabase is not configured.
-class MockLiveRepository implements LiveRepository {
-  final StreamController<LiveViewerEvent> _viewers=StreamController<LiveViewerEvent>.broadcast();
-  final StreamController<LiveRoomStats> _stats=StreamController<LiveRoomStats>.broadcast();
-  final StreamController<String?> _status=StreamController<String?>.broadcast();
-  final StreamController<void> _catalog=StreamController<void>.broadcast();
-  final Map<int,int> _reactions={};
-  @override Future<List<LiveRoom>> getLiveRooms({int limit=50,int offset=0,String? search,String? viewerId,String? category}) async => mockLiveRooms.where((r)=>category==null||category=='All'||r.category==category).toList();
-  @override Future<LiveRoom> getLiveRoom(int id) async => mockLiveRooms.firstWhere((r)=>r.id==id,orElse:()=>mockLiveRooms.first);
-  @override Future<LiveRoom?> getActiveHostedRoom() async => null;
-  @override Future<String?> hostUserId(int roomId) async => 'host-user';
-  @override Future<List<String>> getCategories() async => liveCategories;
-  @override Future<List<Creator>> getCreators() async => mockCreators;
-  @override Future<String?> roomUuid(int publicId) async => 'mock-room-$publicId';
-  @override Future<void> heartbeatRoom(int roomId) async {}
-  @override Stream<void> liveRoomsChanged()=>_catalog.stream;
-  @override Stream<String?> roomStatusStream(int roomId){if(!_status.hasListener)Future.microtask(()=>_status.add('live'));return _status.stream;}
-  @override Stream<LiveRoomStats> liveStatsStream(int roomId){Future.microtask(()=>_stats.add(fallbackRoomStats(mockLiveRooms.first)));return _stats.stream;}
-  @override Stream<LiveViewerEvent> liveViewerEvents(int roomId){Future.microtask(()=>_viewers.add(LiveViewerEvent(id:'seed-viewer',name:'Emma Clarke',avatar:'1524504388940-b1c1722653e1',joined:true,timestamp:DateTime.now())));return _viewers.stream;}
-  @override Future<void> joinRoom(int roomId) async {}
-  @override Future<void> leaveRoom(int roomId) async {}
-  @override Future<void> sendReaction(int roomId,{String type='heart'}) async {_reactions[roomId]=(_reactions[roomId]??0)+1;}
-  @override Future<int> getReactionCount(int roomId) async=>_reactions[roomId]??0;
-  @override Stream<LiveRoomReaction> roomReactionsStream(int roomId)=>const Stream.empty();
-  @override Future<void> sendMessage(int roomId,String text) async {}
-  @override Stream<LiveRoomMessage> roomMessagesStream(int roomId)=>const Stream.empty();
-  void simulateViewerEvent(int roomId,{required bool joined,required String name,required String avatar,required String id})=>_viewers.add(LiveViewerEvent(id:id,name:name,avatar:avatar,joined:joined,timestamp:DateTime.now()));
-  void dispose(){_viewers.close();_stats.close();_status.close();_catalog.close();}
-}
-
-final liveRepositoryProvider=Provider<LiveRepository>((ref){final client=SupabaseConfig.tryResolveClient();if(client!=null)return SupabaseLiveRepository(client:client);if(!SupabaseConfig.isConfigured){final repo=MockLiveRepository();ref.onDispose(repo.dispose);return repo;}throw StateError('Supabase is configured but the client could not be resolved.');});
+final liveRepositoryProvider=Provider<LiveRepository>((ref){final client=SupabaseConfig.tryResolveClient();if(client!=null)return SupabaseLiveRepository(client:client);if(!SupabaseConfig.isConfigured)throw StateError('Supabase is not configured. Build with production credentials.');throw StateError('Supabase is configured but the client could not be resolved.');});

@@ -13,9 +13,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/config/supabase_config.dart';
 import '../features/creator/episode_upload_data.dart';
 
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Abstract repository
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 abstract class EpisodeUploadRepository {
   /// Upload audio bytes and return a remote URL.
@@ -43,118 +43,13 @@ abstract class EpisodeUploadRepository {
   Future<Duration> parseAudioDuration(String filePath);
 }
 
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Mock implementation
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-class MockEpisodeUploadRepository implements EpisodeUploadRepository {
-  final _progressController = StreamController<EpisodeUploadProgress>.broadcast();
-  int _draftCounter = 0;
-
-  @override
-  Future<String> uploadAudioBytes(Uint8List bytes, String ext) async {
-    final steps = simulateEpisodeUploadProgress();
-    for (final step in steps.where((s) => s.status == EpisodeUploadStatus.uploadingAudio)) {
-      _progressController.add(step);
-      await Future.delayed(const Duration(milliseconds: 500));
-    }
-    return 'https://storage.ecocast.app/audio/ep_${DateTime.now().millisecondsSinceEpoch}.mp3';
-  }
-
-  @override
-  Future<String> uploadThumbnailBytes(Uint8List bytes, String ext) async {
-    _progressController.add(const EpisodeUploadProgress(
-      status: EpisodeUploadStatus.uploadingThumbnail,
-      progress: 0.0,
-      message: 'Uploading thumbnail...',
-    ));
-    await Future.delayed(const Duration(milliseconds: 800));
-    _progressController.add(const EpisodeUploadProgress(
-      status: EpisodeUploadStatus.uploadingThumbnail,
-      progress: 1.0,
-      message: 'Thumbnail uploaded!',
-    ));
-    return 'https://storage.ecocast.app/thumbnails/ep_${DateTime.now().millisecondsSinceEpoch}.jpg';
-  }
-
-  @override
-  Future<String> saveDraft(EpisodeDraft draft) async {
-    _progressController.add(const EpisodeUploadProgress(
-      status: EpisodeUploadStatus.savingDraft,
-      progress: 0.5,
-      message: 'Saving draft...',
-    ));
-    await Future.delayed(const Duration(milliseconds: 600));
-    _draftCounter++;
-    _progressController.add(const EpisodeUploadProgress(
-      status: EpisodeUploadStatus.savingDraft,
-      progress: 1.0,
-      message: 'Draft saved!',
-    ));
-    return 'ep_draft_$_draftCounter';
-  }
-
-  @override
-  Future<EpisodePublishResult> publish(EpisodeDraft draft) async {
-    if (draft.audioFileBytes != null) {
-      final ext = draft.audioFilePath?.split('.').lastOrNull ?? 'mp3';
-      await uploadAudioBytes(draft.audioFileBytes!, ext);
-    }
-    _progressController.add(const EpisodeUploadProgress(
-      status: EpisodeUploadStatus.publishing,
-      progress: 0.0,
-      message: 'Publishing episode...',
-    ));
-    await Future.delayed(const Duration(milliseconds: 700));
-    _progressController.add(const EpisodeUploadProgress(
-      status: EpisodeUploadStatus.publishing,
-      progress: 0.6,
-      message: 'Almost there...',
-    ));
-    await Future.delayed(const Duration(milliseconds: 500));
-    _progressController.add(const EpisodeUploadProgress(
-      status: EpisodeUploadStatus.success,
-      progress: 1.0,
-      message: 'Episode published successfully!',
-    ));
-    return EpisodePublishResult(
-      episodeId: 'ep_${DateTime.now().millisecondsSinceEpoch}',
-      title: draft.title,
-      publishedAt: DateTime.now(),
-    );
-  }
-
-  @override
-  Stream<EpisodeUploadProgress> get uploadProgress => _progressController.stream;
-
-  @override
-  List<String> getTrendingTags() => mockEpisodeTags;
-
-  @override
-  Future<List<PodcastChoice>> getMyPodcasts() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return const [
-      PodcastChoice(id: 'pod-1', publicId: 1, title: 'The Future of AI'),
-      PodcastChoice(id: 'pod-2', publicId: 2, title: 'Deep Tech Weekly'),
-    ];
-  }
-
-  @override
-  Future<Duration> parseAudioDuration(String filePath) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    // Mock: random duration between 10 and 60 minutes
-    final minutes = 10 + (DateTime.now().millisecond % 50);
-    return Duration(minutes: minutes);
-  }
-
-  void dispose() {
-    _progressController.close();
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Supabase implementation
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// Supabase-backed implementation.
 ///
@@ -459,7 +354,11 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   }
 
   @override
-  List<String> getTrendingTags() => mockEpisodeTags;
+  List<String> getTrendingTags() => const [
+    'interview', 'storytelling', 'deep-dive', 'tutorial',
+    'behind-the-scenes', 'qa', 'solo', 'guest', 'recap',
+    'bonus', 'highlight', 'discussion', 'debate', 'review', 'news',
+  ];
 
   @override
   Future<List<PodcastChoice>> getMyPodcasts() async {
@@ -497,9 +396,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Riverpod providers
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 final episodeUploadRepositoryProvider = Provider<EpisodeUploadRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -507,7 +406,7 @@ final episodeUploadRepositoryProvider = Provider<EpisodeUploadRepository>((ref) 
     return SupabaseEpisodeUploadRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockEpisodeUploadRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

@@ -1,10 +1,13 @@
 /// Central route inventory for the EcoCast navigation shell.
 abstract final class AppRoutes {
   static const String splash = '/splash';
+  static const String onboarding = '/onboarding';
   static const String login = '/login';
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
   static const String resetPassword = '/reset-password';
+  static const String emailVerification = '/email-verification';
+  static const String profileSetup = '/profile-setup';
   static const String callback = '/auth/callback';
   static const String home = '/home';
   static const String discover = '/discover';
@@ -39,8 +42,11 @@ abstract final class AppRoutes {
   static const String withdrawal = '/withdrawal';
   static const String creatorComments = '/creator-comments';
   static const String creatorFollowers = '/creator-followers';
-  static const String recordingStudio = '/recording-studio';
-  static const String coverArtCreator = '/cover-art-creator';
-  static const String embeddablePlayer = '/embeddable-player';
-  static const String listeningStats = '/listening-stats';
+  static const String patronProgram = '/patron-program';
+  static const String adMarketplace = '/ad-marketplace';
+  static const String fanClub = '/fan-club';
+  static const String community = '/community';
+  static const String ambient = '/ambient';
+  static const String audiobooks = '/audiobooks';
+  static const String audiobookDetail = '/audiobooks/:id';
 }

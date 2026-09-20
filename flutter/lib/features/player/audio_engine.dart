@@ -200,13 +200,21 @@ class EcoCastAudioEngine {
     }
   }
 
-  Future<void> play() async => _handler?.play();
+  Future<void> play() async {
+    if (!_initialized) await init();
+    await _handler?.play();
+  }
   Future<void> pause() async => _handler?.pause();
   Future<void> stop() async => _handler?.stop();
 
   Future<void> seek(Duration position) async => _handler?.seek(position);
 
   Future<void> setSpeed(double speed) async => _handler?.setSpeed(speed);
+
+  /// Sets the output volume multiplier (1.0 = normal, >1.0 = boost).
+  Future<void> setVolumeBoost(double multiplier) async {
+    _handler?.player.setVolume(multiplier.clamp(0.0, 8.0));
+  }
 
   void setShuffle(bool enabled) {
     _handler?.setShuffleMode(

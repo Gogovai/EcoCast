@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'repositories/authentication_repository.dart';
-import 'core/theme/app_theme.dart';
+import 'theme/app_theme.dart';
 
 /// Root application widget — hosts the new EcoCast UI on top of the shared
 /// Supabase data layer.
@@ -24,12 +24,12 @@ class EcocastApp extends ConsumerWidget {
     // and the router redirect re-runs.
     ref.watch(authUserProvider);
 
-    // EcoCast intentionally uses a single dark visual system.
+    // Dark-only by design: EcoCast ships a single dark theme. There is no
+    // light mode and no system-brightness following.
     return MaterialApp.router(
       title: 'EcoCast',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      darkTheme: AppTheme.dark,
       themeMode: ThemeMode.dark,
       routerConfig: router,
     );

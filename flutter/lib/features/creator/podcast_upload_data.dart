@@ -1,10 +1,9 @@
 library;
 
-/// Data models and mock data for the Upload Podcast flow.
+/// Data models for the Upload Podcast flow.
 ///
 /// No backend — repository interfaces only. Ready for Supabase integration.
 
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -102,12 +101,8 @@ class PodcastUploadDraft {
   final Uint8List? bannerImageBytes;
   final String title;
   final String subtitle;
-  /// Shown on the show page and in the RSS feed (`itunes:author`).
   final String author;
-  /// RSS `<itunes:owner><itunes:name>` — who administers the feed.
   final String ownerName;
-  /// RSS `<itunes:owner><itunes:email>` — directory contact + Apple Podcasts
-  /// verification.
   final String ownerEmail;
   final String description;
   final String? categoryId;
@@ -119,8 +114,6 @@ class PodcastUploadDraft {
   final PodcastVisibility visibility;
   final DateTime? scheduledDate;
   final DateTime? createdAt;
-
-
 
   /// Whether the minimum required fields are filled.
   bool get isValid =>
@@ -213,113 +206,4 @@ class PublishResult {
   final String podcastId;
   final String title;
   final DateTime publishedAt;
-}
-
-// ═══════════════════════════════════════════════════════════════════
-// Mock data
-// ═══════════════════════════════════════════════════════════════════
-
-/// All available podcast categories.
-const List<PodcastCategory> mockCategories = [
-  PodcastCategory(id: 'art', name: 'Arts', icon: Icons.palette_rounded, color: 0xFF7C4DFF),
-  PodcastCategory(id: 'business', name: 'Business', icon: Icons.business_center_rounded, color: 0xFFFFC400),
-  PodcastCategory(id: 'comedy', name: 'Comedy', icon: Icons.theater_comedy_rounded, color: 0xFFFFD700),
-  PodcastCategory(id: 'education', name: 'Education', icon: Icons.school_rounded, color: 0xFF4FC3F7),
-  PodcastCategory(id: 'fiction', name: 'Fiction', icon: Icons.auto_stories_rounded, color: 0xFFFF6B8A),
-  PodcastCategory(id: 'health', name: 'Health & Fitness', icon: Icons.favorite_rounded, color: 0xFFFF5E5E),
-  PodcastCategory(id: 'history', name: 'History', icon: Icons.history_edu_rounded, color: 0xFFF59E0B),
-  PodcastCategory(id: 'kids', name: 'Kids & Family', icon: Icons.child_care_rounded, color: 0xFFFF8C00),
-  PodcastCategory(id: 'music', name: 'Music', icon: Icons.music_note_rounded, color: 0xFF8B5CF6),
-  PodcastCategory(id: 'news', name: 'News & Politics', icon: Icons.newspaper_rounded, color: 0xFF10B981),
-  PodcastCategory(id: 'religion', name: 'Religion & Spirituality', icon: Icons.auto_awesome_rounded, color: 0xFFFFD700),
-  PodcastCategory(id: 'science', name: 'Science', icon: Icons.science_rounded, color: 0xFF4FC3F7),
-  PodcastCategory(id: 'sports', name: 'Sports', icon: Icons.sports_soccer_rounded, color: 0xFFFFB300),
-  PodcastCategory(id: 'tech', name: 'Technology', icon: Icons.memory_rounded, color: 0xFF6366F1),
-  PodcastCategory(id: 'truecrime', name: 'True Crime', icon: Icons.psychology_rounded, color: 0xFFFF5E5E),
-];
-
-/// Popular languages for the picker.
-const List<String> mockLanguages = [
-  'English',
-  'Spanish',
-  'French',
-  'German',
-  'Portuguese',
-  'Italian',
-  'Japanese',
-  'Korean',
-  'Mandarin',
-  'Hindi',
-  'Arabic',
-  'Dutch',
-  'Russian',
-  'Turkish',
-  'Swedish',
-  'Polish',
-  'Indonesian',
-  'Thai',
-  'Vietnamese',
-  'Tagalog',
-];
-
-/// Popular countries.
-const List<String> mockCountries = [
-  'United States',
-  'United Kingdom',
-  'Canada',
-  'Australia',
-  'Germany',
-  'France',
-  'Spain',
-  'Brazil',
-  'Japan',
-  'South Korea',
-  'India',
-  'Mexico',
-  'Italy',
-  'Netherlands',
-  'Sweden',
-  'Nigeria',
-  'South Africa',
-  'Argentina',
-  'Turkey',
-  'Indonesia',
-];
-
-/// Trending tags for suggestions.
-const List<String> mockTrendingTags = [
-  'interview',
-  'storytelling',
-  'daily',
-  'weekly',
-  'tutorial',
-  'news',
-  'comedy',
-  'true-crime',
-  'self-help',
-  'motivation',
-  'business',
-  'tech',
-  'science',
-  'history',
-  'music',
-  'sports',
-  'parenting',
-  'meditation',
-  'finance',
-  'health',
-];
-
-/// Generate mock upload progress events for simulation.
-List<UploadProgress> simulateUploadProgress() {
-  final rng = Random();
-  return [
-    const UploadProgress(status: UploadStatus.uploadingCover, progress: 0.0, message: 'Uploading cover image...'),
-    UploadProgress(status: UploadStatus.uploadingCover, progress: 0.3 + rng.nextDouble() * 0.2, message: 'Uploading cover image...'),
-    UploadProgress(status: UploadStatus.uploadingCover, progress: 0.7 + rng.nextDouble() * 0.2, message: 'Uploading cover image...'),
-    const UploadProgress(status: UploadStatus.uploadingCover, progress: 1.0, message: 'Cover uploaded!'),
-    const UploadProgress(status: UploadStatus.publishing, progress: 0.0, message: 'Publishing podcast...'),
-    UploadProgress(status: UploadStatus.publishing, progress: 0.5, message: 'Publishing podcast...'),
-    const UploadProgress(status: UploadStatus.success, progress: 1.0, message: 'Podcast published!'),
-  ];
 }

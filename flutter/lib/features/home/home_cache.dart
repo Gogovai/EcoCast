@@ -176,6 +176,7 @@ Map<String, dynamic> _episodeToJson(Episode e) => {
       'plays': e.plays,
       'audio_url': e.audioUrl,
       'duration_s': e.durationSeconds,
+      'description': e.description,
     };
 
 ContinueEntry _entryFromJson(Map json) {
@@ -188,6 +189,7 @@ ContinueEntry _entryFromJson(Map json) {
     plays: json['plays'] as String? ?? '',
     audioUrl: json['audio_url'] as String?,
     durationSeconds: (json['duration_s'] as num?)?.toInt(),
+    description: json['description'] as String?,
   );
   return ContinueEntry(
     episode: episode,

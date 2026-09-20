@@ -1,27 +1,27 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
-import '../core/widgets/ecocast_icon.dart';
-import '../responsive/responsive.dart';
-import '../theme/app_theme.dart';
 
 class _NavItem {
-  const _NavItem(this.label, this.icon);
-
+  const _NavItem(this.label, this.icon, this.activeIcon);
   final String label;
-  final EcoCastIconType icon;
+  final IconData icon;
+  final IconData activeIcon;
 }
 
 const _items = [
-  _NavItem('Home', EcoCastIconType.discover),
-  _NavItem('Live', EcoCastIconType.live),
-  _NavItem('Search', EcoCastIconType.search),
-  _NavItem('Library', EcoCastIconType.library),
-  _NavItem('Profile', EcoCastIconType.profile),
+  _NavItem('Discover', Icons.explore_outlined, Icons.explore),
+  _NavItem('Charts', Icons.leaderboard_outlined, Icons.leaderboard),
+  _NavItem('Search', Icons.search_outlined, Icons.search),
+  _NavItem('Feed', Icons.dynamic_feed_outlined, Icons.dynamic_feed),
+  _NavItem('My Library', Icons.library_music_outlined, Icons.library_music),
 ];
 
-/// Minimal streaming-app navigation. The selected state uses a restrained
-/// color and weight change rather than a decorative capsule.
+/// Audiomack-style bottom navigation bar.
+///
+/// 56px height, #121212 bg, 0.5px top border #2A2A2A.
+/// Active = #F5A623, inactive = #FFFFFF. 22px icons, 10px labels.
 class BottomNavBar extends StatelessWidget {
   const BottomNavBar({
     super.key,
@@ -34,35 +34,28 @@ class BottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.navBarBackground,
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.background,
         border: Border(
-          top: BorderSide(color: AppColors.divider.withValues(alpha: 0.65)),
+          top: BorderSide(color: AppColors.border, width: 0.5),
         ),
       ),
       child: SafeArea(
         top: false,
-        child: Align(
-          alignment: Alignment.center,
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppResponsive.maxNavWidth),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              child: Row(
-                children: [
-                  for (var i = 0; i < _items.length; i++)
-                    Expanded(
-                      child: _NavButton(
-                        item: _items[i],
-                        selected: i == currentIndex,
-                        onTap: () => onSelect(i),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+        child: SizedBox(
+          height: 56,
+          child: Row(
+            children: [
+              for (var i = 0; i < _items.length; i++)
+                Expanded(
+                  child: _NavButton(
+                    item: _items[i],
+                    selected: i == currentIndex,
+                    onTap: () => onSelect(i),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -83,56 +76,34 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = selected ? AppColors.amber : AppColors.navInactive;
+    final color = selected ? AppColors.amber : AppColors.navInactive;
 
     return Semantics(
       selected: selected,
       button: true,
       label: item.label,
-      child: Tooltip(
-        message: item.label,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedScale(
-                  scale: selected ? 1.06 : 1,
-                  duration: const Duration(milliseconds: 160),
-                  child: EcoCastIcon(
-                    item.icon,
-                    size: 22,
-                    color: foreground,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 160),
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: 11,
-                    height: 1,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: foreground,
-                  ),
-                  child: Text(item.label),
-                ),
-                const SizedBox(height: 5),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  width: selected ? 4 : 0,
-                  height: selected ? 4 : 0,
-                  decoration: BoxDecoration(
-                    color: AppColors.amber,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ],
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              selected ? item.activeIcon : item.icon,
+              size: 22,
+              color: color,
             ),
-          ),
+            const SizedBox(height: 4),
+            Text(
+              item.label,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 10,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: color,
+              ),
+            ),
+          ],
         ),
       ),
     );

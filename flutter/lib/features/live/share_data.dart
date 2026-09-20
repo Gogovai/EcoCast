@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Live sharing data models.
 //
 // Every share platform is a typed entry that the share sheet renders
 // as a tappable icon with label. The repository interface is ready
-// for real share APIs; mock data simulates the catalog.
-// ═══════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// Supported share platforms.
 enum SharePlatform {
@@ -89,36 +88,3 @@ class ShareEvent {
   final String roomTitle;
 }
 
-/// Mock share stats for the room.
-const ShareStats mockShareStats = ShareStats(
-  totalShares: 342,
-  totalClicks: 128,
-  conversionRate: 37.4,
-  topPlatform: SharePlatform.whatsapp,
-  breakdown: {
-    SharePlatform.whatsapp: 156,
-    SharePlatform.x: 87,
-    SharePlatform.telegram: 54,
-    SharePlatform.facebook: 32,
-    SharePlatform.instagram: 13,
-  },
-);
-
-/// Mock recent shares (created at runtime since DateTime isn't const).
-List<ShareEvent> get mockRecentShares => [
-  ShareEvent(
-    platform: SharePlatform.whatsapp,
-    sharedAt: DateTime.now().subtract(const Duration(minutes: 5)),
-    roomTitle: 'Chill Beats & Vibes',
-  ),
-  ShareEvent(
-    platform: SharePlatform.x,
-    sharedAt: DateTime.now().subtract(const Duration(hours: 1)),
-    roomTitle: 'Chill Beats & Vibes',
-  ),
-  ShareEvent(
-    platform: SharePlatform.telegram,
-    sharedAt: DateTime.now().subtract(const Duration(hours: 3)),
-    roomTitle: 'Chill Beats & Vibes',
-  ),
-];

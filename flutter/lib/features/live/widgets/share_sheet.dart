@@ -1,16 +1,19 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/animations/app_animations.dart';
-import '../../../core/theme/app_blur.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_gradients.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/glass_container.dart';
+import 'solid_panel.dart';
 import '../share_data.dart';
 import '../share_provider.dart';
 import 'share_brand_icons.dart';
@@ -43,14 +46,6 @@ void showShareSheet(
   );
 }
 
-// ── Glass spec for the share sheet ─────────────────────────────────
-
-final GlassSpec _sheetGlass = GlassSpec(
-  background: AppColors.glassSheetBackground,
-  blurSigma: AppBlur.sheet,
-  saturation: AppBlur.saturationGlass,
-  borderColor: Color(0x1FFFFFFF),
-);
 
 // ═══════════════════════════════════════════════════════════════════
 // Host widget — loads data on mount, wraps in glass.
@@ -67,6 +62,8 @@ class _ShareSheetHost extends ConsumerStatefulWidget {
 }
 
 class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
+  final GlobalKey _qrKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -86,8 +83,7 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
         minChildSize: 0.35,
         maxChildSize: 0.85,
         builder: (context, scrollController) {
-          return GlassContainer(
-            spec: _sheetGlass,
+          return SolidPanel(
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(AppRadius.xxl),
             ),
@@ -255,13 +251,80 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
   Widget _buildQrCode(ShareSheetState state) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-      child: Center(
-        child: QrCodeWidget(
-          data: state.shareLink,
-          size: 180,
-        ),
+      child: Column(
+        children: [
+          RepaintBoundary(
+            key: _qrKey,
+            child: QrCodeWidget(
+              data: state.shareLink,
+              size: 180,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.m),
+          GestureDetector(
+            onTap: () => _saveQrCode(),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.s),
+              decoration: BoxDecoration(
+                color: AppColors.eco.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppRadius.circle),
+                border: Border.all(color: AppColors.eco.withValues(alpha: 0.4)),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.save_alt_rounded, size: 14, color: AppColors.ecoLight),
+                  SizedBox(width: 6),
+                  Text(
+                    'Save QR',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.meta,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ecoLight,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
+  }
+
+  Future<void> _saveQrCode() async {
+    try {
+      final boundary = _qrKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 3.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final bytes = byteData.buffer.asUint8List();
+
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/qr_code_${DateTime.now().millisecondsSinceEpoch}.png');
+      await file.writeAsBytes(bytes);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('QR code saved to ${file.path}'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('[share_sheet] Failed to save QR: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save QR code'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildStats(ShareSheetState state) {
@@ -641,13 +704,7 @@ class _StatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassContainer(
-      spec: const GlassSpec(
-        background: Color(0x14FFFFFF),
-        blurSigma: AppBlur.glass,
-        saturation: AppBlur.saturationGlass,
-        borderColor: Color(0x1AFFFFFF),
-      ),
+    return SolidPanel(
       borderRadius: BorderRadius.circular(AppRadius.l),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       child: Column(

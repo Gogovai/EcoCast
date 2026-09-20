@@ -41,14 +41,14 @@ class SectionHeader extends StatelessWidget {
                 ],
                 Flexible(
                   child: Text(
-                    title,
+                    title.toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.section,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -0.35,
+                      letterSpacing: 0.5,
                       color: AppColors.textPrimary,
                     ),
                   ),

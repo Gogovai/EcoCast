@@ -11,13 +11,11 @@ import 'package:go_router/go_router.dart';
 import '../../core/animations/app_animations.dart';
 import '../../core/theme/app_borders.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_glass.dart';
 import '../../core/theme/app_gradients.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/glass_container.dart';
 import 'episode_upload_data.dart';
 import 'episode_upload_provider.dart';
 
@@ -841,9 +839,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
             ],
 
             // Add chapter form
-            GlassContainer(
-              spec: AppGlass.sheet,
-              borderRadius: BorderRadius.circular(AppRadius.m),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.m),
+              ),
               padding: const EdgeInsets.all(AppSpacing.m),
               child: Column(
                 children: [
@@ -940,9 +940,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
             const SizedBox(height: AppSpacing.s),
 
             // Tag input
-            GlassContainer(
-              spec: AppGlass.sheet,
-              borderRadius: BorderRadius.circular(AppRadius.m),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.m),
+              ),
               padding: EdgeInsets.zero,
               child: Row(
                 children: [
@@ -1507,9 +1509,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
       child: Container(
         color: Colors.black.withValues(alpha: 0.6),
         child: Center(
-          child: GlassContainer(
-            spec: AppGlass.sheet,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+            ),
             padding: const EdgeInsets.all(AppSpacing.xxl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1640,9 +1644,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GlassContainer(
-          spec: AppGlass.sheet,
-          borderRadius: BorderRadius.circular(AppRadius.m),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.m),
+          ),
           padding: EdgeInsets.zero,
           child: TextFormField(
             controller: controller,
@@ -1693,9 +1699,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
       children: [
         _buildSectionLabel(label, icon, false, textPrimary),
         const SizedBox(height: AppSpacing.s),
-        GlassContainer(
-          spec: AppGlass.sheet,
-          borderRadius: BorderRadius.circular(AppRadius.m),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.m),
+          ),
           padding: EdgeInsets.zero,
           child: TextField(
             controller: controller,

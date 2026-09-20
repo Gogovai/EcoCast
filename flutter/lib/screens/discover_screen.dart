@@ -21,6 +21,7 @@ import '../features/player/player_provider.dart';
 import '../features/podcast/podcast_data.dart';
 import '../repositories/podcast_repository.dart';
 import '../responsive/responsive.dart';
+import 'main_shell.dart';
 
 final _discoverCategoriesProvider = FutureProvider<List<DiscoverCategory>>(
   (ref) => ref.watch(podcastRepositoryProvider).getDiscoverCategories(),
@@ -132,12 +133,12 @@ class DiscoverScreen extends ConsumerWidget {
   }
 }
 
-class _Header extends StatelessWidget {
+class _Header extends ConsumerWidget {
   const _Header({required this.user, required this.unread});
   final HomeUserInfo? user;
   final int unread;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final avatar = user?.avatarUrl.trim() ?? '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,12 +147,12 @@ class _Header extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Discover',
+                'DISCOVER',
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
                   color: AppColors.textPrimary,
                 ),
               ),
@@ -254,7 +255,12 @@ class _Header extends StatelessWidget {
             children: [
               const _Chip(label: 'All', selected: true),
               const SizedBox(width: 8),
-              _Chip(label: 'Live', onTap: () => context.go(AppRoutes.live)),
+              _Chip(label: 'Live', onTap: () => context.push(AppRoutes.live)),
+              const SizedBox(width: 8),
+              _Chip(
+                label: 'Audiobooks',
+                onTap: () => context.push(AppRoutes.audiobooks),
+              ),
               const SizedBox(width: 8),
               _Chip(
                 label: 'Creators',
@@ -393,7 +399,7 @@ class _Hero extends StatelessWidget {
                     child: const EcoCastIcon(
                       EcoCastIconType.play,
                       size: 20,
-                      color: Color(0xFF231803),
+                      color: AppColors.onAccent,
                     ),
                   ),
                 ],
@@ -406,19 +412,19 @@ class _Hero extends StatelessWidget {
   );
 }
 
-class _LiveRooms extends StatelessWidget {
+class _LiveRooms extends ConsumerWidget {
   const _LiveRooms({required this.rooms});
 
   final List<HomeLiveRoom> rooms;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       children: [
         SectionHeader(
           title: 'Live now',
           leading: const _LiveDot(),
-          onSeeAll: () => context.go(AppRoutes.live),
+          onSeeAll: () => ref.read(mainShellTabProvider.notifier).switchTo(1),
         ),
         SizedBox(
           height: 146,

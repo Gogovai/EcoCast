@@ -10,16 +10,13 @@ import 'app_environment.dart';
 ///
 ///   1. `--dart-define=SUPABASE_URL` / `--dart-define=SUPABASE_ANON_KEY`
 ///      (any environment).
-///   2. Per-environment defaults:
-///      • production → the EcoCast production project (only reachable when
-///        `APP_ENV=production` was explicitly set);
-///      • development / staging → placeholders (demo mode) until a real
-///        project URL/key are supplied for that environment.
+///   2. Fallback defaults: the EcoCast production project, for **every**
+///      environment. There is no placeholder default, so a build with no
+///      defines reaches production regardless of `APP_ENV`.
 ///
-/// Safety: a non-production environment that resolves to the production
-/// project URL is **refused** — [isConfigured] becomes false and
-/// [configWarning] explains why. Development builds can never silently run
-/// against production.
+/// Note: `APP_ENV` selects the *label* only — it no longer gates which
+/// project is reached. Pass explicit `SUPABASE_URL` / `SUPABASE_ANON_KEY`
+/// defines to target a development or staging project.
 abstract final class SupabaseConfig {
   /// The active environment (defaults to development; never inferred).
   static const AppEnvironment env = AppEnvironment.current;
@@ -32,12 +29,8 @@ abstract final class SupabaseConfig {
   static const String productionAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ4aHRiYWp1aW10Zm5qYnFoZmppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1Njg0MDgsImV4cCI6MjEwMTE0NDQwOH0.DDUX42kUvnnFxsWotV5qr1eP6Vc5gXJhF3_EDHeQwio';
 
-  static const String _defaultUrl = env == AppEnvironment.production
-      ? productionUrl
-      : 'https://your-project.supabase.co';
-  static const String _defaultAnonKey = env == AppEnvironment.production
-      ? productionAnonKey
-      : 'your-anon-key';
+  static const String _defaultUrl = productionUrl;
+  static const String _defaultAnonKey = productionAnonKey;
 
   /// Supabase API URL for the active environment. Explicit defines win;
   /// otherwise the per-environment default applies.
@@ -48,15 +41,10 @@ abstract final class SupabaseConfig {
   static const String anonKey =
       String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: _defaultAnonKey);
 
-  /// Whether real Supabase credentials are configured for the active
-  /// environment (not placeholders, and not production sneaking into a
-  /// non-production build).
+  /// Whether real Supabase credentials are configured — i.e. [url] and
+  /// [anonKey] are not the placeholder values.
   static bool get isConfigured {
     if (url.contains('your-project') || anonKey.contains('your-anon')) {
-      return false;
-    }
-    // Non-production environments must never connect to production.
-    if (env != AppEnvironment.production && url == productionUrl) {
       return false;
     }
     return true;
@@ -66,17 +54,10 @@ abstract final class SupabaseConfig {
   /// Surfaced loudly at startup (see `main.dart`) so a misconfigured build
   /// is obvious instead of silently degrading.
   static String? get configWarning {
-    if (env != AppEnvironment.production && url == productionUrl) {
-      return 'APP_ENV is "${env.label}" but SUPABASE_URL points at the '
-          'production project. Refusing to connect: build with '
-          '--dart-define=APP_ENV=production to use production, or point '
-          'SUPABASE_URL at a development/staging project.';
-    }
     if (!isConfigured) {
-      return 'Supabase is not configured for ${env.label} — running in demo '
-          'mode. Provide --dart-define=SUPABASE_URL and '
-          '--dart-define=SUPABASE_ANON_KEY (and APP_ENV, which defaults to '
-          'development) to connect to a real project.';
+      return 'Supabase is not configured — running in demo mode. Provide '
+          '--dart-define=SUPABASE_URL and --dart-define=SUPABASE_ANON_KEY '
+          'to connect to a real project.';
     }
     return null;
   }

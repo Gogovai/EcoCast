@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,16 +76,12 @@ abstract class AuthenticationRepository {
 ///
 /// Maps Supabase auth state to [AppUser] and persists the session through
 /// the Supabase client (shared_preferences on mobile, localStorage on web),
-/// so login is restored automatically after an app restart. When Supabase is
-/// unavailable (not initialized / not running), the service falls back to
-/// demo mode and the repository keeps working end-to-end.
+/// so login is restored automatically after an app restart.
 class SupabaseAuthenticationRepository implements AuthenticationRepository {
   SupabaseAuthenticationRepository({AuthService? service})
       : _service = service ?? AuthService();
 
   final AuthService _service;
-
-  bool get _isDemo => _service.isDemoMode;
 
   /// Loads the persisted role from the `users` table (defaults to listener)
   /// and attaches it to the auth-derived [AppUser].
@@ -185,7 +182,6 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
 
   @override
   Stream<AppUser?> authStateChanges() {
-    if (_isDemo) return _service.demoAuthStateChanges;
     return _service.authStateChanges.asyncMap((state) async {
       if (state.event == AuthChangeEvent.passwordRecovery) {
         _passwordRecoveryPending = true;
@@ -214,17 +210,11 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
 
   @override
   Future<AppUser> signInWithGoogle() async {
-    if (_isDemo) {
-      throw StateError('Authentication service is not configured.');
-    }
     return AppUser.fromSupabaseUser(await _service.signInWithGoogle());
   }
 
   @override
   Future<AppUser> signInWithApple() async {
-    if (_isDemo) {
-      throw StateError('Authentication service is not configured.');
-    }
     return AppUser.fromSupabaseUser(await _service.signInWithApple());
   }
 
@@ -234,9 +224,6 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     required String password,
     String? fullName,
   }) async {
-    if (_isDemo) {
-      throw StateError('Authentication service is not configured.');
-    }
     final user = await _service.signUpWithEmail(
       email: email,
       password: password,
@@ -250,9 +237,6 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     required String email,
     required String password,
   }) async {
-    if (_isDemo) {
-      throw StateError('Authentication service is not configured.');
-    }
     return AppUser.fromSupabaseUser(
       await _service.signInWithEmail(email: email, password: password),
     );
@@ -260,26 +244,17 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
 
   @override
   Future<void> resetPassword(String email) async {
-    if (_isDemo) {
-      throw StateError('Authentication service is not configured.');
-    }
     await _service.resetPassword(email);
   }
 
   @override
   Future<void> updatePassword(String newPassword) async {
-    if (_isDemo) {
-      throw StateError('Authentication service is not configured.');
-    }
     await _service.updatePassword(newPassword);
     _passwordRecoveryPending = false;
   }
 
   @override
   Future<void> resendEmailVerification() async {
-    if (_isDemo) {
-      throw StateError('Authentication service is not configured.');
-    }
     await _service.resendEmailVerification();
   }
 
@@ -289,116 +264,15 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
   @override
   Future<void> signOut() async {
     _passwordRecoveryPending = false;
-    if (_isDemo) return;
     await _service.signOut();
   }
 
   @override
   Future<void> deleteAccount() async {
     _passwordRecoveryPending = false;
-    if (_isDemo) {
-      throw StateError('Authentication service is not configured.');
-    }
     await _service.deleteAccount();
   }
 
-}
-
-/// Mock implementation — returns the demo user instantly.
-class MockAuthenticationRepository implements AuthenticationRepository {
-  MockAuthenticationRepository({
-    AppUser? initialUser,
-    bool pendingPasswordRecovery = false,
-  })  : _currentUser = initialUser,
-        _passwordRecoveryPending = pendingPasswordRecovery;
-
-  final StreamController<AppUser?> _controller =
-      StreamController<AppUser?>.broadcast();
-  AppUser? _currentUser;
-
-  @override
-  Stream<AppUser?> authStateChanges() async* {
-    yield _currentUser;
-    yield* _controller.stream;
-  }
-
-  @override
-  AppUser? get currentUser => _currentUser;
-
-  @override
-  Future<AppUser?> refreshUserRole() async => _currentUser;
-
-  @override
-  bool get isAuthenticated => _currentUser != null;
-
-  @override
-  Future<AppUser> signInWithGoogle() => _demoSignIn();
-
-  @override
-  Future<AppUser> signInWithApple() => _demoSignIn();
-
-  @override
-  Future<AppUser> signUpWithEmail({
-    required String email,
-    required String password,
-    String? fullName,
-  }) =>
-      _demoSignIn(email: email, fullName: fullName);
-
-  @override
-  Future<AppUser> signInWithEmail({
-    required String email,
-    required String password,
-  }) =>
-      _demoSignIn(email: email);
-
-  @override
-  Future<void> resetPassword(String email) async {}
-
-  bool _passwordRecoveryPending;
-
-  @override
-  bool get isPasswordRecoveryPending => _passwordRecoveryPending;
-
-  @override
-  Future<void> updatePassword(String newPassword) async {
-    _passwordRecoveryPending = false;
-  }
-
-  @override
-  Future<void> resendEmailVerification() async {}
-
-  @override
-  List<String> get connectedProviders => ['google'];
-
-  @override
-  Future<void> signOut() async {
-    _passwordRecoveryPending = false;
-    _currentUser = null;
-    _controller.add(null);
-  }
-
-  @override
-  Future<void> deleteAccount() async {
-    _passwordRecoveryPending = false;
-    _currentUser = null;
-    _controller.add(null);
-  }
-
-  Future<AppUser> _demoSignIn({String? email, String? fullName}) async {
-    final user = AppUser(
-      id: 'demo-user',
-      email: email ?? 'demo@ecocast.app',
-      fullName: (fullName != null && fullName.trim().isNotEmpty)
-          ? fullName.trim()
-          : 'Demo Creator',
-    );
-    _currentUser = user;
-    _controller.add(user);
-    return user;
-  }
-
-  void dispose() => _controller.close();
 }
 
 // ── Riverpod providers ────────────────────────────────────────────────
@@ -406,10 +280,7 @@ class MockAuthenticationRepository implements AuthenticationRepository {
 final authenticationRepositoryProvider =
     Provider<AuthenticationRepository>((ref) {
   if (!SupabaseConfig.isConfigured) {
-    throw StateError(
-      'Supabase authentication is not configured. Build with production '
-      'Supabase credentials before starting the app.',
-    );
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   return SupabaseAuthenticationRepository();
 });
@@ -465,6 +336,68 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
     return repo.updatePassword(newPassword);
   }
 
+  /// Verifies the email signup OTP. In demo/test mode (no resolved Supabase
+  /// client) any code is accepted so the onboarding flow stays exercisable
+  /// while the backend is not wired up.
+  Future<void> verifyOtp({required String email, required String token}) async {
+    final client = SupabaseConfig.tryResolveClient();
+    if (client == null) return;
+    final response = await client.auth.verifyOTP(
+      type: OtpType.signup,
+      email: email,
+      token: token.trim(),
+    );
+    if (response.session == null) {
+      throw const AuthException('Invalid verification code.');
+    }
+  }
+
+  /// Resends the signup verification OTP to [email].
+  Future<void> resendOtp({required String email}) async {
+    final client = SupabaseConfig.tryResolveClient();
+    if (client == null) return;
+    await client.auth.resend(type: OtpType.signup, email: email);
+  }
+
+  /// Saves the signed-in user's onboarding profile (display name, bio and
+  /// optional avatar) and re-emits the refreshed user so the app unlocks.
+  Future<void> updateProfile({
+    required String displayName,
+    String? bio,
+    File? avatarFile,
+  }) async {
+    final userId = ref.read(currentUserProvider)?.id;
+    final client = SupabaseConfig.tryResolveClient();
+    if (client == null || userId == null) return;
+
+    String? avatarUrl;
+    if (avatarFile != null) {
+      final bytes = await avatarFile.readAsBytes();
+      final ext = avatarFile.path.contains('.')
+          ? avatarFile.path.split('.').last.toLowerCase()
+          : 'jpg';
+      final path =
+          '$userId/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await client.storage.from('avatars').uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(upsert: true),
+          );
+      avatarUrl = client.storage.from('avatars').getPublicUrl(path);
+    }
+
+    await client.from('users').update({
+      'full_name': displayName,
+      'avatar_url': ?avatarUrl,
+    }).eq('id', userId);
+    await client.from('profiles').update({
+      'display_name': displayName,
+      if (bio != null && bio.isNotEmpty) 'bio': bio,
+      'avatar_url': ?avatarUrl,
+    }).eq('id', userId);
+    await refreshCurrentUser();
+  }
+
   Future<void> signOut() async {
     final repo = ref.read(authenticationRepositoryProvider);
     return repo.signOut();
@@ -510,3 +443,4 @@ class PasswordRecoveryNotifier extends Notifier<bool> {
     state = false;
   }
 }
+

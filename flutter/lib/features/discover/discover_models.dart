@@ -533,6 +533,7 @@ class DiscoverShelves {
     this.newest = const [],
     this.trending = const [],
     this.popular = const [],
+    this.charts = const [],
     this.editors = const [],
     this.recommended = const [],
   });
@@ -540,6 +541,7 @@ class DiscoverShelves {
   final List<Podcast> newest;
   final List<Podcast> trending;
   final List<Podcast> popular;
+  final List<Podcast> charts;
   final List<Podcast> editors;
   final List<Podcast> recommended;
 }

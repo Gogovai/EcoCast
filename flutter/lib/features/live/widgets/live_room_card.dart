@@ -8,13 +8,13 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/live_badge.dart';
 import '../live_discovery_data.dart';
-import 'live_room_hud.dart' show formatCompact;
+import 'live_hud_widgets.dart' show formatCompact;
 
 // ═══════════════════════════════════════════════════════════════════
 // Unified live room cards — consistent size and style.
 //
 // Both variants share identical visual language:
-//   • Solid dark surface background (#1E1E1E)
+//   • Solid dark surface background (#16213E)
 //   • 8px border radius
 //   • 12px internal padding
 //   • 40×40px host avatar with green mic badge
@@ -26,8 +26,8 @@ import 'live_room_hud.dart' show formatCompact;
 //   • [LiveRoomGridCard] — 2-column grid card (fills available width)
 // ═══════════════════════════════════════════════════════════════════
 
-const Color _cardBg = Color(0xFF1E1E1E);
-const Color _cardBgTrending = Color(0xFF2A2210);
+const Color _cardBg = AppColors.surface;
+const Color _cardBgTrending = Color(0xFF2A2412);
 
 // ─── Shared builders ─────────────────────────────────────────────
 
@@ -94,7 +94,7 @@ Widget _buildCardHost(DiscoveryRoom room) {
             fontFamily: AppTypography.fontFamily,
             fontSize: 12,
             fontWeight: FontWeight.w400,
-            color: Color(0xFFA0A0A0),
+            color: AppColors.textSecondary,
           ),
         ),
       ),
@@ -109,7 +109,7 @@ Widget _buildCardHost(DiscoveryRoom room) {
 Widget _buildCardMeta(DiscoveryRoom room) {
   return Row(
     children: [
-      const Icon(Icons.people_outline_rounded, size: 12, color: Color(0xFF707070)),
+      const Icon(Icons.people_outline_rounded, size: 12, color: AppColors.textTertiary),
       const SizedBox(width: 3),
       Text(
         formatCompact(room.listeners),
@@ -117,11 +117,11 @@ Widget _buildCardMeta(DiscoveryRoom room) {
           fontFamily: AppTypography.fontFamily,
           fontSize: 11,
           fontWeight: FontWeight.w500,
-          color: Color(0xFF707070),
+          color: AppColors.textTertiary,
         ),
       ),
       const Spacer(),
-      const Icon(Icons.schedule_rounded, size: 12, color: Color(0xFF707070)),
+      const Icon(Icons.schedule_rounded, size: 12, color: AppColors.textTertiary),
       const SizedBox(width: 3),
       Text(
         room.duration,
@@ -129,7 +129,7 @@ Widget _buildCardMeta(DiscoveryRoom room) {
           fontFamily: AppTypography.fontFamily,
           fontSize: 11,
           fontWeight: FontWeight.w500,
-          color: Color(0xFF707070),
+          color: AppColors.textTertiary,
         ),
       ),
     ],
@@ -152,9 +152,9 @@ class _RoomCover extends StatelessWidget {
           url,
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => Container(
-            color: const Color(0xFF282828),
+            color: AppColors.surfaceSubtle,
             child: const Center(
-              child: Icon(Icons.live_tv_rounded, color: Color(0xFF555555), size: 24),
+              child: Icon(Icons.live_tv_rounded, color: AppColors.textDim, size: 24),
             ),
           ),
         ),

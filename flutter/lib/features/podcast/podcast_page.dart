@@ -327,7 +327,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
   // ── Info: creator, stats, actions, description ─────────────────────
   Widget _buildInfoTop(bool isDark, Color text, Color muted) {
     final p = _podcast!;
-    final verified = mockCreatorVerified(p);
+    final verified = false;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(

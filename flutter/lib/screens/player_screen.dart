@@ -4,12 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_typography.dart';
 import '../data/ecocast.dart';
 import '../features/home/home_data.dart';
 import '../features/player/player_provider.dart';
 import '../features/podcast/podcast_data.dart';
 import '../responsive/responsive.dart';
-import '../theme/app_theme.dart';
 
 class PlayerRouteArgs {
   const PlayerRouteArgs({required this.podcast, required this.episode});
@@ -29,9 +30,6 @@ class PlayerScreen extends ConsumerStatefulWidget {
 }
 
 class _PlayerScreenState extends ConsumerState<PlayerScreen> {
-  bool _showChapters = false;
-  bool _showNotes = false;
-
   @override
   void initState() {
     super.initState();
@@ -55,6 +53,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final podcast = player.podcast;
 
     final title = episode?.title ?? 'Nothing playing';
+    final podcastName = podcast?.title ?? '';
     final creator = podcast?.creator ?? 'EcoCast';
     final artwork = artworkUrl(podcast?.cover ?? '', width: 496);
 
@@ -66,6 +65,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           maxWidth: AppResponsive.maxColumnWidth,
           child: Column(
             children: [
+              _buildDismissHandle(),
               _buildHeader(context),
               Expanded(
                 child: ListView(
@@ -73,7 +73,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   children: [
                     _buildArtwork(artwork),
                     const SizedBox(height: 28),
-                    _buildTitleRow(title, creator, podcast, episode),
+                    _buildTitleSection(title, podcastName, creator, podcast),
                     const SizedBox(height: 24),
                     _buildSeekBar(player, episode),
                     const SizedBox(height: 20),
@@ -81,15 +81,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     const SizedBox(height: 16),
                     _buildSecondaryControls(player, episode),
                     const SizedBox(height: 24),
-                    _buildActionButtons(context, player, episode, podcast),
+                    _buildActionRow(context, player, episode, podcast),
                     const SizedBox(height: 24),
-                    if (_showChapters) _buildChaptersSection(),
-                    if (_showNotes) _buildShowNotesSection(podcast, creator, title),
                   ],
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDismissHandle() {
+    return Center(
+      child: Container(
+        width: 36,
+        height: 4,
+        margin: const EdgeInsets.only(top: 8),
+        decoration: BoxDecoration(
+          color: AppColors.border,
+          borderRadius: BorderRadius.circular(2),
         ),
       ),
     );
@@ -111,6 +123,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               Text(
                 'NOW PLAYING',
                 style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.5,
@@ -121,6 +134,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               Text(
                 'EcoCast',
                 style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                   color: AppColors.textTertiary,
@@ -140,49 +154,47 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   Widget _buildArtwork(String artwork) {
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  blurRadius: 40,
-                  offset: const Offset(0, 20),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: artwork.isEmpty
-                  ? ColoredBox(color: AppColors.surfaceSubtle)
-                  : Image.network(
-                      artwork,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => ColoredBox(
-                        color: AppColors.surfaceSubtle,
-                        child: Icon(
-                          Icons.podcasts,
-                          size: 64,
-                          color: AppColors.textDim,
-                        ),
+      child: SizedBox(
+        width: 280,
+        height: 280,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.3),
+                blurRadius: 40,
+                offset: const Offset(0, 20),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: artwork.isEmpty
+                ? ColoredBox(color: AppColors.surfaceSubtle)
+                : Image.network(
+                    artwork,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => ColoredBox(
+                      color: AppColors.surfaceSubtle,
+                      child: const Icon(
+                        Icons.podcasts,
+                        size: 64,
+                        color: AppColors.textDim,
                       ),
                     ),
-            ),
+                  ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildTitleRow(
+  Widget _buildTitleSection(
     String title,
+    String podcastName,
     String creator,
     Podcast? podcast,
-    Episode? episode,
   ) {
     return Column(
       children: [
@@ -192,15 +204,28 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontFamily: AppFonts.display,
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
+            fontFamily: AppTypography.fontFamily,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
             height: 1.2,
-            letterSpacing: -0.5,
             color: AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 8),
+        if (podcastName.isNotEmpty)
+          Text(
+            podcastName,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        const SizedBox(height: 4),
         GestureDetector(
           onTap: () {
             final username = podcast?.creatorUsername;
@@ -214,9 +239,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             creator,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 14,
+              fontFamily: AppTypography.fontFamily,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: AppColors.accent,
+              color: AppColors.textTertiary,
             ),
           ),
         ),
@@ -258,6 +284,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               Text(
                 position,
                 style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
                   color: AppColors.textDim,
@@ -266,6 +293,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               Text(
                 duration,
                 style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
                   color: AppColors.textDim,
@@ -282,21 +310,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        IconButton(
-          icon: Icon(
-            Icons.shuffle,
-            size: 20,
-            color: player.shuffle ? AppColors.accent : AppColors.textDim,
-          ),
-          onPressed: episode == null ? null : () => ref.read(playerProvider.notifier).toggleShuffle(),
-        ),
-        const SizedBox(width: 12),
-        IconButton(
-          icon: const Icon(Icons.skip_previous_rounded, size: 32),
-          color: AppColors.textPrimary,
+        _buildSkipButton(
+          label: '15',
+          isRewind: true,
           onPressed: episode == null ? null : () => ref.read(playerProvider.notifier).skipBack(),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 20),
         GestureDetector(
           onTap: episode == null ? null : () => ref.read(playerProvider.notifier).togglePlay(),
           child: Container(
@@ -320,22 +339,46 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        IconButton(
-          icon: const Icon(Icons.skip_next_rounded, size: 32),
-          color: AppColors.textPrimary,
+        const SizedBox(width: 20),
+        _buildSkipButton(
+          label: '30',
+          isRewind: false,
           onPressed: episode == null ? null : () => ref.read(playerProvider.notifier).skipForward(),
         ),
-        const SizedBox(width: 12),
-        IconButton(
-          icon: Icon(
-            player.repeat == PlayerRepeatMode.one ? Icons.repeat_one : Icons.repeat,
-            size: 20,
-            color: player.repeat != PlayerRepeatMode.off ? AppColors.accent : AppColors.textDim,
-          ),
-          onPressed: episode == null ? null : () => ref.read(playerProvider.notifier).cycleRepeat(),
-        ),
       ],
+    );
+  }
+
+  Widget _buildSkipButton({
+    required String label,
+    required bool isRewind,
+    VoidCallback? onPressed,
+  }) {
+    return GestureDetector(
+      onTap: onPressed,
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(
+              isRewind ? Icons.rotate_left : Icons.rotate_right,
+              size: 36,
+              color: AppColors.textPrimary,
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -343,28 +386,81 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
+        _buildSecondaryButton(
+          icon: Icons.shuffle,
+          label: 'Shuffle',
+          isActive: player.shuffle,
+          onTap: episode == null ? null : () => ref.read(playerProvider.notifier).toggleShuffle(),
+        ),
+        _buildSecondaryButton(
+          icon: player.repeat == PlayerRepeatMode.one
+              ? Icons.repeat_one
+              : Icons.repeat,
+          label: 'Repeat',
+          isActive: player.repeat != PlayerRepeatMode.off,
+          onTap: episode == null ? null : () => ref.read(playerProvider.notifier).cycleRepeat(),
+        ),
+        _buildSecondaryButton(
+          icon: Icons.timer_outlined,
+          label: 'Sleep',
+          isActive: player.sleepMinutes != null,
+          onTap: episode == null ? null : () => _showSleepTimerSheet(context),
+        ),
         _buildSpeedButton(player, episode),
-        _buildVolumeButton(episode),
-        _buildSleepTimerButton(player, episode),
-        _buildQueueButton(episode),
       ],
     );
   }
 
+  Widget _buildSecondaryButton({
+    required IconData icon,
+    required String label,
+    required bool isActive,
+    VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 20,
+            color: isActive ? AppColors.accent : AppColors.textSecondary,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: isActive ? AppColors.accent : AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSpeedButton(PlayerState player, Episode? episode) {
+    final speedText = player.speed == player.speed.roundToDouble()
+        ? '${player.speed.toStringAsFixed(1)}x'
+        : '${player.speed}x';
+    final isActive = player.speed != 1.0;
     return GestureDetector(
       onTap: episode == null ? null : () => _showSpeedSheet(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.speed, size: 20, color: AppColors.textSecondary),
+          Icon(Icons.speed, size: 20, color: isActive ? AppColors.accent : AppColors.textSecondary),
           const SizedBox(height: 4),
           Text(
-            '${player.speed.toStringAsFixed(player.speed == player.speed.roundToDouble() ? 1 : 2)}x',
+            speedText,
             style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+              color: isActive ? AppColors.accent : AppColors.textSecondary,
             ),
           ),
         ],
@@ -372,77 +468,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     );
   }
 
-  Widget _buildVolumeButton(Episode? episode) {
-    return GestureDetector(
-      onTap: episode == null ? null : () => _showVolumeSheet(context),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.volume_up, size: 20, color: AppColors.textSecondary),
-          const SizedBox(height: 4),
-          Text(
-            'Volume',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSleepTimerButton(PlayerState player, Episode? episode) {
-    final hasTimer = player.sleepMinutes != null;
-    return GestureDetector(
-      onTap: episode == null ? null : () => _showSleepTimerSheet(context),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.timer_outlined,
-            size: 20,
-            color: hasTimer ? AppColors.accent : AppColors.textSecondary,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            hasTimer
-                ? (player.sleepMinutes == -1 ? 'End' : '${player.sleepMinutes}m')
-                : 'Sleep',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: hasTimer ? AppColors.accent : AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQueueButton(Episode? episode) {
-    return GestureDetector(
-      onTap: episode == null ? null : () => _showQueueSheet(context),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.queue_music, size: 20, color: AppColors.textSecondary),
-          const SizedBox(height: 4),
-          Text(
-            'Queue',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionButtons(
+  Widget _buildActionRow(
     BuildContext context,
     PlayerState player,
     Episode? episode,
@@ -452,10 +478,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         _buildActionButton(
-          icon: Icons.timer_outlined,
-          label: 'Sleep',
-          isActive: player.sleepMinutes != null,
-          onTap: episode == null ? null : () => _showSleepTimerSheet(context),
+          icon: player.isLiked ? Icons.favorite : Icons.favorite_border,
+          label: 'Like',
+          isActive: player.isLiked,
+          onTap: episode == null ? null : () => ref.read(playerProvider.notifier).toggleLike(),
+        ),
+        _buildActionButton(
+          icon: Icons.queue_music,
+          label: 'Playlist',
+          onTap: episode == null ? null : () => _showQueueSheet(context),
+        ),
+        _buildActionButton(
+          icon: Icons.download_rounded,
+          label: 'Download',
+          onTap: episode == null ? null : () => _downloadEpisode(episode),
         ),
         _buildActionButton(
           icon: Icons.share_outlined,
@@ -463,14 +499,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           onTap: episode == null ? null : () => _shareEpisode(episode, podcast),
         ),
         _buildActionButton(
-          icon: Icons.bookmark_border,
-          label: 'Save',
-          onTap: episode == null ? null : () => _toggleBookmark(episode),
-        ),
-        _buildActionButton(
-          icon: Icons.podcasts,
-          label: 'Podcast',
-          onTap: podcast == null ? null : () => context.push(AppRoutes.podcast.replaceFirst(':id', podcast.id.toString())),
+          icon: Icons.more_horiz,
+          label: 'More',
+          onTap: episode == null ? null : () => _showPlayerOptions(context),
         ),
       ],
     );
@@ -496,95 +527,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           Text(
             label,
             style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
               fontSize: 11,
               fontWeight: FontWeight.w500,
               color: isActive ? AppColors.accent : AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildChaptersSection() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Chapters',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, size: 18),
-                onPressed: () => setState(() => _showChapters = false),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'No chapters available for this episode.',
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.textTertiary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildShowNotesSection(Podcast? podcast, String creator, String title) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Show Notes',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, size: 18),
-                onPressed: () => setState(() => _showNotes = false),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            podcast?.description.isNotEmpty == true
-                ? podcast!.description
-                : 'In this episode, $creator takes you through the story behind '
-                    '$title — available now on EcoCast.',
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.6,
-              color: AppColors.textSecondary,
             ),
           ),
         ],
@@ -608,14 +554,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           Navigator.pop(ctx);
         },
       ),
-    );
-  }
-
-  void _showVolumeSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => const _VolumeBottomSheet(),
     );
   }
 
@@ -651,9 +589,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceElevated,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: SafeArea(
           child: Column(
@@ -681,7 +619,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 title: const Text('Volume Boost'),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _showVolumeSheet(context);
+                  _showSpeedSheet(context);
                 },
               ),
               ListTile(
@@ -707,6 +645,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     );
   }
 
+  void _downloadEpisode(Episode episode) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Download started for "${episode.title}"'),
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   void _shareEpisode(Episode? episode, Podcast? podcast) {
     if (episode == null) return;
     final url = 'https://ecocast.vercel.app/episode/${episode.id}';
@@ -719,21 +667,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       ),
     );
   }
-
-  void _toggleBookmark(Episode episode) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Saved "${episode.title}"'),
-        duration: const Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
 }
 
 // ═══════════════════════════════════════════════════════════════════
 //  BOTTOM SHEETS
 // ═══════════════════════════════════════════════════════════════════
+
+const _sheetBg = AppColors.surface;
 
 class _SpeedBottomSheet extends StatefulWidget {
   const _SpeedBottomSheet({
@@ -751,7 +691,7 @@ class _SpeedBottomSheet extends StatefulWidget {
 class _SpeedBottomSheetState extends State<_SpeedBottomSheet> {
   late double _selectedSpeed;
 
-  static const _presets = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
+  static const _presets = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 
   @override
   void initState() {
@@ -763,9 +703,9 @@ class _SpeedBottomSheetState extends State<_SpeedBottomSheet> {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: const BoxDecoration(
+        color: _sheetBg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: SafeArea(
         child: Column(
@@ -786,6 +726,7 @@ class _SpeedBottomSheetState extends State<_SpeedBottomSheet> {
             Text(
               'Playback Speed',
               style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -818,6 +759,7 @@ class _SpeedBottomSheetState extends State<_SpeedBottomSheet> {
                   child: Text(
                     '${_selectedSpeed.toStringAsFixed(_selectedSpeed == _selectedSpeed.roundToDouble() ? 1 : 2)}x',
                     style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: AppColors.accent,
@@ -837,15 +779,16 @@ class _SpeedBottomSheetState extends State<_SpeedBottomSheet> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.accent : AppColors.surfaceSubtle,
+                      color: isSelected ? AppColors.amber : AppColors.surfaceSubtle,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       '${speed}x',
                       style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: isSelected ? Colors.white : AppColors.textSecondary,
+                        color: isSelected ? Colors.black : AppColors.textPrimary,
                       ),
                     ),
                   ),
@@ -855,104 +798,25 @@ class _SpeedBottomSheetState extends State<_SpeedBottomSheet> {
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              height: 52,
+              child: ElevatedButton(
                 onPressed: () => widget.onSpeedSelected(_selectedSpeed),
-                child: const Text('Apply'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _VolumeBottomSheet extends StatefulWidget {
-  const _VolumeBottomSheet();
-
-  @override
-  State<_VolumeBottomSheet> createState() => _VolumeBottomSheetState();
-}
-
-class _VolumeBottomSheetState extends State<_VolumeBottomSheet> {
-  double _volume = 1.0;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Volume Boost',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Boost audio volume beyond normal levels',
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textTertiary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Icon(Icons.volume_down, color: AppColors.textSecondary),
-                Expanded(
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: AppColors.accent,
-                      inactiveTrackColor: AppColors.surfaceSubtle,
-                      thumbColor: AppColors.accent,
-                      trackHeight: 4,
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
-                    ),
-                    child: Slider(
-                      value: _volume,
-                      min: 0.0,
-                      max: 2.0,
-                      divisions: 40,
-                      onChanged: (v) => setState(() => _volume = v),
-                    ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.amber,
+                  foregroundColor: Colors.black,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(26),
                   ),
                 ),
-                Icon(Icons.volume_up, color: AppColors.textSecondary),
-              ],
-            ),
-            Center(
-              child: Text(
-                '${(_volume * 100).round()}%',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                child: Text(
+                  'Apply',
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 16),
           ],
         ),
       ),
@@ -981,9 +845,9 @@ class _SleepTimerBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: const BoxDecoration(
+        color: _sheetBg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: SafeArea(
         child: Column(
@@ -1004,6 +868,7 @@ class _SleepTimerBottomSheet extends StatelessWidget {
             Text(
               'Sleep Timer',
               style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
@@ -1014,7 +879,13 @@ class _SleepTimerBottomSheet extends StatelessWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.timer_off, color: AppColors.red),
-                title: Text('Turn Off Timer', style: TextStyle(color: AppColors.red)),
+                title: Text(
+                  'Turn Off Timer',
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    color: AppColors.red,
+                  ),
+                ),
                 onTap: () => onSelected(null),
               ),
             ..._presets.map((preset) {
@@ -1025,7 +896,12 @@ class _SleepTimerBottomSheet extends StatelessWidget {
                   isActive ? Icons.radio_button_checked : Icons.radio_button_unchecked,
                   color: isActive ? AppColors.accent : AppColors.textDim,
                 ),
-                title: Text(preset.$2),
+                title: Text(
+                  preset.$2,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                  ),
+                ),
                 onTap: () => onSelected(preset.$1),
               );
             }),
@@ -1035,7 +911,12 @@ class _SleepTimerBottomSheet extends StatelessWidget {
                 currentMinutes == -1 ? Icons.radio_button_checked : Icons.radio_button_unchecked,
                 color: currentMinutes == -1 ? AppColors.accent : AppColors.textDim,
               ),
-              title: const Text('End of Episode'),
+              title: const Text(
+                'End of Episode',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                ),
+              ),
               onTap: () => onSelected(-1),
             ),
           ],
@@ -1045,20 +926,26 @@ class _SleepTimerBottomSheet extends StatelessWidget {
   }
 }
 
-class _QueueBottomSheet extends ConsumerWidget {
+class _QueueBottomSheet extends ConsumerStatefulWidget {
   const _QueueBottomSheet();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_QueueBottomSheet> createState() => _QueueBottomSheetState();
+}
+
+class _QueueBottomSheetState extends ConsumerState<_QueueBottomSheet> {
+  @override
+  Widget build(BuildContext context) {
     final player = ref.watch(playerProvider);
-    final queue = ref.read(playerProvider.notifier).queue;
+    final notifier = ref.read(playerProvider.notifier);
+    final queue = notifier.queue;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.6,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: const BoxDecoration(
+        color: _sheetBg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1078,42 +965,66 @@ class _QueueBottomSheet extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Up Next',
+                'UP NEXT',
                 style: TextStyle(
-                  fontSize: 18,
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  letterSpacing: 0.5,
+                  color: AppColors.textSecondary,
                 ),
               ),
               if (queue.isNotEmpty)
                 TextButton(
-                  onPressed: () => ref.read(playerProvider.notifier).clearQueue(),
-                  child: Text('Clear', style: TextStyle(color: AppColors.red)),
+                  onPressed: () => notifier.clearQueue(),
+                  child: Text(
+                    'Clear',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      color: AppColors.red,
+                    ),
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 8),
           if (player.episode != null)
-            _buildQueueItem(context, ref, player.episode!, 'Now Playing', true),
+            _buildQueueItem(
+              context,
+              player.episode!,
+              'Now Playing',
+              true,
+              null,
+            ),
           if (queue.isEmpty)
             Expanded(
               child: Center(
                 child: Text(
                   'No upcoming episodes',
-                  style: TextStyle(color: AppColors.textTertiary),
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    color: AppColors.textTertiary,
+                  ),
                 ),
               ),
             )
           else
             Expanded(
-              child: ListView.builder(
+              child: ReorderableListView.builder(
                 itemCount: queue.length,
+                onReorderItem: (oldKey, newKey) {
+                  final oldIndex = queue.indexWhere((e) => e.id == oldKey);
+                  final newIndex = queue.indexWhere((e) => e.id == newKey);
+                  if (oldIndex >= 0 && newIndex >= 0) {
+                    notifier.moveInQueue(oldIndex, newIndex);
+                  }
+                },
                 itemBuilder: (ctx, i) => _buildQueueItem(
                   ctx,
-                  ref,
                   queue[i],
                   'Episode ${i + 1}',
                   false,
+                  i,
                 ),
               ),
             ),
@@ -1124,12 +1035,13 @@ class _QueueBottomSheet extends ConsumerWidget {
 
   Widget _buildQueueItem(
     BuildContext context,
-    WidgetRef ref,
     Episode episode,
     String subtitle,
     bool isPlaying,
+    int? index,
   ) {
     return ListTile(
+      key: ValueKey(episode.id),
       contentPadding: EdgeInsets.zero,
       leading: Container(
         width: 48,
@@ -1144,6 +1056,7 @@ class _QueueBottomSheet extends ConsumerWidget {
                 child: Text(
                   '${episode.number}',
                   style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textDim,
                   ),
@@ -1155,6 +1068,7 @@ class _QueueBottomSheet extends ConsumerWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
+          fontFamily: AppTypography.fontFamily,
           fontSize: 14,
           fontWeight: isPlaying ? FontWeight.w600 : FontWeight.w500,
           color: isPlaying ? AppColors.accent : AppColors.textPrimary,
@@ -1162,13 +1076,27 @@ class _QueueBottomSheet extends ConsumerWidget {
       ),
       subtitle: Text(
         subtitle,
-        style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+        style: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 12,
+          color: AppColors.textTertiary,
+        ),
       ),
       trailing: isPlaying
           ? null
-          : IconButton(
-              icon: Icon(Icons.close, size: 18, color: AppColors.textDim),
-              onPressed: () => ref.read(playerProvider.notifier).removeFromQueue(episode),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(Icons.close, size: 18, color: AppColors.textDim),
+                  onPressed: () => ref.read(playerProvider.notifier).removeFromQueue(episode),
+                ),
+                const Icon(
+                  Icons.drag_handle,
+                  size: 20,
+                  color: AppColors.textDim,
+                ),
+              ],
             ),
     );
   }

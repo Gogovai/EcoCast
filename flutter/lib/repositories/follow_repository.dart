@@ -27,7 +27,7 @@ abstract class FollowRepository {
   /// Creators the current user follows.
   Future<List<Creator>> getFollowing();
 
-  // ── User-uuid keyed follow (profiles) ──────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ User-uuid keyed follow (profiles) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Follow [userId] directly (profile follow button).
   Future<void> followUser(String userId);
@@ -43,94 +43,10 @@ abstract class FollowRepository {
   Stream<bool> followStatusStream(String userId);
 }
 
-/// Mock implementation (demo mode / widget tests).
-class MockFollowRepository implements FollowRepository {
-  // Starts empty — the demo user follows nobody until they tap Follow, so
-  // following one creator never looks like it followed all of them.
-  final Set<int> _following = {};
-
-  @override
-  Future<void> follow(int podcastId) async {
-    await Future.delayed(const Duration(milliseconds: 50));
-    _following.add(podcastId);
-  }
-
-  @override
-  Future<void> unfollow(int podcastId) async {
-    await Future.delayed(const Duration(milliseconds: 50));
-    _following.remove(podcastId);
-  }
-
-  @override
-  Future<bool> isFollowing(int podcastId) async =>
-      Future.delayed(
-        const Duration(milliseconds: 10),
-        () => _following.contains(podcastId),
-      );
-
-  @override
-  Future<List<Creator>> getFollowing() async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    return mockCreators.where((c) => _following.contains(c.id)).toList();
-  }
-
-  @override
-  Future<String> getFollowerCount(int podcastId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    // Matches mockFollowersById from podcast_data.dart
-    const followersById = {
-      1: '48.2K',
-      2: '32.7K',
-      3: '61.4K',
-      4: '28.9K',
-      5: '91.3K',
-      6: '12.4K',
-    };
-    return followersById[podcastId] ?? '10.2K';
-  }
-
-  // ── User-uuid keyed follow (profiles) ──────────────────────────────
-
-  final Set<String> _followingUsers = {};
-  final _followControllers = <String, StreamController<bool>>{};
-
-  StreamController<bool> _controllerFor(String userId) =>
-      _followControllers.putIfAbsent(
-        userId,
-        () => StreamController<bool>.broadcast(),
-      );
-
-  @override
-  Future<void> followUser(String userId) async {
-    await Future.delayed(const Duration(milliseconds: 50));
-    if (_followingUsers.add(userId)) {
-      _controllerFor(userId).add(true);
-    }
-  }
-
-  @override
-  Future<void> unfollowUser(String userId) async {
-    await Future.delayed(const Duration(milliseconds: 50));
-    if (_followingUsers.remove(userId)) {
-      _controllerFor(userId).add(false);
-    }
-  }
-
-  @override
-  Future<bool> isFollowingUser(String userId) async =>
-      _followingUsers.contains(userId);
-
-  @override
-  Stream<bool> followStatusStream(String userId) async* {
-    yield _followingUsers.contains(userId);
-    yield* _controllerFor(userId).stream;
-  }
-}
-
-// ── Supabase implementation ────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Supabase implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Supabase-backed implementation backed by the `user_follows` table
-/// (`follower_id` → `following_id`, both auth user uuids).
+/// (`follower_id` Ã¢â€ â€™ `following_id`, both auth user uuids).
 ///
 /// Creator lookups resolve the app podcast public id to the owning
 /// creator uuid via the `podcasts."CreatorId"` column; follower counts use
@@ -168,7 +84,7 @@ class SupabaseFollowRepository implements FollowRepository {
         'following_id': creatorId,
       });
     } on PostgrestException catch (e) {
-      // 23505 = unique violation — already following; treat as success.
+      // 23505 = unique violation Ã¢â‚¬â€ already following; treat as success.
       if (e.code != '23505') rethrow;
     }
   }
@@ -278,7 +194,7 @@ class SupabaseFollowRepository implements FollowRepository {
     return '$count';
   }
 
-  // ── User-uuid keyed follow (profiles) ──────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ User-uuid keyed follow (profiles) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   @override
   Future<void> followUser(String userId) async {
@@ -351,7 +267,7 @@ class SupabaseFollowRepository implements FollowRepository {
         )
         .subscribe();
 
-    // The channel outlives the page subscription — tear it down when the
+    // The channel outlives the page subscription Ã¢â‚¬â€ tear it down when the
     // stream is no longer listened to.
     controller.onCancel = () async {
       await _client.removeChannel(channel);
@@ -359,7 +275,7 @@ class SupabaseFollowRepository implements FollowRepository {
   }
 }
 
-// ── Riverpod providers ────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod providers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final followRepositoryProvider = Provider<FollowRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -367,7 +283,7 @@ final followRepositoryProvider = Provider<FollowRepository>((ref) {
     return SupabaseFollowRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockFollowRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

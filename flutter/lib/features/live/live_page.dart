@@ -427,6 +427,30 @@ class _LivePageState extends ConsumerState<LivePage> {
               ],
             ),
           ),
+          // ── Community — creator posts, likes and replies (§37) ──
+          Semantics(
+            label: 'Community',
+            button: true,
+            child: GestureDetector(
+              onTap: () => context.push(AppRoutes.community),
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                height: 40,
+                width: 40,
+                margin: const EdgeInsets.only(right: AppSpacing.s),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceElevated,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Icon(
+                  Icons.forum_outlined,
+                  size: AppIconSizes.compact,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ),
           // ── Go Live CTA — creators only (role read from the DB) ──
           if (isCreator)
             Semantics(

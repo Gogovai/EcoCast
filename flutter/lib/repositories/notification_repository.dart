@@ -35,7 +35,7 @@ abstract class NotificationRepository {
     int offset = 0,
   });
 
-  /// Unread (non-archived) count — drives the app badge.
+  /// Unread (non-archived) count Ã¢â‚¬â€ drives the app badge.
   Future<int> getUnreadCount();
 
   Future<void> markRead(int id);
@@ -58,157 +58,12 @@ abstract class NotificationRepository {
   Future<void> unregisterPushToken(String token);
 }
 
-// ── Mock implementation ────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Mock implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
-/// In-memory implementation backed by [mockNotifications]. Mutable — tests
+/// In-memory implementation backed by [mockNotifications]. Mutable Ã¢â‚¬â€ tests
 /// and demo mode can seed/assert against the live list.
-class MockNotificationRepository implements NotificationRepository {
-  MockNotificationRepository({List<AppNotification>? seed})
-      : _items = List.of(seed ?? mockNotifications);
 
-  final List<AppNotification> _items;
-  final StreamController<NotificationEvent> _events =
-      StreamController<NotificationEvent>.broadcast();
-
-  @override
-  Future<List<AppNotification>> getNotifications({
-    int limit = 50,
-    int offset = 0,
-    NotifChannel? channel,
-    bool unreadOnly = false,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    final filtered = _items.where((n) {
-      if (n.isArchived) return false;
-      if (channel != null && n.channel != channel) return false;
-      if (unreadOnly && n.read) return false;
-      return true;
-    }).toList()
-      ..sort((a, b) => (b.createdAt?.millisecondsSinceEpoch ?? b.id)
-          .compareTo(a.createdAt?.millisecondsSinceEpoch ?? a.id));
-    return filtered.skip(offset).take(limit).toList();
-  }
-
-  @override
-  Future<List<AppNotification>> searchNotifications(
-    String query, {
-    int limit = 50,
-    int offset = 0,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    final q = query.trim().toLowerCase();
-    final matches = _items.where((n) =>
-        !n.isArchived &&
-        (n.text.toLowerCase().contains(q) ||
-            n.title.toLowerCase().contains(q)));
-    return matches.skip(offset).take(limit).toList();
-  }
-
-  @override
-  Future<int> getUnreadCount() async {
-    await Future.delayed(const Duration(milliseconds: 10));
-    return _items.where((n) => !n.read && !n.isArchived).length;
-  }
-
-  @override
-  Future<void> markRead(int id) async {
-    await Future.delayed(const Duration(milliseconds: 5));
-    final i = _items.indexWhere((n) => n.id == id);
-    if (i == -1 || _items[i].read) return;
-    _items[i] = _items[i].copyWith(read: true, readAt: DateTime.now());
-    _emit(NotificationEventType.updated, _items[i]);
-  }
-
-  @override
-  Future<void> markAllRead() async {
-    await Future.delayed(const Duration(milliseconds: 15));
-    for (var i = 0; i < _items.length; i++) {
-      if (!_items[i].read) {
-        _items[i] = _items[i].copyWith(read: true, readAt: DateTime.now());
-        _emit(NotificationEventType.updated, _items[i]);
-      }
-    }
-  }
-
-  @override
-  Future<void> markArchived(int id) async {
-    await Future.delayed(const Duration(milliseconds: 5));
-    final i = _items.indexWhere((n) => n.id == id);
-    if (i == -1 || _items[i].isArchived) return;
-    _items[i] = _items[i].copyWith(isArchived: true);
-    _emit(NotificationEventType.updated, _items[i]);
-  }
-
-  @override
-  Future<void> restore(int id) async {
-    await Future.delayed(const Duration(milliseconds: 5));
-    final i = _items.indexWhere((n) => n.id == id);
-    if (i == -1 || !_items[i].isArchived) return;
-    _items[i] = _items[i].copyWith(isArchived: false);
-    _emit(NotificationEventType.updated, _items[i]);
-  }
-
-  @override
-  Future<void> delete(int id) async {
-    await Future.delayed(const Duration(milliseconds: 5));
-    final removed = _items.where((n) => n.id == id).toList();
-    _items.removeWhere((n) => n.id == id);
-    for (final n in removed) {
-      _emit(NotificationEventType.deleted, n);
-    }
-  }
-
-  @override
-  Future<void> deleteAll() async {
-    await Future.delayed(const Duration(milliseconds: 15));
-    final removed = List<AppNotification>.of(_items);
-    _items.clear();
-    for (final n in removed) {
-      _emit(NotificationEventType.deleted, n);
-    }
-  }
-
-  @override
-  Future<void> bulkAction(List<int> ids, String action) async {
-    await Future.delayed(const Duration(milliseconds: 10));
-    for (final id in ids) {
-      switch (action) {
-        case 'read':
-          await markRead(id);
-        case 'archive':
-          await markArchived(id);
-        case 'restore':
-          await restore(id);
-        case 'delete':
-          await delete(id);
-      }
-    }
-  }
-
-  @override
-  Stream<NotificationEvent> onNotificationsChanged() => _events.stream;
-
-  @override
-  Future<void> registerPushToken(String token,
-      {String platform = 'android'}) async {
-    await Future.delayed(const Duration(milliseconds: 5));
-  }
-
-  @override
-  Future<void> unregisterPushToken(String token) async {
-    await Future.delayed(const Duration(milliseconds: 5));
-  }
-
-  void _emit(NotificationEventType type, AppNotification n) {
-    if (!_events.isClosed) _events.add(NotificationEvent(type, n));
-  }
-
-  void dispose() {
-    _events.close();
-  }
-}
-
-// ── Supabase implementation ────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Supabase implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Supabase-backed implementation reading from the `notifications` table
 /// (private to the signed-in auth user). Mutations go through the Sprint 11
@@ -227,7 +82,7 @@ class SupabaseNotificationRepository implements NotificationRepository {
     return user.id;
   }
 
-  /// Relative display time ("2m", "1h", "Yesterday", …).
+  /// Relative display time ("2m", "1h", "Yesterday", Ã¢â‚¬Â¦).
   static String _timeFrom(DateTime? createdAt) {
     if (createdAt == null) return '';
     final diff = DateTime.now().difference(createdAt);
@@ -423,7 +278,7 @@ class SupabaseNotificationRepository implements NotificationRepository {
   }
 }
 
-// ── Riverpod providers ────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod providers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -431,7 +286,7 @@ final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
     return SupabaseNotificationRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockNotificationRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

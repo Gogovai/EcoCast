@@ -35,6 +35,7 @@ class AppSettings {
     // Downloads
     this.wifiOnly = true,
     this.autoDownload = false,
+    this.autoDownloadLimit = '5',
     this.deleteFinishedDownloads = false,
     this.downloadQuality = 'High',
     // Playback
@@ -46,7 +47,7 @@ class AppSettings {
     this.silenceTrimming = false,
     this.streamingQuality = 'Auto',
     this.wifiOnlyStreaming = false,
-    this.playbackSpeed = '1.0×',
+    this.playbackSpeed = '1.0Ãƒâ€”',
     this.skipForward = '15s',
     // Appearance
     this.accentColor = 'eco',
@@ -64,6 +65,8 @@ class AppSettings {
     this.colorBlindMode = false,
     this.buttonScaling = '100%',
     this.language = 'English',
+    this.sleepTimerDefault = 'Off',
+    this.storageLocation = 'internal',
   });
 
   final bool privateAccount;
@@ -93,6 +96,7 @@ class AppSettings {
 
   final bool wifiOnly;
   final bool autoDownload;
+  final String autoDownloadLimit;
   final bool deleteFinishedDownloads;
   final String downloadQuality;
 
@@ -122,6 +126,8 @@ class AppSettings {
   final bool colorBlindMode;
   final String buttonScaling;
   final String language;
+  final String sleepTimerDefault;
+  final String storageLocation;
 
   /// Keys whose JSON patch values are plain booleans (the RPC validates them).
   static const Set<String> boolKeys = {
@@ -142,7 +148,8 @@ class AppSettings {
   /// Keys whose JSON patch values are strings (enum-like, validated by key).
   static const Set<String> stringKeys = {
     'download_quality', 'playback_speed', 'skip_forward', 'streaming_quality',
-    'accent_color', 'font_scale', 'button_scaling',
+    'accent_color', 'font_scale', 'button_scaling', 'sleep_timer_default',
+    'storage_location', 'auto_download_limit',
   };
 
   AppSettings copyWith({
@@ -171,6 +178,7 @@ class AppSettings {
     bool? giftAlerts,
     bool? wifiOnly,
     bool? autoDownload,
+    String? autoDownloadLimit,
     bool? deleteFinishedDownloads,
     String? downloadQuality,
     bool? autoplay,
@@ -196,6 +204,8 @@ class AppSettings {
     bool? colorBlindMode,
     String? buttonScaling,
     String? language,
+    String? sleepTimerDefault,
+    String? storageLocation,
   }) {
     return AppSettings(
       privateAccount: privateAccount ?? this.privateAccount,
@@ -223,6 +233,7 @@ class AppSettings {
       giftAlerts: giftAlerts ?? this.giftAlerts,
       wifiOnly: wifiOnly ?? this.wifiOnly,
       autoDownload: autoDownload ?? this.autoDownload,
+      autoDownloadLimit: autoDownloadLimit ?? this.autoDownloadLimit,
       deleteFinishedDownloads:
           deleteFinishedDownloads ?? this.deleteFinishedDownloads,
       downloadQuality: downloadQuality ?? this.downloadQuality,
@@ -249,6 +260,8 @@ class AppSettings {
       colorBlindMode: colorBlindMode ?? this.colorBlindMode,
       buttonScaling: buttonScaling ?? this.buttonScaling,
       language: language ?? this.language,
+      sleepTimerDefault: sleepTimerDefault ?? this.sleepTimerDefault,
+      storageLocation: storageLocation ?? this.storageLocation,
     );
   }
 }
@@ -342,224 +355,7 @@ abstract class SettingsRepository {
   Future<void> registerPushToken(String token, String platform);
 }
 
-/// Mock implementation — stores settings in memory.
-class MockSettingsRepository implements SettingsRepository {
-  // Private named params can't use initializing formals — the field is
-  // mutated by savePricingRegion, so it stays non-final.
-  // ignore: prefer_initializing_formals
-  MockSettingsRepository({String? pricingRegion}) : _pricingRegion = pricingRegion;
-
-  AppSettings _settings = const AppSettings();
-  String? _pricingRegion;
-  final List<BlockedUser> _blocked = [
-    BlockedUser(
-      userId: 'blocked-1',
-      displayName: 'Spam Bot',
-      username: 'spambot',
-    ),
-  ];
-
-  @override
-  Future<AppSettings> load() async =>
-      Future.delayed(const Duration(milliseconds: 20), () => _settings);
-
-  @override
-  Future<String?> getPricingRegion() async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    return _pricingRegion;
-  }
-
-  @override
-  Future<void> savePricingRegion(String countryCode) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _pricingRegion = countryCode.toUpperCase();
-  }
-
-  @override
-  Future<void> save(AppSettings settings) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _settings = settings;
-  }
-
-  @override
-  Future<void> savePatch(Map<String, dynamic> patch) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    // Merge the patch into the in-memory snapshot using the copyWith keys.
-    for (final entry in patch.entries) {
-      _settings = _applyKey(_settings, entry.key, entry.value);
-    }
-  }
-
-  @override
-  Future<void> reset() async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _settings = const AppSettings();
-  }
-
-  @override
-  Future<SettingsActionResult> changeUsername(String username) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    if (username.length < 3) {
-      return const SettingsActionResult(
-        success: false,
-        message: 'Username must be at least 3 characters.',
-      );
-    }
-    return SettingsActionResult(
-      success: true,
-      value: username.toLowerCase(),
-    );
-  }
-
-  @override
-  Future<SettingsActionResult> changeEmail(String email) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    if (!email.contains('@')) {
-      return const SettingsActionResult(
-        success: false,
-        message: 'Enter a valid email address.',
-      );
-    }
-    return SettingsActionResult(success: true, value: email);
-  }
-
-  @override
-  Future<SettingsActionResult> changePhone(String phone) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    return SettingsActionResult(success: true, value: phone);
-  }
-
-  @override
-  Future<bool> reauthenticate(String password) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    return password.isNotEmpty;
-  }
-
-  @override
-  Future<SettingsActionResult> changePassword(
-    String currentPassword,
-    String newPassword,
-  ) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    if (!await reauthenticate(currentPassword)) {
-      return const SettingsActionResult(
-        success: false,
-        message: 'Current password is incorrect.',
-      );
-    }
-    if (newPassword.length < 8) {
-      return const SettingsActionResult(
-        success: false,
-        message: 'Password must be at least 8 characters.',
-      );
-    }
-    return const SettingsActionResult(success: true);
-  }
-
-  @override
-  Future<List<BlockedUser>> getBlockedUsers() async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    return [..._blocked];
-  }
-
-  @override
-  Future<void> blockUser(String userId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    if (!_blocked.any((b) => b.userId == userId)) {
-      _blocked.add(BlockedUser(
-        userId: userId,
-        displayName: 'Blocked User',
-        username: 'user$userId',
-      ));
-    }
-  }
-
-  @override
-  Future<void> unblockUser(String userId) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    _blocked.removeWhere((b) => b.userId == userId);
-  }
-
-  @override
-  Future<Map<String, dynamic>> exportAccountData() async {
-    await Future.delayed(const Duration(milliseconds: 20));
-    return {
-      'user_id': 'demo-user',
-      'exported_at': DateTime.now().toIso8601String(),
-      'profile': {'display_name': 'Demo Creator'},
-    };
-  }
-
-  @override
-  Future<void> clearData(String area) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-
-  @override
-  Future<void> registerPushToken(String token, String platform) async {
-    await Future.delayed(const Duration(milliseconds: 20));
-  }
-
-  /// Applies a single snake_case patch key to the settings snapshot.
-  static AppSettings _applyKey(AppSettings s, String key, Object? value) {
-    final v = value is String ? value : (value == true);
-    return switch (key) {
-      'private_account' => s.copyWith(privateAccount: v as bool),
-      'show_activity' => s.copyWith(showActivity: v as bool),
-      'show_followers' => s.copyWith(showFollowers: v as bool),
-      'show_following' => s.copyWith(showFollowing: v as bool),
-      'allow_messages' => s.copyWith(allowMessages: v as bool),
-      'hide_playlists' => s.copyWith(hidePlaylists: v as bool),
-      'hide_earnings' => s.copyWith(hideEarnings: v as bool),
-      'push_enabled' => s.copyWith(pushEnabled: v as bool),
-      'email_notifications' => s.copyWith(emailNotifications: v as bool),
-      'marketing_emails' => s.copyWith(marketingEmails: v as bool),
-      'new_episode_alerts' => s.copyWith(newEpisodeAlerts: v as bool),
-      'new_follower_alerts' => s.copyWith(newFollowerAlerts: v as bool),
-      'comment_alerts' => s.copyWith(commentAlerts: v as bool),
-      'reply_alerts' => s.copyWith(replyAlerts: v as bool),
-      'mention_alerts' => s.copyWith(mentionAlerts: v as bool),
-      'live_alerts' => s.copyWith(liveAlerts: v as bool),
-      'creator_upload_alerts' => s.copyWith(creatorUploadAlerts: v as bool),
-      'transaction_alerts' => s.copyWith(transactionAlerts: v as bool),
-      'withdrawal_alerts' => s.copyWith(withdrawalAlerts: v as bool),
-      'verification_alerts' => s.copyWith(verificationAlerts: v as bool),
-      'weekly_digest' => s.copyWith(weeklyDigest: v as bool),
-      'system_announcements' => s.copyWith(systemAnnouncements: v as bool),
-      'gift_alerts' => s.copyWith(giftAlerts: v as bool),
-      'wifi_only' => s.copyWith(wifiOnly: v as bool),
-      'auto_download' => s.copyWith(autoDownload: v as bool),
-      'delete_finished_downloads' => s.copyWith(deleteFinishedDownloads: v as bool),
-      'download_quality' => s.copyWith(downloadQuality: value as String),
-      'autoplay' => s.copyWith(autoplay: v as bool),
-      'crossfade' => s.copyWith(crossfade: v as bool),
-      'gapless_playback' => s.copyWith(gaplessPlayback: v as bool),
-      'remember_position' => s.copyWith(rememberPosition: v as bool),
-      'normalize_volume' => s.copyWith(normalizeVolume: v as bool),
-      'silence_trimming' => s.copyWith(silenceTrimming: v as bool),
-      'streaming_quality' => s.copyWith(streamingQuality: value as String),
-      'wifi_only_streaming' => s.copyWith(wifiOnlyStreaming: v as bool),
-      'playback_speed' => s.copyWith(playbackSpeed: value as String),
-      'skip_forward' => s.copyWith(skipForward: value as String),
-      'accent_color' => s.copyWith(accentColor: value as String),
-      'dynamic_colors' => s.copyWith(dynamicColors: v as bool),
-      'font_scale' => s.copyWith(fontScale: value as String),
-      'reduce_motion' => s.copyWith(reduceMotion: v as bool),
-      'high_contrast' => s.copyWith(highContrast: v as bool),
-      'compact_mode' => s.copyWith(compactMode: v as bool),
-      'app_lock_enabled' => s.copyWith(appLockEnabled: v as bool),
-      'biometric_enabled' => s.copyWith(biometricEnabled: v as bool),
-      'large_text' => s.copyWith(largeText: v as bool),
-      'screen_reader_labels' => s.copyWith(screenReaderLabels: v as bool),
-      'color_blind_mode' => s.copyWith(colorBlindMode: v as bool),
-      'button_scaling' => s.copyWith(buttonScaling: value as String),
-      'language' => s.copyWith(language: value as String),
-      _ => s,
-    };
-  }
-}
-
-// ── Supabase implementation ────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Supabase implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Supabase-backed implementation persisting settings to the `settings`
 /// table (one row per auth user, keyed by `auth.uid()`).
@@ -595,6 +391,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
     'gift_alerts',
     'wifi_only',
     'auto_download',
+    'auto_download_limit',
     'delete_finished_downloads',
     'download_quality',
     'autoplay',
@@ -619,6 +416,8 @@ class SupabaseSettingsRepository implements SettingsRepository {
     'screen_reader_labels',
     'color_blind_mode',
     'button_scaling',
+    'sleep_timer_default',
+    'storage_location',
   ];
 
   String get _userId {
@@ -656,6 +455,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
         'gift_alerts': s.giftAlerts,
         'wifi_only': s.wifiOnly,
         'auto_download': s.autoDownload,
+        'auto_download_limit': s.autoDownloadLimit,
         'delete_finished_downloads': s.deleteFinishedDownloads,
         'download_quality': s.downloadQuality,
         'autoplay': s.autoplay,
@@ -681,6 +481,8 @@ class SupabaseSettingsRepository implements SettingsRepository {
         'color_blind_mode': s.colorBlindMode,
         'button_scaling': s.buttonScaling,
         'language': s.language,
+        'sleep_timer_default': s.sleepTimerDefault,
+        'storage_location': s.storageLocation,
       };
 
   AppSettings _fromRow(Map<String, dynamic> row) => AppSettings(
@@ -709,6 +511,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
         giftAlerts: row['gift_alerts'] as bool? ?? false,
         wifiOnly: row['wifi_only'] as bool? ?? true,
         autoDownload: row['auto_download'] as bool? ?? false,
+        autoDownloadLimit: row['auto_download_limit'] as String? ?? '5',
         deleteFinishedDownloads: row['delete_finished_downloads'] as bool? ?? false,
         downloadQuality: row['download_quality'] as String? ?? 'High',
         autoplay: row['autoplay'] as bool? ?? true,
@@ -719,7 +522,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
         silenceTrimming: row['silence_trimming'] as bool? ?? false,
         streamingQuality: row['streaming_quality'] as String? ?? 'Auto',
         wifiOnlyStreaming: row['wifi_only_streaming'] as bool? ?? false,
-        playbackSpeed: row['playback_speed'] as String? ?? '1.0×',
+        playbackSpeed: row['playback_speed'] as String? ?? '1.0Ãƒâ€”',
         skipForward: row['skip_forward'] as String? ?? '15s',
         accentColor: row['accent_color'] as String? ?? 'eco',
         dynamicColors: row['dynamic_colors'] as bool? ?? false,
@@ -734,6 +537,8 @@ class SupabaseSettingsRepository implements SettingsRepository {
         colorBlindMode: row['color_blind_mode'] as bool? ?? false,
         buttonScaling: row['button_scaling'] as String? ?? '100%',
         language: row['language'] as String? ?? 'English',
+        sleepTimerDefault: row['sleep_timer_default'] as String? ?? 'Off',
+        storageLocation: row['storage_location'] as String? ?? 'internal',
       );
 
   @override
@@ -807,7 +612,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
       success: false,
       message: switch (reason) {
         'username_taken' => 'That username is already taken.',
-        'invalid_length' => 'Username must be 3–24 characters.',
+        'invalid_length' => 'Username must be 3Ã¢â‚¬â€œ24 characters.',
         'invalid_chars' => 'Use letters, numbers, dots and underscores only.',
         _ => 'Username could not be changed. Please try again.',
       },
@@ -886,7 +691,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
   @override
   Future<List<BlockedUser>> getBlockedUsers() async {
     // `blocked_users` has two FKs to auth.users, so a PostgREST embed to
-    // `profiles` would be ambiguous — fetch ids first, then batch-resolve
+    // `profiles` would be ambiguous Ã¢â‚¬â€ fetch ids first, then batch-resolve
     // names from `profiles` (public read) in one query.
     final rows = await _client
         .from('blocked_users')
@@ -955,7 +760,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
   }
 }
 
-// ── Riverpod providers ────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod providers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -963,7 +768,7 @@ final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
     return SupabaseSettingsRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockSettingsRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

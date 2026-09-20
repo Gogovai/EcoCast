@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('app colors resolve to the centralized dark design tokens', () {
-    expect(AppColors.isLight, isFalse);
     expect(AppColors.background, const Color(0xFF0B0B0B));
     expect(AppColors.textPrimary, const Color(0xFFF7F7F7));
     expect(AppColors.purple, const Color(0xFFFFA800));
@@ -21,7 +20,17 @@ void main() {
     expect(theme.textTheme.bodyMedium?.fontFamily, 'Satoshi');
   });
 
-  test('brand accents remain stable in the dark-only system', () {
+  test('dark-only invariants: legacy light tokens resolve to dark values', () {
+    // The light-token names survive for legacy call sites, but they must
+    // resolve to the same dark values — there is no light mode.
+    expect(AppColors.lightBackground, AppColors.background);
+    expect(AppColors.lightSurface, AppColors.surface);
+    expect(AppColors.lightTextPrimary, AppColors.textPrimary);
+    expect(AppColors.lightTextSecondary, AppColors.textSecondary);
+    expect(AppColors.lightFrame, AppColors.background);
+  });
+
+  test('brand accent colors are stable constants', () {
     final purple = AppColors.purple;
     final eco = AppColors.eco;
     final red = AppColors.red;

@@ -12,6 +12,7 @@ import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/avatar.dart';
+import '../../screens/main_shell.dart';
 import 'notifications_data.dart';
 import 'notifications_provider.dart';
 
@@ -78,7 +79,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           context.go(AppRoutes.home);
         }
       case NotifChannel.live:
-        context.go(AppRoutes.live);
+        ref.read(mainShellTabProvider.notifier).switchTo(1);
       case NotifChannel.wallet:
         context.push(AppRoutes.wallet);
       case NotifChannel.creator:

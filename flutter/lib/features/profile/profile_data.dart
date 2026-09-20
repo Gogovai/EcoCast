@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../home/home_data.dart';
-
 // ═══════════════════════════════════════════════════════════════════
 // Profile models.
 //
 // [ProfileView] is the public-facing identity of any user (own profile or a
 // public profile); [ProfileStats] is the backend-computed stat set returned
 // by the `get_profile_stats` RPC. Both are populated by ProfileRepository
-// from real Supabase data — the mock creator constants below are demo-mode
-// seeds only, never rendered by the production path.
+// from real Supabase data.
 // ═══════════════════════════════════════════════════════════════════
 
 /// A public (or own) profile — identity + counts.
@@ -125,33 +121,7 @@ class ProfileStats {
   }
 }
 
-/// Legacy mock seeds (demo mode only).
-//
-// Mirrors the React `ProfileScreen` (`src/App.tsx`) which shows Sarah Chen
-// (mockCreators[0]) as the signed-in creator. The production profile path
-// reads real Supabase data through the repositories; these constants are
-// only ever returned by the *mock* repositories used in demo mode / tests.
-
-/// The signed-in creator: Sarah Chen (React `ProfileScreen`).
-final Creator mockProfileCreator = mockCreators[0];
-
-/// React ProfileScreen bio.
-const String mockProfileBio =
-    'AI researcher & podcast host. Exploring the future of technology and '
-    'human creativity.';
-
-/// React ProfileScreen stats (Followers come from `creator.followers`).
-const String mockProfileFollowing = '1,240';
-const String mockProfilePlays = '2.4M';
-const int mockProfileEpisodes = 84;
-
-/// Fictional about-section details (React has none — screen only shows bio).
-const String mockProfileJoined = '2021';
-const String mockProfileWebsite = 'sarahchen.fm';
-const String mockProfileLocation = 'San Francisco, CA';
-const String mockProfileEmail = 'hello@sarahchen.fm';
-
-/// One row in the Activity tab (mock feed — mirrors the notifications style).
+/// One row in the Activity tab.
 class ProfileActivity {
   const ProfileActivity({
     required this.icon,
@@ -165,43 +135,3 @@ class ProfileActivity {
   final String text;
   final String time;
 }
-
-/// Mock activity feed shown in the Activity tab.
-const List<ProfileActivity> mockProfileActivity = [
-  ProfileActivity(
-    icon: Icons.favorite_rounded,
-    iconColor: AppColors.coral,
-    text: 'Kenji Tanaka liked "GPT-5 and What Comes Next"',
-    time: '2h',
-  ),
-  ProfileActivity(
-    icon: Icons.person_add_rounded,
-    iconColor: AppColors.eco,
-    text: 'Priya Nair started following you',
-    time: '5h',
-  ),
-  ProfileActivity(
-    icon: Icons.comment_rounded,
-    iconColor: AppColors.indigo,
-    text: 'James Wilson commented: "Love this episode!"',
-    time: '1d',
-  ),
-  ProfileActivity(
-    icon: Icons.card_giftcard_rounded,
-    iconColor: AppColors.amber,
-    text: 'You received a tip on "The Future of AI"',
-    time: '2d',
-  ),
-  ProfileActivity(
-    icon: Icons.trending_up_rounded,
-    iconColor: AppColors.eco,
-    text: '"The Future of AI" crossed 100K plays',
-    time: '3d',
-  ),
-  ProfileActivity(
-    icon: Icons.verified_rounded,
-    iconColor: AppColors.indigo,
-    text: 'Your creator profile was verified',
-    time: '1w',
-  ),
-];

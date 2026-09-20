@@ -1,0 +1,751 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_inputs.dart';
+import '../../core/theme/app_radius.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_typography.dart';
+import '../creator/creator_profile_data.dart';
+import '../../repositories/creator_profile_repository.dart';
+
+/// Full-screen Podbean-style Edit Profile page.
+///
+/// Replaces the old dialog-based edit flow with a dedicated page that gives
+/// the user more room and a polished dark-mode social-links section.
+class ProfileEditPage extends ConsumerStatefulWidget {
+  const ProfileEditPage({super.key});
+
+  @override
+  ConsumerState<ProfileEditPage> createState() => _ProfileEditPageState();
+}
+
+class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
+  // ── Controllers ─────────────────────────────────────────────────
+  late final TextEditingController _nameController;
+  late final TextEditingController _usernameController;
+  late final TextEditingController _bioController;
+  late final TextEditingController _websiteController;
+  late final TextEditingController _facebookController;
+  late final TextEditingController _twitterController;
+  late final TextEditingController _instagramController;
+
+  // ── State ───────────────────────────────────────────────────────
+  String _avatarPreview = '';
+  bool _avatarChanged = false;
+  bool _loading = true;
+  bool _saving = false;
+  bool _avatarUploading = false;
+  bool _usernameAvailable = true;
+  bool _checkingUsername = false;
+  String? _usernameError;
+
+  /// Snapshot of the settings when the page opened, used for dirty checking.
+  late CreatorProfileSettings _original;
+
+  /// Whether any field has changed since the page opened.
+  bool get _hasChanges {
+    final nameChanged = _nameController.text.trim() != _original.displayName;
+    final usernameChanged =
+        _usernameController.text.trim() != _original.username;
+    final bioChanged = _bioController.text.trim() != _original.bio;
+    final websiteChanged =
+        (_websiteController.text.trim().isEmpty
+            ? null
+            : _websiteController.text.trim()) !=
+        _original.website;
+    return nameChanged ||
+        usernameChanged ||
+        bioChanged ||
+        websiteChanged ||
+        _avatarChanged;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _usernameController.dispose();
+    _bioController.dispose();
+    _websiteController.dispose();
+    _facebookController.dispose();
+    _twitterController.dispose();
+    _instagramController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadProfile() async {
+    setState(() => _loading = true);
+    try {
+      final repo = ref.read(creatorProfileRepositoryProvider);
+      final settings = await repo.getSettings();
+      if (!mounted) return;
+
+      // Pre-populate social link controllers from existing links.
+      final facebook = _findSocialUrl(settings, 'Facebook');
+      final twitter = _findSocialUrl(settings, 'X (Twitter)');
+      final instagram = _findSocialUrl(settings, 'Instagram');
+
+      setState(() {
+        _original = settings;
+        _nameController = TextEditingController(text: settings.displayName);
+        _usernameController = TextEditingController(text: settings.username);
+        _bioController = TextEditingController(text: settings.bio);
+        _websiteController =
+            TextEditingController(text: settings.website ?? '');
+        _facebookController = TextEditingController(text: facebook);
+        _twitterController = TextEditingController(text: twitter);
+        _instagramController = TextEditingController(text: instagram);
+        _avatarPreview = settings.avatarUrl ?? '';
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _toast(context, 'Could not load profile.');
+    }
+  }
+
+  /// Extract a URL for the given platform name from the social links list.
+  static String _findSocialUrl(
+    CreatorProfileSettings settings,
+    String platformName,
+  ) {
+    for (final link in settings.socialLinks) {
+      if (link.platform.name == platformName) return link.url;
+    }
+    return '';
+  }
+
+  // ── Username validation ──────────────────────────────────────────
+
+  Future<void> _checkUsername() async {
+    final value = _usernameController.text.trim();
+    if (value.isEmpty || value == _original.username) {
+      setState(() {
+        _usernameAvailable = true;
+        _usernameError = null;
+      });
+      return;
+    }
+    setState(() => _checkingUsername = true);
+    try {
+      final available = await ref
+          .read(creatorProfileRepositoryProvider)
+          .isUsernameAvailable(value);
+      if (mounted) {
+        setState(() {
+          _usernameAvailable = available;
+          _usernameError =
+              available ? null : 'That username is taken — try another.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _usernameAvailable = true;
+          _usernameError = null;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _checkingUsername = false);
+    }
+  }
+
+  // ── Avatar picker ─────────────────────────────────────────────
+
+  Future<void> _onAvatarTap() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+
+      if (!mounted) return;
+      setState(() => _avatarUploading = true);
+
+      final bytes = await picked.readAsBytes();
+      final ext = picked.path.split('.').last.toLowerCase();
+
+      final client = Supabase.instance.client;
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) throw StateError('No signed-in user');
+
+      final path = '$userId/avatar.$ext';
+      await client.storage.from('avatars').uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(
+              contentType: ext == 'png' ? 'image/png' : 'image/jpeg',
+              upsert: true,
+            ),
+          );
+      final downloadUrl = client.storage.from('avatars').getPublicUrl(path);
+
+      await client.from('users').update({'avatar_url': downloadUrl}).eq('id', userId);
+
+      if (!mounted) return;
+      setState(() {
+        _avatarPreview = downloadUrl;
+        _avatarChanged = true;
+        _avatarUploading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _avatarUploading = false);
+      _toast(context, 'Could not upload avatar. Please try again.');
+    }
+  }
+
+  // ── Save ────────────────────────────────────────────────────────
+
+  Future<void> _save() async {
+    if (_saving) return;
+
+    // Validate username if changed.
+    final username = _usernameController.text.trim();
+    if (username.isNotEmpty && username != _original.username) {
+      final valid =
+          RegExp(r'^[a-zA-Z0-9_.]{3,30}$').hasMatch(username);
+      if (!valid) {
+        setState(() => _usernameError =
+            'Username must be 3–30 letters, numbers, _ or .');
+        return;
+      }
+      if (!_usernameAvailable) {
+        setState(() =>
+            _usernameError = 'That username is taken — try another.');
+        return;
+      }
+    }
+
+    setState(() => _saving = true);
+    try {
+      final repo = ref.read(creatorProfileRepositoryProvider);
+
+      // 1. Identity fields.
+      final displayName = _nameController.text.trim();
+      final bio = _bioController.text.trim();
+      if (displayName != _original.displayName ||
+          username != _original.username ||
+          bio != _original.bio) {
+        await repo.updateIdentity(
+          displayName: displayName.isEmpty ? _original.displayName : displayName,
+          username: username.isEmpty ? _original.username : username,
+          bio: bio,
+        );
+      }
+
+      // 2. Website.
+      final website = _websiteController.text.trim();
+      if ((website.isEmpty ? null : website) != _original.website) {
+        await repo.updateWebsite(website.isEmpty ? null : website);
+      }
+
+      // 3. Social links.
+      final platforms = await repo.getSocialPlatforms();
+      final links = <SocialLink>[];
+      if (_facebookController.text.trim().isNotEmpty) {
+        final fb = platforms.firstWhere(
+          (p) => p.name == 'Facebook',
+          orElse: () => platforms.first,
+        );
+        links.add(SocialLink(
+          platform: fb,
+          handle: _facebookController.text.trim(),
+          url: _facebookController.text.trim(),
+        ));
+      }
+      if (_twitterController.text.trim().isNotEmpty) {
+        final tw = platforms.firstWhere(
+          (p) => p.name == 'X (Twitter)',
+          orElse: () => platforms.first,
+        );
+        links.add(SocialLink(
+          platform: tw,
+          handle: _twitterController.text.trim(),
+          url: _twitterController.text.trim(),
+        ));
+      }
+      if (_instagramController.text.trim().isNotEmpty) {
+        final ig = platforms.firstWhere(
+          (p) => p.name == 'Instagram',
+          orElse: () => platforms.first,
+        );
+        links.add(SocialLink(
+          platform: ig,
+          handle: _instagramController.text.trim(),
+          url: _instagramController.text.trim(),
+        ));
+      }
+      await repo.updateSocialLinks(links);
+
+      // 4. Avatar (if changed).
+      if (_avatarChanged) {
+        await repo.changeAvatar(_avatarPreview);
+      }
+
+      if (mounted) {
+        _toast(context, 'Profile updated');
+        context.pop();
+      }
+    } catch (_) {
+      if (mounted) _toast(context, 'Could not save changes. Please try again.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  static void _toast(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
+
+  // ── Build ───────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(
+          'Edit Profile',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.titleL,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        centerTitle: true,
+        actions: [
+          TextButton(
+            onPressed: _hasChanges && !_saving ? _save : null,
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.amber,
+                    ),
+                  )
+                : Text(
+                    'Save',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.body,
+                      fontWeight: FontWeight.w700,
+                      color: _hasChanges
+                          ? AppColors.amber
+                          : AppColors.textDim,
+                    ),
+                  ),
+          ),
+        ],
+      ),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          children: [
+            const SizedBox(height: AppSpacing.xxl),
+
+            // ── Avatar ────────────────────────────────────────────
+            _buildAvatar(),
+            const SizedBox(height: AppSpacing.xxxl),
+
+            // ── Form fields ───────────────────────────────────────
+            _buildTextField(
+              controller: _nameController,
+              label: 'Display Name',
+              hint: 'Your display name',
+              maxLength: 40,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: AppSpacing.m),
+
+            _buildTextField(
+              controller: _usernameController,
+              label: 'Username',
+              hint: 'username',
+              prefixText: '@',
+              maxLength: 30,
+              errorText: _usernameError,
+              loading: _checkingUsername,
+              onChanged: (_) {
+                setState(() {});
+                _checkUsername();
+              },
+            ),
+            const SizedBox(height: AppSpacing.m),
+
+            _buildBioField(),
+            const SizedBox(height: AppSpacing.m),
+
+            _buildTextField(
+              controller: _websiteController,
+              label: 'Website',
+              hint: 'https://yourwebsite.com',
+              icon: Icons.link_rounded,
+              keyboardType: TextInputType.url,
+              maxLength: 80,
+              onChanged: (_) => setState(() {}),
+            ),
+
+            // ── Social links section ──────────────────────────────
+            const SizedBox(height: AppSpacing.xxl),
+            _buildSocialLinksSection(),
+            const SizedBox(height: AppSpacing.page),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Avatar ──────────────────────────────────────────────────────
+
+  Widget _buildAvatar() {
+    return Center(
+      child: GestureDetector(
+        onTap: _avatarUploading ? null : _onAvatarTap,
+        child: Stack(
+          children: [
+            // Avatar circle.
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.surfaceSubtle,
+                image: _avatarPreview.isNotEmpty
+                    ? DecorationImage(
+                        image: NetworkImage(_avatarPreview),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
+              ),
+              child: _avatarPreview.isEmpty
+                  ? const Icon(
+                      Icons.person_rounded,
+                      size: 48,
+                      color: AppColors.textTertiary,
+                    )
+                  : null,
+            ),
+            // Camera overlay.
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.amber,
+                ),
+                child: const Icon(
+                  Icons.camera_alt_rounded,
+                  size: 18,
+                  color: Colors.black,
+                ),
+              ),
+            ),
+            // Uploading overlay.
+            if (_avatarUploading)
+              Positioned.fill(
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.black45,
+                  ),
+                  child: const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: AppColors.amber,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Text field builder ──────────────────────────────────────────
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required ValueChanged<String> onChanged,
+    String? prefixText,
+    IconData? icon,
+    int? maxLength,
+    TextInputType? keyboardType,
+    String? errorText,
+    bool loading = false,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: const TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.caption,
+            fontWeight: FontWeight.w600,
+            letterSpacing: AppTypography.trackingWider,
+            color: AppColors.textTertiary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s),
+        Container(
+          height: AppInputs.heightDefault,
+          decoration: BoxDecoration(
+            color: AppColors.inputFill,
+            borderRadius: BorderRadius.circular(AppRadius.button),
+          ),
+          child: TextField(
+            controller: controller,
+            maxLength: maxLength,
+            keyboardType: keyboardType,
+            onChanged: onChanged,
+            style: const TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.body,
+              color: AppColors.textPrimary,
+            ),
+            cursorColor: AppInputs.cursorColor,
+            decoration: InputDecoration(
+              counterText: '',
+              hintText: hint,
+              hintStyle: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.body,
+                color: AppColors.textTertiary,
+              ),
+              prefixText: prefixText,
+              prefixStyle: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.body,
+                color: AppColors.textSecondary,
+              ),
+              prefixIcon: icon != null
+                  ? Icon(icon, size: 20, color: AppColors.textTertiary)
+                  : null,
+              suffixIcon: loading
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.amber,
+                        ),
+                      ),
+                    )
+                  : null,
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.l,
+                vertical: 0,
+              ),
+            ),
+          ),
+        ),
+        if (errorText != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            errorText,
+            style: const TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.caption,
+              color: AppColors.red,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  // ── Bio field (multiline) ──────────────────────────────────────
+
+  Widget _buildBioField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'BIO',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.caption,
+            fontWeight: FontWeight.w600,
+            letterSpacing: AppTypography.trackingWider,
+            color: AppColors.textTertiary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s),
+        Container(
+          constraints: const BoxConstraints(minHeight: AppInputs.heightDefault),
+          decoration: BoxDecoration(
+            color: AppColors.inputFill,
+            borderRadius: BorderRadius.circular(AppRadius.button),
+          ),
+          child: TextField(
+            controller: _bioController,
+            maxLines: null,
+            minLines: 1,
+            maxLength: 200,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.body,
+              color: AppColors.textPrimary,
+            ),
+            cursorColor: AppInputs.cursorColor,
+            decoration: InputDecoration(
+              counterText: '',
+              hintText: 'Tell us about yourself',
+              hintStyle: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.body,
+                color: AppColors.textTertiary,
+              ),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.l,
+                vertical: AppSpacing.mPlus,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Social links section ────────────────────────────────────────
+
+  Widget _buildSocialLinksSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'SOCIAL LINKS',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.caption,
+            fontWeight: FontWeight.w600,
+            letterSpacing: AppTypography.trackingWider,
+            color: AppColors.textTertiary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.m),
+
+        _buildSocialField(
+          controller: _facebookController,
+          icon: Icons.facebook_rounded,
+          iconColor: AppColors.indigo,
+          hint: 'facebook.com/username',
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: AppSpacing.m),
+
+        _buildSocialField(
+          controller: _twitterController,
+          icon: Icons.alternate_email_rounded,
+          iconColor: AppColors.sky,
+          hint: 'x.com/username',
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: AppSpacing.m),
+
+        _buildSocialField(
+          controller: _instagramController,
+          icon: Icons.photo_camera_rounded,
+          iconColor: AppColors.rose,
+          hint: 'instagram.com/username',
+          onChanged: (_) => setState(() {}),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSocialField({
+    required TextEditingController controller,
+    required IconData icon,
+    required Color iconColor,
+    required String hint,
+    required ValueChanged<String> onChanged,
+  }) {
+    return Container(
+      height: AppInputs.heightDefault,
+      decoration: BoxDecoration(
+        color: AppColors.inputFill,
+        borderRadius: BorderRadius.circular(AppRadius.button),
+      ),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.body,
+          color: AppColors.textPrimary,
+        ),
+        cursorColor: AppInputs.cursorColor,
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: const TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: AppColors.textTertiary,
+          ),
+          prefixIcon: Icon(icon, size: 20, color: iconColor),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.l,
+            vertical: 0,
+          ),
+        ),
+      ),
+    );
+  }
+}

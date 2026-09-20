@@ -3,7 +3,6 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/theme/app_blur.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -151,12 +150,10 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(AppRadius.xxl),
       ),
-      child: BackdropFilter(
-        filter: AppBlur.blur(AppBlur.nav),
-        child: Container(
+      child: Container(
           decoration: const BoxDecoration(
-            color: Color(0xF20A0A19),
-            border: Border(top: BorderSide(color: Color(0x26FFFFFF))),
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.hairline)),
           ),
           child: SafeArea(
             top: false,
@@ -348,8 +345,7 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

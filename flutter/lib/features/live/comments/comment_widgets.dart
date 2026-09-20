@@ -39,6 +39,7 @@ class CommentBubble extends StatelessWidget {
 
   Color get _accentColor => switch (comment.authorRole) {
         CommentAuthorRole.host => AppColors.eco,
+        CommentAuthorRole.speaker => AppColors.onImageSecondary,
         CommentAuthorRole.moderator => AppColors.violet,
         CommentAuthorRole.system => Colors.transparent,
         CommentAuthorRole.viewer => Colors.white,

@@ -75,69 +75,12 @@ abstract class VerificationRepository {
   Future<void> submit();
 }
 
-// ── Mock implementation (demo mode / widget tests) ──────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Mock implementation (demo mode / widget tests) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// In-memory implementation seeded from the demo fixtures so the Creator
 /// Verification screen works end-to-end before Supabase is connected.
-class MockVerificationRepository implements VerificationRepository {
-  MockVerificationRepository() {
-    _documents.add(
-      VerificationDocument(
-        id: 'doc-1',
-        documentType: 'government_id',
-        fileName: 'passport.jpg',
-        status: 'approved',
-        uploadedAt: DateTime.now().subtract(const Duration(days: 3)),
-      ),
-    );
-  }
 
-  final List<VerificationDocument> _documents = [];
-  VerificationStatus _status = VerificationStatus.pending;
-  DateTime? _submittedAt;
-
-  @override
-  Future<VerificationSubmission> getSubmission() async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return VerificationSubmission(
-      status: _status,
-      documents: [..._documents],
-      submittedAt: _submittedAt,
-    );
-  }
-
-  @override
-  Future<void> uploadDocument({
-    required String documentType,
-    required String fileName,
-    required Uint8List bytes,
-    required String mimeType,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 200));
-    _documents.removeWhere((d) => d.documentType == documentType);
-    _documents.add(
-      VerificationDocument(
-        id: 'doc-${_documents.length + 1}',
-        documentType: documentType,
-        fileName: fileName,
-        status: 'pending',
-        uploadedAt: DateTime.now(),
-      ),
-    );
-    if (_status == VerificationStatus.none) {
-      _status = VerificationStatus.pending;
-    }
-  }
-
-  @override
-  Future<void> submit() async {
-    await Future.delayed(const Duration(milliseconds: 150));
-    _status = VerificationStatus.submitted;
-    _submittedAt = DateTime.now();
-  }
-}
-
-// ── Supabase implementation ─────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Supabase implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Supabase-backed implementation over
 /// `creator_verification_submissions` / `verification_documents` and the
@@ -249,7 +192,7 @@ class SupabaseVerificationRepository implements VerificationRepository {
   }
 }
 
-// ── Riverpod provider ───────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod provider Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final verificationRepositoryProvider = Provider<VerificationRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -257,7 +200,7 @@ final verificationRepositoryProvider = Provider<VerificationRepository>((ref) {
     return SupabaseVerificationRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockVerificationRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

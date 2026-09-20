@@ -9,6 +9,7 @@ import '../../core/theme/app_typography.dart';
 import '../../core/router/app_routes.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../widgets/brand_logo.dart';
+import '../onboarding/onboarding_page.dart';
 
 /// Pixel-perfect recreation of the React `SplashScreen`.
 ///
@@ -95,10 +96,18 @@ class _SplashPageState extends ConsumerState<SplashPage>
     await Future.delayed(const Duration(milliseconds: 3000));
     if (!mounted) return;
 
-    // Session restored during the splash hold → main shell; otherwise the
-    // auth flow. The router's redirect keeps this consistent on deep links.
+    // Session restored during the splash hold → main shell. Otherwise the
+    // first-launch users see the onboarding pages, and returning users go
+    // straight to sign-in. The router's redirect keeps this consistent on
+    // deep links.
     final isAuthenticated = ref.read(currentUserProvider) != null;
-    context.go(isAuthenticated ? AppRoutes.home : AppRoutes.login);
+    if (isAuthenticated) {
+      context.go(AppRoutes.home);
+      return;
+    }
+    final seenOnboarding = await OnboardingPrefs.hasSeen();
+    if (!mounted) return;
+    context.go(seenOnboarding ? AppRoutes.login : AppRoutes.onboarding);
   }
 
   @override

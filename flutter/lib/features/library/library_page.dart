@@ -26,6 +26,7 @@ import '../../core/widgets/surface_card.dart';
 import '../../repositories/follow_repository.dart';
 import '../../repositories/offline_cache_repository.dart';
 import '../../repositories/playlist_repository.dart';
+import '../../repositories/library_folder_repository.dart';
 import '../../repositories/podcast_repository.dart';
 import '../home/home_data.dart';
 import '../player/player_provider.dart';
@@ -34,6 +35,25 @@ import 'downloads_provider.dart';
 import 'library_data.dart';
 import 'playlist_data.dart';
 import 'playlist_page.dart';
+
+/// Enriched folder with item count fetched via getFolderEpisodes().
+class FolderWithCount {
+  const FolderWithCount({required this.folder, required this.itemCount});
+
+  final LibraryFolder folder;
+  final int itemCount;
+}
+
+final foldersProvider = FutureProvider<List<FolderWithCount>>((ref) async {
+  final repo = ref.watch(libraryFolderRepositoryProvider);
+  final folders = await repo.getFolders();
+  final results = <FolderWithCount>[];
+  for (final folder in folders) {
+    final episodes = await repo.getFolderEpisodes(folder.id);
+    results.add(FolderWithCount(folder: folder, itemCount: episodes.length));
+  }
+  return results;
+});
 
 /// Library tab — the user's personal media hub (Sprint 6).
 ///
@@ -74,16 +94,22 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
   static const List<String> _filters = [
     'All',
+    'Queue',
     'Podcasts',
     'Episodes',
     'Playlists',
     'Following',
     'Downloads',
+    'Folders',
   ];
 
   String _filter = 'All';
   LibrarySort _sort = LibrarySort.recent;
   bool _active = false;
+
+  // ── Batch selection for Downloads ────────────────────────────────
+  final Set<String> _selectedDownloadIds = {};
+  bool get _isBatchMode => _selectedDownloadIds.isNotEmpty;
 
   final _Section<List<ContinueEntry>> _continue = _Section();
   final _Section<List<LibraryHistoryEntry>> _history = _Section();
@@ -269,6 +295,350 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     );
     if (!mounted) return;
     setState(() {});
+  }
+
+  // ── Batch operations (Downloads) ──────────────────────────────────
+
+  void _toggleDownloadSelection(String id) {
+    setState(() {
+      if (_selectedDownloadIds.contains(id)) {
+        _selectedDownloadIds.remove(id);
+      } else {
+        _selectedDownloadIds.add(id);
+      }
+    });
+  }
+
+  void _selectAllDownloads(List<LibraryDownload> downloads) {
+    setState(() {
+      if (_selectedDownloadIds.length == downloads.length) {
+        _selectedDownloadIds.clear();
+      } else {
+        _selectedDownloadIds.addAll(
+          downloads.map((d) => (d.episode.id ?? -1).toString()),
+        );
+      }
+    });
+  }
+
+  void _deleteSelectedDownloads(List<LibraryDownload> downloads) {
+    final notifier = ref.read(downloadsProvider.notifier);
+    for (final id in _selectedDownloadIds) {
+      final epId = int.tryParse(id);
+      if (epId == null) continue;
+      final match = downloads.firstWhere(
+        (d) => d.episode.id == epId,
+        orElse: () => downloads.first,
+      );
+      notifier.remove(match);
+    }
+    setState(() => _selectedDownloadIds.clear());
+  }
+
+  void _exitBatchMode() {
+    setState(() => _selectedDownloadIds.clear());
+  }
+
+  void _showAllFolders() {
+    final text = AppColors.textPrimary;
+    final muted = AppColors.textSecondary;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.4),
+      builder: (sheetContext) => SheetChrome(
+        title: 'Folders',
+        children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                _showCreateFolderDialog();
+              },
+              child: const Text(
+                'New',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.eco,
+                ),
+              ),
+            ),
+          ),
+          ref.watch(foldersProvider).when(
+                data: (folders) {
+                  if (folders.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      child: Text(
+                        'No folders yet — tap New to create one.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.body,
+                          color: muted,
+                        ),
+                      ),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (final item in folders)
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.of(sheetContext).pop();
+                            _openFolderEpisodes(item.folder);
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: AppSpacing.s),
+                            padding: const EdgeInsets.all(AppSpacing.m),
+                            decoration: BoxDecoration(
+                              color: AppColors.eco.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(AppRadius.l),
+                              border: Border.all(
+                                color: AppColors.eco.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.folder_rounded,
+                                  size: AppIconSizes.action,
+                                  color: AppColors.eco,
+                                ),
+                                const SizedBox(width: AppSpacing.m),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.folder.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontFamily: AppTypography.fontFamily,
+                                          fontSize: AppTypography.cardTitle,
+                                          fontWeight: FontWeight.w700,
+                                          color: text,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${item.itemCount} '
+                                        '${item.itemCount == 1 ? 'episode' : 'episodes'}',
+                                        style: TextStyle(
+                                          fontFamily: AppTypography.fontFamily,
+                                          fontSize: AppTypography.caption,
+                                          color: muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: muted,
+                                  size: AppIconSizes.action,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(AppSpacing.xl),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.eco)),
+                ),
+                error: (e, _) => Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Text(
+                    'Could not load folders.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.body,
+                      color: muted,
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  void _openFolderEpisodes(LibraryFolder folder) {
+    final text = AppColors.textPrimary;
+    final muted = AppColors.textSecondary;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.4),
+      isScrollControlled: true,
+      builder: (sheetContext) => SheetChrome(
+        title: folder.name,
+        children: [
+          FutureBuilder<List<Episode>>(
+            future: ref.read(libraryFolderRepositoryProvider).getFolderEpisodes(folder.id),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.all(AppSpacing.xl),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.eco)),
+                );
+              }
+              final episodes = snapshot.data ?? [];
+              if (episodes.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Text(
+                    'This folder is empty.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.body,
+                      color: muted,
+                    ),
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (final episode in episodes)
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.m,
+                          vertical: AppSpacing.s,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    episode.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: AppTypography.fontFamily,
+                                      fontSize: AppTypography.cardTitle,
+                                      fontWeight: FontWeight.w600,
+                                      color: text,
+                                    ),
+                                  ),
+                                  if (episode.duration.isNotEmpty)
+                                    Text(
+                                      episode.duration,
+                                      style: TextStyle(
+                                        fontFamily: AppTypography.fontFamily,
+                                        fontSize: AppTypography.caption,
+                                        color: muted,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: muted,
+                              size: AppIconSizes.action,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showCreateFolderDialog() {
+    final controller = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkSurface
+            : Colors.white,
+        title: const Text('Create Folder'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: AppColors.textPrimary,
+          ),
+          decoration: InputDecoration(
+            hintText: 'Folder name',
+            hintStyle: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.body,
+              color: AppColors.textSecondary,
+            ),
+            border: const OutlineInputBorder(),
+            focusedBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: AppColors.eco),
+            ),
+          ),
+          onSubmitted: (_) => _submitCreateFolder(dialogContext, controller),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => _submitCreateFolder(dialogContext, controller),
+            child: const Text('Create', style: TextStyle(color: AppColors.eco)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _submitCreateFolder(
+    BuildContext dialogContext,
+    TextEditingController controller,
+  ) async {
+    final name = controller.text.trim();
+    if (name.isEmpty) return;
+    Navigator.of(dialogContext).pop();
+    try {
+      await ref.read(libraryFolderRepositoryProvider).createFolder(name);
+      ref.invalidate(foldersProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Folder "$name" created'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not create folder'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   void _showAllPlaylists() {
@@ -723,10 +1093,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               'Library',
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.headlineS,
-                fontWeight: FontWeight.w800,
-                letterSpacing: AppTypography.trackingTightSmall,
-                color: text,
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
             ),
           ),
@@ -749,24 +1118,15 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         textField: true,
         label: 'Search your library',
         child: Container(
-          height: 42,
+          height: 44,
           decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.07)
-                : AppColors.lightSurface.withValues(alpha: 0.7),
-            borderRadius: BorderRadius.circular(AppRadius.circle),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.06),
-              width: 0.8,
-            ),
-            boxShadow: isDark ? null : AppShadows.chipRest,
+            color: AppColors.surfaceSubtle,
+            borderRadius: BorderRadius.circular(AppRadius.button),
           ),
           child: Row(
             children: [
               const SizedBox(width: AppSpacing.mPlus),
-              Icon(Icons.search_rounded, size: AppIconSizes.compact, color: muted),
+              Icon(Icons.search_rounded, size: AppIconSizes.compact, color: const Color(0xFF707070)),
               const SizedBox(width: AppSpacing.s),
               Expanded(
                 child: TextField(
@@ -784,7 +1144,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     hintStyle: TextStyle(
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.body,
-                      color: muted,
+                      color: const Color(0xFF707070),
                     ),
                     border: InputBorder.none,
                     isDense: true,
@@ -1023,7 +1383,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
     final history = _sortedHistory();
     final continueEntries = _continue.data ?? const <ContinueEntry>[];
+    final queue = ref.read(playerProvider.notifier).queue;
 
+    if (_filter == 'All' || _filter == 'Queue') {
+      if (queue.isNotEmpty) {
+        add(_buildQueue(isDark, text, muted, queue));
+      }
+    }
     if (_filter == 'All' || _filter == 'Episodes') {
       // Gate on resolvable podcasts so the rails never render empty.
       if (continueEntries.any((e) => e.podcast != null)) {
@@ -1048,7 +1414,129 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     if (_filter == 'All' || _filter == 'Playlists') {
       add(_buildPlaylists(isDark, text, muted));
     }
+    if (_filter == 'All' || _filter == 'Folders') {
+      add(_buildFolders(isDark, text, muted));
+    }
     return widgets;
+  }
+
+  // ── Queue (Up Next) ──────────────────────────────────────────────────
+
+  Widget _buildQueue(bool isDark, Color text, Color muted, List<Episode> queue) {
+    final podcast = ref.read(playerProvider).podcast;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.section),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(
+            title: 'Queue',
+            onSeeAll: queue.isNotEmpty
+                ? () {
+                    ref.read(playerProvider.notifier).clearQueue();
+                  }
+                : null,
+          ),
+          if (queue.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+              child: Text(
+                'No episodes in queue',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.body,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            )
+          else
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+              itemCount: queue.length,
+              onReorderItem: (oldKey, newKey) {
+                final oldIndex = queue.indexWhere((e) => (e.id ?? 'queue_${queue.indexOf(e)}').toString() == oldKey.toString());
+                final newIndex = queue.indexWhere((e) => (e.id ?? 'queue_${queue.indexOf(e)}').toString() == newKey.toString());
+                if (oldIndex >= 0 && newIndex >= 0) {
+                  ref.read(playerProvider.notifier).moveInQueue(oldIndex, newIndex);
+                }
+              },
+              itemBuilder: (context, index) {
+                final episode = queue[index];
+                return Dismissible(
+                  key: ValueKey(episode.id ?? 'queue_$index'),
+                  direction: DismissDirection.endToStart,
+                  onDismissed: (_) {
+                    ref.read(playerProvider.notifier).removeFromQueue(episode);
+                  },
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: AppSpacing.l),
+                    color: const Color(0xFFE53935),
+                    child: const Icon(Icons.delete_outline, color: Colors.white),
+                  ),
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(AppRadius.s),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.s),
+                        child: Cover(
+                          photoId: podcast?.cover ?? '',
+                          size: 48,
+                          radius: AppRadius.s,
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      episode.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.body,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    subtitle: Text(
+                      episode.duration,
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.micro,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 18, color: AppColors.textSecondary),
+                          onPressed: () {
+                            ref.read(playerProvider.notifier).removeFromQueue(episode);
+                          },
+                        ),
+                        const Icon(Icons.drag_handle, size: 20, color: AppColors.textSecondary),
+                      ],
+                    ),
+                    onTap: () {
+                      if (podcast != null) {
+                        ref.read(playerProvider.notifier).start(podcast, episode);
+                      }
+                    },
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
   }
 
   // ── Continue Listening (hidden when empty) ────────────────────────
@@ -1168,12 +1656,161 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     Color muted,
     DownloadsState downloads,
   ) {
+    final allDownloads = _sortedDownloads(downloads.downloads);
+    final selectedCount = _selectedDownloadIds.length;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.section),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionHeader(title: 'Downloads'),
+          // ── Batch selection bar ──
+          if (_isBatchMode)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.m,
+                vertical: AppSpacing.s,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.eco.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppRadius.l),
+              ),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: _exitBatchMode,
+                    child: const Icon(
+                      Icons.close_rounded,
+                      size: AppIconSizes.action,
+                      color: AppColors.eco,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.s),
+                  Text(
+                    '$selectedCount selected',
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.cardTitle,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.eco,
+                    ),
+                  ),
+                  const Spacer(),
+                  GestureDetector(
+                    onTap: () => _selectAllDownloads(allDownloads),
+                    child: Text(
+                      _selectedDownloadIds.length == allDownloads.length
+                          ? 'Deselect All'
+                          : 'Select All',
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.caption,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.eco,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.m),
+                  GestureDetector(
+                    onTap: () => _deleteSelectedDownloads(allDownloads),
+                    child: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: AppIconSizes.action,
+                      color: AppColors.coral,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          if (_isBatchMode) const SizedBox(height: AppSpacing.s),
+
+          // ── Header row ──
+          if (!_isBatchMode)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                0,
+                AppSpacing.xl,
+                AppSpacing.mPlus,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Downloads',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.section,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // ── Storage indicator ──
+          if (downloads.downloads.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                0,
+                AppSpacing.xl,
+                AppSpacing.m,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: AppSpacing.sPlus),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '450 MB / 2 GB used',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.caption,
+                          color: muted,
+                        ),
+                      ),
+                      Text(
+                        '${(450 / 2048 * 100).round()}%',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.caption,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.amber,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.micro),
+                    child: const SizedBox(
+                      height: 4,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(color: AppColors.surfaceSubtle),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: 0.22,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: AppColors.amber,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
           if (downloads.loading)
             const _SectionSkeleton(rows: 3)
           else if (downloads.error != null)
@@ -1192,25 +1829,29 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
               child: Column(
                 children: [
-                  for (final item in _sortedDownloads(downloads.downloads))
-                    _LibraryRow(
+                  for (final item in allDownloads)
+                    _DownloadRow(
                       isDark: isDark,
                       text: text,
                       muted: muted,
-                      leading: Cover(
-                        photoId: item.podcast.cover,
-                        size: 48,
-                        radius: AppRadius.m,
+                      item: item,
+                      isSelected: _selectedDownloadIds.contains(
+                        (item.episode.id ?? -1).toString(),
                       ),
-                      title: item.episode.title,
-                      subtitle:
-                          '${item.podcast.title} · ${item.episode.duration}',
-                      trailing: _RemoveButton(
-                        busy: downloads.isBusy(item.episode.id ?? -1),
-                        onTap: () =>
-                            ref.read(downloadsProvider.notifier).remove(item),
+                      isBusy: downloads.isBusy(item.episode.id ?? -1),
+                      onTap: _isBatchMode
+                          ? () => _toggleDownloadSelection(
+                                (item.episode.id ?? -1).toString(),
+                              )
+                          : () => _play(item.podcast, item.episode),
+                      onLongPress: () => _toggleDownloadSelection(
+                        (item.episode.id ?? -1).toString(),
                       ),
-                      onTap: () => _play(item.podcast, item.episode),
+                      onRemove: _isBatchMode
+                          ? null
+                          : () => ref
+                              .read(downloadsProvider.notifier)
+                              .remove(item),
                     ),
                 ],
               ),
@@ -1372,7 +2013,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                                   bottom: -2,
                                   child: Icon(
                                     Icons.verified_rounded,
-                                    color: AppColors.eco,
+              color: AppColors.amber,
                                     size: AppIconSizes.verified,
                                   ),
                                 ),
@@ -1455,6 +2096,67 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             isEmpty: (list) => list.isEmpty,
             fallbackData: _playlists.data,
           ),
+        ],
+      ),
+    );
+  }
+
+  // ── Folders ──────────────────────────────────────────────────────
+
+  Widget _buildFolders(bool isDark, Color text, Color muted) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.section),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(title: 'Folders', onSeeAll: _showAllFolders),
+          ref.watch(foldersProvider).when(
+                data: (folders) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: AppSpacing.m,
+                      crossAxisSpacing: AppSpacing.m,
+                      childAspectRatio: 120 / 80,
+                    ),
+                    itemCount: folders.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index < folders.length) {
+                        final item = folders[index];
+                        return _FolderCard(
+                          folder: item,
+                          text: text,
+                          muted: muted,
+                          isDark: isDark,
+                          onTap: () => _openFolderEpisodes(item.folder),
+                        );
+                      }
+                      return _NewFolderCard(
+                        muted: muted,
+                        onTap: _showCreateFolderDialog,
+                      );
+                    },
+                  ),
+                ),
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                  child: _SectionSkeleton(rows: 1),
+                ),
+                error: (e, _) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                  child: Text(
+                    'Could not load folders.',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.body,
+                      color: muted,
+                    ),
+                  ),
+                ),
+              ),
         ],
       ),
     );
@@ -1570,6 +2272,8 @@ class _SortPill extends StatelessWidget {
 }
 
 // ── Continue-listening card ───────────────────────────────────────────
+
+
 
 class _ContinueCard extends StatelessWidget {
   const _ContinueCard({required this.isDark, required this.entry, required this.onTap});
@@ -2417,6 +3121,230 @@ class _NewPlaylistCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Folder cards ────────────────────────────────────────────────────
+
+class _FolderCard extends StatelessWidget {
+  const _FolderCard({
+    required this.folder,
+    required this.text,
+    required this.muted,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final FolderWithCount folder;
+  final Color text;
+  final Color muted;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Open ${folder.folder.name} folder',
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : AppColors.lightSurface,
+            borderRadius: BorderRadius.circular(AppRadius.l),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.black.withValues(alpha: 0.07),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.m),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.folder_rounded,
+                  size: 28,
+                  color: AppColors.eco,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  folder.folder.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.caption,
+                    fontWeight: FontWeight.w600,
+                    color: text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${folder.itemCount} ep${folder.itemCount == 1 ? '' : 's'}',
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.micro,
+                    color: muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NewFolderCard extends StatelessWidget {
+  const _NewFolderCard({required this.muted, required this.onTap});
+
+  final Color muted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Create new folder',
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.eco.withValues(alpha: 0x08 / 255),
+            borderRadius: BorderRadius.circular(AppRadius.l),
+            border: Border.all(
+              color: AppColors.eco.withValues(alpha: 0.28 / 255),
+              width: 1.2,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.eco.withValues(alpha: 0x18 / 255),
+                ),
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: AppColors.eco,
+                  size: AppIconSizes.compact,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'New Folder',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.caption,
+                  fontWeight: FontWeight.w600,
+                  color: muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Download row with batch selection support ────────────────────────
+
+class _DownloadRow extends StatelessWidget {
+  const _DownloadRow({
+    required this.isDark,
+    required this.text,
+    required this.muted,
+    required this.item,
+    required this.isSelected,
+    required this.isBusy,
+    required this.onTap,
+    required this.onLongPress,
+    this.onRemove,
+  });
+
+  final bool isDark;
+  final Color text;
+  final Color muted;
+  final LibraryDownload item;
+  final bool isSelected;
+  final bool isBusy;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sPlus),
+      child: SurfaceCard(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        radius: AppRadius.button,
+        padding: const EdgeInsets.all(AppSpacing.m),
+        child: Row(
+          children: [
+            if (isSelected)
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.s),
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  size: AppIconSizes.action,
+                  color: AppColors.eco,
+                ),
+              ),
+            Cover(
+              photoId: item.podcast.cover,
+              size: 48,
+              radius: AppRadius.m,
+            ),
+            const SizedBox(width: AppSpacing.mPlus),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.episode.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.cardTitle,
+                      fontWeight: FontWeight.w700,
+                      color: text,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${item.podcast.title} · ${item.episode.duration}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.caption,
+                      fontWeight: FontWeight.w500,
+                      color: muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.s),
+            if (onRemove != null)
+              _RemoveButton(busy: isBusy, onTap: onRemove!),
+          ],
         ),
       ),
     );

@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/animations/app_animations.dart';
 import '../../core/services/app_user.dart';
@@ -13,6 +14,7 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../repositories/authentication_repository.dart';
+import '../../core/router/app_routes.dart';
 import 'wallet_data.dart';
 import 'wallet_provider.dart';
 import 'wallet_sheets.dart';
@@ -84,6 +86,15 @@ class _WalletPageState extends ConsumerState<WalletPage> {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           sliver: SliverToBoxAdapter(
             child: _buildEarnings(state.earnings, isDark, textPrimary, textSecondary),
+          ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.m)),
+
+        // Patron Program
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          sliver: SliverToBoxAdapter(
+            child: _buildPatronProgram(isDark, textPrimary, textSecondary),
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.m)),
@@ -449,6 +460,72 @@ class _WalletPageState extends ConsumerState<WalletPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // ── Earnings breakdown ────────────────────────────────────────────
+
+  Widget _buildPatronProgram(bool isDark, Color textPrimary, Color textSecondary) {
+    return GestureDetector(
+      onTap: () => context.push(AppRoutes.patronProgram),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.l),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          border: Border.all(
+            color: AppColors.coral.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.coral.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: const Icon(
+                Icons.favorite_rounded,
+                color: AppColors.coral,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.m),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Patron Program',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.body,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Manage recurring fan subscriptions',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.caption,
+                      color: textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: textSecondary,
+              size: 20,
+            ),
+          ],
+        ),
       ),
     );
   }

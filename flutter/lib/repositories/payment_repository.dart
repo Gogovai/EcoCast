@@ -25,7 +25,7 @@ abstract class PaymentRepository {
 }
 
 /// Thrown when the `stripe-checkout` Edge Function is not deployed or the
-/// payment provider is unconfigured — the UI shows a graceful message
+/// payment provider is unconfigured Ã¢â‚¬â€ the UI shows a graceful message
 /// instead of a hard failure.
 class PaymentUnavailableException implements Exception {
   const PaymentUnavailableException([this.message = 'Payments are not configured yet.']);
@@ -36,28 +36,12 @@ class PaymentUnavailableException implements Exception {
   String toString() => message;
 }
 
-// ── Mock implementation (demo mode / widget tests) ──────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Mock implementation (demo mode / widget tests) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
-/// Demo implementation — returns a demo Checkout URL. Real money never
+/// Demo implementation Ã¢â‚¬â€ returns a demo Checkout URL. Real money never
 /// moves in demo mode (widget tests / unconfigured backend).
-class MockPaymentRepository implements PaymentRepository {
-  @override
-  Future<String> createCoinCheckout({
-    required int coins,
-    required int amountCents,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 200));
-    return 'https://ecocast.app/demo-checkout?coins=$coins';
-  }
 
-  @override
-  Future<String> createPremiumCheckout({required bool yearly}) async {
-    await Future.delayed(const Duration(milliseconds: 200));
-    return 'https://ecocast.app/demo-checkout?plan=premium&yearly=$yearly';
-  }
-}
-
-// ── Supabase implementation ─────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Supabase implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Supabase-backed implementation that calls the `stripe-checkout` Edge
 /// Function.
@@ -78,7 +62,7 @@ class SupabasePaymentRepository implements PaymentRepository {
         'The checkout session did not return a URL.',
       );
     } catch (_) {
-      // The Edge Function is not deployed or the provider is unconfigured —
+      // The Edge Function is not deployed or the provider is unconfigured Ã¢â‚¬â€
       // surface a graceful message instead of a hard failure.
       throw const PaymentUnavailableException();
     }
@@ -105,7 +89,7 @@ class SupabasePaymentRepository implements PaymentRepository {
   }
 }
 
-// ── Riverpod provider ───────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod provider Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final paymentRepositoryProvider = Provider<PaymentRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -113,7 +97,7 @@ final paymentRepositoryProvider = Provider<PaymentRepository>((ref) {
     return SupabasePaymentRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockPaymentRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

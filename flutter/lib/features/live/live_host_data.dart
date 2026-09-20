@@ -16,6 +16,7 @@ class AudienceMember {
     this.role = 'listener',
     this.onStage = false,
     this.muted = false,
+    this.forceMuted = false,
     this.following = false,
     this.isVerified = false,
     this.isCreator = false,
@@ -35,6 +36,9 @@ class AudienceMember {
   /// Whether the host muted this member (they can't use the mic).
   final bool muted;
 
+  /// Whether the host force-muted this member (they can't unmute themselves).
+  final bool forceMuted;
+
   /// Whether they follow the host (followers-only gate).
   final bool following;
 
@@ -51,6 +55,7 @@ class AudienceMember {
     String? role,
     bool? onStage,
     bool? muted,
+    bool? forceMuted,
     bool? following,
     bool? isVerified,
     bool? isCreator,
@@ -63,6 +68,7 @@ class AudienceMember {
       role: role ?? this.role,
       onStage: onStage ?? this.onStage,
       muted: muted ?? this.muted,
+      forceMuted: forceMuted ?? this.forceMuted,
       following: following ?? this.following,
       isVerified: isVerified ?? this.isVerified,
       isCreator: isCreator ?? this.isCreator,

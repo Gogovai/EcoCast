@@ -39,7 +39,7 @@ abstract class ProfileRepository {
   Future<List<ProfileView>> searchProfiles(String query);
 
   /// The creator's currently-live room, or null when they aren't live.
-  /// Used by public profiles to render the "LIVE NOW → enter room" banner.
+  /// Used by public profiles to render the "LIVE NOW Ã¢â€ â€™ enter room" banner.
   Future<LiveRoom?> getLiveRoomForCreator(String creatorUserId);
 
   Future<void> blockUser(String userId);
@@ -75,181 +75,8 @@ class ProfileEditResult {
 }
 
 /// Demo-mode / widget-test implementation.
-class MockProfileRepository implements ProfileRepository {
-  final Set<String> _blocked = {};
 
-  @override
-  Future<ProfileView> getPublicProfile(String username) async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    final handle = username.replaceFirst('@', '').toLowerCase();
-    if (handle == 'demo') {
-      return const ProfileView(
-        userId: 'demo-user',
-        displayName: 'Demo Creator',
-        username: 'demo',
-        bio: 'A listener exploring great podcasts.',
-        joined: '2024',
-        followers: '12',
-        following: '4',
-      );
-    }
-    final creator = mockCreators.firstWhere(
-      (c) => c.handle.replaceFirst('@', '').toLowerCase() == handle,
-      orElse: () => mockCreators.first,
-    );
-    return ProfileView(
-      userId: 'creator-${creator.id}',
-      displayName: creator.name,
-      username: creator.handle.replaceFirst('@', ''),
-      avatarUrl: creator.avatar,
-      bio: mockProfileBio,
-      joined: '2021',
-      role: 'creator',
-      verified: creator.verified,
-      followers: creator.followers,
-      following: '1,240',
-    );
-  }
-
-  @override
-  Future<ProfileStats> getStats(String userId) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    if (userId.startsWith('creator-')) {
-      return const ProfileStats(
-        followers: 48200,
-        following: 1240,
-        podcasts: 3,
-        episodesPublished: 84,
-        plays: 2400000,
-        hoursListened: 180,
-        episodesPlayed: 420,
-        playlists: 6,
-        likes: 12800,
-        liveSessions: 12,
-      );
-    }
-    return const ProfileStats(
-      followers: 12,
-      following: 4,
-      hoursListened: 96,
-      episodesPlayed: 42,
-      playlists: 2,
-    );
-  }
-
-  @override
-  Future<List<ProfileView>> getFollowers(
-    String userId, {
-    int limit = 25,
-    int offset = 0,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    final rows = mockCreators
-        .skip(offset)
-        .take(limit)
-        .map(
-          (c) => ProfileView(
-            userId: 'creator-${c.id}',
-            displayName: c.name,
-            username: c.handle.replaceFirst('@', ''),
-            avatarUrl: c.avatar,
-            role: 'creator',
-            verified: c.verified,
-            followers: c.followers,
-          ),
-        )
-        .toList();
-    return rows;
-  }
-
-  @override
-  Future<List<ProfileView>> getFollowing(
-    String userId, {
-    int limit = 25,
-    int offset = 0,
-  }) =>
-      getFollowers(userId, limit: limit, offset: offset);
-
-  @override
-  Future<List<ProfileView>> searchProfiles(String query) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return const [];
-    final results = <ProfileView>[];
-    for (final c in mockCreators) {
-      final name = c.name.toLowerCase();
-      final handle = c.handle.replaceFirst('@', '').toLowerCase();
-      if (name.contains(q) || handle.contains(q)) {
-        results.add(
-          ProfileView(
-            userId: 'creator-${c.id}',
-            displayName: c.name,
-            username: handle,
-            avatarUrl: c.avatar,
-            role: 'creator',
-            verified: c.verified,
-            followers: c.followers,
-          ),
-        );
-      }
-    }
-    return results;
-  }
-
-  @override
-  Future<LiveRoom?> getLiveRoomForCreator(String creatorUserId) async {
-    // Demo: the seed creator rooms (mockLiveRooms) are all "live".
-    await Future.delayed(const Duration(milliseconds: 20));
-    final match = mockLiveRooms.firstWhere(
-      (r) => r.host.name.isNotEmpty,
-      orElse: () => mockLiveRooms.first,
-    );
-    return match;
-  }
-
-  @override
-  Future<void> blockUser(String userId) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    _blocked.add(userId);
-  }
-
-  @override
-  Future<void> unblockUser(String userId) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    _blocked.remove(userId);
-  }
-
-  @override
-  Future<bool> isBlocked(String userId) async =>
-      _blocked.contains(userId);
-
-  @override
-  Future<void> reportUser(String userId, String reason) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-  }
-
-  @override
-  Future<ProfileEditResult> updateProfile({
-    required String displayName,
-    required String username,
-    required String bio,
-  }) async {
-    await Future.delayed(const Duration(milliseconds: 40));
-    return ProfileEditResult(
-      displayName: displayName,
-      username: username.replaceFirst('@', ''),
-      bio: bio,
-    );
-  }
-
-  @override
-  Future<bool> isUsernameAvailable(String username) async {
-    await Future.delayed(const Duration(milliseconds: 30));
-    return true;
-  }
-}
-
-// ── Supabase implementation ──────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Supabase implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Supabase-backed implementation backed by the Sprint 7 RPCs + tables.
 class SupabaseProfileRepository implements ProfileRepository {
@@ -454,7 +281,7 @@ class SupabaseProfileRepository implements ProfileRepository {
       'blocker_id': _userId,
       'blocked_id': userId,
     });
-    // Blocking implies unfollowing — both directions.
+    // Blocking implies unfollowing Ã¢â‚¬â€ both directions.
     await _client
         .from('user_follows')
         .delete()
@@ -538,7 +365,7 @@ class SupabaseProfileRepository implements ProfileRepository {
   }
 }
 
-// ── Riverpod provider ────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod provider Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -546,7 +373,7 @@ final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
     return SupabaseProfileRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    return MockProfileRepository();
+    throw StateError('Supabase is not configured. Build with production credentials.');
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

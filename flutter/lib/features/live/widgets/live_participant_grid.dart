@@ -329,7 +329,7 @@ class _MicBadge extends StatelessWidget {
         color: muted
             ? AppColors.coral.withValues(alpha: 0.9)
             : AppColors.eco.withValues(alpha: 0.9),
-        border: Border.all(color: const Color(0xFF0A0A15), width: 1.5),
+        border: Border.all(color: AppColors.background, width: 1.5),
       ),
       child: Icon(
         muted ? Icons.mic_off_rounded : Icons.mic_rounded,

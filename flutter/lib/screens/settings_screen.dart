@@ -10,10 +10,12 @@ import '../features/settings/settings_provider.dart';
 import '../repositories/authentication_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../responsive/responsive.dart';
+import '../core/theme/app_colors.dart';
 import '../widgets/common.dart';
-import '../widgets/mini_player.dart';
+import '../features/home/widgets/mini_player.dart';
+import '../features/player/player_provider.dart';
 
-const _speeds = ['0.75x', '1x', '1.5x', '2x'];
+const _speeds = ['0.5×', '0.75×', '1.0×', '1.25×', '1.5×', '2.0×'];
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -198,7 +200,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
             ),
-            const MiniPlayerOverlay(),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: MiniPlayer(
+                onOpen: () => context.push(AppRoutes.player),
+                onClose: () => ref.read(playerProvider.notifier).stop(),
+              ),
+            ),
           ],
         ),
         ),
@@ -890,6 +900,7 @@ class _PrivacyCard extends StatelessWidget {
 
 class _AppearanceCard extends StatelessWidget {
   const _AppearanceCard({required this.textScale, required this.onTextScale});
+
   final double textScale;
   final ValueChanged<double> onTextScale;
 
@@ -916,7 +927,14 @@ class _AppearanceCard extends StatelessWidget {
           const SizedBox(height: 20),
           Align(
             alignment: Alignment.centerLeft,
-            child: Text('Text Scaling', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.textPrimary)),
+            child: Text(
+              'Text Scaling',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ),
           Slider(
             value: textScale,
@@ -932,6 +950,7 @@ class _AppearanceCard extends StatelessWidget {
     );
   }
 }
+
 
 class _AboutCard extends StatelessWidget {
   const _AboutCard();

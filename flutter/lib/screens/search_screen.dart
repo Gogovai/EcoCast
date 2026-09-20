@@ -13,7 +13,8 @@ import '../repositories/podcast_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
-import '../widgets/mini_player.dart';
+import '../features/home/widgets/mini_player.dart';
+import '../features/player/player_provider.dart';
 
 /// Trending searches for the pre-search state (Sprint 12).
 final _trendingSearchesProvider = FutureProvider<List<TrendingSearch>>((ref) {
@@ -319,7 +320,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
               ],
             ),
-            const MiniPlayerOverlay(),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: MiniPlayer(
+                onOpen: () => context.push(AppRoutes.player),
+                onClose: () => ref.read(playerProvider.notifier).stop(),
+              ),
+            ),
           ],
         ),
         ),
@@ -764,9 +773,9 @@ class _CreatorCard extends StatelessWidget {
         width: 160,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.glassBg,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.glassBorder),
+          border: Border.all(color: AppColors.border),
         ),
         child: Column(
           children: [
