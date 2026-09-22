@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -364,23 +364,21 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
   Future<void> updateProfile({
     required String displayName,
     String? bio,
-    File? avatarFile,
+    Uint8List? avatarBytes,
+    String? avatarExt,
   }) async {
     final userId = ref.read(currentUserProvider)?.id;
     final client = SupabaseConfig.tryResolveClient();
     if (client == null || userId == null) return;
 
     String? avatarUrl;
-    if (avatarFile != null) {
-      final bytes = await avatarFile.readAsBytes();
-      final ext = avatarFile.path.contains('.')
-          ? avatarFile.path.split('.').last.toLowerCase()
-          : 'jpg';
+    if (avatarBytes != null) {
+      final ext = avatarExt ?? 'jpg';
       final path =
           '$userId/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
       await client.storage.from('avatars').uploadBinary(
             path,
-            bytes,
+            avatarBytes,
             fileOptions: const FileOptions(upsert: true),
           );
       avatarUrl = client.storage.from('avatars').getPublicUrl(path);

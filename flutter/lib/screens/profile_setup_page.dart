@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,7 +33,8 @@ class ProfileSetupPage extends ConsumerStatefulWidget {
 class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   final _nameController = TextEditingController();
   final _bioController = TextEditingController();
-  File? _avatarFile;
+  Uint8List? _avatarBytes;
+  String? _avatarExt;
   final Set<String> _selectedInterests = {};
   bool _busy = false;
   int _step = 0; // 0: name, 1: avatar, 2: interests
@@ -56,7 +57,12 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     final picker = ImagePicker();
     final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 512, maxHeight: 512);
     if (picked != null) {
-      setState(() => _avatarFile = File(picked.path));
+      final bytes = await picked.readAsBytes();
+      final name = picked.name.toLowerCase();
+      setState(() {
+        _avatarBytes = bytes;
+        _avatarExt = name.endsWith('.png') ? 'png' : name.endsWith('.webp') ? 'webp' : 'jpg';
+      });
     }
   }
 
@@ -68,7 +74,8 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       await notifier.updateProfile(
         displayName: _nameController.text.trim(),
         bio: _bioController.text.trim(),
-        avatarFile: _avatarFile,
+        avatarBytes: _avatarBytes,
+        avatarExt: _avatarExt,
       );
       if (mounted) {
         context.go(AppRoutes.home);
@@ -319,9 +326,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.border, width: 2),
             ),
-            child: _avatarFile != null
+            child: _avatarBytes != null
                 ? ClipOval(
-                    child: Image.file(_avatarFile!, fit: BoxFit.cover),
+                    child: Image.memory(_avatarBytes!, fit: BoxFit.cover),
                   )
                 : const Column(
                     mainAxisAlignment: MainAxisAlignment.center,

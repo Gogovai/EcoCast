@@ -12,10 +12,9 @@ class _NavItem {
 
 const _items = [
   _NavItem('Discover', Icons.explore_outlined, Icons.explore),
-  _NavItem('Charts', Icons.leaderboard_outlined, Icons.leaderboard),
   _NavItem('Live', Icons.mic_none_rounded, Icons.mic_rounded),
-  _NavItem('Feed', Icons.dynamic_feed_outlined, Icons.dynamic_feed),
-  _NavItem('My Library', Icons.library_music_outlined, Icons.library_music),
+  _NavItem('Library', Icons.library_music_outlined, Icons.library_music),
+  _NavItem('Profile', Icons.person_outline_rounded, Icons.person_rounded),
 ];
 
 /// Audiomack-style bottom navigation bar.

@@ -148,13 +148,14 @@ class _HomePageState extends ConsumerState<HomePage> {
       context.push(AppRoutes.podcast.replaceFirst(':id', '$id'));
 
   /// Switches to the matching [MainShell] tab when the destination is one of
-  /// the five shell tabs (0=Discover, 1=Charts, 2=Search, 3=Feed,
-  /// 4=Library); otherwise pushes the route over the shell so the bottom nav
-  /// stays available (Live and Profile are not shell tabs).
+  /// the four shell tabs (0=Discover, 1=Live, 2=Library, 3=Profile);
+  /// otherwise pushes the route over the shell.
   void _goToTab(String route) {
     const tabRoutes = {
       AppRoutes.discover: 0,
-      AppRoutes.library: 4,
+      AppRoutes.live: 1,
+      AppRoutes.library: 2,
+      AppRoutes.profile: 3,
     };
     final tabIndex = tabRoutes[route];
     if (tabIndex != null) {
