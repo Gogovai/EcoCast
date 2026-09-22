@@ -1,7 +1,10 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/config/supabase_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -32,6 +35,18 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   String? _currentTrack;
   bool _isUploading = false;
 
+  /// File name of the host's uploaded track, shown while it is active.
+  String? _customTrackName;
+
+  /// Background music is a loop, not a podcast episode — keep uploads small
+  /// enough to finish while the host is on air.
+  static const int _maxUploadBytes = 25 * 1024 * 1024;
+
+  static const XTypeGroup _audioTypes = XTypeGroup(
+    label: 'Background music',
+    extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg'],
+  );
+
   static const _ambientTracks = [
     _AmbientTrack(name: 'Rain', icon: Icons.water_drop_outlined, asset: 'ambient_rain'),
     _AmbientTrack(name: 'Coffee Shop', icon: Icons.coffee_outlined, asset: 'ambient_coffee'),
@@ -47,23 +62,96 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     super.dispose();
   }
 
+  /// Picks an audio file, uploads it to the `audio` bucket under the host's
+  /// own folder (the bucket policy keys on `auth.uid()`), then plays it
+  /// through the sheet's player.
   Future<void> _uploadTrack() async {
-    // Placeholder: In production, use file_picker to select an audio file
-    // then upload to Supabase storage and get the URL.
-    setState(() => _isUploading = true);
+    if (_isUploading) return;
     try {
-      // TODO: Implement file picker + upload
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Audio file upload coming soon'),
-            behavior: SnackBarBehavior.floating,
-          ),
+      final file = await openFile(acceptedTypeGroups: const [_audioTypes]);
+      if (file == null) return; // Cancelled.
+
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
+        throw StateError(
+          'The selected audio file is empty. Please choose a different file.',
         );
       }
+      if (bytes.length > _maxUploadBytes) {
+        throw StateError('Audio file is too large. Maximum size is 25 MB.');
+      }
+
+      final client = SupabaseConfig.tryResolveClient();
+      if (client == null) {
+        throw StateError(
+          'Uploads are unavailable right now. Check your connection and try again.',
+        );
+      }
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) {
+        throw StateError('Sign in to upload background music.');
+      }
+
+      if (mounted) setState(() => _isUploading = true);
+
+      final extension = _extensionOf(file.name);
+      final path =
+          '$userId/bg-music/${DateTime.now().millisecondsSinceEpoch}.$extension';
+      await client.storage.from('audio').uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(contentType: _contentTypeFor(extension)),
+          );
+      final url = client.storage.from('audio').getPublicUrl(path);
+
+      // Start it straight away so the host hears what the room will play.
+      await _player.setUrl(url);
+      await _player.setVolume(_volume);
+      await _player.play();
+
+      if (!mounted) return;
+      setState(() {
+        _currentTrack = url;
+        _customTrackName = file.name;
+        _isPlaying = true;
+      });
+    } catch (error) {
+      debugPrint('[bg_music] upload failed: $error');
+      if (mounted) _toast(_friendlyError(error));
     } finally {
       if (mounted) setState(() => _isUploading = false);
     }
+  }
+
+  static String _extensionOf(String name) {
+    final dot = name.lastIndexOf('.');
+    if (dot < 0 || dot == name.length - 1) return 'mp3';
+    return name.substring(dot + 1).toLowerCase();
+  }
+
+  static String _contentTypeFor(String extension) => switch (extension) {
+        'mp3' => 'audio/mpeg',
+        'wav' => 'audio/wav',
+        'm4a' => 'audio/mp4',
+        'aac' => 'audio/aac',
+        'ogg' => 'audio/ogg',
+        _ => 'audio/mpeg',
+      };
+
+  String _friendlyError(Object error) {
+    final message = error.toString().replaceFirst('Bad state: ', '');
+    return message.isEmpty
+        ? 'Could not upload that track. Please try again.'
+        : message;
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
   }
 
   Future<void> _playAmbient(_AmbientTrack track) async {
@@ -92,6 +180,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     setState(() {
       _isPlaying = false;
       _currentTrack = null;
+      _customTrackName = null;
     });
   }
 
@@ -285,11 +374,11 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                               : const Icon(Icons.upload_rounded, size: 15, color: AppColors.eco),
                         ),
                         const SizedBox(width: AppSpacing.m),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              const Text(
                                 'Upload custom track',
                                 style: TextStyle(
                                   fontFamily: AppTypography.fontFamily,
@@ -299,8 +388,10 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                                 ),
                               ),
                               Text(
-                                'MP3, WAV, or M4A',
-                                style: TextStyle(
+                                _customTrackName ?? 'MP3, WAV, or M4A',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
                                   fontFamily: AppTypography.fontFamily,
                                   fontSize: AppTypography.micro,
                                   color: AppColors.onImageTertiary,
