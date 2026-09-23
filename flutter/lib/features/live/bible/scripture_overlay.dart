@@ -17,7 +17,7 @@ class ScriptureOverlay extends StatefulWidget {
     super.key,
     required this.passage,
     this.onDismiss,
-    this.duration = const Duration(seconds: 30),
+    this.duration = Duration.zero,
   });
 
   final ScripturePassage passage;

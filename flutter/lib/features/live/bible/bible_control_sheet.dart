@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import 'bible_models.dart';
 import 'bible_repository.dart';
+import 'scripture_broadcast_provider.dart';
 
 /// ═══════════════════════════════════════════════════════════════════════
 /// Bible Control Sheet — host panel for displaying scriptures during live.
@@ -82,14 +83,15 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
 
   void _selectVerse(BibleVerse verse) {
     Navigator.pop(context);
-    // Broadcast scripture to audience via LiveKit data channel
-    // This would be wired to the live room's data channel in production
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Displaying: ${verse.reference} (${verse.version.toUpperCase()})'),
-        behavior: SnackBarBehavior.floating,
-      ),
+    final passage = ScripturePassage(
+      version: _selectedVersion,
+      book: verse.book,
+      chapter: verse.chapter,
+      verseStart: verse.verse,
+      verseEnd: verse.verse,
+      verses: [verse],
     );
+    ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
   }
 
   @override
@@ -273,7 +275,10 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: () => _selectVerse(passage.verses.first),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+                  },
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.amber,
                     foregroundColor: AppColors.onAccent,

@@ -8,4 +8,5 @@ export 'bible_models.dart';
 export 'bible_repository.dart';
 export 'bible_control_sheet.dart';
 export 'scripture_overlay.dart';
+export 'scripture_broadcast_provider.dart';
 export 'bible_version_compare.dart';
