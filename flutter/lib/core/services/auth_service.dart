@@ -286,8 +286,8 @@ class AuthService {
   /// Returns the user's email.
   String? get email => currentUser?.email;
 
-  /// The OAuth providers linked to the signed-in account (e.g. `google`,
-  /// `apple`), derived from the user's app metadata.
+  /// The OAuth providers linked to the signed-in account (e.g. `google`),
+  /// derived from the user's app metadata.
   List<String> get connectedProviders {
     final user = currentUser;
     final provider = user?.appMetadata['provider'] as String?;

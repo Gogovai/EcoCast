@@ -59,7 +59,7 @@ abstract class AuthenticationRepository {
   /// Resends the email-verification OTP for the signed-in user's email.
   Future<void> resendEmailVerification();
 
-  /// The OAuth providers linked to the signed-in account (google, apple…).
+  /// The OAuth providers linked to the signed-in account (e.g. google).
   List<String> get connectedProviders;
 
   /// Sign out.
