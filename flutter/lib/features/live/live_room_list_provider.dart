@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/supabase_config.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/live_repository.dart';
 import 'live_data.dart';
@@ -69,12 +71,13 @@ class LiveRoomListNotifier extends Notifier<LiveRoomListState> {
       _debounce?.cancel();
     });
 
-    // Realtime catalog changes → debounced refresh (rooms starting / ending
-    // while the tab is open).
-    _catalogSub = ref
-        .watch(liveRepositoryProvider)
-        .liveRoomsChanged()
-        .listen((_) => _scheduleRefresh());
+    // Only set up realtime subscription when Supabase is available.
+    if (SupabaseConfig.isConfigured && SupabaseConfig.tryResolveClient() != null) {
+      _catalogSub = ref
+          .watch(liveRepositoryProvider)
+          .liveRoomsChanged()
+          .listen((_) => _scheduleRefresh());
+    }
 
     // A sign-in/out changes the viewer id (following-first ordering); a
     // rebuild is the cleanest way to react — old subscriptions are disposed,
@@ -95,6 +98,14 @@ class LiveRoomListNotifier extends Notifier<LiveRoomListState> {
 
   Future<void> refresh() async {
     state = state.copyWith(loading: state.rooms.isEmpty, error: false);
+
+    // Guard: Supabase configured but client unavailable → clear error.
+    if (SupabaseConfig.isConfigured && SupabaseConfig.tryResolveClient() == null) {
+      debugPrint('[live_room_list] Supabase client unavailable despite being configured');
+      state = state.copyWith(loading: false, error: true);
+      return;
+    }
+
     final viewerId = ref.read(currentUserProvider)?.id;
     try {
       final rooms = await ref.read(liveRepositoryProvider).getLiveRooms(
@@ -110,7 +121,8 @@ class LiveRoomListNotifier extends Notifier<LiveRoomListState> {
         loading: false,
         hasMore: rooms.length >= _pageSize,
       );
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('[live_room_list] refresh failed: $e\n$st');
       if (!ref.mounted) return;
       state = state.copyWith(loading: false, error: true);
     }
@@ -134,7 +146,8 @@ class LiveRoomListNotifier extends Notifier<LiveRoomListState> {
         loadingMore: false,
         hasMore: more.length >= _pageSize,
       );
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('[live_room_list] loadMore failed: $e\n$st');
       if (!ref.mounted) return;
       state = state.copyWith(loadingMore: false);
     }

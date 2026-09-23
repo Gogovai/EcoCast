@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -37,11 +38,51 @@ class SupabaseLiveRepository implements LiveRepository {
 
   Future<String?> _uuid(int publicId) async => (await _client.from('live_audio_rooms').select('"Id"').eq('PublicId', publicId).maybeSingle())?['Id'] as String?;
   Future<LiveRoom> _mapRoom(Map<String,dynamic> r) async {
-    final hostId=r['HostCreatorId'] as String?;
-    final p=hostId==null?null:await _client.from('profiles').select('id,display_name,avatar_url').eq('id',hostId).maybeSingle();
-    return LiveRoom(id:(r['PublicId'] as num).toInt(),title:r['Title'] as String? ?? '',host:Creator(id:0,name:p?['display_name'] as String? ?? 'Host',handle:'@host',avatar:photoIdFromUrl(p?['avatar_url'] as String? ?? ''),followers:'',category:r['Category'] as String? ?? '',verified:false,podcasts:0),category:r['Category'] as String? ?? '',listeners:(r['ListenerCount'] as num? ?? 0).toInt().toString(),pinnedMessage:'',coverUrl:r['CoverImageUrl'] as String?);
+    final hostId = r['HostCreatorId'] as String?;
+    String hostName = 'Host';
+    String hostAvatar = '';
+    if (hostId != null) {
+      try {
+        final p = await _client.from('profiles').select('id,display_name,avatar_url').eq('id', hostId).maybeSingle();
+        hostName = p?['display_name'] as String? ?? 'Host';
+        hostAvatar = p?['avatar_url'] as String? ?? '';
+      } catch (e) {
+        debugPrint('[live_repository] profile lookup failed for $hostId: $e');
+      }
+    }
+    return LiveRoom(
+      id: (r['PublicId'] as num).toInt(),
+      title: r['Title'] as String? ?? '',
+      host: Creator(
+        id: 0,
+        name: hostName,
+        handle: '@host',
+        avatar: photoIdFromUrl(hostAvatar),
+        followers: '',
+        category: r['Category'] as String? ?? '',
+        verified: false,
+        podcasts: 0,
+      ),
+      category: r['Category'] as String? ?? '',
+      listeners: (r['ListenerCount'] as num? ?? 0).toInt().toString(),
+      pinnedMessage: '',
+      coverUrl: r['CoverImageUrl'] as String?,
+    );
   }
-  @override Future<List<LiveRoom>> getLiveRooms({int limit=50,int offset=0,String? search,String? viewerId,String? category}) async {final rows=await _client.rpc('get_live_rooms',params:{'p_category':category==null||category=='All'?null:category,'p_search':search?.trim().isEmpty==true?null:search?.trim(),'p_viewer_id':viewerId,'p_limit':limit,'p_offset':offset});return Future.wait((rows as List).cast<Map<String,dynamic>>().map(_mapRoom));}
+  @override Future<List<LiveRoom>> getLiveRooms({int limit=50,int offset=0,String? search,String? viewerId,String? category}) async {
+    List<dynamic> rows;
+    try {
+      rows = await _client.rpc('get_live_rooms',params:{'p_category':category==null||category=='All'?null:category,'p_search':search?.trim().isEmpty==true?null:search?.trim(),'p_viewer_id':viewerId,'p_limit':limit,'p_offset':offset});
+    } catch (e) {
+      debugPrint('[live_repository] get_live_rooms RPC failed, falling back to direct query: $e');
+      var q = _client.from('live_audio_rooms').select('"PublicId","HostCreatorId","Title","Category","CoverImageUrl","ListenerCount","Description","Language"').eq('Status','live');
+      if (category != null && category != 'All') q = q.eq('Category', category);
+      if (search != null && search.trim().isNotEmpty) q = q.or('Title.ilike.%${search.trim()}%,Description.ilike.%${search.trim()}%');
+      rows = await q.order('ListenerCount',ascending:false).order('StartedAt',ascending:false).range(offset, offset + limit - 1);
+    }
+    final maps = rows.cast<Map<String,dynamic>>();
+    return Future.wait(maps.map(_mapRoom));
+  }
   @override Future<LiveRoom> getLiveRoom(int id) async {final r=await _client.from('live_audio_rooms').select('"Id","PublicId","HostCreatorId","Title","Category","CoverImageUrl","ListenerCount","StartedAt","HostMicMuted"').eq('PublicId',id).maybeSingle();if(r==null)throw StateError('Live room $id not found.');return _mapRoom(r);}
   @override Future<LiveRoom?> getActiveHostedRoom() async {final u=_client.auth.currentUser;if(u==null)return null;final r=await _client.from('live_audio_rooms').select('"PublicId"').eq('HostCreatorId',u.id).eq('Status','live').order('StartedAt',ascending:false).limit(1).maybeSingle();final id=(r?['PublicId'] as num?)?.toInt();return id==null?null:getLiveRoom(id);}
   @override Future<String?> hostUserId(int roomId) async => (await _client.from('live_audio_rooms').select('"HostCreatorId"').eq('PublicId',roomId).maybeSingle())?['HostCreatorId'] as String?;

@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,8 +37,8 @@ final liveCategoriesProvider = FutureProvider<List<String>>((ref) async {
   try {
     final names = await repo.getCategories();
     if (names.isNotEmpty) return names;
-  } catch (_) {
-    // Fall back to the canonical list below.
+  } catch (e) {
+    debugPrint('[live_page] getCategories failed: $e');
   }
   return liveCategories;
 });
