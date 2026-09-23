@@ -490,13 +490,21 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
         const SizedBox(height: AppSpacing.xs),
         _SpeakerQueue(
           requests: widget.requests,
-          onApprove: (request) {
-            notifier.approveSpeakerRequest(request.id);
-            _toast(context, '${request.name} joined the stage');
+          onApprove: (request) async {
+            try {
+              await notifier.approveSpeakerRequest(request.id);
+              if (context.mounted) _toast(context, '${request.name} joined the stage');
+            } catch (e) {
+              if (context.mounted) _toast(context, e.toString().replaceFirst('Bad state: ', ''));
+            }
           },
-          onReject: (request) {
-            notifier.rejectSpeakerRequest(request.id);
-            _toast(context, 'Request declined');
+          onReject: (request) async {
+            try {
+              await notifier.rejectSpeakerRequest(request.id);
+              if (context.mounted) _toast(context, 'Request declined');
+            } catch (e) {
+              if (context.mounted) _toast(context, e.toString().replaceFirst('Bad state: ', ''));
+            }
           },
         ),
       ],
@@ -766,8 +774,8 @@ class _SpeakerQueue extends StatefulWidget {
   /// Pending requests in queue order (oldest first).
   final List<SpeakerRequest> requests;
 
-  final ValueChanged<SpeakerRequest> onApprove;
-  final ValueChanged<SpeakerRequest> onReject;
+  final Future<void> Function(SpeakerRequest) onApprove;
+  final Future<void> Function(SpeakerRequest) onReject;
 
   @override
   State<_SpeakerQueue> createState() => _SpeakerQueueState();

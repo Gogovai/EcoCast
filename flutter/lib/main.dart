@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsBinding;
@@ -11,6 +12,7 @@ import 'app.dart';
 import 'core/config/supabase_config.dart';
 import 'core/services/fcm_service.dart';
 import 'core/theme/app_theme.dart';
+import 'firebase_options.dart';
 import 'repositories/offline_cache_repository.dart';
 
 Future<void> main() async {
@@ -19,6 +21,9 @@ Future<void> main() async {
   if (kIsWeb && kDebugMode) {
     SemanticsBinding.instance.ensureSemantics();
   }
+
+  // Initialize Firebase before anything else that depends on it.
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   debugPrint('EcoCast environment: ${SupabaseConfig.env.label} '
       '(${SupabaseConfig.isConfigured ? 'Supabase configured' : 'demo mode'})');

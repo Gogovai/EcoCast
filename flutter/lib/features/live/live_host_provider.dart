@@ -252,14 +252,28 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
 
   Future<void> approveSpeakerRequest(String requestId) async {
     if (_disposed) return;
-    await _apply(
-      () => ref
+    state = state.copyWith(busy: true, error: null);
+    try {
+      await ref
           .read(liveHostRepositoryProvider)
-          .approveSpeakerRequest(_roomId, requestId),
-    );
-    // Only remove the request after the server accepted the operation.
-    // Realtime will normally remove it first; this fallback keeps the host
-    // queue correct when the status event arrives slightly later.
+          .approveSpeakerRequest(_roomId, requestId);
+    } catch (error) {
+      if (!_disposed) {
+        state = state.copyWith(busy: false, error: _friendlyError(error));
+      }
+      return;
+    }
+    if (_disposed) return;
+    try {
+      final audience = await ref
+          .read(liveHostRepositoryProvider)
+          .getAudience(_roomId);
+      if (!_disposed) {
+        state = state.copyWith(audience: audience, busy: false, error: null);
+      }
+    } catch (_) {
+      if (!_disposed) state = state.copyWith(busy: false);
+    }
     if (!_disposed && state.error == null) {
       state = state.copyWith(
         requests: state.requests.where((r) => r.id != requestId).toList(),
@@ -269,11 +283,28 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
 
   Future<void> rejectSpeakerRequest(String requestId) async {
     if (_disposed) return;
-    await _apply(
-      () => ref
+    state = state.copyWith(busy: true, error: null);
+    try {
+      await ref
           .read(liveHostRepositoryProvider)
-          .rejectSpeakerRequest(_roomId, requestId),
-    );
+          .rejectSpeakerRequest(_roomId, requestId);
+    } catch (error) {
+      if (!_disposed) {
+        state = state.copyWith(busy: false, error: _friendlyError(error));
+      }
+      return;
+    }
+    if (_disposed) return;
+    try {
+      final audience = await ref
+          .read(liveHostRepositoryProvider)
+          .getAudience(_roomId);
+      if (!_disposed) {
+        state = state.copyWith(audience: audience, busy: false, error: null);
+      }
+    } catch (_) {
+      if (!_disposed) state = state.copyWith(busy: false);
+    }
     if (!_disposed && state.error == null) {
       state = state.copyWith(
         requests: state.requests.where((r) => r.id != requestId).toList(),

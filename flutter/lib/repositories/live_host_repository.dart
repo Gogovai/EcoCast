@@ -683,10 +683,21 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.rpc(
+    final result = await _client.rpc(
       'approve_speaker_request',
       params: {'p_room_id': uuid, 'p_request_id': requestId},
     );
+    if (result is Map && result['ok'] == false) {
+      final reason = result['reason'] as String? ?? 'approve_failed';
+      throw StateError(switch (reason) {
+        'not_authorized' => 'Only the host can approve speakers.',
+        'request_not_found' => 'Request not found.',
+        'not_pending' => 'Request already processed.',
+        'not_member' => 'Listener has left the room.',
+        'speaker_limit' => 'The stage is full.',
+        _ => 'Could not approve this request.',
+      });
+    }
     return _fetchHostState(roomId, uuid);
   }
 
@@ -697,10 +708,19 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.rpc(
+    final result = await _client.rpc(
       'reject_speaker_request',
       params: {'p_room_id': uuid, 'p_request_id': requestId},
     );
+    if (result is Map && result['ok'] == false) {
+      final reason = result['reason'] as String? ?? 'reject_failed';
+      throw StateError(switch (reason) {
+        'not_authorized' => 'Only the host can reject speakers.',
+        'request_not_found' => 'Request not found.',
+        'not_pending' => 'Request already processed.',
+        _ => 'Could not reject this request.',
+      });
+    }
     return _fetchHostState(roomId, uuid);
   }
 

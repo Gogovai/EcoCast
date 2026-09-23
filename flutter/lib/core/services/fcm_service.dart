@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,29 +40,23 @@ class FcmService {
   StreamSubscription<AuthState>? _authSub;
   StreamSubscription<String>? _tokenRefreshSub;
 
-  /// Initializes Firebase and binds token registration to the Supabase
-  /// auth lifecycle. Safe to call once at app startup; never throws.
+  /// Initializes Firebase messaging and binds token registration to the
+  /// Supabase auth lifecycle. Safe to call once at app startup; never throws.
+  ///
+  /// Firebase is already initialized in `main.dart` with
+  /// `DefaultFirebaseOptions.currentPlatform`.
   Future<void> start() async {
     if (_started) return;
     _started = true;
 
-    // Android + iOS only: web requires a service-worker setup.
-    if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
+    // Mobile-only for now — web requires service-worker setup.
+    if (!kIsWeb && !Platform.isAndroid && !Platform.isIOS) return;
 
     // Demo mode (no real Supabase credentials) has no auth state to bind to.
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) return;
 
-    try {
-      await Firebase.initializeApp();
-      _firebaseReady = true;
-    } catch (e) {
-      // No google-services.json / GoogleService-Info.plist yet — push
-      // activates automatically once the Firebase config is added. Never
-      // crash app startup.
-      debugPrint('FcmService: Firebase not configured, push disabled: $e');
-      return;
-    }
+    _firebaseReady = true;
 
     // Device-token rotation (new FCM token on Android, new APNs token on
     // iOS — FCM refreshes follow APNs registration on iOS).
