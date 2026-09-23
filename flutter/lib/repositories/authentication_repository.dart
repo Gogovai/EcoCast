@@ -32,9 +32,6 @@ abstract class AuthenticationRepository {
   /// Sign in with Google.
   Future<AppUser> signInWithGoogle();
 
-  /// Sign in with Apple.
-  Future<AppUser> signInWithApple();
-
   /// Sign up with email and password.
   Future<AppUser> signUpWithEmail({
     required String email,
@@ -214,11 +211,6 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
   }
 
   @override
-  Future<AppUser> signInWithApple() async {
-    return AppUser.fromSupabaseUser(await _service.signInWithApple());
-  }
-
-  @override
   Future<AppUser> signUpWithEmail({
     required String email,
     required String password,
@@ -292,7 +284,6 @@ class _NullAuthenticationRepository implements AuthenticationRepository {
   @override bool get isAuthenticated => false;
   @override AppUser? get currentUser => null;
   @override Future<AppUser> signInWithGoogle() async => throw UnsupportedError('Supabase not ready');
-  @override Future<AppUser> signInWithApple() async => throw UnsupportedError('Supabase not ready');
   @override Future<AppUser> signUpWithEmail({required String email, required String password, String? fullName}) async => throw UnsupportedError('Supabase not ready');
   @override Future<AppUser> signInWithEmail({required String email, required String password}) async => throw UnsupportedError('Supabase not ready');
   @override Future<void> resetPassword(String email) async {}
@@ -317,11 +308,6 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
   Future<AppUser> signInWithGoogle() async {
     final repo = ref.read(authenticationRepositoryProvider);
     return repo.signInWithGoogle();
-  }
-
-  Future<AppUser> signInWithApple() async {
-    final repo = ref.read(authenticationRepositoryProvider);
-    return repo.signInWithApple();
   }
 
   Future<AppUser> signUpWithEmail({

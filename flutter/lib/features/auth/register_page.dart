@@ -13,7 +13,7 @@ import '../../core/utils/auth_errors.dart';
 import '../../repositories/authentication_repository.dart';
 import 'oauth_widgets.dart';
 
-/// Email & Password registration page (also hosts Google / Apple signup).
+/// Email & Password registration page (also hosts Google signup).
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
 
@@ -89,27 +89,6 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       if (mounted) setState(() => _isLoading = false);
     }
   }
-
-  Future<void> _signInWithApple() async {
-    if (_isLoading) return;
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-      _successMessage = null;
-    });
-    try {
-      await ref.read(authUserProvider.notifier).signInWithApple();
-      if (mounted) context.go(AppRoutes.home);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _errorMessage = AuthErrors.map(e));
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -197,13 +176,11 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     const SizedBox(height: AppSpacing.l),
                   ],
 
-                  // ── Google / Apple signup ───────────────────────
+                  // ── Google signup ──────────────────────────────
                   OAuthButtons(
                     isDark: isDark,
                     isLoading: _isLoading,
-                    showApple: isAppleSignInAvailable,
                     onGooglePressed: _signInWithGoogle,
-                    onApplePressed: _signInWithApple,
                   ),
 
                   // Full Name

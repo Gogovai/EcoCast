@@ -248,26 +248,23 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (coverImageBytes != null) {
       final ext = (coverImageExt ?? 'jpg').toLowerCase();
       final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
-      try {
-        await _client.storage
-            .from('covers')
-            .uploadBinary(
-              path,
-              coverImageBytes,
-              fileOptions: FileOptions(
-                contentType: ext == 'png'
-                    ? 'image/png'
-                    : ext == 'webp'
-                    ? 'image/webp'
-                    : 'image/jpeg',
-              ),
-            );
-        coverUrl = _client.storage.from('covers').getPublicUrl(path);
-      } catch (_) {
-        // Banner upload is best-effort: a failed image must never block
-        // going live. The room is created without a cover instead.
-        coverUrl = null;
-      }
+      // Fire-and-forget upload — don't block going live.
+      unawaited(_client.storage
+          .from('covers')
+          .uploadBinary(
+            path,
+            coverImageBytes,
+            fileOptions: FileOptions(
+              contentType: ext == 'png'
+                  ? 'image/png'
+                  : ext == 'webp'
+                  ? 'image/webp'
+                  : 'image/jpeg',
+            ),
+          )
+          .then((_) {})
+          .catchError((_) {}));
+      coverUrl = _client.storage.from('covers').getPublicUrl(path);
     }
 
     // Delegate to the start_live_room RPC which creates the room, inserts
@@ -292,19 +289,14 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     }
     final publicId = (result['public_id'] as num).toInt();
 
-    final profile = await _client
-        .from('profiles')
-        .select('display_name,avatar_url')
-        .eq('id', user.id)
-        .maybeSingle();
     return LiveRoom(
       id: publicId,
       title: title,
       host: Creator(
         id: 0,
-        name: profile?['display_name'] as String? ?? user.email ?? 'Host',
+        name: user.userMetadata?['full_name'] as String? ?? user.email ?? 'Host',
         handle: '@host',
-        avatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
+        avatar: photoIdFromUrl(user.userMetadata?['avatar_url'] as String? ?? ''),
         followers: '',
         category: category,
         verified: false,
@@ -312,7 +304,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       ),
       category: category,
       listeners: '1',
-      pinnedMessage: 'Welcome to $title Ã¢â‚¬â€ say hi in the chat!',
+      pinnedMessage: 'Welcome to $title \u2014 say hi in the chat!',
     );
   }
 

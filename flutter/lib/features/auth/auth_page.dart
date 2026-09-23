@@ -1,6 +1,3 @@
-import 'dart:io' show Platform;
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,7 +15,7 @@ import 'oauth_widgets.dart';
 
 /// Unified authentication page — the single entry point for all auth flows.
 ///
-/// Contains: Google, Apple (iOS), Create Account, Sign In, Forgot Password,
+/// Contains: Google, Create Account, Sign In, Forgot Password,
 /// and Terms & Privacy links.
 class AuthPage extends ConsumerStatefulWidget {
   const AuthPage({super.key});
@@ -78,27 +75,11 @@ class _AuthPageState extends ConsumerState<AuthPage>
     if (mounted) setState(() => _errorMessage = error);
   }
 
-  bool get _isApplePlatform => !kIsWeb && Platform.isIOS;
-
   Future<void> _signInWithGoogle() async {
     _setLoading(true);
     _setError(null);
     try {
       await ref.read(authUserProvider.notifier).signInWithGoogle();
-      if (mounted) context.go(AppRoutes.home);
-    } catch (e) {
-      final msg = AuthErrors.map(e);
-      if (msg.isNotEmpty) _setError(msg);
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  Future<void> _signInWithApple() async {
-    _setLoading(true);
-    _setError(null);
-    try {
-      await ref.read(authUserProvider.notifier).signInWithApple();
       if (mounted) context.go(AppRoutes.home);
     } catch (e) {
       final msg = AuthErrors.map(e);
@@ -185,13 +166,11 @@ class _AuthPageState extends ConsumerState<AuthPage>
                         _errorMessage!.isNotEmpty)
                       const SizedBox(height: AppSpacing.l),
 
-                    // ── Google / Apple OAuth ───────────────────────
+                    // ── Google OAuth ─────────────────────────────
                     OAuthButtons(
                       isDark: isDark,
                       isLoading: _isLoading,
-                      showApple: _isApplePlatform,
                       onGooglePressed: _signInWithGoogle,
-                      onApplePressed: _signInWithApple,
                     ),
 
                     // ── Email: Create Account ──────────────────────

@@ -10,7 +10,6 @@ import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
 import '../repositories/authentication_repository.dart';
 import '../responsive/responsive.dart';
-import '../widgets/auth_provider_icon.dart';
 import '../widgets/brand_logo.dart';
 
 /// ═══════════════════════════════════════════════════════════════════════
@@ -137,11 +136,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     setState(() => _busy = true);
     try {
       final notifier = ref.read(authUserProvider.notifier);
-      if (provider == 'Google') {
-        await notifier.signInWithGoogle();
-      } else {
-        await notifier.signInWithApple();
-      }
+      await notifier.signInWithGoogle();
     } catch (e) {
       _snack('$provider sign-in failed: ${e.toString().replaceFirst('Exception: ', '')}');
     } finally {
@@ -226,15 +221,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
                     // ── Social buttons ─────────────────────────────────
                     _SocialButton(
-                      provider: AuthProvider.google,
                       label: 'Continue with Google',
                       onTap: _busy ? null : () => _social('Google'),
-                    ),
-                    const SizedBox(height: 12),
-                    _SocialButton(
-                      provider: AuthProvider.apple,
-                      label: 'Continue with Apple',
-                      onTap: _busy ? null : () => _social('Apple'),
                     ),
 
                     // ── OR divider ────────────────────────────────────
@@ -467,9 +455,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 // ═══════════════════════════════════════════════════════════════════════
 
 class _SocialButton extends StatelessWidget {
-  const _SocialButton({required this.provider, required this.label, required this.onTap});
+  const _SocialButton({required this.label, required this.onTap});
 
-  final AuthProvider provider;
   final String label;
   final VoidCallback? onTap;
 
@@ -493,7 +480,7 @@ class _SocialButton extends StatelessWidget {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: AuthProviderIcon(provider, size: 22),
+              child: const Icon(Icons.g_mobiledata, size: 24, color: AppColors.textPrimary),
             ),
             Text(
               label,

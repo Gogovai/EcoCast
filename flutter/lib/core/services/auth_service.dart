@@ -8,7 +8,7 @@ import 'app_user.dart';
 
 /// Wraps Supabase Auth operations for EcoCast.
 ///
-/// Handles Google, Apple, and email/password authentication with
+/// Handles Google and email/password authentication with
 /// error handling, session persistence, and offline awareness.
 ///
 /// ## Demo mode
@@ -117,26 +117,6 @@ class AuthService {
       return await _waitForUser();
     } catch (e) {
       debugPrint('Google sign-in error: $e');
-      rethrow;
-    }
-  }
-
-  // ── Apple Sign-In ───────────────────────────────────────────────────
-
-  /// Signs in with Apple via Supabase OAuth.
-  Future<User> signInWithApple() async {
-    try {
-      await _client!.auth.signInWithOAuth(
-        OAuthProvider.apple,
-        redirectTo: kIsWeb
-            ? '${Uri.base.origin}/#/auth/callback'
-            : 'io.ecocast.app://login-callback/',
-        scopes: 'email name',
-      );
-      if (currentUser != null) return currentUser!;
-      return await _waitForUser();
-    } catch (e) {
-      debugPrint('Apple sign-in error: $e');
       rethrow;
     }
   }

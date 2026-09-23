@@ -47,7 +47,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       await _connectVoice(liveRoom);
     }catch(e){debugPrint('[live_room] entry failed: $e');if(mounted)setState((){_failed=true;_resolving=false;});}
   }
-  Future<void> _connectVoice(LiveRoom room) async { final user=ref.read(currentUserProvider);if(user==null)return;try{await _voice.connect(room.id,canPublish:_effectiveIsHost,user:user);if(_effectiveIsHost&&mounted){final voiceRoom=_voice.room;if(voiceRoom!=null){final ok=await LiveRecorder.instance.start(voiceRoom);if(!ok)_toast('Live audio is active, but recording could not be started.');}}}catch(e){debugPrint('[live_room] voice connection failed: $e');if(mounted)_toast('Could not connect the live audio session.');} }
+  Future<void> _connectVoice(LiveRoom room) async { final user=ref.read(currentUserProvider);if(user==null)return;try{await _voice.connect(room.id,canPublish:_effectiveIsHost,user:user);}catch(e){debugPrint('[live_room] voice connection failed: $e');if(mounted)_toast('Could not connect the live audio session.');} }
   void _startSessionTimers() {
     // Fire at 115 minutes (5 min before 2-hour limit)
     _sessionWarningTimer = Timer(const Duration(minutes: 115), () {

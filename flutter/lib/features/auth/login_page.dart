@@ -69,22 +69,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
   }
 
-  Future<void> _signInWithApple() async {
-    if (_isLoading) return;
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-    try {
-      await ref.read(authUserProvider.notifier).signInWithApple();
-      if (mounted) context.go(AppRoutes.home);
-    } catch (e) {
-      if (mounted) setState(() => _errorMessage = AuthErrors.map(e));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -246,9 +230,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 OAuthButtons(
                   isDark: true,
                   isLoading: _isLoading,
-                  showApple: isAppleSignInAvailable,
                   onGooglePressed: _signInWithGoogle,
-                  onApplePressed: _signInWithApple,
                 ),
 
                 const SizedBox(height: 32),
