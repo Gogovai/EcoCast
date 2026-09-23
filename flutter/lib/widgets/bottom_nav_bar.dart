@@ -81,6 +81,11 @@ class _NavButton extends StatelessWidget {
       selected: selected,
       button: true,
       label: item.label,
+      // The icon + label below are purely visual: excluding their semantics
+      // keeps the screen reader from announcing the label twice
+      // ("Library, Library").
+      excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,

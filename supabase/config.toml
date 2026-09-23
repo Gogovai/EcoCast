@@ -1,0 +1,33 @@
+# Minimal Supabase config for the hosted EcoCast project.
+#
+# `supabase config push` only writes the properties declared here; anything
+# omitted is left untouched on the remote project. Keep this file small so a
+# push can never clobber hosted settings (SMS/Twilio, Apple, storage, …).
+#
+# The Google client secret is read from the SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET
+# environment variable at push time so it is never committed to git.
+
+project_id = "rxhtbajuimtfnjbqhfji"
+
+[auth]
+# Public origin of the web app (used for email links and OAuth redirects).
+site_url = "https://ecocast.vercel.app"
+# Exact URLs Auth is allowed to redirect back to after OAuth. The web build
+# completes the flow on `/#/auth/callback`; localhost is kept for dev builds.
+additional_redirect_urls = [
+  "https://ecocast.vercel.app/**",
+  "http://localhost:3000/**",
+]
+
+# "Continue with Google" — OAuth 2.0 Web client from Google Cloud Console.
+# The Google-side authorized redirect URI must be:
+#   https://rxhtbajuimtfnjbqhfji.supabase.co/auth/v1/callback
+[auth.external.google]
+enabled = true
+client_id = "304855830653-aifigt4l44kvoat4tpek1mqrfq9t3iji.apps.googleusercontent.com"
+# DO NOT commit the client secret — substituted from the environment on push.
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+# Leave empty to use the default callback derived from the project's auth URL.
+redirect_uri = ""
+# Supabase's own nonce check is enough for the hosted flow.
+skip_nonce_check = false

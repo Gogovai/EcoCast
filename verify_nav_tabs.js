@@ -1,12 +1,29 @@
-// Focused verification: the bottom nav shows exactly Discover / Live /
-// Library / Profile, each tab renders, and the Go Live setup flow starts a
-// room that the host can then leave. Serves the local build under the
-// authenticated origin so the persisted Supabase session applies.
+// Focused verification of the bottom nav + Go Live flow.
+//
+// The bottom nav shows exactly Discover / Live / Library / Profile, every tab
+// renders, and the Go Live setup flow starts a room the host can then end.
+//
+// Authentication: rather than relying on a persisted browser profile, this
+// script provisions a throwaway confirmed *creator* account through the
+// Supabase admin API, signs in with the REST endpoint, and injects the
+// resulting session into `localStorage` under the key supabase_flutter reads
+// (`sb-<project-ref>-auth-token`). The account and any room it starts are
+// deleted again at the end of the run.
+//
+//   SERVE_LOCAL=0 node verify_nav_tabs.js   → test the deployed site
+//   node verify_nav_tabs.js                 → test the local build, served
+//                                             under the production origin
 const { chromium } = require('playwright');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const H = require('./e2e_helpers');
 
-const PROFILE = path.join(__dirname, process.env.E2E_PROFILE || 'chrome_profile_a');
+const PROJECT_REF = 'rxhtbajuimtfnjbqhfji';
+const SUPABASE_URL = `https://${PROJECT_REF}.supabase.co`;
+const STORAGE_KEY = `sb-${PROJECT_REF}-auth-token`;
+const SERVE_LOCAL = process.env.SERVE_LOCAL !== '0';
+
 const steps = [];
 
 function record(name, status, detail) {
@@ -14,15 +31,137 @@ function record(name, status, detail) {
   console.log(`  [${status}] ${name}${detail ? ' — ' + detail : ''}`);
 }
 
+// ── Supabase admin helpers ────────────────────────────────────────────────
+
+function loadKey(name) {
+  const file = path.join(os.homedir(), '.ecocast_verify_keys.tmp');
+  const line = fs
+    .readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .find((l) => l.startsWith(`${name}=`));
+  if (!line) throw new Error(`${name} missing from ${file}`);
+  return line.slice(name.length + 1).replace(/^["']|["']$/g, '').trim();
+}
+
+const headersFor = (key) => ({
+  apikey: key,
+  Authorization: `Bearer ${key}`,
+  'Content-Type': 'application/json',
+});
+
+async function adminJson(pathname, key, init = {}) {
+  const res = await fetch(`${SUPABASE_URL}${pathname}`, {
+    ...init,
+    headers: { ...headersFor(key), ...(init.headers || {}) },
+  });
+  const text = await res.text();
+  let body;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = text;
+  }
+  if (!res.ok) {
+    throw new Error(`${init.method || 'GET'} ${pathname} → ${res.status} ${text.slice(0, 200)}`);
+  }
+  return body;
+}
+
+/// Creates a confirmed creator account and returns { email, userId, session }.
+async function provisionCreator(serviceKey, anonKey) {
+  const email = `codebuff-verify-${Date.now()}@gmail.com`;
+  const password = `Verify-${Math.random().toString(36).slice(2)}-Aa1`;
+
+  const created = await adminJson('/auth/v1/admin/users', serviceKey, {
+    method: 'POST',
+    body: JSON.stringify({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: 'Nav Verify' },
+    }),
+  });
+  const userId = created.id;
+  if (!userId) throw new Error('admin user create returned no id');
+
+  // The `users` row is created by the handle_new_auth_user trigger as
+  // `listener`; the Go Live CTA and the start_live_room RPC both require
+  // `creator`.
+  const promoted = await adminJson(`/rest/v1/users?id=eq.${userId}`, serviceKey, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ role: 'creator' }),
+  });
+  if (!Array.isArray(promoted) || promoted.length === 0) {
+    throw new Error('could not promote the test user to creator (no users row)');
+  }
+
+  const session = await adminJson('/auth/v1/token?grant_type=password', anonKey, {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+  if (!session.access_token) throw new Error('password sign-in returned no access token');
+
+  return {
+    email,
+    userId,
+    session: {
+      access_token: session.access_token,
+      token_type: session.token_type,
+      expires_in: session.expires_in,
+      expires_at: session.expires_at,
+      refresh_token: session.refresh_token,
+      user: session.user,
+    },
+  };
+}
+
+/// Best-effort teardown: rooms started by the test host, then the account.
+async function cleanup(serviceKey, userId, titlePrefix) {
+  const notes = [];
+  try {
+    const spec = await adminJson('/rest/v1/', serviceKey);
+    const props = spec?.definitions?.live_audio_rooms?.properties || {};
+    const hostColumn = ['host_id', 'user_id', 'creator_id', 'owner_id'].find((c) => c in props);
+    if (hostColumn) {
+      await adminJson(
+        `/rest/v1/live_audio_rooms?${hostColumn}=eq.${userId}`,
+        serviceKey,
+        { method: 'DELETE' },
+      );
+      notes.push(`rooms deleted by ${hostColumn}`);
+    } else {
+      notes.push(`no host column found (columns: ${Object.keys(props).join(', ')})`);
+    }
+  } catch (e) {
+    notes.push(`room cleanup failed: ${e.message.slice(0, 120)}`);
+  }
+  try {
+    await adminJson(`/auth/v1/admin/users/${userId}`, serviceKey, { method: 'DELETE' });
+    notes.push('test user deleted');
+  } catch (e) {
+    notes.push(`user delete failed: ${e.message.slice(0, 120)}`);
+  }
+  return notes.join('; ');
+}
+
+// ── Main ──────────────────────────────────────────────────────────────────
+
 (async () => {
+  const serviceKey = loadKey('SUPABASE_SERVICE_ROLE_KEY');
+  const anonKey = loadKey('SUPABASE_ANON_KEY');
+
+  console.log(`\n${'='.repeat(70)}\nPROVISION TEST SESSION\n${'='.repeat(70)}`);
+  const { email, userId, session } = await provisionCreator(serviceKey, anonKey);
+  console.log(`  account=${email} id=${userId}`);
+
   const consoleErrors = [];
   const pageErrors = [];
   const badResponses = [];
 
-  const ctx = await chromium.launchPersistentContext(PROFILE, {
+  const browser = await chromium.launch({
     headless: true,
     channel: 'chrome',
-    viewport: { width: 430, height: 932 },
     args: [
       '--no-sandbox',
       '--disable-blink-features=AutomationControlled',
@@ -30,18 +169,27 @@ function record(name, status, detail) {
       '--use-fake-device-for-media-stream',
       '--autoplay-policy=no-user-gesture-required',
     ],
+  });
+  const ctx = await browser.newContext({
+    viewport: { width: 430, height: 932 },
     permissions: ['microphone'],
     ignoreHTTPSErrors: true,
   });
-  await H.installLocalBuild(ctx);
-  await ctx.addInitScript(() => {
-    try {
-      navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
-      if (window.caches) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k)));
-    } catch {}
-  });
+  if (SERVE_LOCAL) await H.installLocalBuild(ctx);
+  await ctx.addInitScript(
+    ([key, value]) => {
+      try {
+        localStorage.setItem(key, value);
+      } catch {}
+      try {
+        navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
+        if (window.caches) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k)));
+      } catch {}
+    },
+    [STORAGE_KEY, JSON.stringify(session)],
+  );
 
-  const page = ctx.pages()[0] || (await ctx.newPage());
+  const page = await ctx.newPage();
   page.on('console', (m) => {
     if (m.type() === 'error') consoleErrors.push(m.text());
   });
@@ -105,6 +253,7 @@ function record(name, status, detail) {
     await H.enableSemantics(page);
     const id = await H.sessionIdentity(page);
     await H.shot(page, 'nav_0_home.png');
+    if (!id.signedIn) throw new Error('injected session did not restore — still signed out');
     return `signedIn=${id.signedIn} email=${id.email || '-'} url=${page.url()}`;
   });
 
@@ -139,7 +288,8 @@ function record(name, status, detail) {
       await H.enableSemantics(page);
       await H.shot(page, shot);
       const text = await bodyText();
-      return `${marker.test(text) ? 'CONTENT OK' : 'content marker not found'} :: ${text.slice(0, 220)}`;
+      if (!marker.test(text)) throw new Error(`content marker missing: ${text.slice(0, 200)}`);
+      return `content OK :: ${text.slice(0, 200)}`;
     });
   }
 
@@ -148,23 +298,31 @@ function record(name, status, detail) {
     await tapNav('Live');
     const acts = await H.dumpActions(page, 80);
     acts.forEach((a) => console.log(`      · [${a.role}] ${a.text}`));
-    return `goLive=${acts.some((a) => /go live/i.test(a.text))}`;
+    if (!acts.some((a) => /go live/i.test(a.text))) {
+      throw new Error('Go Live CTA not present for a creator account');
+    }
+    return 'Go Live CTA present';
   });
 
-  let wentLive = false;
+  let liveRoomStarted = false;
   await run('open Go Live setup sheet', async () => {
     const ok = await H.tapText(page, 'Go live', { exact: true });
     await page.waitForTimeout(2500);
     await H.enableSemantics(page);
     await H.shot(page, 'nav_5_golive_sheet.png');
-    return `tapped=${ok} sheet=${(await bodyText()).slice(0, 300)}`;
+    const text = await bodyText();
+    if (!/Topic/i.test(text)) throw new Error(`setup sheet did not render: ${text.slice(0, 200)}`);
+    return `tapped=${ok} sheet=OK`;
   });
 
   await run('fill topic and start live', async () => {
     const topic = `Nav verify ${Date.now()}`;
     // Flutter web funnels keyboard input to a hidden editing host; click the
     // Topic field first so the type lands in the right place.
-    const field = page.locator('flt-semantics').filter({ hasText: /e\.g\. Startup Stories/i }).first();
+    const field = page
+      .locator('flt-semantics')
+      .filter({ hasText: /e\.g\. Startup Stories/i })
+      .first();
     if ((await field.count()) > 0) await field.click({ force: true }).catch(() => {});
     await page.waitForTimeout(800);
     await page.keyboard.type(topic, { delay: 25 });
@@ -175,8 +333,9 @@ function record(name, status, detail) {
     await H.enableSemantics(page);
     await H.shot(page, 'nav_7_room.png');
     const text = await bodyText();
-    wentLive = /listener|Live|End|Mic/i.test(text);
-    return `started=${started} topic="${topic}" roomText=${text.slice(0, 260)}`;
+    liveRoomStarted = /listen|Live|End|Mic/i.test(text);
+    if (!liveRoomStarted) throw new Error(`room did not open: ${text.slice(0, 260)}`);
+    return `started=${started} topic="${topic}"`;
   });
 
   await run('end / leave the room', async () => {
@@ -185,13 +344,21 @@ function record(name, status, detail) {
     if (!end) return `no end control found; url=${page.url()}`;
     await H.tapText(page, end.text, { exact: true });
     await page.waitForTimeout(2500);
-    const confirm = (await H.dumpActions(page, 60)).find((a) => /^(end|yes|confirm|end live)$/i.test(a.text));
+    const confirm = (await H.dumpActions(page, 60)).find((a) =>
+      /^(end|yes|confirm|end live)$/i.test(a.text),
+    );
     if (confirm) await H.tapText(page, confirm.text, { exact: true });
     await page.waitForTimeout(5000);
     await H.enableSemantics(page);
     await H.shot(page, 'nav_8_after_end.png');
     return `tapped "${end.text}" → url=${page.url()}`;
   });
+
+  await browser.close();
+
+  console.log(`\n${'='.repeat(70)}\nCLEANUP\n${'='.repeat(70)}`);
+  const notes = await cleanup(serviceKey, userId, 'Nav verify');
+  console.log(`  ${notes}`);
 
   console.log(`\n${'='.repeat(70)}\nSUMMARY\n${'='.repeat(70)}`);
   steps.forEach((s) => console.log(`  [${s.status}] ${s.name}${s.detail ? ' — ' + s.detail : ''}`));
@@ -206,5 +373,10 @@ function record(name, status, detail) {
   console.log(`\nCONSOLE ERRORS (${consoleErrors.length})`);
   [...new Set(consoleErrors)].slice(0, 15).forEach((e) => console.log(`  ${e.slice(0, 200)}`));
 
-  await ctx.close();
+  const failed = steps.filter((s) => s.status === 'THREW');
+  console.log(
+    `\n${failed.length === 0 ? 'RESULT: PASS' : `RESULT: FAIL (${failed.length})`}` +
+      ` (target=${SERVE_LOCAL ? 'local build' : 'deployed site'})`,
+  );
+  process.exitCode = failed.length === 0 ? 0 : 1;
 })();
