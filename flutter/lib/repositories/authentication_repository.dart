@@ -280,10 +280,29 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
 final authenticationRepositoryProvider =
     Provider<AuthenticationRepository>((ref) {
   if (!SupabaseConfig.isConfigured) {
-    throw StateError('Supabase is not configured. Build with production credentials.');
+    return _NullAuthenticationRepository();
   }
   return SupabaseAuthenticationRepository();
 });
+
+/// Fallback when Supabase is not yet initialized.
+class _NullAuthenticationRepository implements AuthenticationRepository {
+  @override Stream<AppUser?> authStateChanges() async* {}
+  @override Future<AppUser?> refreshUserRole() async => null;
+  @override bool get isAuthenticated => false;
+  @override AppUser? get currentUser => null;
+  @override Future<AppUser> signInWithGoogle() async => throw UnsupportedError('Supabase not ready');
+  @override Future<AppUser> signInWithApple() async => throw UnsupportedError('Supabase not ready');
+  @override Future<AppUser> signUpWithEmail({required String email, required String password, String? fullName}) async => throw UnsupportedError('Supabase not ready');
+  @override Future<AppUser> signInWithEmail({required String email, required String password}) async => throw UnsupportedError('Supabase not ready');
+  @override Future<void> resetPassword(String email) async {}
+  @override bool get isPasswordRecoveryPending => false;
+  @override Future<void> updatePassword(String newPassword) async {}
+  @override Future<void> resendEmailVerification() async {}
+  @override List<String> get connectedProviders => const [];
+  @override Future<void> signOut() async {}
+  @override Future<void> deleteAccount() async {}
+}
 
 final authUserProvider = StreamNotifierProvider<AuthUserNotifier, AppUser?>(
   AuthUserNotifier.new,

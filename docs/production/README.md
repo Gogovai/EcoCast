@@ -80,9 +80,19 @@ credential / ops work** that needs your accounts. Details live in
 - [ ] `GoogleService-Info.plist` into `flutter/ios/Runner/`
 
 ### OAuth providers (Supabase dashboard)
-- [ ] Enable **Google** (paste the Web client id) with redirect URLs
-      (`io.ecocast.app://login-callback/`, `https://ecocast.app/#/auth/callback`,
-      `http://localhost:*`)
+- [ ] Enable **Google** (paste the **Web application** client id) and set the
+      app-side redirect URLs here in Supabase — `io.ecocast.app://login-callback/`,
+      `https://ecocast.vercel.app/#/auth/callback`, `http://localhost:*`
+      (this is the `additional_redirect_urls` list, per `supabase/config.toml`)
+- [ ] In **Google Cloud → Credentials → that Web client**, add the Supabase
+      callback as an *Authorized redirect URI*:
+      `https://rxhtbajuimtfnjbqhfji.supabase.co/auth/v1/callback`
+      — plus the app origin (`https://ecocast.vercel.app`) under *Authorized
+      JavaScript origins*. Google fails sign-in with `Error 400:
+      redirect_uri_mismatch` until that exact URI is listed, and it never wants
+      the app-side `/#/auth/callback` path. Push the Supabase-side settings with
+      `supabase config push` (`SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` in the
+      environment), then retest "Continue with Google" on the deployed site.
 - [ ] Enable **Apple** (Services ID, Team ID, Key ID, .p8 key)
 - [ ] Google Cloud: Android OAuth client (release SHA-1/SHA-256), iOS OAuth
       client, Web OAuth client

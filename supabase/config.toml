@@ -12,16 +12,28 @@ project_id = "rxhtbajuimtfnjbqhfji"
 [auth]
 # Public origin of the web app (used for email links and OAuth redirects).
 site_url = "https://ecocast.vercel.app"
-# Exact URLs Auth is allowed to redirect back to after OAuth. The web build
-# completes the flow on `/#/auth/callback`; localhost is kept for dev builds.
+# Exact URLs Auth is allowed to redirect back to after OAuth (app-side — not
+# Google's redirect URI list). The web build completes the flow on
+# `/#/auth/callback`; localhost is kept for dev builds.
 additional_redirect_urls = [
   "https://ecocast.vercel.app/**",
   "http://localhost:3000/**",
 ]
 
-# "Continue with Google" — OAuth 2.0 Web client from Google Cloud Console.
-# The Google-side authorized redirect URI must be:
+# "Continue with Google" — OAuth 2.0 client from Google Cloud Console. It must
+# be of type **Web application**: Desktop/iOS/Android clients ignore the
+# redirect-URI list and make every sign-in fail with
+# "Error 400: redirect_uri_mismatch".
+#
+# On that Web client, register exactly this authorized redirect URI (Supabase
+# sends it to Google, so it is the one Google checks):
 #   https://rxhtbajuimtfnjbqhfji.supabase.co/auth/v1/callback
+# plus the app origin under "Authorized JavaScript origins" in the same client
+# (origin only, no path — see site_url below).
+#
+# The app-side `/#/auth/callback` URL does NOT belong here — it is Supabase's
+# redirect allow-list (`additional_redirect_urls`), applied after Google hands
+# the user back to Supabase.
 [auth.external.google]
 enabled = true
 client_id = "304855830653-aifigt4l44kvoat4tpek1mqrfq9t3iji.apps.googleusercontent.com"

@@ -25,25 +25,10 @@ Future<void> main() async {
   final configWarning = SupabaseConfig.configWarning;
   if (configWarning != null) debugPrint('⚠️  EcoCast config: $configWarning');
 
-  // Minimal init: just Hive (fast) so the app can render the splash immediately.
+  // Initialize Hive (fast) and Supabase (network) before runApp so all
+  // Riverpod providers can resolve the client on first build.
   await Hive.initFlutter();
 
-  final darkTheme = AppTheme.dark;
-  assert(darkTheme.brightness == Brightness.dark);
-
-  final container = ProviderContainer();
-  runApp(UncontrolledProviderScope(
-    container: container,
-    child: const EcocastApp(),
-  ));
-
-  // Heavy init runs AFTER runApp() so the UI thread is never blocked.
-  await _backgroundInit(container);
-}
-
-/// All expensive initialization happens here, after the first frame renders.
-Future<void> _backgroundInit(ProviderContainer container) async {
-  // 1. Supabase — network + auth token read (non-blocking to UI).
   if (SupabaseConfig.isConfigured) {
     try {
       await Supabase.initialize(
@@ -58,17 +43,28 @@ Future<void> _backgroundInit(ProviderContainer container) async {
     }
   }
 
-  // 2. Audio engine — lazy init, only when playback is first requested.
-  //    Skip AudioService.init() on startup to avoid Android ANR.
-  //    EcoCastAudioEngine.instance.init() is now called on first play().
+  final darkTheme = AppTheme.dark;
+  assert(darkTheme.brightness == Brightness.dark);
 
-  // 3. Offline cache — open all Hive boxes in parallel.
+  final container = ProviderContainer();
+  runApp(UncontrolledProviderScope(
+    container: container,
+    child: const EcocastApp(),
+  ));
+
+  // Post-launch background tasks (non-critical).
+  _backgroundInit(container);
+}
+
+/// Non-critical background init after the first frame.
+Future<void> _backgroundInit(ProviderContainer container) async {
+  // Offline cache — open all Hive boxes in parallel.
   try {
     await container.read(offlineSyncCoordinatorProvider).start();
   } catch (e) {
     debugPrint('Offline sync init error: $e');
   }
 
-  // 4. FCM — fire-and-forget.
+  // FCM — fire-and-forget.
   unawaited(container.read(fcmServiceProvider).start());
 }
