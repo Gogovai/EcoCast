@@ -16,7 +16,6 @@ class BibleRepository {
   BibleRepository({http.Client? client}) : _client = client ?? http.Client();
 
   final http.Client _client;
-  static const _baseUrl = 'https://api.midvash.com';
 
   // ── In-memory cache ────────────────────────────────────────────────
   final Map<String, BibleVerse> _verseCache = {};
@@ -39,7 +38,7 @@ class BibleRepository {
     if (_verseCache.containsKey(key)) return _verseCache[key];
 
     try {
-      final uri = Uri.parse('$_baseUrl/$version/$book/$chapter/$verse');
+      final uri = Uri.https('api.midvash.com', '$version/$book/$chapter/$verse');
       final response = await _client.get(uri).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
@@ -151,32 +150,12 @@ class BibleRepository {
 
   // ── Verse navigation ──────────────────────────────────────────────
 
-  /// Max verses per chapter used for boundary detection when navigating.
-  /// Indexed by 1-based book position (Genesis=1 … Revelation=66).
-  static const _maxVersesPerBook = [
-    0, // placeholder for 0-index
-    50, 40, 27, 36, 34, 24, 21, 4, 31, 24, // Gen–1Sam
-    22, 25, 29, 10, 13, 10, 14, 42, 150, 31, // 1Kings–Prov
-    12, 14, 8, 12, 1, 3, 14, 3, 14, 10, // Ecc–Dan
-    3, 3, 5, 3, 3, 3, 2, 1, 3, 1, // Hos–Obad
-    4, 7, 8, 3, 2, 1, 1, // Jon–Mal
-    28, 16, 24, 21, 28, 16, 16, 13, 6, 6, // Matt–2Cor
-    4, 4, 5, 5, 6, 5, 6, 4, 7, // Gal–Phlm
-    13, 5, 5, 3, 5, 1, 1, 1, 22 // Heb–Rev
-  ];
-
   int _bookIndex(String book) {
     final names = BibleBook.all.map((b) => b.name).toList();
     for (var i = 0; i < names.length; i++) {
       if (names[i].toLowerCase() == book.toLowerCase()) return i + 1;
     }
     return 1;
-  }
-
-  int _chapterVerseCount(String book, int chapter) {
-    final idx = _bookIndex(book);
-    if (idx < _maxVersesPerBook.length) return _maxVersesPerBook[idx];
-    return 50; // safe fallback
   }
 
   /// Navigate to the previous verse. Returns the verse, or null if at Gen 1:1.
@@ -192,14 +171,19 @@ class BibleRepository {
     // At first verse of chapter → go to last verse of previous chapter.
     final bookIdx = _bookIndex(book);
     if (chapter > 1) {
-      final prevChapterMax = _chapterVerseCount(book, chapter - 1);
-      return getVerse(version: version, book: book, chapter: chapter - 1, verse: prevChapterMax);
+      // Walk backwards from a safe high number to find the actual last verse.
+      for (var v = 200; v >= 1; v--) {
+        final found = await getVerse(version: version, book: book, chapter: chapter - 1, verse: v);
+        if (found != null) return found;
+      }
     }
     if (bookIdx > 1) {
       final prevBook = BibleBook.all[bookIdx - 2].name;
       final prevBookChapters = BibleBook.all[bookIdx - 2].chapters;
-      final lastVerseInPrevBook = _chapterVerseCount(prevBook, prevBookChapters);
-      return getVerse(version: version, book: prevBook, chapter: prevBookChapters, verse: lastVerseInPrevBook);
+      for (var v = 200; v >= 1; v--) {
+        final found = await getVerse(version: version, book: prevBook, chapter: prevBookChapters, verse: v);
+        if (found != null) return found;
+      }
     }
     return null;
   }
@@ -211,12 +195,11 @@ class BibleRepository {
     required int chapter,
     required int verse,
   }) async {
-    final maxV = _chapterVerseCount(book, chapter);
-    if (verse < maxV) {
-      // Try the next verse — if null, chapter actually has fewer verses.
-      final v = await getVerse(version: version, book: book, chapter: chapter, verse: verse + 1);
-      if (v != null) return v;
-    }
+    // Always try the next verse first. If the API says it doesn't exist,
+    // fall through to the next chapter — no static table can be trusted
+    // for verse counts because they vary per chapter.
+    final v = await getVerse(version: version, book: book, chapter: chapter, verse: verse + 1);
+    if (v != null) return v;
     // At last verse of chapter → go to first verse of next chapter.
     final bookIdx = _bookIndex(book);
     final bookData = BibleBook.all[bookIdx - 1];
