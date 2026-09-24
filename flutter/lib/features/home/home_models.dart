@@ -51,6 +51,7 @@ class HomeLiveRoom {
     required this.hostAvatar,
     required this.category,
     required this.listeners,
+    this.coverUrl,
   });
 
   final int id;
@@ -60,6 +61,10 @@ class HomeLiveRoom {
   final String hostAvatar;
   final String category;
   final int listeners;
+
+  /// Room banner (`live_audio_rooms."CoverImageUrl"`) — drives the live
+  /// room backdrop when entering from Home.
+  final String? coverUrl;
 
   /// Stable identity across realtime refreshes.
   String get cacheKey => 'room-$id';

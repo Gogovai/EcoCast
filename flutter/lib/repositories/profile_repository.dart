@@ -249,7 +249,7 @@ class SupabaseProfileRepository implements ProfileRepository {
   Future<LiveRoom?> getLiveRoomForCreator(String creatorUserId) async {
     final row = await _client
         .from('live_audio_rooms')
-        .select('"Id","PublicId","Title","Category","ListenerCount","Status"')
+        .select('"Id","PublicId","Title","Category","ListenerCount","Status","CoverImageUrl"')
         .eq('HostCreatorId', creatorUserId)
         .eq('Status', 'live')
         .order('"StartedAt"', ascending: false)
@@ -272,6 +272,7 @@ class SupabaseProfileRepository implements ProfileRepository {
       category: row['Category'] as String? ?? '',
       listeners: ((row['ListenerCount'] as num?)?.toInt() ?? 0).toString(),
       pinnedMessage: '',
+      coverUrl: row['CoverImageUrl'] as String?,
     );
   }
 

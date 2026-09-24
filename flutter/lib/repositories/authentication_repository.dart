@@ -169,6 +169,37 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     }
   }
 
+  /// Backfills `profiles.avatar_url` from the signed-in user's OAuth
+  /// metadata when the stored row is empty. Older signup flows created the
+  /// profiles row without copying the provider picture, which left Google
+  /// accounts showing the generic person icon on stage/header avatars.
+  /// Avatar-only — never touches display_name/username.
+  static Future<void> backfillAvatarFromMetadata({SupabaseClient? client}) async {
+    final resolved = client ?? SupabaseConfig.tryResolveClient();
+    if (resolved == null) return;
+    final user = resolved.auth.currentUser;
+    if (user == null) return;
+    final metadata = user.userMetadata ?? {};
+    final avatar = metadata['avatar_url'] as String? ??
+        metadata['picture'] as String?;
+    if (avatar == null || avatar.isEmpty) return;
+    try {
+      final row = await resolved
+          .from('profiles')
+          .select('avatar_url')
+          .eq('id', user.id)
+          .maybeSingle();
+      if (row == null) return;
+      if ((row['avatar_url'] as String? ?? '').isNotEmpty) return;
+      await resolved
+          .from('profiles')
+          .update({'avatar_url': avatar}).eq('id', user.id);
+      debugPrint('[auth] backfilled profiles.avatar_url from OAuth metadata');
+    } catch (e) {
+      debugPrint('[auth] avatar backfill skipped: $e');
+    }
+  }
+
   /// Set when the auth stream reports a `passwordRecovery` event — the
   /// session is a recovery session and the router must force the new-password
   /// screen until [updatePassword] succeeds.

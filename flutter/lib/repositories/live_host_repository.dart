@@ -246,7 +246,13 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     // `start_live_room` RPC and be persisted on the room record itself.
     String? coverUrl;
     if (coverImageBytes != null) {
-      final ext = (coverImageExt ?? 'jpg').toLowerCase();
+      var ext = (coverImageExt ?? 'jpg').toLowerCase();
+      // Defensive: never let a mangled extension corrupt the storage key
+      // (older builds uploaded keys like `uid/1789.app/<uuid>`).
+      const allowedExt = ['jpg', 'jpeg', 'png', 'webp'];
+      if (!allowedExt.contains(ext) || ext.contains('/') || ext.contains('\\')) {
+        ext = 'jpg';
+      }
       final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
       // Fire-and-forget upload — don't block going live.
       unawaited(_client.storage

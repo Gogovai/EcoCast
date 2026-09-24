@@ -352,7 +352,7 @@ Future<List<HomeLiveRoom>> _fetchRooms(
 ) async {
   final rows = await client
       .from('live_audio_rooms')
-      .select('"PublicId","Title","HostCreatorId","Category","ListenerCount"')
+      .select('"PublicId","Title","HostCreatorId","Category","ListenerCount","CoverImageUrl"')
       .eq('Status', 'live')
       .order('ListenerCount', ascending: false)
       .limit(30);
@@ -404,6 +404,7 @@ Future<List<HomeLiveRoom>> _fetchRooms(
             '',
         category: r['Category'] as String? ?? '',
         listeners: (r['ListenerCount'] as num?)?.toInt() ?? 0,
+        coverUrl: r['CoverImageUrl'] as String?,
       ),
   ];
 
@@ -432,6 +433,7 @@ Future<List<HomeLiveRoom>> _fetchMockRooms(Ref ref) async {
         category: r.category,
         listeners:
             int.tryParse(r.listeners.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
+        coverUrl: r.coverUrl,
       ),
   ];
 }

@@ -79,8 +79,11 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
   }
 
   void _dismiss() {
+    // Without a dismiss callback there is nothing to tear down — never fade
+    // the card to opacity 0 while state still says it should be visible.
+    if (widget.onDismiss == null) return;
     _controller.reverse().then((_) {
-      widget.onDismiss?.call();
+      if (mounted) widget.onDismiss?.call();
     });
   }
 
@@ -151,11 +154,20 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
               if (!widget.isHost) ...[
                 const SizedBox(height: 8),
                 Center(
-                  child: Text(
-                    'Tap to dismiss',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: AppColors.textTertiary.withValues(alpha: 0.6),
+                  child: GestureDetector(
+                    onTap: _dismiss,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        'Tap to dismiss',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.textTertiary.withValues(alpha: 0.6),
+                        ),
+                      ),
                     ),
                   ),
                 ),

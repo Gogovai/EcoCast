@@ -468,6 +468,7 @@ BEGIN
                lr."Category" AS category, lr."ListenerCount" AS listener_count,
                lr."StartedAt" AS started_at,
                pr.display_name AS host_name, pr.avatar_url AS host_avatar,
+               lr."CoverImageUrl" AS cover_url,
                pr.username AS host_username
         FROM public.live_audio_rooms lr
         LEFT JOIN public.profiles pr ON pr.id = lr."HostCreatorId"
@@ -609,6 +610,7 @@ BEGIN
                lr."Category" AS category, lr."ListenerCount" AS listener_count,
                lr."StartedAt" AS started_at,
                pr.display_name AS host_name, pr.avatar_url AS host_avatar,
+               lr."CoverImageUrl" AS cover_url,
                pr.username AS host_username
         FROM public.live_audio_rooms lr
         LEFT JOIN public.profiles pr ON pr.id = lr."HostCreatorId"

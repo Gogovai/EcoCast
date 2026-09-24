@@ -137,6 +137,17 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
     extensions: ['jpg', 'jpeg', 'png', 'webp'],
   );
 
+  /// The picked file's staged temp path can contain extra dots/directories
+  /// (e.g. `.../1789.app/<uuid>`), so deriving the extension from
+  /// `file.path.split('.').last` produced corrupt storage keys like
+  /// `uid/1789.app/uuid`. Use the original filename's extension and fall
+  /// back to jpg for anything outside the accepted image types.
+  static String _normalizeCoverExt(String? extension) {
+    final ext = (extension ?? '').toLowerCase().trim();
+    const allowed = ['jpg', 'jpeg', 'png', 'webp'];
+    return allowed.contains(ext) ? ext : 'jpg';
+  }
+
   Future<void> _pickCover() async {
     final file = await openFile(acceptedTypeGroups: const [_imageTypes]);
     if (file == null) return;
@@ -144,7 +155,7 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
     if (!mounted) return;
     setState(() {
       _coverBytes = bytes;
-      _coverExt = file.path.split('.').last.toLowerCase();
+      _coverExt = _normalizeCoverExt(file.extension);
     });
   }
 

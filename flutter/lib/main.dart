@@ -15,6 +15,7 @@ import 'core/config/supabase_config.dart';
 import 'core/services/fcm_service.dart';
 import 'core/theme/app_theme.dart';
 import 'firebase_options.dart';
+import 'repositories/authentication_repository.dart';
 import 'repositories/offline_cache_repository.dart';
 
 Future<void> main() async {
@@ -96,4 +97,11 @@ Future<void> _backgroundInit(ProviderContainer container) async {
 
   // FCM — fire-and-forget.
   unawaited(container.read(fcmServiceProvider).start());
+
+  // Heal stale profile rows — e.g. Google accounts whose profiles.avatar_url
+  // predates the OAuth picture sync (stage/header avatars fell back to the
+  // generic person icon). Avatar-only and failure-tolerant.
+  unawaited(
+    SupabaseAuthenticationRepository.backfillAvatarFromMetadata(),
+  );
 }

@@ -201,6 +201,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           category: room.category,
           listeners: room.listeners.toString(),
           pinnedMessage: '',
+          coverUrl: room.coverUrl,
         ),
       ),
     );

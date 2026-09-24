@@ -8,13 +8,18 @@ import 'bible_models.dart';
 class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
   RealtimeChannel? _channel;
   int _roomId = 0;
+  bool _subscribedToRoom = false;
 
   @override
   ScripturePassage? build() => null;
 
   void subscribe(int roomId) {
+    // Re-subscribing for the same room (overlay remount, layout rebuild)
+    // must NOT tear down a passage that is currently on screen.
+    if (_subscribedToRoom && _roomId == roomId) return;
     _dispose();
     _roomId = roomId;
+    _subscribedToRoom = true;
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) return;
 
@@ -25,7 +30,7 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
           callback: (payload) {
             try {
               final data = Map<String, dynamic>.from(payload as Map);
-              state = _passageFromJson(data);
+              applySharedPayload(data);
             } catch (e) {
               debugPrint('[scripture_broadcast] parse error: $e');
             }
@@ -40,30 +45,87 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
         .subscribe();
   }
 
+  /// Applies a `scripture_shared` payload to local state.
+  ///
+  /// Guards: a payload that parses to no verse text must never replace a
+  /// passage that is already on screen (that produced the "empty card with
+  /// only the reference label" state). If the payload carries `fullText`
+  /// but no structured verses, the text is recovered as a single verse.
+  @visibleForTesting
+  void applySharedPayload(Map<String, dynamic> data) {
+    final parsed = _passageFromJson(data);
+    if (parsed.verses.isNotEmpty) {
+      state = parsed;
+      return;
+    }
+    final fullText = data['fullText']?.toString() ?? '';
+    if (fullText.isNotEmpty) {
+      state = ScripturePassage(
+        version: parsed.version,
+        book: parsed.book,
+        chapter: parsed.chapter,
+        verseStart: parsed.verseStart,
+        verseEnd: parsed.verseEnd,
+        verses: [
+          BibleVerse(
+            version: parsed.version,
+            book: parsed.book,
+            chapter: parsed.chapter,
+            verse: parsed.verseStart,
+            text: fullText,
+          ),
+        ],
+      );
+      return;
+    }
+    if (state != null) {
+      debugPrint(
+        '[scripture_broadcast] ignoring empty payload while a passage is on screen',
+      );
+      return;
+    }
+    state = parsed;
+  }
+
   void broadcast(ScripturePassage passage) {
     state = passage;
-    final client = SupabaseConfig.tryResolveClient();
-    if (client == null) return;
-    final ch = client.channel('scripture:$_roomId');
-    ch.sendBroadcastMessage(
-      event: 'scripture_shared',
-      payload: _passageToJson(passage),
-    );
+    _send('scripture_shared', _passageToJson(passage));
   }
 
   void clear() {
     state = null;
+    _send('scripture_clear', <String, dynamic>{});
+  }
+
+  /// Local-only dismissal (listener tapping "Tap to dismiss") — must not
+  /// clear the host's overlay for everyone else.
+  void dismissLocal() {
+    state = null;
+  }
+
+  /// Sends on the already-subscribed channel when possible (websocket push,
+  /// no extra channel objects). Falls back to a one-off channel that is
+  /// removed again so repeated sends cannot leak channels into the client's
+  /// channel list.
+  void _send(String event, Map<String, dynamic> payload) {
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) return;
-    client.channel('scripture:$_roomId').sendBroadcastMessage(
-          event: 'scripture_clear',
-          payload: <String, dynamic>{},
-        );
+    final subscribed = _channel;
+    if (subscribed != null && _roomId != 0) {
+      subscribed.sendBroadcastMessage(event: event, payload: payload);
+      return;
+    }
+    if (_roomId == 0) return;
+    final oneOff = client.channel('scripture:$_roomId');
+    oneOff
+        .sendBroadcastMessage(event: event, payload: payload)
+        .whenComplete(() => client.removeChannel(oneOff));
   }
 
   void _dispose() {
     _channel?.unsubscribe();
     _channel = null;
+    _subscribedToRoom = false;
     state = null;
   }
 

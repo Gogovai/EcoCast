@@ -246,6 +246,7 @@ class DiscoverLiveRoom {
     required this.category,
     required this.listenerCount,
     this.startedAt,
+    this.coverUrl,
   });
 
   final int id;
@@ -255,6 +256,10 @@ class DiscoverLiveRoom {
   final String category;
   final int listenerCount;
   final DateTime? startedAt;
+
+  /// Room banner (`live_audio_rooms."CoverImageUrl"`) — drives the live
+  /// room backdrop when entering from search/trending results.
+  final String? coverUrl;
 
   /// Formats the raw listener count with thousands separators.
   String get listenersLabel => _groupDigits(listenerCount);
@@ -276,6 +281,7 @@ class DiscoverLiveRoom {
         category: category,
         listeners: listenersLabel,
         pinnedMessage: '',
+        coverUrl: coverUrl,
       );
 
   Map<String, dynamic> toJson() => {
@@ -286,6 +292,7 @@ class DiscoverLiveRoom {
         'category': category,
         'listener_count': listenerCount,
         'started_at': startedAt?.toIso8601String(),
+        'cover_url': coverUrl,
       };
 
   factory DiscoverLiveRoom.fromJson(Map<String, dynamic> json) =>
@@ -301,6 +308,8 @@ class DiscoverLiveRoom {
         startedAt: json['started_at'] is String
             ? DateTime.tryParse(json['started_at'] as String)
             : null,
+        coverUrl: json['cover_url'] as String? ??
+            json['CoverImageUrl'] as String?,
       );
 
   static String _groupDigits(int value) {
