@@ -155,7 +155,7 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
     if (!mounted) return;
     setState(() {
       _coverBytes = bytes;
-      _coverExt = _normalizeCoverExt(file.extension);
+      _coverExt = _normalizeCoverExt(file.name.split('.').last);
     });
   }
 
