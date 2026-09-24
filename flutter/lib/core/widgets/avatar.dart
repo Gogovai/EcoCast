@@ -21,6 +21,7 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolved = _resolveUrl();
     return Container(
       width: size,
       height: size,
@@ -32,14 +33,18 @@ class Avatar extends StatelessWidget {
             : null,
         boxShadow: ring ? AppShadows.avatarRing : null,
       ),
-      child: AppNetworkImage(url: _resolveUrl()),
+      child: resolved.isEmpty
+          ? _FallbackIcon(size: size)
+          : AppNetworkImage(url: resolved),
     );
   }
 
   /// Real avatar URLs (Supabase Storage objects, OAuth `picture` values,
   /// full http(s) links) pass through untouched; bare Unsplash ids are
-  /// expanded to the standard photo URL.
+  /// expanded to the standard photo URL.  Empty / blank photoIds return
+  /// an empty string so the caller can show a placeholder icon.
   String _resolveUrl() {
+    if (photoId.isEmpty) return '';
     if (photoId.startsWith('http://') || photoId.startsWith('https://')) {
       return photoId;
     }
@@ -47,4 +52,16 @@ class Avatar extends StatelessWidget {
         '?w=${(size * 2).round()}&h=${(size * 2).round()}'
         '&fit=crop&crop=face&auto=format';
   }
+}
+
+class _FallbackIcon extends StatelessWidget {
+  const _FallbackIcon({required this.size});
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        color: AppColors.surfaceSubtle,
+        child: Icon(Icons.person, size: size * 0.55, color: Colors.white38),
+      );
 }

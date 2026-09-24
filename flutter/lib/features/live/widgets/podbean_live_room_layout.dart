@@ -8,6 +8,7 @@ import '../../../core/config/supabase_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/follow_button.dart';
 import '../../../repositories/authentication_repository.dart';
 import '../../../repositories/live_host_repository.dart';
@@ -153,7 +154,7 @@ class _AudienceRow extends ConsumerWidget {
 }
 
 class _GlassPanel extends StatelessWidget { const _GlassPanel({required this.child}); final Widget child; @override Widget build(BuildContext context) => Container(decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.cardBorder), borderRadius: BorderRadius.circular(6)), child: ClipRRect(borderRadius: BorderRadius.circular(6), child: child)); }
-class _RoomBackdrop extends StatelessWidget { const _RoomBackdrop({required this.room}); final LiveRoom room; @override Widget build(BuildContext context) { final url = room.coverUrl; if (url != null && url.isNotEmpty) { return Stack(fit: StackFit.expand, children: [Image.network(url, fit: BoxFit.cover, errorBuilder: (context, error, stack) => const _DefaultBrandingGradient()), const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black54, Colors.black87], stops: [0.0, 1.0])))]); } return const _DefaultBrandingGradient(); } }
+class _RoomBackdrop extends StatelessWidget { const _RoomBackdrop({required this.room}); final LiveRoom room; @override Widget build(BuildContext context) { final url = room.coverUrl; if (url != null && url.isNotEmpty) { return Stack(fit: StackFit.expand, children: [AppNetworkImage(url: url), const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black54, Colors.black87], stops: [0.0, 1.0])))]); } return const _DefaultBrandingGradient(); } }
 class _DefaultBrandingGradient extends StatelessWidget { const _DefaultBrandingGradient(); @override Widget build(BuildContext context) => const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A1A2E), Color(0xFF16213E), Color(0xFF0F3460)]))); }
 class _Avatar extends StatelessWidget { const _Avatar({required this.id, required this.size}); final String id; final double size; @override Widget build(BuildContext context) => ClipOval(child: Avatar(photoId: id, size: size)); }
 class _MicBadge extends StatelessWidget { const _MicBadge({required this.active}); final bool active; @override Widget build(BuildContext context) => Container(width: 17, height: 17, decoration: BoxDecoration(color: active ? AppColors.amber : AppColors.textTertiary, shape: BoxShape.circle, border: Border.all(color: AppColors.background, width: 1.2)), child: Icon(active ? Icons.mic : Icons.mic_off, size: 9, color: Colors.white)); }

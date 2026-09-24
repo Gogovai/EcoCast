@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -25,7 +26,9 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
             try {
               final data = Map<String, dynamic>.from(payload as Map);
               state = _passageFromJson(data);
-            } catch (_) {}
+            } catch (e) {
+              debugPrint('[scripture_broadcast] parse error: $e');
+            }
           },
         )
         .onBroadcast(
@@ -84,22 +87,42 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
 
   static ScripturePassage _passageFromJson(Map<String, dynamic> json) {
     final version = json['version'] as String? ?? 'KJV';
-    final verses = (json['verses'] as List? ?? []).map((v) {
-      final m = v as Map<String, dynamic>;
-      return BibleVerse(
-        version: version,
-        book: m['book'] as String? ?? '',
-        chapter: m['chapter'] as int? ?? 0,
-        verse: m['verse'] as int? ?? 0,
-        text: m['text'] as String? ?? '',
-      );
-    }).toList();
+    final rawVerses = json['verses'];
+    final verses = <BibleVerse>[];
+    if (rawVerses is List) {
+      for (final v in rawVerses) {
+        final m = v is Map ? v : <String, dynamic>{};
+        final String book = '${m['book'] ?? ''}';
+        final int chapter = m['chapter'] is int
+            ? m['chapter'] as int
+            : int.tryParse('${m['chapter']}') ?? 0;
+        final int verse = m['verse'] is int
+            ? m['verse'] as int
+            : int.tryParse('${m['verse']}') ?? 0;
+        final String text = '${m['text'] ?? ''}';
+        if (text.isNotEmpty) {
+          verses.add(BibleVerse(
+            version: version,
+            book: book,
+            chapter: chapter,
+            verse: verse,
+            text: text,
+          ));
+        }
+      }
+    }
     return ScripturePassage(
-      version: json['version'] as String? ?? 'KJV',
+      version: version,
       book: json['book'] as String? ?? '',
-      chapter: json['chapter'] as int? ?? 0,
-      verseStart: json['verseStart'] as int? ?? 0,
-      verseEnd: json['verseEnd'] as int? ?? 0,
+      chapter: json['chapter'] is int
+          ? json['chapter'] as int
+          : int.tryParse('${json['chapter']}') ?? 0,
+      verseStart: json['verseStart'] is int
+          ? json['verseStart'] as int
+          : int.tryParse('${json['verseStart']}') ?? 0,
+      verseEnd: json['verseEnd'] is int
+          ? json['verseEnd'] as int
+          : int.tryParse('${json['verseEnd']}') ?? 0,
       verses: verses,
     );
   }

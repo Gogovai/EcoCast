@@ -305,6 +305,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       category: category,
       listeners: '1',
       pinnedMessage: 'Welcome to $title \u2014 say hi in the chat!',
+      coverUrl: coverUrl,
     );
   }
 
