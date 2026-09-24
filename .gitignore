@@ -133,6 +133,9 @@ analyze-current.txt
 E2E_TEST_REPORT.json
 e2e_*.js
 test_e2e_*.js
+probe_*.js
+probe_*.ts
+tool/
 /*.png
 /*.xml
 flutter/schema_dump.sql
