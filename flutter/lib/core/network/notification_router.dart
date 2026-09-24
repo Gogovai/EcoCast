@@ -38,11 +38,11 @@ class NotificationRouter {
     _foregroundSub = FirebaseMessaging.onMessage.listen(_onForeground);
 
     // ── Background / terminated tap ────────────────────────────────
-    _tapSub = FirebaseMessaging.onMessageOpenedApp.listen(_onTap);
+    _tapSub = FirebaseMessaging.onMessageOpenedApp.listen(onTap);
 
     // Cold-start from terminated state.
     FirebaseMessaging.instance.getInitialMessage().then((msg) {
-      if (msg != null) _onTap(msg);
+      if (msg != null) onTap(msg);
     });
   }
 
@@ -59,7 +59,7 @@ class NotificationRouter {
   }
 
   /// Routes a notification tap to the correct screen.
-  void _onTap(RemoteMessage message) {
+  void onTap(RemoteMessage message) {
     final data = message.data;
     final type = data['type'] as String? ?? '';
     final id = data['id'] as String?;

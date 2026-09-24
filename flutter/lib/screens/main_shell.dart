@@ -1,8 +1,12 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/network/notification_router.dart';
 import '../core/router/app_routes.dart';
+import '../core/services/fcm_service.dart';
+import '../core/theme/app_colors.dart';
 import '../core/widgets/shell_scope.dart';
 import '../features/home/widgets/mini_player.dart';
 import '../features/live/live_page.dart';
@@ -37,6 +41,8 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
+  NotificationRouter? _notificationRouter;
+
   /// The four tabs, in nav order. Kept alive by the [IndexedStack] so scroll
   /// position, live-room state and playback survive tab switches.
   late final List<Widget> _pages = [
@@ -49,6 +55,63 @@ class _MainShellState extends ConsumerState<MainShell> {
       onBackToHome: () => ref.read(mainShellTabProvider.notifier).switchTo(0),
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _initNotifications();
+    });
+  }
+
+  void _initNotifications() {
+    // Wire foreground FCM messages to in-app SnackBars.
+    final fcm = ref.read(fcmServiceProvider);
+    fcm.onForegroundMessage = _showForegroundNotification;
+
+    // Wire notification taps to GoRouter navigation.
+    final router = GoRouter.of(context);
+    _notificationRouter = NotificationRouter(router: router);
+    _notificationRouter!.start();
+  }
+
+  void _showForegroundNotification(RemoteMessage msg) {
+    if (!mounted) return;
+    final notification = msg.notification;
+    final title = notification?.title ?? msg.data['title'] as String? ?? '';
+    final body = notification?.body ?? msg.data['body'] as String? ?? '';
+    if (title.isEmpty && body.isEmpty) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.surface,
+        content: Row(
+          children: [
+            const Icon(Icons.notifications_active, color: AppColors.amber, size: 18),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title.isNotEmpty)
+                    Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                  if (body.isNotEmpty)
+                    Text(body, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+          ],
+        ),
+        action: SnackBarAction(label: 'Open', textColor: AppColors.amber, onPressed: () {
+          _notificationRouter?.onTap(msg);
+        }),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -41,6 +41,10 @@ class FcmService {
   StreamSubscription<AuthState>? _authSub;
   StreamSubscription<String>? _tokenRefreshSub;
 
+  /// Called when a foreground FCM message arrives. Set by the app shell to
+  /// display in-app notification banners.
+  void Function(RemoteMessage message)? onForegroundMessage;
+
   /// Initializes Firebase messaging and binds token registration to the
   /// Supabase auth lifecycle. Safe to call once at app startup; never throws.
   ///
@@ -65,12 +69,13 @@ class FcmService {
       unawaited(_onTokenRefresh());
     });
 
-    // Foreground messages — log to Analytics.
+    // Foreground messages — log to Analytics + invoke callback for in-app banner.
     FirebaseMessaging.onMessage.listen((msg) {
       FirebaseAnalytics.instance.logEvent(
         name: 'fcm_foreground_message',
         parameters: {'message_id': msg.messageId ?? ''},
       );
+      onForegroundMessage?.call(msg);
     });
 
     // Notification taps (background/terminated) — log to Analytics.
