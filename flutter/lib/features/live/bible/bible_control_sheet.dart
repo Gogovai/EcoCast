@@ -10,12 +10,10 @@ import 'scripture_broadcast_provider.dart';
 /// ═══════════════════════════════════════════════════════════════════════
 /// Bible Control Sheet — host panel for displaying scriptures during live.
 ///
-/// Features:
-/// - Quick access to popular scriptures
-/// - Free-text reference search ("John 3:16")
-/// - Version picker (KJV/NKJV/NIV/NASB/NLT)
-/// - Recent scriptures cache
-/// - Book → Chapter → Verse picker
+/// Controls:
+///   ← / →  Previous / next verse
+///   X      Close the sheet
+///   Version dropdown  Switch real Bible version (KJV/NKJV/NIV/NASB/NLT)
 /// ═══════════════════════════════════════════════════════════════════════
 
 Future<void> showBibleControlSheet(BuildContext context, {required int roomId}) {
@@ -41,6 +39,16 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
   String _selectedVersion = 'KJV';
   List<BibleVerse> _recentVerses = [];
   ScripturePassage? _searchResult;
+  String? _searchError;
+
+  // Navigation state — tracks the current single verse being viewed.
+  String? _navBook;
+  int _navChapter = 0;
+  int _navVerse = 0;
+  bool _navLoading = false;
+
+  bool get _hasResult => _searchResult != null;
+  bool get _hasNav => _navBook != null;
 
   @override
   void initState() {
@@ -59,32 +67,147 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
     setState(() => _recentVerses = repo.getRecentVerses(limit: 10));
   }
 
+  // ── Search ───────────────────────────────────────────────────────
+
   Future<void> _search() async {
     final query = _searchController.text.trim();
     if (query.isEmpty) return;
 
     setState(() {
       _searchResult = null;
+      _searchError = null;
+      _navBook = null;
     });
 
     final repo = ref.read(bibleRepositoryProvider);
-    final passage = await repo.searchReference(
-      version: _selectedVersion,
-      reference: query,
-    );
+    try {
+      final passage = await repo.searchReference(
+        version: _selectedVersion,
+        reference: query,
+      );
 
-    if (mounted) {
-      setState(() {
-        _searchResult = passage;
-      });
-      _loadRecent();
+      if (mounted) {
+        setState(() {
+          _searchResult = passage;
+          if (passage != null) {
+            _navBook = passage.book;
+            _navChapter = passage.chapter;
+            _navVerse = passage.verseStart;
+          } else {
+            _searchError = 'Could not find "$query". Check spelling and try again.';
+          }
+        });
+        if (passage != null) _loadRecent();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _searchError = 'Failed to fetch scripture. Please try again.');
+      }
     }
   }
 
-  void _selectVerse(BibleVerse verse) {
+  // ── Verse navigation ─────────────────────────────────────────────
+
+  Future<void> _goToPreviousVerse() async {
+    if (!_hasNav || _navLoading) return;
+    final repo = ref.read(bibleRepositoryProvider);
+
+    setState(() => _navLoading = true);
+    final prev = await repo.previousVerse(
+      version: _selectedVersion,
+      book: _navBook!,
+      chapter: _navChapter,
+      verse: _navVerse,
+    );
+    if (!mounted) return;
+
+    if (prev != null) {
+      setState(() {
+        _navBook = prev.book;
+        _navChapter = prev.chapter;
+        _navVerse = prev.verse;
+        _searchResult = ScripturePassage(
+          version: _selectedVersion,
+          book: prev.book,
+          chapter: prev.chapter,
+          verseStart: prev.verse,
+          verseEnd: prev.verse,
+          verses: [prev],
+        );
+        _navLoading = false;
+        _searchController.text = prev.reference;
+      });
+    } else {
+      setState(() => _navLoading = false);
+    }
+  }
+
+  Future<void> _goToNextVerse() async {
+    if (!_hasNav || _navLoading) return;
+    final repo = ref.read(bibleRepositoryProvider);
+
+    setState(() => _navLoading = true);
+    final next = await repo.nextVerse(
+      version: _selectedVersion,
+      book: _navBook!,
+      chapter: _navChapter,
+      verse: _navVerse,
+    );
+    if (!mounted) return;
+
+    if (next != null) {
+      setState(() {
+        _navBook = next.book;
+        _navChapter = next.chapter;
+        _navVerse = next.verse;
+        _searchResult = ScripturePassage(
+          version: _selectedVersion,
+          book: next.book,
+          chapter: next.chapter,
+          verseStart: next.verse,
+          verseEnd: next.verse,
+          verses: [next],
+        );
+        _navLoading = false;
+        _searchController.text = next.reference;
+      });
+    } else {
+      setState(() => _navLoading = false);
+    }
+  }
+
+  // ── Version switch ───────────────────────────────────────────────
+
+  void _onVersionChanged(String? newVersion) {
+    if (newVersion == null || newVersion == _selectedVersion) return;
+    setState(() => _selectedVersion = newVersion);
+    // Re-fetch current reference in the new version.
+    if (_hasResult && _searchController.text.isNotEmpty) {
+      _search();
+    }
+  }
+
+  // ── Display on screen ────────────────────────────────────────────
+
+  void _displayOnScreen() {
+    if (_searchResult == null) return;
+    Navigator.pop(context);
+    ref.read(scriptureBroadcastProvider.notifier).broadcast(_searchResult!);
+  }
+
+  // ── Quick access tap ─────────────────────────────────────────────
+
+  void _quickAccessTap(String reference) {
+    _searchController.text = reference;
+    _search();
+  }
+
+  // ── Recent tap ───────────────────────────────────────────────────
+
+  void _recentTap(BibleVerse verse) {
     Navigator.pop(context);
     final passage = ScripturePassage(
-      version: _selectedVersion,
+      version: verse.version,
       book: verse.book,
       chapter: verse.chapter,
       verseStart: verse.verse,
@@ -93,6 +216,10 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
     );
     ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
   }
+
+  // ═══════════════════════════════════════════════════════════════════
+  // BUILD
+  // ═══════════════════════════════════════════════════════════════════
 
   @override
   Widget build(BuildContext context) {
@@ -116,56 +243,11 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
           ),
 
           // ── Header ───────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-            child: Row(
-              children: [
-                const Icon(Icons.menu_book, color: AppColors.amber, size: 22),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text(
-                    'Bible Control',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                // Version picker
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: DropdownButton<String>(
-                    value: _selectedVersion,
-                    isDense: true,
-                    underline: const SizedBox.shrink(),
-                    dropdownColor: AppColors.surface,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                    items: BibleVersion.all.map((v) {
-                      return DropdownMenuItem(
-                        value: v.id.toUpperCase(),
-                        child: Text(v.abbreviation),
-                      );
-                    }).toList(),
-                    onChanged: (v) => setState(() => _selectedVersion = v ?? 'KJV'),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _buildHeader(),
 
           // ── Search bar ───────────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: TextField(
               controller: _searchController,
               onSubmitted: (_) => _search(),
@@ -184,7 +266,11 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
                         color: AppColors.textTertiary,
                         onPressed: () {
                           _searchController.clear();
-                          setState(() => _searchResult = null);
+                          setState(() {
+                            _searchResult = null;
+                            _searchError = null;
+                            _navBook = null;
+                          });
                         },
                       )
                     : null,
@@ -201,16 +287,146 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
 
           // ── Content ──────────────────────────────────────────────
           Expanded(
-            child: _searchResult != null
-                ? _buildSearchResult()
-                : _searchController.text.isEmpty
-                    ? _buildQuickAccess()
-                    : _buildRecent(),
+            child: _searchError != null
+                ? _buildError()
+                : _hasResult
+                    ? _buildSearchResult()
+                    : _searchController.text.isEmpty
+                        ? _buildQuickAccess()
+                        : _buildRecent(),
           ),
         ],
       ),
     );
   }
+
+  // ── Header with nav controls ─────────────────────────────────────
+
+  Widget _buildHeader() {
+    if (_hasResult && _hasNav) {
+      // Nav mode: ← reference → X
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+        child: Row(
+          children: [
+            // Back arrow
+            IconButton(
+              onPressed: _navLoading ? null : _goToPreviousVerse,
+              icon: _navLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.amber),
+                    )
+                  : const Icon(Icons.chevron_left, color: AppColors.textPrimary, size: 26),
+              splashRadius: 22,
+            ),
+            // Reference text
+            Expanded(
+              child: Column(
+                children: [
+                  Text(
+                    _searchResult!.reference,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _selectedVersion,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Forward arrow
+            IconButton(
+              onPressed: _navLoading ? null : _goToNextVerse,
+              icon: _navLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.amber),
+                    )
+                  : const Icon(Icons.chevron_right, color: AppColors.textPrimary, size: 26),
+              splashRadius: 22,
+            ),
+            // Close
+            IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close, color: AppColors.textTertiary, size: 22),
+              splashRadius: 20,
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Browse mode: Bible Control | version | X
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
+      child: Row(
+        children: [
+          const Icon(Icons.menu_book, color: AppColors.amber, size: 22),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text(
+              'Bible Control',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          // Version picker
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: DropdownButton<String>(
+              value: _selectedVersion,
+              isDense: true,
+              underline: const SizedBox.shrink(),
+              dropdownColor: AppColors.surface,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+              items: BibleVersion.all.map((v) {
+                return DropdownMenuItem(
+                  value: v.id.toUpperCase(),
+                  child: Text(v.abbreviation),
+                );
+              }).toList(),
+              onChanged: _onVersionChanged,
+            ),
+          ),
+          const SizedBox(width: 4),
+          // Close
+          IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close, color: AppColors.textTertiary, size: 22),
+            splashRadius: 20,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Search result ────────────────────────────────────────────────
 
   Widget _buildSearchResult() {
     final passage = _searchResult!;
@@ -226,24 +442,6 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                passage.reference,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.amber,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _selectedVersion,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textTertiary,
-                ),
-              ),
-              const SizedBox(height: 12),
               ...passage.verses.map((verse) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -271,20 +469,18 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
                   ),
                 );
               }),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
-                  },
+                  onPressed: _displayOnScreen,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.amber,
                     foregroundColor: AppColors.onAccent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(26),
                     ),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: const Text(
                     'Display on Screen',
@@ -298,6 +494,8 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
       ],
     );
   }
+
+  // ── Quick access ─────────────────────────────────────────────────
 
   Widget _buildQuickAccess() {
     return ListView(
@@ -315,45 +513,27 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
         const SizedBox(height: 12),
         _QuickVerseButton(
           reference: 'John 3:16',
-          onTap: () {
-            _searchController.text = 'John 3:16';
-            _search();
-          },
+          onTap: () => _quickAccessTap('John 3:16'),
         ),
         _QuickVerseButton(
           reference: 'Psalm 23:1-6',
-          onTap: () {
-            _searchController.text = 'Psalm 23:1-6';
-            _search();
-          },
+          onTap: () => _quickAccessTap('Psalm 23:1-6'),
         ),
         _QuickVerseButton(
           reference: 'Romans 8:28',
-          onTap: () {
-            _searchController.text = 'Romans 8:28';
-            _search();
-          },
+          onTap: () => _quickAccessTap('Romans 8:28'),
         ),
         _QuickVerseButton(
           reference: 'Philippians 4:13',
-          onTap: () {
-            _searchController.text = 'Philippians 4:13';
-            _search();
-          },
+          onTap: () => _quickAccessTap('Philippians 4:13'),
         ),
         _QuickVerseButton(
           reference: 'Proverbs 3:5-6',
-          onTap: () {
-            _searchController.text = 'Proverbs 3:5-6';
-            _search();
-          },
+          onTap: () => _quickAccessTap('Proverbs 3:5-6'),
         ),
         _QuickVerseButton(
           reference: 'Jeremiah 29:11',
-          onTap: () {
-            _searchController.text = 'Jeremiah 29:11';
-            _search();
-          },
+          onTap: () => _quickAccessTap('Jeremiah 29:11'),
         ),
         if (_recentVerses.isNotEmpty) ...[
           const SizedBox(height: 24),
@@ -370,13 +550,15 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
           ..._recentVerses.map((verse) {
             return _QuickVerseButton(
               reference: '${verse.reference} (${verse.version.toUpperCase()})',
-              onTap: () => _selectVerse(verse),
+              onTap: () => _recentTap(verse),
             );
           }),
         ],
       ],
     );
   }
+
+  // ── Recent (when search text entered but not submitted) ──────────
 
   Widget _buildRecent() {
     if (_recentVerses.isEmpty) {
@@ -403,10 +585,47 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
         ..._recentVerses.map((verse) {
           return _QuickVerseButton(
             reference: '${verse.reference} (${verse.version.toUpperCase()})',
-            onTap: () => _selectVerse(verse),
+            onTap: () => _recentTap(verse),
           );
         }),
       ],
+    );
+  }
+
+  // ── Error ────────────────────────────────────────────────────────
+
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, color: AppColors.textTertiary, size: 40),
+            const SizedBox(height: 12),
+            Text(
+              _searchError!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textSecondary,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextButton(
+              onPressed: _search,
+              child: const Text(
+                'Retry',
+                style: TextStyle(
+                  color: AppColors.amber,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -433,15 +652,16 @@ class _QuickVerseButton extends StatelessWidget {
               children: [
                 const Icon(Icons.menu_book, size: 16, color: AppColors.amber),
                 const SizedBox(width: 10),
-                Text(
-                  reference,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    reference,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 const Icon(Icons.chevron_right, size: 18, color: AppColors.textTertiary),
               ],
             ),

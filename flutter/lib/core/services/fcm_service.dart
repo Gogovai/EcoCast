@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,11 +59,26 @@ class FcmService {
 
     _firebaseReady = true;
 
-    // Device-token rotation (new FCM token on Android, new APNs token on
-    // iOS — FCM refreshes follow APNs registration on iOS).
+    // Token refresh → re-register.
     _tokenRefreshSub =
         FirebaseMessaging.instance.onTokenRefresh.listen((_) {
       unawaited(_onTokenRefresh());
+    });
+
+    // Foreground messages — log to Analytics.
+    FirebaseMessaging.onMessage.listen((msg) {
+      FirebaseAnalytics.instance.logEvent(
+        name: 'fcm_foreground_message',
+        parameters: {'message_id': msg.messageId ?? ''},
+      );
+    });
+
+    // Notification taps (background/terminated) — log to Analytics.
+    FirebaseMessaging.onMessageOpenedApp.listen((msg) {
+      FirebaseAnalytics.instance.logEvent(
+        name: 'fcm_notification_tap',
+        parameters: {'message_id': msg.messageId ?? ''},
+      );
     });
 
     // Register when a user signs in / a session is restored, unregister on
@@ -162,6 +178,10 @@ class FcmService {
     }
     try {
       await notifications.registerPushToken(token, platform: platform);
+      await FirebaseAnalytics.instance.logEvent(
+        name: 'fcm_token_registered',
+        parameters: {'platform': platform},
+      );
     } catch (e) {
       debugPrint('FcmService: register_push_token failed: $e');
     }

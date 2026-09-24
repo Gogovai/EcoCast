@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/supabase_config.dart';
 import '../../repositories/live_host_repository.dart';
 import 'live_host_data.dart';
 
@@ -238,11 +239,26 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
             .setMemberRole(_roomId, userId, role),
       );
 
-  Future<void> inviteSpeaker(String userId) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .inviteSpeaker(_roomId, userId),
-      );
+  Future<void> inviteSpeaker(String userId) async {
+    await _apply(
+      () => ref
+          .read(liveHostRepositoryProvider)
+          .inviteSpeaker(_roomId, userId),
+    );
+    // Send broadcast notification to the invited listener.
+    final client = SupabaseConfig.tryResolveClient();
+    if (client != null) {
+      try {
+        client.channel('invites:$_roomId').sendBroadcastMessage(
+          event: 'stage_invite',
+          payload: {
+            'userId': userId,
+            'hostName': state.host?.title ?? 'The host',
+          },
+        );
+      } catch (_) {}
+    }
+  }
 
   Future<void> removeSpeaker(String userId) => _apply(
         () => ref

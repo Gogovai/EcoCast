@@ -69,8 +69,10 @@ dependencies:
   livekit_client: ^2.11.0
   flutter_secure_storage: ^11.0.0
   local_auth: ^3.0.2
-  firebase_core: ^4.14.0
-  firebase_messaging: ^16.6.0
+  firebase_core: ^4.15.0
+  firebase_messaging: ^16.7.0
+  firebase_crashlytics: ^5.4.0
+  firebase_analytics: ^12.6.0
 
 dev_dependencies:
   flutter_test:

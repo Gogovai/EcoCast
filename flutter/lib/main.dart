@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsBinding;
@@ -25,10 +27,13 @@ Future<void> main() async {
   // Initialize Firebase before anything else that depends on it.
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
+  // Crashlytics + Analytics — production error capture.
+  await _setupCrashlytics();
+
   debugPrint('EcoCast environment: ${SupabaseConfig.env.label} '
       '(${SupabaseConfig.isConfigured ? 'Supabase configured' : 'demo mode'})');
   final configWarning = SupabaseConfig.configWarning;
-  if (configWarning != null) debugPrint('⚠️  EcoCast config: $configWarning');
+  if (configWarning != null) debugPrint('EcoCast config: $configWarning');
 
   // Initialize Hive (fast) and Supabase (network) before runApp so all
   // Riverpod providers can resolve the client on first build.
@@ -59,6 +64,25 @@ Future<void> main() async {
 
   // Post-launch background tasks (non-critical).
   _backgroundInit(container);
+}
+
+/// Configures Firebase Crashlytics and Analytics.
+/// - Flutter framework errors → Crashlytics
+/// - Dart zone errors → Crashlytics (runZonedGuarded)
+/// - No-op in debug mode (errors stay in console for development speed)
+Future<void> _setupCrashlytics() async {
+  if (kDebugMode) return;
+
+  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+
+  // Global error handler for errors caught by runZonedGuarded.
+  PlatformDispatcher.instance.onError = (error, stack) {
+    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+    return true;
+  };
+
+  // Log app open event to Analytics.
+  await FirebaseAnalytics.instance.logAppOpen();
 }
 
 /// Non-critical background init after the first frame.

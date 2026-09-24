@@ -67,3 +67,16 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 .env*
+
+# Firebase — never commit service-account JSON, .p8 keys, or debug symbols
+**/google-services.json
+**/GoogleService-Info.plist
+**/firebase_options.dart
+**/firebase-debug.log
+**/firebase-debug.*.log
+**/service-account*.json
+**/*.p8
+**/*.p12
+**/firebase_app_id_file.json
+**/GeneratedPluginRegistrant.swift
+**/GeneratedPluginRegistrant.cc
