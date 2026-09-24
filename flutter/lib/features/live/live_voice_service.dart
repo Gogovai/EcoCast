@@ -338,29 +338,33 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
     final client = SupabaseConfig.tryResolveClient();
 
-    // Native platforms pre-check the mic permission through the injected/
-    // real handler. On web the browser surfaces its own prompt from
-    // getUserMedia (inside setMicrophoneEnabled) — permission_handler has no
-    // reliable web implementation and would block the connection flow.
+    // Run mic permission (native only) and UUID fetch in parallel —
+    // both are independent network/platform calls.
+    Future<bool> micFuture = Future.value(true);
     if (canPublish && !kIsWeb) {
-      try {
-        final micOk = await ensureMicPermission();
-        if (stale()) return;
-        if (!micOk) return; // state already set by ensureMicPermission
-      } catch (e) {
-        // A platform-channel failure while asking for permission must not
-        // crash the connect flow — surface it as a real error instead.
+      micFuture = ensureMicPermission().catchError((e) {
         _log('mic permission check failed: $e');
-        if (stale()) return;
-        state = LiveVoiceState(
-          status: LiveVoiceStatus.error,
-          error:
-              'Microphone access failed. Please allow microphone access '
-              'and try again.',
-          canPublish: canPublish,
-        );
-        return;
-      }
+        return false;
+      });
+    }
+    final uuidFuture = client != null
+        ? ref.read(liveRepositoryProvider).roomUuid(roomId)
+        : Future<String?>.value(null);
+
+    final results = await Future.wait([micFuture, uuidFuture]);
+    final micOk = results[0] as bool;
+    final uuid = results[1] as String?;
+
+    if (stale()) return;
+
+    if (!micOk) {
+      state = LiveVoiceState(
+        status: LiveVoiceStatus.error,
+        error: 'Microphone access failed. Please allow microphone access '
+            'and try again.',
+        canPublish: canPublish,
+      );
+      return;
     }
 
     if (client == null) {
@@ -379,8 +383,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     }
 
     try {
-      final uuid = await ref.read(liveRepositoryProvider).roomUuid(roomId);
-      if (stale() || uuid == null) {
+      if (uuid == null) {
         _fail('Live room not found. It may have already ended.');
         return;
       }

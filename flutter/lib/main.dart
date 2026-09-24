@@ -28,31 +28,38 @@ Future<void> main() async {
   // Initialize Firebase before anything else that depends on it.
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  // Crashlytics + Analytics — production error capture.
-  await _setupCrashlytics();
+  // Crashlytics setup + Hive + Supabase — all independent after Firebase.
+  if (!kDebugMode) {
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
+  }
 
   debugPrint('EcoCast environment: ${SupabaseConfig.env.label} '
       '(${SupabaseConfig.isConfigured ? 'Supabase configured' : 'demo mode'})');
   final configWarning = SupabaseConfig.configWarning;
   if (configWarning != null) debugPrint('EcoCast config: $configWarning');
 
-  // Initialize Hive (fast) and Supabase (network) before runApp so all
-  // Riverpod providers can resolve the client on first build.
-  await Hive.initFlutter();
-
-  if (SupabaseConfig.isConfigured) {
-    try {
-      await Supabase.initialize(
-        url: SupabaseConfig.url,
-        publishableKey: SupabaseConfig.anonKey,
-        authOptions: const FlutterAuthClientOptions(
-          authFlowType: AuthFlowType.pkce,
-        ),
-      );
-    } catch (e) {
-      debugPrint('Supabase init error: $e');
-    }
-  }
+  // Hive + Supabase init in parallel — both are independent.
+  await Future.wait([
+    Hive.initFlutter(),
+    if (SupabaseConfig.isConfigured)
+      () async {
+        try {
+          await Supabase.initialize(
+            url: SupabaseConfig.url,
+            publishableKey: SupabaseConfig.anonKey,
+            authOptions: const FlutterAuthClientOptions(
+              authFlowType: AuthFlowType.pkce,
+            ),
+          );
+        } catch (e) {
+          debugPrint('Supabase init error: $e');
+        }
+      }(),
+  ]);
 
   final darkTheme = AppTheme.dark;
   assert(darkTheme.brightness == Brightness.dark);
@@ -67,27 +74,13 @@ Future<void> main() async {
   _backgroundInit(container);
 }
 
-/// Configures Firebase Crashlytics and Analytics.
-/// - Flutter framework errors → Crashlytics
-/// - Dart zone errors → Crashlytics (runZonedGuarded)
-/// - No-op in debug mode (errors stay in console for development speed)
-Future<void> _setupCrashlytics() async {
-  if (kDebugMode) return;
-
-  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-
-  // Global error handler for errors caught by runZonedGuarded.
-  PlatformDispatcher.instance.onError = (error, stack) {
-    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-    return true;
-  };
-
-  // Log app open event to Analytics.
-  await FirebaseAnalytics.instance.logAppOpen();
-}
-
 /// Non-critical background init after the first frame.
 Future<void> _backgroundInit(ProviderContainer container) async {
+  // Log app open — fire-and-forget.
+  if (!kDebugMode) {
+    unawaited(FirebaseAnalytics.instance.logAppOpen());
+  }
+
   // Offline cache — open all Hive boxes in parallel.
   try {
     await container.read(offlineSyncCoordinatorProvider).start();

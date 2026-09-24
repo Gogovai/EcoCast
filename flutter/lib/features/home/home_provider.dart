@@ -60,21 +60,14 @@ final homeUserProvider = FutureProvider<HomeUserInfo?>((ref) async {
   if (uid == null) return cached ?? (auth == null ? null : fromAuth());
 
   try {
-    final userRow = await client
-        .from('users')
-        .select('role')
-        .eq('id', uid)
-        .maybeSingle();
-    final profileRow = await client
-        .from('profiles')
-        .select('display_name,username,avatar_url')
-        .eq('id', uid)
-        .maybeSingle();
-    final creatorRow = await client
-        .from('creator_profiles')
-        .select('is_verified')
-        .eq('user_id', uid)
-        .maybeSingle();
+    final results = await Future.wait([
+      client.from('users').select('role').eq('id', uid).maybeSingle(),
+      client.from('profiles').select('display_name,username,avatar_url').eq('id', uid).maybeSingle(),
+      client.from('creator_profiles').select('is_verified').eq('user_id', uid).maybeSingle(),
+    ]);
+    final userRow = results[0];
+    final profileRow = results[1];
+    final creatorRow = results[2];
 
     final info = HomeUserInfo(
       displayName: (profileRow?['display_name'] as String?)?.isNotEmpty == true
@@ -363,31 +356,35 @@ Future<List<HomeLiveRoom>> _fetchRooms(
       .whereType<String>()
       .toSet()
       .toList();
+  final uid = client.auth.currentUser?.id;
+
+  // Profiles + follows are independent — run in parallel.
+  final results = await Future.wait([
+    hostIds.isEmpty
+        ? Future.value(const <Map<String, dynamic>>[])
+        : client
+            .from('profiles')
+            .select('id,display_name,avatar_url')
+            .inFilter('id', hostIds),
+    if (uid != null)
+      client
+          .from('user_follows')
+          .select('following_id')
+          .eq('follower_id', uid)
+          .catchError((_) => const <Map<String, dynamic>>[])
+    else
+      Future.value(const <Map<String, dynamic>>[]),
+  ]);
+
   final hosts = <String, Map<String, dynamic>>{};
-  if (hostIds.isNotEmpty) {
-    final profileRows = await client
-        .from('profiles')
-        .select('id,display_name,avatar_url')
-        .inFilter('id', hostIds);
-    for (final p in profileRows) {
-      hosts[p['id'] as String] = p;
-    }
+  for (final p in results[0] as List<dynamic>) {
+    hosts[p['id'] as String] = p;
   }
 
   // Creators the signed-in user follows (empty when signed out).
   final followed = <String>{};
-  final uid = client.auth.currentUser?.id;
-  if (uid != null) {
-    try {
-      final followRows = await client
-          .from('user_follows')
-          .select('following_id')
-          .eq('follower_id', uid);
-      followed.addAll(followRows.map((r) => r['following_id'] as String));
-    } catch (_) {
-      // RLS / missing table — treat as no follows.
-    }
-  }
+  final followRows = results[1] as List<dynamic>;
+  followed.addAll(followRows.map((r) => r['following_id'] as String));
 
   final rooms = [
     for (final r in rows)

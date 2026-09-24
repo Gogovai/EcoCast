@@ -166,13 +166,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
     final canSpeak = voice.canPublish || voice.micEnabled;
     final isViewer = widget.currentUserRole == CommentAuthorRole.viewer && !canSpeak;
     final media = MediaQuery.of(context);
-    final keyboardInset = media.viewInsets.bottom;
-    final safeBottom = keyboardInset > 0 ? 0.0 : media.padding.bottom;
+    final safeBottom = media.padding.bottom;
 
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: keyboardInset + safeBottom),
+    return Padding(
+      padding: EdgeInsets.only(bottom: safeBottom),
       child: Align(
         alignment: Alignment.bottomCenter,
         child: ConstrainedBox(

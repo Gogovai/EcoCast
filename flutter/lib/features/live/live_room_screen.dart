@@ -42,7 +42,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       // transport work and must not block the visual room from appearing.
       setState((){_resolvedRoom=liveRoom;_joined=true;_resolving=false;});
       ref.read(liveCommentProvider.notifier).startListening(liveRoom.id);ref.read(liveReactionProvider.notifier).startListening(liveRoom.id);ref.read(liveHostProvider.notifier).startListening(liveRoom.id);ref.read(liveRoomTelemetryProvider.notifier).startListening(liveRoom.id);
-      if(_effectiveIsHost){await _repo.heartbeatRoom(liveRoom.id);_heartbeat=Timer.periodic(const Duration(seconds:30),(_){if(mounted&&!_roomEnded)_repo.heartbeatRoom(liveRoom.id).catchError((_){});});_startSessionTimers();}else{try{await ref.read(liveHostRepositoryProvider).cancelRequestToSpeak(liveRoom.id);await _repo.joinRoom(liveRoom.id);}catch(e){debugPrint('[live_room] membership join failed: $e');if(mounted)_toast('Could not join the live room. Please try again.');}}
+      if(_effectiveIsHost){await _repo.heartbeatRoom(liveRoom.id);_heartbeat=Timer.periodic(const Duration(seconds:30),(_){if(mounted&&!_roomEnded)_repo.heartbeatRoom(liveRoom.id).catchError((_){});});_startSessionTimers();}else{try{await Future.wait([ref.read(liveHostRepositoryProvider).cancelRequestToSpeak(liveRoom.id),_repo.joinRoom(liveRoom.id)]);}catch(e){debugPrint('[live_room] membership join failed: $e');if(mounted)_toast('Could not join the live room. Please try again.');}}
       if(!mounted)return;
       await _connectVoice(liveRoom);
     }catch(e){debugPrint('[live_room] entry failed: $e');if(mounted)setState((){_failed=true;_resolving=false;});}

@@ -451,6 +451,7 @@ class _LiveRooms extends ConsumerWidget {
                 category: room.category,
                 listeners: '${room.listeners}',
                 pinnedMessage: '',
+                coverUrl: room.coverUrl,
               );
               return SizedBox(
                 width: 270,
