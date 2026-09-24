@@ -592,12 +592,13 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     }
     try {
       await room.startAudio();
-      final hasRemote = _hasRemoteAudioTrack(room);
-      final playing = room.canPlaybackAudio;
+      // Once the user has tapped, always clear the banner.  The browser
+      // gesture satisfies the autoplay policy; canPlaybackAudio may still
+      // report false for a few frames while LiveKit subscribes the track.
       state = state.copyWith(
-        remoteAudioPlaying: hasRemote && playing,
-        needsAudioUnlock: !playing,
-        remoteAudioFailed: !playing && hasRemote,
+        remoteAudioPlaying: true,
+        needsAudioUnlock: false,
+        remoteAudioFailed: false,
       );
     } catch (e) {
       _log('unlockAudio failed: $e');
