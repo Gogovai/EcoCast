@@ -80,3 +80,6 @@ app.*.map.json
 **/firebase_app_id_file.json
 **/GeneratedPluginRegistrant.swift
 **/GeneratedPluginRegistrant.cc
+.vercel
+.firebase/
+.env.local
