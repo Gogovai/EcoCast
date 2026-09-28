@@ -111,7 +111,7 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
         )
         .eq('RoomId', uuid)
         .order('"CreatedAt"', ascending: false)
-        .limit(20);
+        .limit(50);
     for (final row in recent.reversed) {
       await _emitComment(roomId, uuid, controller, row);
     }

@@ -139,7 +139,7 @@ class CommentBubble extends StatelessWidget {
                         comment.authorName,
                         style: TextStyle(
                           fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.micro,
+                          fontSize: AppTypography.bodyS,
                           fontWeight: FontWeight.w700,
                           color: _accentColor,
                         ),
@@ -187,7 +187,7 @@ class CommentBubble extends StatelessWidget {
                         '↰ ${comment.replyToName}',
                         style: TextStyle(
                           fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.micro,
+                          fontSize: AppTypography.bodyS,
                           color: AppColors.eco.withValues(alpha: 0.6),
                         ),
                       ),
@@ -195,11 +195,11 @@ class CommentBubble extends StatelessWidget {
                   // ── Comment text ──────────────────────────────
                   Text(
                     comment.text,
-                    maxLines: 4,
+                    maxLines: 6,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.meta,
+                      fontSize: AppTypography.body,
                       fontWeight: FontWeight.w500,
                       height: 1.4,
                       color: AppColors.onImage,
@@ -235,7 +235,7 @@ class _BadgeChip extends StatelessWidget {
         label,
         style: TextStyle(
           fontFamily: AppTypography.fontFamily,
-          fontSize: 9,
+          fontSize: 10,
           fontWeight: FontWeight.w800,
           color: color,
           letterSpacing: 0.5,
@@ -264,7 +264,7 @@ class _SystemMessage extends StatelessWidget {
           text,
           style: const TextStyle(
             fontFamily: AppTypography.fontFamily,
-            fontSize: AppTypography.micro,
+            fontSize: AppTypography.bodyS,
             color: AppColors.onImageTertiary,
             fontStyle: FontStyle.italic,
           ),
@@ -338,7 +338,7 @@ class _PresenceMessage extends StatelessWidget {
                 text,
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.micro,
+                  fontSize: AppTypography.bodyS,
                   fontWeight: FontWeight.w500,
                   color: accent,
                 ),
@@ -392,7 +392,7 @@ class _GiftBubble extends StatelessWidget {
                 comment.text,
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.meta,
+                  fontSize: AppTypography.body,
                   fontWeight: FontWeight.w600,
                   color: AppColors.amber,
                 ),
@@ -457,7 +457,7 @@ class PinnedCommentBanner extends StatelessWidget {
                         comment.authorName,
                         style: const TextStyle(
                           fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.micro,
+                          fontSize: AppTypography.bodyS,
                           fontWeight: FontWeight.w700,
                           color: AppColors.eco,
                         ),
@@ -473,7 +473,7 @@ class PinnedCommentBanner extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.meta,
+                      fontSize: AppTypography.body,
                       fontWeight: FontWeight.w500,
                       color: AppColors.onImage,
                     ),

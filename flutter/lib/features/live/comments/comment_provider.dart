@@ -19,7 +19,7 @@ class LiveCommentState {
   List<LiveComment> get visibleComments {
     final list = List<LiveComment>.from(comments);
     list.sort((a, b) { if (a.isPinned && !b.isPinned) return -1; if (!a.isPinned && b.isPinned) return 1; return b.timestamp.compareTo(a.timestamp); });
-    return list.take(50).toList(growable: false);
+    return list.take(200).toList(growable: false);
   }
 
   LiveCommentState copyWith({List<LiveComment>? comments, LiveComment? pinnedComment, bool? clearPinned, ChatMode? chatMode, List<MutedUser>? mutedUsers, List<BlockedUser>? blockedUsers, bool? isSending}) => LiveCommentState(comments: comments ?? this.comments, pinnedComment: clearPinned == true ? null : (pinnedComment ?? this.pinnedComment), chatMode: chatMode ?? this.chatMode, mutedUsers: mutedUsers ?? this.mutedUsers, blockedUsers: blockedUsers ?? this.blockedUsers, isSending: isSending ?? this.isSending);

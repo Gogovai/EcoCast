@@ -241,14 +241,14 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                               textAlignVertical: TextAlignVertical.center,
                               style: const TextStyle(
                                 fontFamily: AppTypography.fontFamily,
-                                fontSize: AppTypography.cardTitle,
+                                fontSize: AppTypography.body,
                                 color: AppColors.onImage,
                               ),
                               decoration: InputDecoration(
                                 hintText: widget.roomJoined ? 'Say something...' : 'Joining room...',
                                 hintStyle: const TextStyle(
                                   fontFamily: AppTypography.fontFamily,
-                                  fontSize: AppTypography.cardTitle,
+                                  fontSize: AppTypography.body,
                                   color: AppColors.onImageTertiary,
                                 ),
                                 isCollapsed: true,
@@ -449,7 +449,7 @@ class _ContextChip extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontFamily: AppTypography.fontFamily, fontSize: AppTypography.micro, fontWeight: FontWeight.w600, color: AppColors.onImage),
+              style: const TextStyle(fontFamily: AppTypography.fontFamily, fontSize: AppTypography.bodyS, fontWeight: FontWeight.w600, color: AppColors.onImage),
             ),
           ),
           if (trailing != null) ...[const SizedBox(width: AppSpacing.xs), trailing!],

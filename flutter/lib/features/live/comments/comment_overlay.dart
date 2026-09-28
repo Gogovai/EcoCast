@@ -35,8 +35,8 @@ class LiveCommentOverlay extends ConsumerStatefulWidget {
     required this.currentUserId,
     required this.isHost,
     required this.isModerator,
-    this.maxVisible = 10,
-    this.commentLifetime = const Duration(seconds: 30),
+    this.maxVisible = 50,
+    this.commentLifetime = Duration.zero,
     this.bottomOffset = 60,
     this.onReplyToComment,
     this.replyToComment,
@@ -93,10 +93,8 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
       if (mounted) _commentNotifier.startListening(widget.roomId);
     });
 
-    // Periodic cleanup of old comments
-    _cleanupTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      _removeOldComments();
-    });
+    // Comments persist — no auto-cleanup timer.
+    // Listeners scroll up to see history; newest always at bottom.
   }
 
   @override

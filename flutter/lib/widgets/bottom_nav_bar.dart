@@ -102,7 +102,7 @@ class _NavButton extends StatelessWidget {
               item.label,
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 color: color,
               ),

@@ -7,25 +7,25 @@ import 'package:flutter/material.dart';
 abstract final class AppTypography {
   static const String fontFamily = 'Satoshi';
 
-  // ── Size scale (exact Audiomack) ─────────────────────────────────
-  static const double hero = 28;
-  static const double display = 26;
-  static const double headlineL = 24;
-  static const double headlineM = 22;
-  static const double headlineS = 20;
-  static const double titleL = 18;
-  static const double titleM = 16;
-  static const double titleS = 15;
-  static const double section = 16;
-  static const double button = 15;
-  static const double bodyL = 15;
-  static const double body = 14;
-  static const double bodyS = 13;
-  static const double cardTitle = 13;
-  static const double caption = 12;
-  static const double meta = 11;
-  static const double micro = 10;
-  static const double label = 10;
+  // ── Size scale (Audiomack-inspired, comfortable reading) ─────────
+  static const double hero = 30;
+  static const double display = 28;
+  static const double headlineL = 26;
+  static const double headlineM = 24;
+  static const double headlineS = 22;
+  static const double titleL = 20;
+  static const double titleM = 17;
+  static const double titleS = 16;
+  static const double section = 17;
+  static const double button = 16;
+  static const double bodyL = 16;
+  static const double body = 15;
+  static const double bodyS = 14;
+  static const double cardTitle = 14;
+  static const double caption = 13;
+  static const double meta = 13;
+  static const double micro = 12;
+  static const double label = 12;
 
   // Keep backward compat aliases
   static const double largeTitle = hero;

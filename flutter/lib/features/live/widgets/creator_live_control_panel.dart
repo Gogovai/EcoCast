@@ -1328,6 +1328,11 @@ class _RoomCard extends ConsumerWidget {
           value: host.stageRequestsEnabled,
           onChanged: (v) => notifier.setStageRequestsEnabled(v),
         ),
+        const SizedBox(height: AppSpacing.s),
+        _GreetingRow(
+          greeting: host.greetingMessage,
+          onSet: (msg) => notifier.setGreetingMessage(msg),
+        ),
       ],
     );
   }
@@ -1859,6 +1864,148 @@ class _SwitchRow extends StatelessWidget {
             value: value,
             onChanged: onChanged,
             activeTrackColor: AppColors.eco,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Greeting message row — host sets a welcome message shown to listeners on join.
+class _GreetingRow extends StatefulWidget {
+  const _GreetingRow({required this.greeting, required this.onSet});
+  final String greeting;
+  final ValueChanged<String> onSet;
+
+  @override
+  State<_GreetingRow> createState() => _GreetingRowState();
+}
+
+class _GreetingRowState extends State<_GreetingRow> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.greeting);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.m),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.amber.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: const Icon(Icons.waving_hand_rounded, size: 15, color: AppColors.amber),
+              ),
+              const SizedBox(width: AppSpacing.m),
+              const Expanded(
+                child: Text(
+                  'Welcome greeting',
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.cardTitle,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onImage,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.s),
+          Text(
+            'Shown as a banner when new listeners join the room.',
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.caption,
+              color: AppColors.onImageTertiary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _ctrl,
+                  maxLength: 160,
+                  style: const TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.body,
+                    color: AppColors.onImage,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'e.g. Welcome! Glad you are here.',
+                    hintStyle: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.body,
+                      color: AppColors.onImageTertiary,
+                    ),
+                    isDense: true,
+                    filled: true,
+                    fillColor: Colors.white.withValues(alpha: 0.06),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      borderSide: const BorderSide(color: AppColors.amber),
+                    ),
+                    counterText: '',
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.s),
+              GestureDetector(
+                onTap: () {
+                  widget.onSet(_ctrl.text.trim());
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text('Greeting message saved'),
+                        behavior: SnackBarBehavior.floating,
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                },
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.amber,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: const Icon(Icons.check_rounded, size: 18, color: Colors.black),
+                ),
+              ),
+            ],
           ),
         ],
       ),
