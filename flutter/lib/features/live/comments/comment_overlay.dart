@@ -111,35 +111,6 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     super.dispose();
   }
 
-  void _removeOldComments() {
-    final cutoff = DateTime.now().subtract(widget.commentLifetime);
-    final toRemove = <int>[];
-    for (var i = 0; i < _displayedComments.length; i++) {
-      if (_displayedComments[i].timestamp.isBefore(cutoff) &&
-          !_displayedComments[i].isPinned) {
-        toRemove.add(i);
-      }
-    }
-    // Remove in reverse order so indices stay valid
-    for (final index in toRemove.reversed) {
-      final removed = _displayedComments.removeAt(index);
-      _listKey.currentState?.removeItem(
-        index,
-        (context, animation) => SizeTransition(
-          sizeFactor: animation,
-          child: FadeTransition(
-            opacity: animation,
-            child: SizedBox(
-              height: 0,
-              child: CommentBubble(comment: removed),
-            ),
-          ),
-        ),
-        duration: const Duration(milliseconds: 300),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(liveCommentProvider);

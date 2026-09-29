@@ -186,7 +186,7 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('thumbnails', 'thumbnails', true)
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO storage.buckets (id, name, public)
-VALUES ('audio', 'audio', false)
+VALUES ('audio', 'audio', true)
 ON CONFLICT (id) DO NOTHING;
 
 -- ── 6. RLS: podcasts / episodes ────────────────────────────────────────────
@@ -395,10 +395,10 @@ CREATE POLICY "thumbnails_delete_own" ON storage.objects
   FOR DELETE TO authenticated
   USING (bucket_id = 'thumbnails' AND (storage.foldername(name))[1] = auth.uid()::text);
 
--- Audio bucket: private — any signed-in user can stream, creator writes.
-DROP POLICY IF EXISTS "audio_select_authenticated" ON storage.objects;
-CREATE POLICY "audio_select_authenticated" ON storage.objects
-  FOR SELECT TO authenticated USING (bucket_id = 'audio');
+-- Audio bucket: public — anyone can stream, creator writes.
+DROP POLICY IF EXISTS "audio_select_public" ON storage.objects;
+CREATE POLICY "audio_select_public" ON storage.objects
+  FOR SELECT TO anon, authenticated USING (bucket_id = 'audio');
 DROP POLICY IF EXISTS "audio_insert_own" ON storage.objects;
 CREATE POLICY "audio_insert_own" ON storage.objects
   FOR INSERT TO authenticated
