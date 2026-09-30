@@ -38,7 +38,7 @@ class CommentBubble extends StatelessWidget {
   // ── Type-specific styling ──────────────────────────────────────────
 
   Color get _accentColor => switch (comment.authorRole) {
-        CommentAuthorRole.host => AppColors.eco,
+        CommentAuthorRole.host => const Color(0xFFE63946),
         CommentAuthorRole.speaker => AppColors.onImageSecondary,
         CommentAuthorRole.moderator => AppColors.violet,
         CommentAuthorRole.system => Colors.transparent,
@@ -47,11 +47,11 @@ class CommentBubble extends StatelessWidget {
 
   Color get _bgColor {
     if (comment.isSystem) return Colors.transparent;
-    if (comment.isGift) return AppColors.amber.withValues(alpha: 0x14 / 255);
+    if (comment.isGift) return const Color(0xFFE63946).withValues(alpha: 0x14 / 255);
     if (comment.isJoin) return Colors.transparent;
-    if (comment.isHighlighted) return AppColors.eco.withValues(alpha: 0x10 / 255);
+    if (comment.isHighlighted) return const Color(0xFFE63946).withValues(alpha: 0x10 / 255);
     if (comment.authorRole == CommentAuthorRole.host) {
-      return AppColors.eco.withValues(alpha: 0x10 / 255);
+      return const Color(0xFFE63946).withValues(alpha: 0x10 / 255);
     }
     if (comment.authorRole == CommentAuthorRole.moderator) {
       return AppColors.violet.withValues(alpha: 0x10 / 255);
@@ -60,11 +60,11 @@ class CommentBubble extends StatelessWidget {
   }
 
   Color get _borderColor {
-    if (comment.isPinned) return AppColors.eco.withValues(alpha: 0.5);
-    if (comment.isHighlighted) return AppColors.eco.withValues(alpha: 0.3);
-    if (comment.isGift) return AppColors.amber.withValues(alpha: 0.3);
+    if (comment.isPinned) return const Color(0xFFE63946).withValues(alpha: 0.5);
+    if (comment.isHighlighted) return const Color(0xFFE63946).withValues(alpha: 0.3);
+    if (comment.isGift) return const Color(0xFFE63946).withValues(alpha: 0.3);
     if (comment.authorRole == CommentAuthorRole.host) {
-      return AppColors.eco.withValues(alpha: 0.25);
+      return const Color(0xFFE63946).withValues(alpha: 0.25);
     }
     if (comment.authorRole == CommentAuthorRole.moderator) {
       return AppColors.violet.withValues(alpha: 0.25);
@@ -149,7 +149,7 @@ class CommentBubble extends StatelessWidget {
                       if (comment.authorRole == CommentAuthorRole.host)
                         _BadgeChip(
                           label: 'Host',
-                          color: AppColors.eco,
+                          color: const Color(0xFFE63946),
                         ),
                       if (comment.authorRole == CommentAuthorRole.moderator)
                         _BadgeChip(
@@ -163,7 +163,7 @@ class CommentBubble extends StatelessWidget {
                           child: Icon(
                             Icons.push_pin_rounded,
                             size: 12,
-                            color: AppColors.eco,
+                            color: Color(0xFFE63946),
                           ),
                         ),
                       // ── Highlighted icon ───────────────────────
@@ -173,7 +173,7 @@ class CommentBubble extends StatelessWidget {
                           child: Icon(
                             Icons.auto_awesome_rounded,
                             size: 12,
-                            color: AppColors.eco,
+                            color: Color(0xFFE63946),
                           ),
                         ),
                     ],
@@ -188,7 +188,7 @@ class CommentBubble extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.bodyS,
-                          color: AppColors.eco.withValues(alpha: 0.6),
+                          color: const Color(0xFFE63946).withValues(alpha: 0.6),
                         ),
                       ),
                     ),
@@ -298,13 +298,13 @@ class _PresenceMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent =
-        isLeave ? AppColors.onImageSecondary : AppColors.eco;
+        isLeave ? AppColors.onImageSecondary : const Color(0xFFE63946);
     final bg = isLeave
         ? Colors.white.withValues(alpha: 0.04)
-        : AppColors.eco.withValues(alpha: 0x08 / 255);
+        : const Color(0xFFE63946).withValues(alpha: 0x08 / 255);
     final border = isLeave
         ? Colors.white.withValues(alpha: 0.08)
-        : AppColors.eco.withValues(alpha: 0x15 / 255);
+        : const Color(0xFFE63946).withValues(alpha: 0x15 / 255);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
@@ -375,17 +375,17 @@ class _GiftBubble extends StatelessWidget {
           AppSpacing.s,
         ),
         decoration: BoxDecoration(
-          color: AppColors.amber.withValues(alpha: 0x14 / 255),
+          color: const Color(0xFFE63946).withValues(alpha: 0x14 / 255),
           borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(
-            color: AppColors.amber.withValues(alpha: 0.25),
+            color: const Color(0xFFE63946).withValues(alpha: 0.25),
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (comment.giftIcon != null)
-              Icon(comment.giftIcon, size: 16, color: AppColors.amber),
+              Icon(comment.giftIcon, size: 16, color: const Color(0xFFE63946)),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -394,7 +394,7 @@ class _GiftBubble extends StatelessWidget {
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.body,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.amber,
+                  color: const Color(0xFFE63946),
                 ),
               ),
             ),
@@ -429,10 +429,10 @@ class PinnedCommentBanner extends StatelessWidget {
         AppSpacing.sPlus,
       ),
       decoration: BoxDecoration(
-        color: AppColors.eco.withValues(alpha: 0x10 / 255),
+        color: const Color(0xFFE63946).withValues(alpha: 0x10 / 255),
         borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: AppColors.eco.withValues(alpha: 0.4),
+          color: const Color(0xFFE63946).withValues(alpha: 0.4),
           width: 1.5,
         ),
       ),
@@ -441,7 +441,7 @@ class PinnedCommentBanner extends StatelessWidget {
           const Icon(
             Icons.push_pin_rounded,
             size: 14,
-            color: AppColors.eco,
+            color: Color(0xFFE63946),
           ),
           const SizedBox(width: AppSpacing.s),
           Expanded(
@@ -459,11 +459,11 @@ class PinnedCommentBanner extends StatelessWidget {
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.bodyS,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.eco,
+                          color: Color(0xFFE63946),
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const _BadgeChip(label: 'Host', color: AppColors.eco),
+                      const _BadgeChip(label: 'Host', color: Color(0xFFE63946)),
                     ],
                   ),
                   const SizedBox(height: 2),

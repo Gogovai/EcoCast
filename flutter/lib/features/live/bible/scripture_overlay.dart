@@ -100,7 +100,7 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: AppColors.amber.withValues(alpha: 0.3),
+              color: const Color(0xFFE63946).withValues(alpha: 0.3),
               width: 1,
             ),
             boxShadow: [
@@ -132,7 +132,7 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.amber,
+                            color: Color(0xFFE63946),
                           ),
                         ),
                         TextSpan(
@@ -192,7 +192,7 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AppColors.amber,
+                      color: Color(0xFFE63946),
                     ),
                   )
                 : const Icon(Icons.chevron_left, color: AppColors.textPrimary, size: 24),
@@ -209,7 +209,7 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
                     fontFamily: AppTypography.fontFamily,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.amber,
+                    color: Color(0xFFE63946),
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -233,7 +233,7 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AppColors.amber,
+                      color: Color(0xFFE63946),
                     ),
                   )
                 : const Icon(Icons.chevron_right, color: AppColors.textPrimary, size: 24),
@@ -253,7 +253,7 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
     // Listener: simple header
     return Row(
       children: [
-        const Icon(Icons.menu_book, color: AppColors.amber, size: 18),
+        const Icon(Icons.menu_book, color: Color(0xFFE63946), size: 18),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -262,14 +262,14 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
               fontFamily: AppTypography.fontFamily,
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: AppColors.amber,
+              color: Color(0xFFE63946),
             ),
           ),
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
-            color: AppColors.amber.withValues(alpha: 0.15),
+            color: const Color(0xFFE63946).withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
@@ -277,7 +277,7 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
             style: const TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w700,
-              color: AppColors.amber,
+              color: Color(0xFFE63946),
             ),
           ),
         ),

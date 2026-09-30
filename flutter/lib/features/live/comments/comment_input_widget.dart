@@ -202,7 +202,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
               if (widget.replyToComment != null)
                 _ContextChip(
                   icon: EcoCastIconType.reply,
-                  iconColor: AppColors.eco,
+                  iconColor: const Color(0xFFE63946),
                   label: 'Replying to @${widget.replyToComment!.authorName}',
                   trailing: _ChipAction(
                     key: const ValueKey('composer-cancel-reply'),
@@ -237,7 +237,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget> {
                               maxLengthEnforcement: MaxLengthEnforcement.enforced,
                               enabled: widget.roomJoined,
                               onSubmitted: widget.roomJoined ? (_) => _send() : null,
-                              cursorColor: AppColors.eco,
+                              cursorColor: const Color(0xFFE63946),
                               textAlignVertical: TextAlignVertical.center,
                               style: const TextStyle(
                                 fontFamily: AppTypography.fontFamily,
@@ -409,8 +409,8 @@ class _SendButton extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: active ? AppColors.eco : Colors.white.withValues(alpha: 0.10),
-            border: Border.all(color: active ? AppColors.eco : Colors.white.withValues(alpha: 0.16)),
+            color: active ? const Color(0xFFE63946) : Colors.white.withValues(alpha: 0.10),
+            border: Border.all(color: active ? const Color(0xFFE63946) : Colors.white.withValues(alpha: 0.16)),
           ),
           child: Center(
             child: sending
