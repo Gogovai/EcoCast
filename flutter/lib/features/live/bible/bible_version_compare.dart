@@ -100,7 +100,7 @@ class _BibleVersionCompareSheetState
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: Row(
               children: [
-                const Icon(Icons.compare, color: Color(0xFFE63946), size: 22),
+                const Icon(Icons.compare, color: AppColors.amber, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -122,7 +122,7 @@ class _BibleVersionCompareSheetState
             child: _loading
                 ? const Center(
                     child: CircularProgressIndicator(
-                      color: Color(0xFFE63946),
+                      color: AppColors.amber,
                       strokeWidth: 2,
                     ),
                   )
@@ -168,7 +168,7 @@ class _VersionCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE63946).withValues(alpha: 0.15),
+                  color: AppColors.amber.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -176,7 +176,7 @@ class _VersionCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFE63946),
+                    color: AppColors.amber,
                   ),
                 ),
               ),

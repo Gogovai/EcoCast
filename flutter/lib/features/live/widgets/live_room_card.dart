@@ -42,7 +42,7 @@ Widget _buildCardHeader(DiscoveryRoom room) {
             height: 40,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFE63946), width: 1.5),
+              border: Border.all(color: AppColors.eco, width: 1.5),
             ),
             child: Avatar(photoId: room.host.avatar, size: 40),
           ),
@@ -54,7 +54,7 @@ Widget _buildCardHeader(DiscoveryRoom room) {
               height: 16,
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFFE63946),
+                color: AppColors.eco,
               ),
               child: const Icon(Icons.mic_rounded, color: Colors.white, size: 9),
             ),
@@ -100,7 +100,7 @@ Widget _buildCardHost(DiscoveryRoom room) {
       ),
       if (room.isVerified) ...[
         const SizedBox(width: 3),
-        const Icon(Icons.verified_rounded, size: 12, color: Color(0xFFE63946)),
+        const Icon(Icons.verified_rounded, size: 12, color: AppColors.eco),
       ],
     ],
   );

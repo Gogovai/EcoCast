@@ -316,7 +316,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFE63946)),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.amber),
                     )
                   : const Icon(Icons.chevron_left, color: AppColors.textPrimary, size: 26),
               splashRadius: 22,
@@ -354,7 +354,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFE63946)),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.amber),
                     )
                   : const Icon(Icons.chevron_right, color: AppColors.textPrimary, size: 26),
               splashRadius: 22,
@@ -375,7 +375,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
       padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
       child: Row(
         children: [
-          const Icon(Icons.menu_book, color: Color(0xFFE63946), size: 22),
+          const Icon(Icons.menu_book, color: AppColors.amber, size: 22),
           const SizedBox(width: 10),
           const Expanded(
             child: Text(
@@ -453,7 +453,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFFE63946),
+                            color: AppColors.amber,
                           ),
                         ),
                         TextSpan(
@@ -475,7 +475,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
                 child: FilledButton(
                   onPressed: _displayOnScreen,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFE63946),
+                    backgroundColor: AppColors.amber,
                     foregroundColor: AppColors.onAccent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(26),
@@ -618,7 +618,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
               child: const Text(
                 'Retry',
                 style: TextStyle(
-                  color: Color(0xFFE63946),
+                  color: AppColors.amber,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -650,7 +650,7 @@ class _QuickVerseButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                const Icon(Icons.menu_book, size: 16, color: Color(0xFFE63946)),
+                const Icon(Icons.menu_book, size: 16, color: AppColors.amber),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(

@@ -46,7 +46,7 @@ enum SharePlatform {
       };
 
   Color get color => switch (this) {
-        SharePlatform.copyLink => const Color(0xFFE63946),
+        SharePlatform.copyLink => AppColors.ecoLight,
         SharePlatform.whatsapp => const Color(0xFF25D366),
         SharePlatform.facebook => const Color(0xFF1877F2),
         SharePlatform.x => const Color(0xFF000000),

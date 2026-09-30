@@ -285,7 +285,7 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
                                   ? null
                                   : () => _emailInvite(link),
                               style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFE63946),
+                                backgroundColor: AppColors.eco,
                                 foregroundColor: Colors.white,
                                 minimumSize: const Size(84, 44),
                               ),
@@ -426,7 +426,7 @@ class _MemberRow extends StatelessWidget {
                 vertical: AppSpacing.xsPlus,
               ),
               decoration: BoxDecoration(
-                color: const Color(0xFFE63946).withValues(alpha: 0.9),
+                color: AppColors.eco.withValues(alpha: 0.9),
                 borderRadius: BorderRadius.circular(AppRadius.circle),
               ),
               child: const Text(
@@ -472,7 +472,7 @@ class _InviteBlock extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: const Color(0xFFE63946)),
+          Icon(icon, size: 16, color: AppColors.ecoLight),
           const SizedBox(width: AppSpacing.m),
           Expanded(
             child: Column(

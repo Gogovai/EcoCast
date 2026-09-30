@@ -213,7 +213,7 @@ class CreatorBottomDock extends ConsumerWidget {
               icon: micOn ? Icons.mic_rounded : Icons.mic_off_rounded,
               label: micOn ? 'Mute microphone' : 'Unmute microphone',
               active: micOn,
-              activeColor: const Color(0xFFE63946),
+              activeColor: AppColors.eco,
               idleColor: AppColors.coral,
               onTap: () => _toggleMic(context, ref),
             ),
@@ -240,7 +240,7 @@ class CreatorBottomDock extends ConsumerWidget {
                     : Icons.pause_rounded,
                 label: isPaused ? 'Resume recording' : 'Pause recording',
                 active: isPaused,
-                activeColor: const Color(0xFFE63946),
+                activeColor: AppColors.amber,
                 onTap: () => _togglePause(context, ref),
               ),
             ],
@@ -251,7 +251,7 @@ class CreatorBottomDock extends ConsumerWidget {
               icon: Icons.flag_rounded,
               label: 'Mark this moment',
               active: markerCount > 0,
-              activeColor: const Color(0xFFE63946),
+              activeColor: AppColors.ecoLight,
               badge: markerCount,
               onTap: () => _markMoment(context),
             ),
@@ -264,7 +264,7 @@ class CreatorBottomDock extends ConsumerWidget {
                   ? '$pendingRequests call-in requests waiting'
                   : 'Call-ins and guests',
               active: pendingRequests > 0,
-              activeColor: const Color(0xFFE63946),
+              activeColor: AppColors.amber,
               badge: pendingRequests,
               onTap: onOpenControls,
             ),
@@ -389,7 +389,7 @@ class _DockPrimaryPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? AppColors.red : const Color(0xFFE63946);
+    final color = active ? AppColors.red : AppColors.eco;
     return Semantics(
       button: true,
       label: label,

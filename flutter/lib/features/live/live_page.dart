@@ -246,7 +246,7 @@ class _LivePageState extends ConsumerState<LivePage> {
           const SizedBox(height: AppSpacing.xxxl * 2),
           const Center(
             child: CircularProgressIndicator(
-              color: Color(0xFFE63946),
+              color: AppColors.eco,
               strokeWidth: 2.5,
             ),
           ),
@@ -283,7 +283,7 @@ class _LivePageState extends ConsumerState<LivePage> {
                 width: 22,
                 height: 22,
                 child: CircularProgressIndicator(
-                  color: Color(0xFFE63946),
+                  color: AppColors.eco,
                   strokeWidth: 2.5,
                 ),
               ),
@@ -465,7 +465,7 @@ class _LivePageState extends ConsumerState<LivePage> {
                   decoration: BoxDecoration(
                     gradient: AppGradients.liveButton,
                     borderRadius: BorderRadius.circular(AppRadius.control),
-                    boxShadow: AppShadows.buttonSmall(const Color(0xFFE63946)),
+                    boxShadow: AppShadows.buttonSmall(AppColors.eco),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
