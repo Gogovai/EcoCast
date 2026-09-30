@@ -132,7 +132,7 @@ class _FilledSpeakerCell extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: speaker.speaking
-                        ? AppColors.eco.withValues(alpha: 0.7)
+                        ? const Color(0xFFE63946).withValues(alpha: 0.7)
                         : Colors.white.withValues(alpha: 0.12),
                     width: speaker.speaking ? 2.5 : 1,
                   ),
@@ -151,7 +151,7 @@ class _FilledSpeakerCell extends StatelessWidget {
                       vertical: 1,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.amber,
+                      color: const Color(0xFFE63946),
                       borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
                     child: const Text(
@@ -328,7 +328,7 @@ class _MicBadge extends StatelessWidget {
         shape: BoxShape.circle,
         color: muted
             ? AppColors.coral.withValues(alpha: 0.9)
-            : AppColors.eco.withValues(alpha: 0.9),
+            : const Color(0xFFE63946).withValues(alpha: 0.9),
         border: Border.all(color: AppColors.background, width: 1.5),
       ),
       child: Icon(

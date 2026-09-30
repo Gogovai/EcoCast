@@ -145,7 +145,7 @@ class _LiveReactionFloatingButtonState
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: _expanded
-                      ? AppColors.eco.withValues(alpha: 0.28)
+                      ? const Color(0xFFE63946).withValues(alpha: 0.28)
                       : _pressed
                       ? AppColors.coralHot.withValues(alpha: 0.28)
                       : AppColors.coral.withValues(alpha: 0.16),
@@ -158,7 +158,7 @@ class _LiveReactionFloatingButtonState
                     key: ValueKey(_expanded),
                     size: 21,
                     color: _expanded
-                        ? AppColors.eco
+                        ? const Color(0xFFE63946)
                         : _pressed
                         ? AppColors.coralHot
                         : AppColors.coral,

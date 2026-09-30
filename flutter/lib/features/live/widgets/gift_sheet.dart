@@ -209,12 +209,12 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
                 ),
                 decoration: BoxDecoration(
                   color: selected
-                      ? AppColors.eco.withValues(alpha: 0.18)
+                      ? const Color(0xFFE63946).withValues(alpha: 0.18)
                       : Colors.white.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(AppRadius.circle),
                   border: Border.all(
                     color: selected
-                        ? AppColors.eco.withValues(alpha: 0.5)
+                        ? const Color(0xFFE63946).withValues(alpha: 0.5)
                         : Colors.white.withValues(alpha: 0.12),
                   ),
                 ),
@@ -227,7 +227,7 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
                         child: Icon(
                           Icons.star_rounded,
                           size: 11,
-                          color: AppColors.amber,
+                          color: Color(0xFFE63946),
                         ),
                       ),
                     Text(
@@ -498,7 +498,7 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
                     fontSize: AppTypography.meta,
                     fontWeight: FontWeight.w600,
                     color: canAfford
-                        ? AppColors.ecoLight
+                        ? const Color(0xFFE63946)
                         : AppColors.coral,
                   ),
                 ),
@@ -719,12 +719,12 @@ class _CategoryFilter extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? AppColors.eco.withValues(alpha: 0x1F / 255)
+                    ? const Color(0xFFE63946).withValues(alpha: 0x1F / 255)
                     : Colors.white.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(AppRadius.circle),
                 border: Border.all(
                   color: isSelected
-                      ? AppColors.eco.withValues(alpha: 0.5)
+                      ? const Color(0xFFE63946).withValues(alpha: 0.5)
                       : Colors.white.withValues(alpha: 0.1),
                 ),
               ),
@@ -735,7 +735,7 @@ class _CategoryFilter extends StatelessWidget {
                     cat.icon,
                     size: 14,
                     color: isSelected
-                        ? AppColors.ecoLight
+                        ? const Color(0xFFE63946)
                         : AppColors.onImageTertiary,
                   ),
                   const SizedBox(width: 4),
@@ -746,7 +746,7 @@ class _CategoryFilter extends StatelessWidget {
                       fontSize: AppTypography.meta,
                       fontWeight: FontWeight.w700,
                       color: isSelected
-                          ? AppColors.ecoLight
+                          ? const Color(0xFFE63946)
                           : AppColors.onImageSecondary,
                     ),
                   ),
@@ -1031,7 +1031,7 @@ class _BundleRow extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.eco.withValues(alpha: 0x30 / 255),
+                            color: const Color(0xFFE63946).withValues(alpha: 0x30 / 255),
                             borderRadius: BorderRadius.circular(AppRadius.xs),
                           ),
                           child: Text(
@@ -1042,7 +1042,7 @@ class _BundleRow extends StatelessWidget {
                               fontFamily: AppTypography.fontFamily,
                               fontSize: 9,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.ecoLight,
+                              color: Color(0xFFE63946),
                             ),
                           ),
                         ),
@@ -1320,7 +1320,7 @@ class _LoadingShimmer extends StatelessWidget {
             height: 24,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: AppColors.eco.withValues(alpha: 0.5),
+              color: const Color(0xFFE63946).withValues(alpha: 0.5),
             ),
           ),
           const SizedBox(height: AppSpacing.m),

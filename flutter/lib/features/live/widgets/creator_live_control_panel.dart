@@ -234,7 +234,7 @@ class _StatusCard extends ConsumerWidget {
     return _GlassCard(
       title: 'Status',
       icon: Icons.power_settings_new_rounded,
-      iconColor: AppColors.ecoLight,
+      iconColor: const Color(0xFFE63946),
       children: [
         // ── Start / End Live ────────────────────────────────────
         _LiveToggle(
@@ -254,7 +254,7 @@ class _StatusCard extends ConsumerWidget {
           icon: host.micMuted
               ? Icons.mic_off_rounded
               : Icons.mic_rounded,
-          iconColor: host.micMuted ? AppColors.coral : AppColors.ecoLight,
+          iconColor: host.micMuted ? AppColors.coral : const Color(0xFFE63946),
           title: host.micMuted ? 'Unmute microphone' : 'Mute microphone',
           value: host.micMuted,
           onChanged: (v) {
@@ -297,7 +297,7 @@ class _StatusCard extends ConsumerWidget {
         ),
         _ActionRow(
           icon: Icons.menu_book_rounded,
-          iconColor: AppColors.amber,
+          iconColor: const Color(0xFFE63946),
           title: 'Bible Control',
           subtitle: 'Display scriptures on-screen',
           onTap: () {
@@ -359,7 +359,7 @@ class _LiveToggle extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: isLive ? AppGradients.liveButton : AppGradients.primary,
           borderRadius: BorderRadius.circular(AppRadius.button),
-          boxShadow: AppShadows.buttonMedium(AppColors.eco),
+          boxShadow: AppShadows.buttonMedium(const Color(0xFFE63946)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -422,7 +422,7 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
     return _GlassCard(
       title: 'Speakers',
       icon: Icons.mic_rounded,
-      iconColor: AppColors.eco,
+      iconColor: const Color(0xFFE63946),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -546,10 +546,10 @@ class _SpeakerRow extends StatelessWidget {
       statusColor = AppColors.coral;
     } else if (muted) {
       status = 'Muted';
-      statusColor = AppColors.amber;
+      statusColor = const Color(0xFFE63946);
     } else if (speaking) {
       status = 'Speaking';
-      statusColor = AppColors.ecoLight;
+      statusColor = const Color(0xFFE63946);
     } else {
       status = 'On stage';
       statusColor = AppColors.onImageTertiary;
@@ -558,8 +558,8 @@ class _SpeakerRow extends StatelessWidget {
     final ringColor = forceMuted
         ? AppColors.coral
         : (muted
-            ? AppColors.amber
-            : (speaking ? AppColors.eco : Colors.white24));
+            ? const Color(0xFFE63946)
+            : (speaking ? const Color(0xFFE63946) : Colors.white24));
     return GestureDetector(
       onLongPress: (onForceMute != null && !speaker.isHost)
           ? () => _showSpeakerContextMenu(context, onMute, onForceMute, onRemove)
@@ -589,7 +589,7 @@ class _SpeakerRow extends StatelessWidget {
                   height: 12,
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.amber,
+                    color: Color(0xFFE63946),
                   ),
                   child: const Icon(
                     Icons.mic_off_rounded,
@@ -607,7 +607,7 @@ class _SpeakerRow extends StatelessWidget {
                   height: 12,
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.eco,
+                    color: Color(0xFFE63946),
                   ),
                   child: const Icon(
                     Icons.mic_rounded,
@@ -650,7 +650,7 @@ class _SpeakerRow extends StatelessWidget {
         if (onMute != null) ...[
           _SmallIconButton(
             icon: muted ? Icons.mic_rounded : Icons.mic_off_rounded,
-            color: muted ? AppColors.eco : AppColors.amber,
+            color: muted ? const Color(0xFFE63946) : const Color(0xFFE63946),
             tooltip: muted ? 'Unmute speaker' : 'Mute speaker',
             onTap: onMute!,
           ),
@@ -727,7 +727,7 @@ class _SpeakerRow extends StatelessWidget {
           if (onMute != null)
             _ActionRow(
               icon: Icons.mic_off_rounded,
-              iconColor: AppColors.amber,
+              iconColor: const Color(0xFFE63946),
               title: 'Mute',
               onTap: () {
                 Navigator.pop(sheetContext);
@@ -974,7 +974,7 @@ class _QueueRequestRow extends StatelessWidget {
                       const Icon(
                         Icons.verified_rounded,
                         size: 12,
-                        color: AppColors.ecoLight,
+                        color: Color(0xFFE63946),
                       ),
                     ],
                     if (request.isCreator) ...[
@@ -991,7 +991,7 @@ class _QueueRequestRow extends StatelessWidget {
           const SizedBox(width: AppSpacing.s),
           _PillButton(
             label: 'Approve',
-            color: AppColors.eco,
+            color: const Color(0xFFE63946),
             onTap: onApprove,
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -1133,7 +1133,7 @@ class _StageCapPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final full = current >= max;
-    final color = full ? AppColors.coral : AppColors.ecoLight;
+    final color = full ? AppColors.coral : const Color(0xFFE63946);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.s,
@@ -1189,9 +1189,9 @@ class _QueueCountPill extends StatelessWidget {
           vertical: 2,
         ),
         decoration: BoxDecoration(
-          color: AppColors.amber.withValues(alpha: 0.16),
+          color: const Color(0xFFE63946).withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(AppRadius.circle),
-          border: Border.all(color: AppColors.amber.withValues(alpha: 0.4)),
+          border: Border.all(color: const Color(0xFFE63946).withValues(alpha: 0.4)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1199,7 +1199,7 @@ class _QueueCountPill extends StatelessWidget {
             const Icon(
               Icons.hourglass_top_rounded,
               size: 10,
-              color: AppColors.amber,
+              color: Color(0xFFE63946),
             ),
             const SizedBox(width: 4),
             Text(
@@ -1208,7 +1208,7 @@ class _QueueCountPill extends StatelessWidget {
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.micro,
                 fontWeight: FontWeight.w700,
-                color: AppColors.amber,
+                color: Color(0xFFE63946),
               ),
             ),
           ],
@@ -1243,7 +1243,7 @@ class _ChatCard extends ConsumerWidget {
         ),
         _SwitchRow(
           icon: Icons.speed_rounded,
-          iconColor: AppColors.amber,
+          iconColor: const Color(0xFFE63946),
           title: 'Slow mode',
           subtitle: 'Limit chat to one message per 10s',
           value: mode == ChatMode.slow,
@@ -1306,7 +1306,7 @@ class _RoomCard extends ConsumerWidget {
         ),
         _SwitchRow(
           icon: Icons.lock_rounded,
-          iconColor: AppColors.amber,
+          iconColor: const Color(0xFFE63946),
           title: 'Room lock',
           subtitle: 'New listeners must be approved',
           value: host.locked,
@@ -1357,7 +1357,7 @@ class _AudienceCard extends ConsumerWidget {
     return _GlassCard(
       title: 'Audience',
       icon: Icons.groups_rounded,
-      iconColor: AppColors.ecoLight,
+      iconColor: const Color(0xFFE63946),
       trailing: busy
           ? const SizedBox(
               width: 14,
@@ -1511,8 +1511,8 @@ class _AudienceRow extends StatelessWidget {
                 ? Icons.shield_rounded
                 : Icons.shield_outlined,
             color: member.role == 'moderator'
-                ? AppColors.ecoLight
-                : AppColors.eco,
+                ? const Color(0xFFE63946)
+                : const Color(0xFFE63946),
             tooltip: member.role == 'moderator'
                 ? 'Remove moderator'
                 : 'Make moderator',
@@ -1526,7 +1526,7 @@ class _AudienceRow extends StatelessWidget {
                 ? Icons.workspace_premium_rounded
                 : Icons.person_add_alt_1_rounded,
             color: member.role == 'co_host'
-                ? AppColors.amber
+                ? const Color(0xFFE63946)
                 : AppColors.violet,
             tooltip: member.role == 'co_host'
                 ? 'Remove co-host'
@@ -1537,7 +1537,7 @@ class _AudienceRow extends StatelessWidget {
         ],
         _SmallIconButton(
           icon: member.muted ? Icons.mic_rounded : Icons.mic_off_rounded,
-          color: member.muted ? AppColors.eco : AppColors.amber,
+          color: member.muted ? const Color(0xFFE63946) : const Color(0xFFE63946),
           tooltip: member.muted ? 'Unmute' : 'Mute',
           onTap: onMute,
         ),
@@ -1863,7 +1863,7 @@ class _SwitchRow extends StatelessWidget {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeTrackColor: AppColors.eco,
+            activeTrackColor: const Color(0xFFE63946),
           ),
         ],
       ),
@@ -1914,10 +1914,10 @@ class _GreetingRowState extends State<_GreetingRow> {
                 width: 30,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: AppColors.amber.withValues(alpha: 0.14),
+                  color: const Color(0xFFE63946).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                child: const Icon(Icons.waving_hand_rounded, size: 15, color: AppColors.amber),
+                child: const Icon(Icons.waving_hand_rounded, size: 15, color: Color(0xFFE63946)),
               ),
               const SizedBox(width: AppSpacing.m),
               const Expanded(
@@ -1974,7 +1974,7 @@ class _GreetingRowState extends State<_GreetingRow> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(AppRadius.sm),
-                      borderSide: const BorderSide(color: AppColors.amber),
+                      borderSide: const BorderSide(color: Color(0xFFE63946)),
                     ),
                     counterText: '',
                     contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1999,7 +1999,7 @@ class _GreetingRowState extends State<_GreetingRow> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: AppColors.amber,
+                    color: const Color(0xFFE63946),
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: const Icon(Icons.check_rounded, size: 18, color: Colors.black),
@@ -2163,7 +2163,7 @@ class _LiveStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isLive ? AppColors.eco : AppColors.onImageTertiary;
+    final color = isLive ? const Color(0xFFE63946) : AppColors.onImageTertiary;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.s,
@@ -2327,7 +2327,7 @@ class _MemberPickerSheet extends StatelessWidget {
                           const Icon(
                             Icons.verified_rounded,
                             size: 12,
-                            color: AppColors.ecoLight,
+                            color: Color(0xFFE63946),
                           ),
                         ],
                       ],
@@ -2336,7 +2336,7 @@ class _MemberPickerSheet extends StatelessWidget {
                   const Icon(
                     Icons.person_add_alt_1_rounded,
                     size: 16,
-                    color: AppColors.ecoLight,
+                    color: Color(0xFFE63946),
                   ),
                 ],
               ),
@@ -2414,7 +2414,7 @@ class _CommentPickerSheet extends StatelessWidget {
                             fontFamily: AppTypography.fontFamily,
                             fontSize: AppTypography.micro,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.ecoLight,
+                            color: Color(0xFFE63946),
                           ),
                         ),
                         Text(
@@ -2433,7 +2433,7 @@ class _CommentPickerSheet extends StatelessWidget {
                   const Icon(
                     Icons.push_pin_rounded,
                     size: 15,
-                    color: AppColors.ecoLight,
+                    color: Color(0xFFE63946),
                   ),
                 ],
               ),

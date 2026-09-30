@@ -52,7 +52,7 @@ extension ReactionTypeX on ReactionType {
   Color get color => switch (this) {
         // Gold is EcoCast's signature — the primary heart reaction carries
         // the brand while love/thumbs-up keep their own hues for contrast.
-        ReactionType.heart => AppColors.eco,
+        ReactionType.heart => const Color(0xFFE63946),
         ReactionType.love => AppColors.rose,
         ReactionType.thumbsUp => AppColors.sky,
       };

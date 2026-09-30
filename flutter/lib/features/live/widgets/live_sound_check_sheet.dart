@@ -76,12 +76,12 @@ class _LiveSoundCheckSheetState extends ConsumerState<LiveSoundCheckSheet> {
       return ('No sound detected — check your microphone', AppColors.coral);
     }
     if (_peak < 0.18) {
-      return ('A little quiet — move closer to the mic', AppColors.amber);
+      return ('A little quiet — move closer to the mic', const Color(0xFFE63946));
     }
     if (_peak > 0.95) {
       return ('Too loud — you are clipping', AppColors.coral);
     }
-    return ('Levels look good', AppColors.ecoLight);
+    return ('Levels look good', const Color(0xFFE63946));
   }
 
   bool get _connected {
@@ -159,7 +159,7 @@ class _LiveSoundCheckSheetState extends ConsumerState<LiveSoundCheckSheet> {
                   Row(
                     children: [
                       Icon(
-                        verdictColor == AppColors.ecoLight
+                        verdictColor == const Color(0xFFE63946)
                             ? Icons.check_circle_rounded
                             : Icons.info_outline_rounded,
                         size: 14,
@@ -221,10 +221,10 @@ class _LiveSoundCheckSheetState extends ConsumerState<LiveSoundCheckSheet> {
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.m),
                       decoration: BoxDecoration(
-                        color: AppColors.amber.withValues(alpha: 0.14),
+                        color: const Color(0xFFE63946).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(AppRadius.m),
                         border: Border.all(
-                          color: AppColors.amber.withValues(alpha: 0.35),
+                          color: const Color(0xFFE63946).withValues(alpha: 0.35),
                         ),
                       ),
                       child: const Text(
@@ -242,7 +242,7 @@ class _LiveSoundCheckSheetState extends ConsumerState<LiveSoundCheckSheet> {
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.eco,
+                      backgroundColor: const Color(0xFFE63946),
                       foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(
                         AppSpacing.secondaryButtonHeight,
@@ -304,8 +304,8 @@ class _LevelMeter extends StatelessWidget {
   Color _colorFor(int index) {
     final ratio = index / segments;
     if (ratio > 0.88) return AppColors.red;
-    if (ratio > 0.7) return AppColors.amber;
-    return AppColors.eco;
+    if (ratio > 0.7) return const Color(0xFFE63946);
+    return const Color(0xFFE63946);
   }
 }
 

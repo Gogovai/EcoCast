@@ -93,7 +93,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       if(episodeId!=null&&episodeId>0){await context.push('/live-recording/$episodeId');}else{_toast('Recording saved. Open Creator Studio to finish its metadata.');}
     }catch(e){debugPrint('[live_room] recording finalization failed: $e');if(mounted)_toast('Recording could not be finalized. Please try again from Creator Studio.');}
   }
-  @override Widget build(BuildContext context){final room=_room;if(_failed)return Scaffold(backgroundColor:AppColors.background,body:Center(child:FilledButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('Go Back'))));if(_resolving||room==null||!_joined)return const Scaffold(backgroundColor:AppColors.background,body:Center(child:CircularProgressIndicator(color:AppColors.amber,strokeWidth:2.5)));
+  @override Widget build(BuildContext context){final room=_room;if(_failed)return Scaffold(backgroundColor:AppColors.background,body:Center(child:FilledButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('Go Back'))));if(_resolving||room==null||!_joined)return const Scaffold(backgroundColor:AppColors.background,body:Center(child:CircularProgressIndicator(color:Color(0xFFE63946),strokeWidth:2.5)));
     // Auto-close when host ends room
     if(!_effectiveIsHost){
       ref.listen<AsyncValue<String?>>(liveRoomStatusProvider(room.id),(prev,next){

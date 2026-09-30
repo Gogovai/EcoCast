@@ -143,7 +143,7 @@ class _SuperChatSheetState extends ConsumerState<_SuperChatSheet> {
                   children: [
                     const Icon(
                       Icons.workspace_premium_rounded,
-                      color: AppColors.amber,
+                      color: Color(0xFFE63946),
                       size: 22,
                     ),
                     const SizedBox(width: AppSpacing.s),
@@ -241,7 +241,7 @@ class _SuperChatSheetState extends ConsumerState<_SuperChatSheet> {
                   child: FilledButton(
                     onPressed: (_busy || !canAfford) ? null : _send,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.amber,
+                      backgroundColor: const Color(0xFFE63946),
                       foregroundColor: AppColors.onAccent,
                       disabledBackgroundColor: AppColors.surfaceSubtle,
                       disabledForegroundColor: AppColors.textTertiary,
@@ -301,10 +301,10 @@ class _AmountChip extends StatelessWidget {
         height: 44,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AppColors.amber : AppColors.inputFill,
+          color: selected ? const Color(0xFFE63946) : AppColors.inputFill,
           borderRadius: BorderRadius.circular(AppRadius.m),
           border: Border.all(
-            color: selected ? AppColors.amber : AppColors.border,
+            color: selected ? const Color(0xFFE63946) : AppColors.border,
           ),
         ),
         child: Text(
@@ -337,7 +337,7 @@ class _BalancePill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.toll_rounded, size: 14, color: AppColors.amber),
+          const Icon(Icons.toll_rounded, size: 14, color: Color(0xFFE63946)),
           const SizedBox(width: 4),
           Text(
             '$balance',
@@ -345,7 +345,7 @@ class _BalancePill extends StatelessWidget {
               fontFamily: AppTypography.fontFamily,
               fontSize: AppTypography.caption,
               fontWeight: FontWeight.w800,
-              color: AppColors.amber,
+              color: Color(0xFFE63946),
             ),
           ),
         ],

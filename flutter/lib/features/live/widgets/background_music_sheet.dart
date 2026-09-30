@@ -362,16 +362,16 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                           width: 30,
                           height: 30,
                           decoration: BoxDecoration(
-                            color: AppColors.eco.withValues(alpha: 0.14),
+                            color: const Color(0xFFE63946).withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                           child: _isUploading
                               ? const SizedBox(
                                   width: 14,
                                   height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.eco),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFE63946)),
                                 )
-                              : const Icon(Icons.upload_rounded, size: 15, color: AppColors.eco),
+                              : const Icon(Icons.upload_rounded, size: 15, color: Color(0xFFE63946)),
                         ),
                         const SizedBox(width: AppSpacing.m),
                         Expanded(

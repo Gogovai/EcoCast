@@ -72,7 +72,7 @@ class _SuperChatBannerState extends ConsumerState<SuperChatBanner> {
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.l),
             border: Border.all(
-              color: AppColors.amber.withValues(alpha: 0.6),
+              color: const Color(0xFFE63946).withValues(alpha: 0.6),
               width: 1.5,
             ),
             boxShadow: const [
@@ -94,7 +94,7 @@ class _SuperChatBannerState extends ConsumerState<SuperChatBanner> {
                 ),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [AppColors.amber, AppColors.amberDeep],
+                    colors: [Color(0xFFE63946), Color(0xFFC62F3B)],
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.circle),
                 ),
@@ -132,7 +132,7 @@ class _SuperChatBannerState extends ConsumerState<SuperChatBanner> {
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.caption,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.amber,
+                        color: Color(0xFFE63946),
                       ),
                     ),
                     const SizedBox(height: 3),
