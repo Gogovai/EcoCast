@@ -57,6 +57,9 @@ abstract class LiveHostRepository {
   Future<LiveHostState> setRoomCategory(int roomId, String category);
   Future<LiveHostState> setGreetingMessage(int roomId, String message);
 
+  /// Uploads a new room backdrop image and patches the room's cover URL.
+  Future<LiveHostState> setRoomCover(int roomId, Uint8List imageBytes, String extension);
+
   Future<LiveHostState> inviteSpeaker(int roomId, String userId);
   Future<LiveHostState> removeSpeaker(int roomId, String userId);
   Future<LiveHostState> approveSpeakerRequest(int roomId, String requestId);
@@ -825,6 +828,25 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<LiveHostState> setStageRequestsEnabled(int roomId, bool enabled) =>
       _patchRoom(roomId, {'StageRequestsEnabled': enabled});
+
+  @override
+  Future<LiveHostState> setRoomCover(int roomId, Uint8List imageBytes, String extension) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Sign in to update the room backdrop.');
+    var ext = extension.toLowerCase();
+    const allowedExt = ['jpg', 'jpeg', 'png', 'webp'];
+    if (!allowedExt.contains(ext)) ext = 'jpg';
+    final path = '${user.id}/room-cover-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await _client.storage.from('covers').uploadBinary(
+      path,
+      imageBytes,
+      fileOptions: FileOptions(
+        contentType: ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg',
+      ),
+    );
+    final url = _client.storage.from('covers').getPublicUrl(path);
+    return _patchRoom(roomId, {'CoverImageUrl': url});
+  }
 
   /// Stream of the current user's stage state, rebuilt from their membership
   /// role and pending speaker request, kept live via Realtime on

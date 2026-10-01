@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -231,6 +232,12 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
         () => ref
             .read(liveHostRepositoryProvider)
             .setStageRequestsEnabled(_roomId, enabled),
+      );
+
+  Future<void> setRoomCover(List<int> imageBytes, String extension) => _apply(
+        () => ref
+            .read(liveHostRepositoryProvider)
+            .setRoomCover(_roomId, Uint8List.fromList(imageBytes), extension),
       );
 
   Future<void> setMemberRole(String userId, String role) => _apply(

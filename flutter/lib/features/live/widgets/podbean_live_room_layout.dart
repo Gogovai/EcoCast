@@ -57,7 +57,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   String get _userId => ref.read(currentUserProvider)?.id ?? '';
   String get _userName => ref.read(currentUserProvider)?.displayName ?? '';
   String get _userAvatar => photoIdFromUrl(ref.read(currentUserProvider)?.avatarUrl ?? '');
-  @override void initState() { super.initState(); _greetingTimer = Timer(const Duration(seconds: 15), () { if (mounted) setState(() { _showGreeting = false; }); }); }
+  @override void initState() { super.initState(); _greetingTimer = Timer(const Duration(seconds: 15), () { if (mounted) setState(() { _showGreeting = false; }); }); WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) ref.read(scriptureBroadcastProvider.notifier).subscribe(widget.room.id); }); }
   @override void dispose() { _greetingTimer?.cancel(); _inviteChannel?.unsubscribe(); super.dispose(); }
 
   void _ensureVoiceMatchesStage(LiveStageStatus? stage, LiveVoiceState voice, bool isHost) {
@@ -103,12 +103,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
           ? _DesktopRoom(room: widget.room, stats: stats, hostState: hostState.host, speakers: speakers, isHost: widget.isHost, showStats: _showStats, onToggleStats: toggleStats, voice: voice, stage: stage, userId: _userId, userName: _userName, userAvatar: _userAvatar, replyTo: _replyTo, chatVisible: _chatVisible, showGreeting: _showGreeting, onReply: (c) => setState(() { _replyTo = c; }), onCancelReply: () => setState(() { _replyTo = null; }), onExit: widget.onExitRequest, onToggleChat: () => setState(() { _chatVisible = !_chatVisible; }), onRequestStage: _requestStage, onCancelStage: _cancelStage, onToggleMic: _toggleMic)
           : _MobileRoom(room: widget.room, stats: stats, hostState: hostState.host, speakers: speakers, isHost: widget.isHost, showStats: _showStats, onToggleStats: toggleStats, voice: voice, stage: stage, userId: _userId, userName: _userName, userAvatar: _userAvatar, replyTo: _replyTo, showGreeting: _showGreeting, onReply: (c) => setState(() { _replyTo = c; }), onCancelReply: () => setState(() { _replyTo = null; }), onExit: widget.onExitRequest, onToggleChat: () => setState(() { _chatVisible = !_chatVisible; }), onRequestStage: _requestStage, onCancelStage: _cancelStage, onToggleMic: _toggleMic))),
       if (!widget.isHost) Positioned.fill(child: FloatingReactionsLayer(roomId: widget.room.id)),
-      Positioned(
-        top: 70,
-        left: 20,
-        right: 20,
-        child: _ScriptureOverlayWatch(roomId: widget.room.id, isHost: widget.isHost),
-      ),
       if (voice.needsAudioUnlock)
         const Positioned(top: 12, left: 12, right: 12, child: _AudioUnlockBanner()),
     ])));
@@ -136,15 +130,15 @@ class _MobileRoom extends StatelessWidget {
     final composerRole = isHost ? CommentAuthorRole.host : (stage?.status == StageStatus.speaker ? CommentAuthorRole.speaker : CommentAuthorRole.viewer);
     return Column(children: [
       _Header(room: room, stats: stats, isHost: isHost, onExit: onExit),
-      const SizedBox(height: 10),
+      const SizedBox(height: 6),
       _StatsRow(stats: stats, reactions: 0),
-      const SizedBox(height: 14),
+      const SizedBox(height: 8),
       _LiveStageHeader(stats: stats),
-      const SizedBox(height: 10),
+      const SizedBox(height: 6),
       _SpeakerGrid(speakers: speakers, slots: 10),
-      const SizedBox(height: 14),
+      const SizedBox(height: 8),
       _BibleVerseCard(roomId: room.id, isHost: isHost),
-      const SizedBox(height: 10),
+      const SizedBox(height: 6),
       if (showGreeting && (hostState?.greetingMessage.isNotEmpty ?? false)) _WelcomeBanner(message: hostState?.greetingMessage ?? '', userName: userName),
       Expanded(child: _ChatSection(room: room, userId: userId, isHost: isHost, replyTo: replyTo, onReply: onReply)),
       _BottomBar(room: room, voice: voice, stage: stage, isHost: isHost, canGift: hostState?.giftsEnabled ?? true, onToggleMic: onToggleMic, onRequestStage: onRequestStage, onLeaveStage: onCancelStage, userName: userName, userAvatar: userAvatar, composerRole: composerRole, replyTo: replyTo, onCancelReply: onCancelReply),
@@ -203,31 +197,31 @@ class _Header extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
     child: Row(children: [
       _CircleButton(icon: Icons.arrow_back, onTap: onExit),
-      const SizedBox(width: 10),
+      const SizedBox(width: 8),
       Expanded(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: _Live.border)),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: _Live.border)),
           child: Row(children: [
-            _Avatar(id: room.host.avatar, size: 44),
-            const SizedBox(width: 10),
+            _Avatar(id: room.host.avatar, size: 32),
+            const SizedBox(width: 8),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(room.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _T.headerTitle),
-              const SizedBox(height: 2),
+              const SizedBox(height: 1),
               Text('${room.host.name} · live conversation', maxLines: 1, overflow: TextOverflow.ellipsis, style: _T.headerSubtitle),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Row(children: [
-                Container(width: 7, height: 7, decoration: const BoxDecoration(color: _Live.red, shape: BoxShape.circle)),
-                const SizedBox(width: 5),
+                Container(width: 5, height: 5, decoration: const BoxDecoration(color: _Live.red, shape: BoxShape.circle)),
+                const SizedBox(width: 4),
                 const Text('Live', style: _T.liveLabel),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Text('${formatCompact(stats.listeners)} listening', style: _T.headerSubtitle),
               ]),
             ])),
           ]),
         ),
       ),
-      const SizedBox(width: 10),
+      const SizedBox(width: 8),
       _CircleButton(icon: Icons.logout_rounded, onTap: onExit),
     ]),
   );
@@ -243,12 +237,12 @@ class _StatsRow extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(children: [
         _StatPill(icon: Icons.favorite, color: _Live.red, text: formatCompact(totalReactions > 0 ? totalReactions : 4000)),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         _StatPill(icon: Icons.card_giftcard, color: _Live.red, text: '${formatCompact(326)} gifts'),
         const Spacer(),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: _Live.border)),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: _Live.border)),
           child: const Text('About', style: _T.aboutLabel),
         ),
       ]),
@@ -260,9 +254,9 @@ class _StatPill extends StatelessWidget {
   const _StatPill({required this.icon, required this.color, required this.text});
   final IconData icon; final Color color; final String text;
   @override Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: _Live.border)),
-    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: color), const SizedBox(width: 5), Text(text, style: _T.statText)]),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: _Live.border)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 13, color: color), const SizedBox(width: 4), Text(text, style: _T.statText)]),
   );
 }
 
@@ -276,12 +270,12 @@ class _LiveStageHeader extends StatelessWidget {
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         const Text('LIVE STAGE', style: _T.liveStageLabel),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         Text('${stats.speakers.isNotEmpty ? '10' : '0'} voices in conversation', style: _T.liveStageHeading),
       ])),
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: _Live.border)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: _Live.border)),
         child: Text('$_liveCount / 10 live', style: _T.liveCountPill),
       ),
     ]),
@@ -300,7 +294,7 @@ class _SpeakerGrid extends StatelessWidget {
       child: GridView.builder(
         shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
         itemCount: items.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, mainAxisSpacing: compact ? 8 : 12, crossAxisSpacing: compact ? 4 : 8, childAspectRatio: compact ? 0.72 : 0.78),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, mainAxisSpacing: compact ? 6 : 8, crossAxisSpacing: compact ? 3 : 6, childAspectRatio: compact ? 0.72 : 0.78),
         itemBuilder: (context, i) => _SpeakerSeat(speaker: items[i], index: i + 1, compact: compact),
       ),
     );
@@ -311,15 +305,15 @@ class _SpeakerSeat extends StatelessWidget {
   const _SpeakerSeat({required this.speaker, required this.index, required this.compact});
   final LiveSpeaker? speaker; final int index; final bool compact;
   @override Widget build(BuildContext context) {
-    final size = compact ? 46.0 : 54.0;
+    final size = compact ? 36.0 : 40.0;
     if (speaker == null) {
       return Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
         Container(
           width: size, height: size,
           decoration: BoxDecoration(color: _Live.surfaceMuted, shape: BoxShape.circle, border: Border.all(color: _Live.border, width: 1.5)),
-          child: Icon(Icons.person_add_alt_1_outlined, size: compact ? 20 : 24, color: _Live.textTertiary),
+          child: Icon(Icons.person_add_alt_1_outlined, size: compact ? 16 : 18, color: _Live.textTertiary),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
         Text('Call in', style: _T.seatLabel, textAlign: TextAlign.center),
         Text('Seat $index', style: _T.seatLabel, textAlign: TextAlign.center),
       ]);
@@ -327,14 +321,14 @@ class _SpeakerSeat extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
       Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
         Container(
-          width: size + 4, height: size + 4,
-          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _Live.red, width: 2)),
-          child: Padding(padding: const EdgeInsets.all(2), child: _Avatar(id: speaker!.avatar, size: size)),
+          width: size + 3, height: size + 3,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _Live.red, width: 1.5)),
+          child: Padding(padding: const EdgeInsets.all(1.5), child: _Avatar(id: speaker!.avatar, size: size)),
         ),
-        if (speaker!.isHost) Positioned(top: -6, left: 0, child: Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2), decoration: BoxDecoration(color: _Live.red, borderRadius: BorderRadius.circular(4)), child: const Text('HOST', style: _T.hostBadge))),
+        if (speaker!.isHost) Positioned(top: -5, left: 0, child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), decoration: BoxDecoration(color: _Live.red, borderRadius: BorderRadius.circular(3)), child: const Text('HOST', style: _T.hostBadge))),
         Positioned(right: -2, bottom: -2, child: _MicBadge(active: speaker!.speaking)),
       ]),
-      const SizedBox(height: 4),
+      const SizedBox(height: 3),
       Text(speaker!.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: _T.seatName),
       Text(speaker!.isHost ? 'Host' : 'Speaker', textAlign: TextAlign.center, style: speaker!.isHost ? _T.seatRoleRed : _T.seatRole),
     ]);
@@ -349,19 +343,19 @@ class _BibleVerseCard extends ConsumerWidget {
     final passage = ref.watch(scriptureBroadcastProvider);
     if (passage == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: _Live.red.withValues(alpha: 0.35))),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: _Live.red.withValues(alpha: 0.35))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             const Text('BIBLE VERSE', style: _T.bibleLabel),
             const Spacer(),
-            const Icon(Icons.menu_book_rounded, size: 20, color: _Live.red),
+            const Icon(Icons.menu_book_rounded, size: 16, color: _Live.red),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text(passage.fullText.isEmpty ? passage.verses.map((v) => v.text).join(' ') : passage.fullText, style: _T.bibleText),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(passage.reference, style: _T.bibleRef),
         ]),
       ),
@@ -374,17 +368,17 @@ class _WelcomeBanner extends StatelessWidget {
   const _WelcomeBanner({required this.message, required this.userName});
   final String message; final String userName;
   @override Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
     child: Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: _Live.red.withValues(alpha: 0.5))),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: _Live.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: _Live.red.withValues(alpha: 0.5))),
       child: Row(children: [
         Container(
-          width: 36, height: 36,
+          width: 28, height: 28,
           decoration: const BoxDecoration(color: _Live.red, shape: BoxShape.circle),
-          child: const Icon(Icons.favorite, size: 18, color: Colors.white),
+          child: const Icon(Icons.favorite, size: 14, color: Colors.white),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(child: RichText(text: TextSpan(style: _T.welcomeText, children: [
           TextSpan(text: 'Welcome, @$userName! ', style: _T.welcomeBold),
           TextSpan(text: message),
@@ -422,26 +416,26 @@ class _BottomBar extends StatelessWidget {
     final isOnStage = stage?.status == StageStatus.speaker;
     final isPending = stage?.status == StageStatus.pending;
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
       decoration: const BoxDecoration(color: _Live.bg, border: Border(top: BorderSide(color: _Live.border, width: 0.5))),
       child: Row(children: [
         Expanded(child: CommentInputWidget(roomId: room.id, currentUserId: '', currentUserName: userName, currentUserAvatar: userAvatar, currentUserRole: composerRole, replyToComment: replyTo, onCancelReply: onCancelReply, roomJoined: true, showVoiceControl: false)),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         if (!isHost) ...[
           _CircleActionButton(
             icon: isOnStage ? (voice.micEnabled ? Icons.mic : Icons.mic_off) : Icons.phone,
             onTap: isOnStage ? onToggleMic : (isPending ? onLeaveStage : onRequestStage),
             active: isOnStage && voice.micEnabled,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           _CircleActionButton(icon: Icons.share, onTap: () => showShareSheet(context, roomId: room.id, roomTitle: room.title)),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           _CircleActionButton(icon: Icons.card_giftcard, onTap: canGift ? () => showGiftSheet(context, roomId: room.id, recipientName: room.host.name) : () {}),
         ] else ...[
           _CircleActionButton(icon: Icons.tune, onTap: () => showCreatorLiveControlPanel(context, room: room)),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           _CircleActionButton(icon: Icons.share, onTap: () => showShareSheet(context, roomId: room.id, roomTitle: room.title)),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           _CircleActionButton(icon: Icons.close, onTap: onLeaveStage),
         ],
       ]),
@@ -455,9 +449,9 @@ class _CircleActionButton extends StatelessWidget {
   @override Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
     child: Container(
-      width: 42, height: 42,
+      width: 34, height: 34,
       decoration: BoxDecoration(color: _Live.surface, shape: BoxShape.circle, border: Border.all(color: _Live.border)),
-      child: Icon(icon, size: 20, color: active ? _Live.red : _Live.textPrimary),
+      child: Icon(icon, size: 16, color: active ? _Live.red : _Live.textPrimary),
     ),
   );
 }
@@ -469,9 +463,9 @@ class _CircleButton extends StatelessWidget {
   @override Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
     child: Container(
-      width: 40, height: 40,
+      width: 32, height: 32,
       decoration: BoxDecoration(color: _Live.surface, shape: BoxShape.circle, border: Border.all(color: _Live.border)),
-      child: Icon(icon, size: 20, color: _Live.textPrimary),
+      child: Icon(icon, size: 16, color: _Live.textPrimary),
     ),
   );
 }
@@ -509,20 +503,6 @@ class _MicBadge extends StatelessWidget {
   );
 }
 
-// ── Scripture overlay (host + listener) ───────────────────────────────────
-class _ScriptureOverlayWatch extends ConsumerStatefulWidget {
-  const _ScriptureOverlayWatch({required this.roomId, required this.isHost});
-  final int roomId; final bool isHost;
-  @override ConsumerState<_ScriptureOverlayWatch> createState() => _ScriptureOverlayWatchState();
-}
-class _ScriptureOverlayWatchState extends ConsumerState<_ScriptureOverlayWatch> {
-  bool _navLoading = false;
-  @override void initState() { super.initState(); WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) ref.read(scriptureBroadcastProvider.notifier).subscribe(widget.roomId); }); }
-  Future<void> _goToPreviousVerse() async { final passage = ref.read(scriptureBroadcastProvider); if (passage == null || _navLoading) return; setState(() => _navLoading = true); final repo = ref.read(bibleRepositoryProvider); final prev = await repo.previousVerse(version: passage.version, book: passage.book, chapter: passage.chapter, verse: passage.verseStart); if (!mounted) return; if (prev != null) { final newPassage = ScripturePassage(version: prev.version, book: prev.book, chapter: prev.chapter, verseStart: prev.verse, verseEnd: prev.verse, verses: [prev]); ref.read(scriptureBroadcastProvider.notifier).broadcast(newPassage); } setState(() => _navLoading = false); }
-  Future<void> _goToNextVerse() async { final passage = ref.read(scriptureBroadcastProvider); if (passage == null || _navLoading) return; setState(() => _navLoading = true); final repo = ref.read(bibleRepositoryProvider); final next = await repo.nextVerse(version: passage.version, book: passage.book, chapter: passage.chapter, verse: passage.verseStart); if (!mounted) return; if (next != null) { final newPassage = ScripturePassage(version: next.version, book: next.book, chapter: next.chapter, verseStart: next.verse, verseEnd: next.verse, verses: [next]); ref.read(scriptureBroadcastProvider.notifier).broadcast(newPassage); } setState(() => _navLoading = false); }
-  @override Widget build(BuildContext context) { final passage = ref.watch(scriptureBroadcastProvider); if (passage == null) return const SizedBox.shrink(); final notifier = ref.read(scriptureBroadcastProvider.notifier); return ScriptureOverlay(passage: passage, isHost: widget.isHost, onDismiss: widget.isHost ? notifier.clear : notifier.dismissLocal, onPreviousVerse: _goToPreviousVerse, onNextVerse: _goToNextVerse, navLoading: _navLoading); }
-}
-
 class _AudioUnlockBanner extends ConsumerWidget {
   const _AudioUnlockBanner();
   @override Widget build(BuildContext context, WidgetRef ref) => Material(color: Colors.transparent, child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), decoration: BoxDecoration(color: _Live.surface, border: Border.all(color: _Live.red.withValues(alpha: 0.4)), borderRadius: BorderRadius.circular(10)), child: Row(children: [const Icon(Icons.volume_up_rounded, size: 18, color: _Live.red), const SizedBox(width: 9), const Expanded(child: Text('Your browser blocked autoplay. Tap to enable the live audio.', style: _T.label)), TextButton(key: const ValueKey('audio-unlock-button'), onPressed: () => ref.read(liveVoiceProvider.notifier).unlockAudio(), child: const Text('Enable audio', style: TextStyle(color: _Live.red, fontWeight: FontWeight.w700)))])));
@@ -531,30 +511,30 @@ class _AudioUnlockBanner extends ConsumerWidget {
 // ── Typography ─────────────────────────────────────────────────────────────
 class _T {
   static const _f = AppTypography.fontFamily;
-  static const headerTitle = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 18, fontWeight: FontWeight.w700);
-  static const headerSubtitle = TextStyle(fontFamily: _f, color: _Live.textSecondary, fontSize: 13, fontWeight: FontWeight.w400);
-  static const liveLabel = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 13, fontWeight: FontWeight.w600);
-  static const statText = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 13, fontWeight: FontWeight.w600);
-  static const aboutLabel = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 13, fontWeight: FontWeight.w600);
-  static const liveStageLabel = TextStyle(fontFamily: _f, color: _Live.red, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.8);
-  static const liveStageHeading = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 20, fontWeight: FontWeight.w700);
-  static const liveCountPill = TextStyle(fontFamily: _f, color: _Live.textSecondary, fontSize: 12, fontWeight: FontWeight.w600);
-  static const seatLabel = TextStyle(fontFamily: _f, color: _Live.textTertiary, fontSize: 10, fontWeight: FontWeight.w400);
-  static const seatName = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 11, fontWeight: FontWeight.w600);
-  static const seatRole = TextStyle(fontFamily: _f, color: _Live.textSecondary, fontSize: 10, fontWeight: FontWeight.w400);
-  static const seatRoleRed = TextStyle(fontFamily: _f, color: _Live.red, fontSize: 10, fontWeight: FontWeight.w700);
-  static const hostBadge = TextStyle(fontFamily: _f, color: Colors.white, fontSize: 7, fontWeight: FontWeight.w800, letterSpacing: 0.4);
-  static const bibleLabel = TextStyle(fontFamily: _f, color: _Live.red, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.6);
-  static const bibleText = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 17, fontWeight: FontWeight.w500, height: 1.4);
-  static const bibleRef = TextStyle(fontFamily: _f, color: _Live.textSecondary, fontSize: 14, fontWeight: FontWeight.w400);
-  static const welcomeText = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 14, fontWeight: FontWeight.w400, height: 1.4);
-  static const welcomeBold = TextStyle(fontFamily: _f, color: _Live.red, fontSize: 14, fontWeight: FontWeight.w700);
-  static const chatHeading = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 20, fontWeight: FontWeight.w700);
-  static const seeAll = TextStyle(fontFamily: _f, color: _Live.red, fontSize: 14, fontWeight: FontWeight.w600);
-  static const chatSubtitle = TextStyle(fontFamily: _f, color: _Live.textSecondary, fontSize: 13, fontWeight: FontWeight.w400);
-  static const label = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 13, fontWeight: FontWeight.w400);
-  static const section = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 15, fontWeight: FontWeight.w700);
-  static const muted = TextStyle(fontFamily: _f, color: _Live.textTertiary, fontSize: 12, fontWeight: FontWeight.w400);
+  static const headerTitle = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 14, fontWeight: FontWeight.w700);
+  static const headerSubtitle = TextStyle(fontFamily: _f, color: _Live.textSecondary, fontSize: 11, fontWeight: FontWeight.w400);
+  static const liveLabel = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 11, fontWeight: FontWeight.w600);
+  static const statText = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 11, fontWeight: FontWeight.w600);
+  static const aboutLabel = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 11, fontWeight: FontWeight.w600);
+  static const liveStageLabel = TextStyle(fontFamily: _f, color: _Live.red, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6);
+  static const liveStageHeading = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 15, fontWeight: FontWeight.w700);
+  static const liveCountPill = TextStyle(fontFamily: _f, color: _Live.textSecondary, fontSize: 10, fontWeight: FontWeight.w600);
+  static const seatLabel = TextStyle(fontFamily: _f, color: _Live.textTertiary, fontSize: 9, fontWeight: FontWeight.w400);
+  static const seatName = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 10, fontWeight: FontWeight.w600);
+  static const seatRole = TextStyle(fontFamily: _f, color: _Live.textSecondary, fontSize: 9, fontWeight: FontWeight.w400);
+  static const seatRoleRed = TextStyle(fontFamily: _f, color: _Live.red, fontSize: 9, fontWeight: FontWeight.w700);
+  static const hostBadge = TextStyle(fontFamily: _f, color: Colors.white, fontSize: 6, fontWeight: FontWeight.w800, letterSpacing: 0.3);
+  static const bibleLabel = TextStyle(fontFamily: _f, color: _Live.red, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5);
+  static const bibleText = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 14, fontWeight: FontWeight.w500, height: 1.35);
+  static const bibleRef = TextStyle(fontFamily: _f, color: _Live.textSecondary, fontSize: 12, fontWeight: FontWeight.w400);
+  static const welcomeText = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 12, fontWeight: FontWeight.w400, height: 1.35);
+  static const welcomeBold = TextStyle(fontFamily: _f, color: _Live.red, fontSize: 12, fontWeight: FontWeight.w700);
+  static const chatHeading = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 15, fontWeight: FontWeight.w700);
+  static const seeAll = TextStyle(fontFamily: _f, color: _Live.red, fontSize: 12, fontWeight: FontWeight.w600);
+  static const chatSubtitle = TextStyle(fontFamily: _f, color: _Live.textSecondary, fontSize: 11, fontWeight: FontWeight.w400);
+  static const label = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 11, fontWeight: FontWeight.w400);
+  static const section = TextStyle(fontFamily: _f, color: _Live.textPrimary, fontSize: 13, fontWeight: FontWeight.w700);
+  static const muted = TextStyle(fontFamily: _f, color: _Live.textTertiary, fontSize: 10, fontWeight: FontWeight.w400);
 }
 
 String formatCompact(int value) { if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(value % 1000000 == 0 ? 0 : 1)}M'; if (value >= 1000) return '${(value / 1000).toStringAsFixed(value % 1000 == 0 ? 0 : 1)}K'; return value.toString(); }

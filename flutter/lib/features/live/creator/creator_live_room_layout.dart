@@ -110,34 +110,33 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                   onListenersTap: () => _navigate(context, ListenerCountScreen(room: room)),
                   onTopFansTap: () => _openTopFans(context),
                 ),
-                // Scrollable content
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(CR.sp4, CR.sp4, CR.sp4, CR.sp8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Stage grid
-                        _StageGridCard(
-                          hostName: room.host.name.split(' ').first,
-                          hostAvatar: room.host.avatar,
-                          speakers: stageSpeakers,
-                          onInviteTap: () => _navigate(context, const CallInRequestsScreen()),
-                          onCallInTap: () => _navigate(context, const CallInRequestsScreen()),
-                        ),
-                        const SizedBox(height: CR.sp5),
-                        // Bible verse card
-                        _BibleVerseCard(
-                          passage: scripture,
-                          onPrevious: () => _prevVerse(),
-                          onNext: () => _nextVerse(),
-                          onOpenShield: () => _navigate(context, BibleVerseShieldScreen(roomId: room.id)),
-                        ),
-                        const SizedBox(height: CR.sp5),
-                        // Live chat
-                        _ChatSection(roomId: room.id, isHost: true),
-                      ],
+                // Static stage section (not scrollable)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp3, CR.sp3, 0),
+                  child: _StageGridCard(
+                    hostName: room.host.name.split(' ').first,
+                    hostAvatar: room.host.avatar,
+                    speakers: stageSpeakers,
+                    onInviteTap: () => _navigate(context, const CallInRequestsScreen()),
+                    onCallInTap: () => _navigate(context, const CallInRequestsScreen()),
+                  ),
+                ),
+                // Static Bible verse card (only when scripture is displayed)
+                if (scripture != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp2, CR.sp3, 0),
+                    child: _BibleVerseCard(
+                      passage: scripture,
+                      onPrevious: () => _prevVerse(),
+                      onNext: () => _nextVerse(),
+                      onClose: () => ref.read(scriptureBroadcastProvider.notifier).clear(),
                     ),
+                  ),
+                // Scrollable chat section only
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp2, CR.sp3, 0),
+                    child: _ChatSection(roomId: room.id, isHost: true),
                   ),
                 ),
                 // Footer dock
@@ -152,14 +151,6 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
               ],
             ),
           ),
-          // Scripture overlay
-          if (scripture != null)
-            Positioned(
-              top: MediaQuery.of(context).padding.top + 8,
-              left: 16,
-              right: 16,
-              child: _ScriptureOverlay(passage: scripture),
-            ),
           // Gift events
           GiftRoomEventLayer(roomId: room.id),
         ],
@@ -318,44 +309,44 @@ class _HostHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(CR.sp4, CR.sp4, CR.sp4, 0),
+      padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp2, CR.sp3, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Host pill
           Container(
-            height: 84,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
               color: CR.card,
               borderRadius: BorderRadius.circular(CR.radiusPill),
               border: Border.all(color: CR.border),
               boxShadow: const [
-                BoxShadow(color: Color(0x1A000000), blurRadius: 6, offset: Offset(0, 4)),
+                BoxShadow(color: Color(0x1A000000), blurRadius: 4, offset: Offset(0, 2)),
               ],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 56,
-                  height: 56,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: CR.primary, width: 2),
+                    border: Border.all(color: CR.primary, width: 1.5),
                   ),
                   child: ClipOval(
-                    child: Avatar(photoId: hostAvatar, size: 56),
+                    child: Avatar(photoId: hostAvatar, size: 40),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 SizedBox(
-                  width: 119,
+                  width: 90,
                   child: Text(
                     room.title,
                     style: const TextStyle(
                       fontFamily: CR.font,
-                      fontSize: 20,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: CR.cardForeground,
                     ),
@@ -375,17 +366,17 @@ class _HostHeader extends StatelessWidget {
               Row(
                 children: [
                   _CircleIconButton(icon: Icons.settings, onTap: onSettingsTap),
-                  const SizedBox(width: CR.sp2),
+                  const SizedBox(width: CR.sp1),
                   _CircleIconButton(
                     icon: Icons.inbox,
                     badge: requestsCount,
                     onTap: onInboxTap,
                   ),
-                  const SizedBox(width: CR.sp2),
+                  const SizedBox(width: CR.sp1),
                   _CircleIconButton(icon: Icons.share, onTap: onShareTap),
                 ],
               ),
-              const SizedBox(height: CR.sp2),
+              const SizedBox(height: CR.sp1),
               // Stat pills
               Row(
                 children: [
@@ -418,7 +409,7 @@ class _LiveStatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(CR.sp4, CR.sp5, CR.sp4, 0),
+      padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp2, CR.sp3, 0),
       child: Row(
         children: [
           // Top Fans pill
@@ -427,22 +418,32 @@ class _LiveStatusRow extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('♛', style: TextStyle(fontSize: 14, color: CR.primaryText)),
-                const SizedBox(width: 4),
-                const Text('Top Fans', style: CR.bodyBold),
+                const Text('♛', style: TextStyle(fontSize: 12, color: CR.primaryText)),
+                const SizedBox(width: 3),
+                const Text('Top Fans', style: TextStyle(
+                  fontFamily: CR.font,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: CR.cardForeground,
+                )),
               ],
             ),
           ),
-          const SizedBox(width: CR.sp2),
+          const SizedBox(width: CR.sp1),
           // Listener count pill
           _PillButton(
             onPressed: onListenersTap,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.people, size: 16, color: CR.primaryText),
-                const SizedBox(width: 4),
-                Text(formatCount(listeners), style: CR.bodyBold),
+                const Icon(Icons.people, size: 13, color: CR.primaryText),
+                const SizedBox(width: 3),
+                Text(formatCount(listeners), style: const TextStyle(
+                  fontFamily: CR.font,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: CR.cardForeground,
+                )),
               ],
             ),
           ),
@@ -451,14 +452,14 @@ class _LiveStatusRow extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 12,
-                height: 12,
+                width: 8,
+                height: 8,
                 decoration: const BoxDecoration(color: CR.primary, shape: BoxShape.circle),
               ),
-              const SizedBox(width: CR.sp2),
+              const SizedBox(width: CR.sp1),
               Text(elapsed, style: const TextStyle(
                 fontFamily: CR.font,
-                fontSize: 18,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: CR.cardForeground,
               )),
@@ -522,36 +523,36 @@ class _StageGridCard extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(CR.sp4),
+      padding: const EdgeInsets.all(CR.sp3),
       decoration: CR.cardShadowDec(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('LIVE STAGE', style: TextStyle(
             fontFamily: CR.font,
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: FontWeight.w600,
             color: CR.primaryText,
             letterSpacing: 0.1,
           )),
-          const SizedBox(height: CR.sp3),
+          const SizedBox(height: CR.sp1),
           Text(
             '${speakers.length + 1} voices in conversation',
             style: const TextStyle(
               fontFamily: CR.font,
-              fontSize: 14,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: CR.cardForeground,
             ),
           ),
-          const SizedBox(height: CR.sp4),
+          const SizedBox(height: CR.sp2),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 5,
-              crossAxisSpacing: CR.sp2,
-              mainAxisSpacing: CR.sp5,
+              crossAxisSpacing: CR.sp1,
+              mainAxisSpacing: CR.sp2,
               childAspectRatio: 0.65,
             ),
             itemCount: cells.length,
@@ -591,79 +592,84 @@ class _StageSeat extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 56,
-            height: 56,
+            width: 40,
+            height: 40,
             child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
                 if (isEmpty)
                   Container(
-                    width: 56,
-                    height: 56,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: isInvite ? CR.primary : CR.card,
                       shape: BoxShape.circle,
                       border: isInvite ? null : Border.all(color: CR.border),
                       boxShadow: isInvite
-                          ? const [BoxShadow(color: Color(0x33ED1C24), blurRadius: 8)]
+                          ? const [BoxShadow(color: Color(0x33ED1C24), blurRadius: 6)]
                           : null,
                     ),
                     child: Icon(
                       Icons.person_add,
-                      size: 24,
+                      size: 18,
                       color: isInvite ? CR.primaryForeground : CR.cardForeground,
                     ),
                   )
                 else
                   Container(
-                    width: 56,
-                    height: 56,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: CR.primary, width: 2),
+                      border: Border.all(color: CR.primary, width: 1.5),
                     ),
                     child: ClipOval(
-                      child: Avatar(photoId: avatar ?? '', size: 56),
+                      child: Avatar(photoId: avatar ?? '', size: 40),
                     ),
                   ),
                 // HOST tag
                 if (isHost)
                   Positioned(
-                    top: -8,
+                    top: -6,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
                         color: CR.primary,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(3),
                       ),
-                      child: const Text('HOST', style: CR.labelPrimary),
+                      child: const Text('HOST', style: TextStyle(
+                        fontFamily: CR.font,
+                        fontSize: 7,
+                        fontWeight: FontWeight.w700,
+                        color: CR.primaryForeground,
+                      )),
                     ),
                   ),
                 // Mic badge
                 if (hasMic && !isEmpty)
                   Positioned(
-                    bottom: -4,
-                    right: -4,
+                    bottom: -3,
+                    right: -3,
                     child: Container(
-                      width: 24,
-                      height: 24,
+                      width: 18,
+                      height: 18,
                       decoration: const BoxDecoration(
                         color: CR.tertiary,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.mic, size: 12, color: CR.tertiaryForeground),
+                      child: const Icon(Icons.mic, size: 10, color: CR.tertiaryForeground),
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: CR.sp2),
+          const SizedBox(height: CR.sp1),
           Text(
             name,
             style: const TextStyle(
               fontFamily: CR.font,
-              fontSize: 14,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: CR.cardForeground,
             ),
@@ -683,71 +689,78 @@ class _BibleVerseCard extends StatelessWidget {
     required this.passage,
     required this.onPrevious,
     required this.onNext,
-    required this.onOpenShield,
+    required this.onClose,
   });
 
   final ScripturePassage? passage;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
-  final VoidCallback onOpenShield;
+  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onOpenShield,
-      child: Container(
-        padding: const EdgeInsets.all(CR.sp4),
-        decoration: CR.cardShadowDec(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('BIBLE VERSE', style: TextStyle(
-                  fontFamily: CR.font,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: CR.primaryText,
-                  letterSpacing: 0.1,
-                )),
-                const Icon(Icons.menu_book, size: 20, color: CR.primaryText),
-              ],
-            ),
-            const SizedBox(height: CR.sp3),
-            if (passage != null) ...[
-              Text(
-                '"${passage!.fullText}"',
-                style: const TextStyle(
-                  fontFamily: CR.font,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: CR.cardForeground,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: CR.sp2),
-              Text(passage!.reference, style: CR.caption),
-            ] else
-              Text('No verse displayed', style: CR.caption),
-            const SizedBox(height: CR.sp4),
-            Container(
-              padding: const EdgeInsets.only(top: CR.sp3),
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: CR.border))),
-              child: Row(
+    return Container(
+      padding: const EdgeInsets.all(CR.sp3),
+      decoration: CR.cardShadowDec(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('BIBLE VERSE', style: TextStyle(
+                fontFamily: CR.font,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: CR.primaryText,
+                letterSpacing: 0.1,
+              )),
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: _NavButton(label: 'Previous', icon: Icons.arrow_left, onTap: onPrevious),
-                  ),
+                  const Icon(Icons.menu_book, size: 16, color: CR.primaryText),
                   const SizedBox(width: CR.sp2),
-                  Expanded(
-                    child: _NavButton(label: 'Next', icon: Icons.arrow_right, onTap: onNext, iconAfter: true),
+                  GestureDetector(
+                    onTap: onClose,
+                    child: const Icon(Icons.close, size: 16, color: CR.primaryText),
                   ),
                 ],
               ),
+            ],
+          ),
+          const SizedBox(height: CR.sp2),
+          if (passage != null) ...[
+            Text(
+              '"${passage!.fullText}"',
+              style: const TextStyle(
+                fontFamily: CR.font,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: CR.cardForeground,
+                height: 1.4,
+              ),
             ),
-          ],
-        ),
+            const SizedBox(height: CR.sp1),
+            Text(passage!.reference, style: CR.caption),
+          ] else
+            Text('No verse displayed', style: CR.caption),
+          const SizedBox(height: CR.sp2),
+          Container(
+            padding: const EdgeInsets.only(top: CR.sp2),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: CR.border))),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _NavButton(label: 'Previous', icon: Icons.arrow_left, onTap: onPrevious),
+                ),
+                const SizedBox(width: CR.sp2),
+                Expanded(
+                  child: _NavButton(label: 'Next', icon: Icons.arrow_right, onTap: onNext, iconAfter: true),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -858,70 +871,6 @@ class _FooterDock extends StatelessWidget {
   }
 }
 
-// ─── Scripture Overlay ──────────────────────────────────────
-
-class _ScriptureOverlay extends StatelessWidget {
-  const _ScriptureOverlay({required this.passage});
-
-  final ScripturePassage passage;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(CR.sp3),
-      decoration: BoxDecoration(
-        color: CR.card,
-        borderRadius: BorderRadius.circular(CR.radiusCard),
-        border: Border.all(color: CR.primary),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${passage.reference} · ${passage.version}',
-                style: const TextStyle(
-                  fontFamily: CR.font,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: CR.primaryText,
-                  letterSpacing: 0.1,
-                ),
-              ),
-              GestureDetector(
-                onTap: () => refInkClear(context),
-                child: const Icon(Icons.close, size: 18, color: CR.primaryText),
-              ),
-            ],
-          ),
-          const SizedBox(height: CR.sp2),
-          Text(
-            '"${passage.fullText}"',
-            style: const TextStyle(
-              fontFamily: CR.font,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: CR.cardForeground,
-              height: 1.4,
-            ),
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-  }
-
-  void refInkClear(BuildContext context) {
-    // Handled by parent via ProviderScope
-    final container = ProviderScope.containerOf(context, listen: false);
-    container.read(scriptureBroadcastProvider.notifier).clear();
-  }
-}
-
 // ─── Shared small widgets ───────────────────────────────────
 
 class _CircleIconButton extends StatelessWidget {
@@ -936,23 +885,28 @@ class _CircleIconButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 44,
-        height: 44,
+        width: 32,
+        height: 32,
         decoration: CR.circleDec(bg: CR.card, borderColor: CR.border),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Icon(icon, size: 20, color: CR.cardForeground),
+            Icon(icon, size: 15, color: CR.cardForeground),
             if (badge > 0)
               Positioned(
-                top: -4,
-                right: -4,
+                top: -3,
+                right: -3,
                 child: Container(
-                  width: 20,
-                  height: 20,
+                  width: 16,
+                  height: 16,
                   decoration: const BoxDecoration(color: CR.primary, shape: BoxShape.circle),
                   alignment: Alignment.center,
-                  child: Text('$badge', style: CR.labelPrimary),
+                  child: Text('$badge', style: const TextStyle(
+                    fontFamily: CR.font,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    color: CR.primaryForeground,
+                  )),
                 ),
               ),
           ],
@@ -972,7 +926,7 @@ class _StatPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: CR.card,
         borderRadius: BorderRadius.circular(CR.radiusPill),
@@ -981,9 +935,14 @@ class _StatPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 4),
-          Text(value, style: CR.bodyBold),
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 3),
+          Text(value, style: const TextStyle(
+            fontFamily: CR.font,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: CR.cardForeground,
+          )),
         ],
       ),
     );
@@ -1001,7 +960,7 @@ class _PillButton extends StatelessWidget {
     return GestureDetector(
       onTap: onPressed,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: CR.card,
           borderRadius: BorderRadius.circular(CR.radiusPill),
@@ -1074,7 +1033,7 @@ class _DockButton extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        height: 56,
+        height: 44,
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
           color: bg,
@@ -1084,11 +1043,11 @@ class _DockButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 18, color: ic),
-            const SizedBox(height: 2),
+            Icon(icon, size: 15, color: ic),
+            const SizedBox(height: 1),
             Text(label, style: TextStyle(
               fontFamily: CR.font,
-              fontSize: 10,
+              fontSize: 9,
               fontWeight: isDestructive ? FontWeight.w700 : FontWeight.w600,
               color: fg,
             )),

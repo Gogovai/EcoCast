@@ -1,6 +1,13 @@
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/config/supabase_config.dart';
 import '../../../core/widgets/avatar.dart';
 import '../live_data.dart';
 import '../live_host_provider.dart';
@@ -29,10 +36,157 @@ class _LiveRoomSettingsScreenState extends ConsumerState<LiveRoomSettingsScreen>
   bool _callInsEnabled = true;
   final Map<String, double> _micVolumes = {};
 
+  // Backdrop state
+  bool _uploadingBackdrop = false;
+  String? _backdropUrl;
+  String? _backdropName;
+
+  // Background music state
+  final AudioPlayer _player = AudioPlayer();
+  bool _musicUploading = false;
+  bool _musicPlaying = false;
+  String? _musicUrl;
+  String? _musicName;
+
+  static const XTypeGroup _audioTypes = XTypeGroup(
+    label: 'Background music',
+    extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg'],
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _backdropUrl = widget.room.coverUrl;
+    _player.setVolume(_bgVolume);
+    _player.playerStateStream.listen((state) {
+      if (mounted) setState(() => _musicPlaying = state.playing);
+    });
+  }
+
   @override
   void dispose() {
     _greetingController.dispose();
+    _player.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickBackdrop() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1920, imageQuality: 85);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) return;
+      setState(() => _uploadingBackdrop = true);
+      await ref.read(liveHostProvider.notifier).setRoomCover(bytes, picked.path.split('.').last.toLowerCase());
+      setState(() {
+        _backdropUrl = null; // Will be refreshed by provider stream
+        _backdropName = picked.name;
+        _uploadingBackdrop = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Backdrop updated — visible to all listeners'), backgroundColor: CR.primary),
+        );
+      }
+    } catch (e) {
+      setState(() => _uploadingBackdrop = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update backdrop: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _removeBackdrop() async {
+    // Clear by uploading is not needed — just show placeholder locally.
+    setState(() {
+      _backdropUrl = null;
+      _backdropName = null;
+    });
+  }
+
+  Future<void> _uploadSong() async {
+    try {
+      final file = await openFile(acceptedTypeGroups: const [_audioTypes]);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return;
+      if (bytes.length > 25 * 1024 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Audio file is too large. Maximum 25 MB.')),
+          );
+        }
+        return;
+      }
+      final client = SupabaseConfig.tryResolveClient();
+      if (client == null) throw StateError('Uploads unavailable — check connection.');
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) throw StateError('Sign in to upload music.');
+
+      setState(() => _musicUploading = true);
+
+      final dot = file.name.lastIndexOf('.');
+      final ext = dot < 0 ? 'mp3' : file.name.substring(dot + 1).toLowerCase();
+      final contentType = switch (ext) {
+        'mp3' => 'audio/mpeg',
+        'wav' => 'audio/wav',
+        'm4a' => 'audio/mp4',
+        'aac' => 'audio/aac',
+        'ogg' => 'audio/ogg',
+        _ => 'audio/mpeg',
+      };
+      final path = '$userId/bg-music/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await client.storage.from('audio').uploadBinary(
+        path,
+        Uint8List.fromList(bytes),
+        fileOptions: FileOptions(contentType: contentType),
+      );
+      final url = client.storage.from('audio').getPublicUrl(path);
+
+      await _player.setUrl(url);
+      await _player.setVolume(_bgVolume);
+      await _player.setLoopMode(LoopMode.one);
+      await _player.play();
+
+      setState(() {
+        _musicUrl = url;
+        _musicName = file.name;
+        _musicPlaying = true;
+        _musicUploading = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Background music is now playing in the room'), backgroundColor: CR.primary),
+        );
+      }
+    } catch (e) {
+      setState(() => _musicUploading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not upload music: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _toggleMusic() async {
+    if (_musicPlaying) {
+      await _player.pause();
+    } else if (_musicUrl != null) {
+      await _player.play();
+    }
+  }
+
+  Future<void> _stopMusic() async {
+    await _player.stop();
+    setState(() {
+      _musicPlaying = false;
+      _musicUrl = null;
+      _musicName = null;
+    });
   }
 
   @override
@@ -177,70 +331,73 @@ class _LiveRoomSettingsScreenState extends ConsumerState<LiveRoomSettingsScreen>
                             children: [
                               // Preview image
                               Container(
-                                height: 160,
+                                height: 120,
                                 color: CR.secondary,
-                                child: room.coverUrl != null && room.coverUrl!.isNotEmpty
-                                    ? Image.network(room.coverUrl!, fit: BoxFit.cover)
+                                child: (_backdropUrl != null && _backdropUrl!.isNotEmpty)
+                                    ? Image.network(_backdropUrl!, fit: BoxFit.cover)
                                     : const Center(
-                                        child: Icon(Icons.image, size: 40, color: Color(0xFFB8B8BC)),
+                                        child: Icon(Icons.image, size: 32, color: Color(0xFFB8B8BC)),
                                       ),
                               ),
                               // Info
                               Padding(
-                                padding: const EdgeInsets.all(CR.sp3),
+                                padding: const EdgeInsets.all(CR.sp2),
                                 child: Column(
                                   children: [
                                     Row(
                                       children: [
                                         Container(
-                                          width: 40,
-                                          height: 40,
+                                          width: 32,
+                                          height: 32,
                                           decoration: BoxDecoration(
                                             color: CR.secondary,
                                             shape: BoxShape.circle,
                                             border: Border.all(color: const Color(0xFF3A3A3D)),
                                           ),
-                                          child: const Icon(Icons.image, size: 18, color: Color(0xFFFF5A61)),
+                                          child: const Icon(Icons.image, size: 14, color: Color(0xFFFF5A61)),
                                         ),
                                         const SizedBox(width: CR.sp2),
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              const Text('Midnight ocean', style: TextStyle(
+                                              Text(_backdropName ?? 'Room backdrop', style: const TextStyle(
                                                 fontFamily: CR.font,
-                                                fontSize: 16,
+                                                fontSize: 13,
                                                 fontWeight: FontWeight.w600,
                                                 color: Colors.white,
                                               )),
                                               const Text('Active room backdrop', style: TextStyle(
                                                 fontFamily: CR.font,
-                                                fontSize: 12,
+                                                fontSize: 11,
                                                 color: Color(0xFFB8B8BC),
                                               )),
                                             ],
                                           ),
                                         ),
-                                        _SmallButton(label: 'Remove', onTap: () {}),
+                                        if (_backdropUrl != null && _backdropUrl!.isNotEmpty)
+                                          _SmallButton(label: 'Remove', onTap: _removeBackdrop),
                                       ],
                                     ),
-                                    const SizedBox(height: CR.sp3),
+                                    const SizedBox(height: CR.sp2),
                                     GestureDetector(
-                                      onTap: () {},
+                                      onTap: _uploadingBackdrop ? null : _pickBackdrop,
                                       child: Container(
-                                        height: 44,
+                                        height: 36,
                                         decoration: BoxDecoration(
                                           color: CR.primary,
                                           borderRadius: BorderRadius.circular(CR.radiusButton),
                                         ),
-                                        child: const Row(
+                                        child: Row(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
-                                            Icon(Icons.upload, size: 16, color: Colors.white),
-                                            SizedBox(width: CR.sp2),
-                                            Text('Choose image from device', style: TextStyle(
+                                            _uploadingBackdrop
+                                                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                                : const Icon(Icons.upload, size: 14, color: Colors.white),
+                                            const SizedBox(width: CR.sp2),
+                                            Text(_uploadingBackdrop ? 'Uploading…' : 'Choose image from device', style: const TextStyle(
                                               fontFamily: CR.font,
-                                              fontSize: 14,
+                                              fontSize: 13,
                                               fontWeight: FontWeight.w600,
                                               color: Colors.white,
                                             )),
@@ -248,10 +405,10 @@ class _LiveRoomSettingsScreenState extends ConsumerState<LiveRoomSettingsScreen>
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: CR.sp2),
+                                    const SizedBox(height: CR.sp1),
                                     const Text('JPG or PNG · Recommended landscape image', style: TextStyle(
                                       fontFamily: CR.font,
-                                      fontSize: 12,
+                                      fontSize: 11,
                                       color: Color(0xFFB8B8BC),
                                     )),
                                   ],
@@ -270,59 +427,107 @@ class _LiveRoomSettingsScreenState extends ConsumerState<LiveRoomSettingsScreen>
                         ),
                         const SizedBox(height: CR.sp3),
                         Container(
-                          padding: const EdgeInsets.all(CR.sp4),
+                          padding: const EdgeInsets.all(CR.sp3),
                           decoration: _settingsCardDec(),
                           child: Column(
                             children: [
                               Row(
                                 children: [
                                   Container(
-                                    width: 48,
-                                    height: 48,
+                                    width: 40,
+                                    height: 40,
                                     decoration: const BoxDecoration(color: CR.primary, shape: BoxShape.circle),
-                                    child: const Icon(Icons.music_note, size: 20, color: Colors.white),
+                                    child: const Icon(Icons.music_note, size: 16, color: Colors.white),
                                   ),
-                                  const SizedBox(width: CR.sp3),
+                                  const SizedBox(width: CR.sp2),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        const Text('No background sound playing', style: TextStyle(
+                                        Text(_musicName ?? 'No background sound playing', style: const TextStyle(
                                           fontFamily: CR.font,
-                                          fontSize: 16,
+                                          fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: Colors.white,
                                         )),
-                                        const SizedBox(height: 4),
-                                        const Text(
-                                          'Choose a track from this device or upload one for this room.',
-                                          style: TextStyle(fontFamily: CR.font, fontSize: 14, color: Color(0xFFB8B8BC)),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _musicUrl != null ? 'Playing in the room · loops automatically' : 'Choose a track from this device or upload one for this room.',
+                                          style: const TextStyle(fontFamily: CR.font, fontSize: 11, color: Color(0xFFB8B8BC)),
                                         ),
                                       ],
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: CR.sp4),
+                              if (_musicUrl != null) ...[
+                                const SizedBox(height: CR.sp2),
+                                // Playback controls
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    GestureDetector(
+                                      onTap: _stopMusic,
+                                      child: Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: CR.secondary,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: const Color(0xFF3A3A3D)),
+                                        ),
+                                        child: const Icon(Icons.stop, size: 14, color: Colors.white),
+                                      ),
+                                    ),
+                                    const SizedBox(width: CR.sp2),
+                                    GestureDetector(
+                                      onTap: _toggleMusic,
+                                      child: Container(
+                                        width: 40,
+                                        height: 40,
+                                        decoration: const BoxDecoration(color: CR.primary, shape: BoxShape.circle),
+                                        child: Icon(_musicPlaying ? Icons.pause : Icons.play_arrow, size: 18, color: Colors.white),
+                                      ),
+                                    ),
+                                    const SizedBox(width: CR.sp2),
+                                    GestureDetector(
+                                      onTap: () => _player.seek(Duration.zero),
+                                      child: Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: CR.secondary,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: const Color(0xFF3A3A3D)),
+                                        ),
+                                        child: const Icon(Icons.replay, size: 14, color: Colors.white),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              const SizedBox(height: CR.sp2),
                               Row(
                                 children: [
                                   Expanded(
                                     child: GestureDetector(
-                                      onTap: () {},
+                                      onTap: _musicUploading ? null : _uploadSong,
                                       child: Container(
-                                        height: 44,
+                                        height: 36,
                                         decoration: BoxDecoration(
                                           color: CR.primary,
                                           borderRadius: BorderRadius.circular(CR.radiusButton),
                                         ),
-                                        child: const Row(
+                                        child: Row(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
-                                            Icon(Icons.play_arrow, size: 16, color: Colors.white),
-                                            SizedBox(width: 4),
-                                            Text('Play on device', style: TextStyle(
+                                            _musicUploading
+                                                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                                : const Icon(Icons.play_arrow, size: 14, color: Colors.white),
+                                            const SizedBox(width: 4),
+                                            Text(_musicUploading ? 'Uploading…' : 'Play on device', style: const TextStyle(
                                               fontFamily: CR.font,
-                                              fontSize: 14,
+                                              fontSize: 12,
                                               fontWeight: FontWeight.w600,
                                               color: Colors.white,
                                             )),
@@ -331,12 +536,12 @@ class _LiveRoomSettingsScreenState extends ConsumerState<LiveRoomSettingsScreen>
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: CR.sp3),
+                                  const SizedBox(width: CR.sp2),
                                   Expanded(
                                     child: GestureDetector(
-                                      onTap: () {},
+                                      onTap: _musicUploading ? null : _uploadSong,
                                       child: Container(
-                                        height: 44,
+                                        height: 36,
                                         decoration: BoxDecoration(
                                           color: CR.secondary,
                                           borderRadius: BorderRadius.circular(CR.radiusButton),
@@ -345,11 +550,11 @@ class _LiveRoomSettingsScreenState extends ConsumerState<LiveRoomSettingsScreen>
                                         child: const Row(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
-                                            Icon(Icons.upload, size: 16, color: Colors.white),
+                                            Icon(Icons.upload, size: 14, color: Colors.white),
                                             SizedBox(width: 4),
                                             Text('Upload song', style: TextStyle(
                                               fontFamily: CR.font,
-                                              fontSize: 14,
+                                              fontSize: 12,
                                               fontWeight: FontWeight.w600,
                                               color: Colors.white,
                                             )),
@@ -360,9 +565,9 @@ class _LiveRoomSettingsScreenState extends ConsumerState<LiveRoomSettingsScreen>
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: CR.sp4),
+                              const SizedBox(height: CR.sp2),
                               Container(
-                                padding: const EdgeInsets.only(top: CR.sp4),
+                                padding: const EdgeInsets.only(top: CR.sp2),
                                 decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFF3A3A3D)))),
                                 child: Column(
                                   children: [
@@ -374,38 +579,41 @@ class _LiveRoomSettingsScreenState extends ConsumerState<LiveRoomSettingsScreen>
                                           children: [
                                             const Text('Background sound volume', style: TextStyle(
                                               fontFamily: CR.font,
-                                              fontSize: 14,
+                                              fontSize: 12,
                                               fontWeight: FontWeight.w600,
                                               color: Colors.white,
                                             )),
                                             const Text('Applies to every listener', style: TextStyle(
                                               fontFamily: CR.font,
-                                              fontSize: 12,
+                                              fontSize: 10,
                                               color: Color(0xFFB8B8BC),
                                             )),
                                           ],
                                         ),
                                         Text('${(_bgVolume * 100).round()}%', style: const TextStyle(
                                           fontFamily: CR.font,
-                                          fontSize: 14,
+                                          fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                           color: Color(0xFFFF5A61),
                                         )),
                                       ],
                                     ),
-                                    const SizedBox(height: CR.sp3),
+                                    const SizedBox(height: CR.sp1),
                                     Row(
                                       children: [
-                                        const Icon(Icons.volume_down, size: 18, color: Color(0xFFB8B8BC)),
+                                        const Icon(Icons.volume_down, size: 14, color: Color(0xFFB8B8BC)),
                                         Expanded(
                                           child: Slider(
                                             value: _bgVolume,
-                                            onChanged: (v) => setState(() => _bgVolume = v),
+                                            onChanged: (v) {
+                                              setState(() => _bgVolume = v);
+                                              _player.setVolume(v);
+                                            },
                                             activeColor: CR.primary,
                                             inactiveColor: CR.secondary,
                                           ),
                                         ),
-                                        const Icon(Icons.volume_up, size: 18, color: Colors.white),
+                                        const Icon(Icons.volume_up, size: 14, color: Colors.white),
                                       ],
                                     ),
                                   ],
