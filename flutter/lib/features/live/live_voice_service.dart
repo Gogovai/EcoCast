@@ -211,6 +211,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   bool _canPublish = false;
   AppUser? _lastUser;
   bool _disposed = false;
+  /// User's explicit mic intent — survives LiveKit track events so a muted
+  /// mic is never force-unpublished-and-republished by the health check.
+  bool _userMicEnabled = true;
 
   @override
   LiveVoiceState build() {
@@ -475,6 +478,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         remoteAudioPlaying: hasRemoteAudio && room.canPlaybackAudio,
         needsAudioUnlock: hasRemoteAudio && !room.canPlaybackAudio,
       );
+      _userMicEnabled = canPublish;
       _log(
         'connected room=$uuid publish=$_localAudioPublished(room, canPublish) '
         'remoteAudio=$hasRemoteAudio playback=${room.canPlaybackAudio} '
@@ -552,6 +556,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     final room = _room;
     final local = room?.localParticipant;
     if (local == null || _disposed || !state.canPublish) return;
+    // Respect the user's explicit mute — never force-unpublish-and-republish
+    // a mic the host intentionally turned off.
+    if (!_userMicEnabled) return;
     try {
       final selected = state.selectedInputDevice;
       await local.setMicrophoneEnabled(
@@ -654,6 +661,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       room.dispose();
     }
     _roomId = 0;
+    _userMicEnabled = true;
     // Only write state when there was something to tear down — this keeps
     // idle disconnects (e.g. from a widget dispose) from tripping Riverpod's
     // "modify during build" guard.
@@ -708,6 +716,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// re-derived from the real publication objects — LiveKit also emits
   /// TrackMuted/TrackUnmuted events which converge on the same value.
   Future<void> setMicrophoneEnabled(bool enabled) async {
+    _userMicEnabled = enabled;
     final room = _room;
     final local = room?.localParticipant;
     if (local == null) {
@@ -925,7 +934,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       case LocalTrackUnpublishedEvent _:
         // If the local mic track was unpublished unexpectedly (browser stopped
         // the track, user revoked permission, etc.), attempt to re-publish
-        // immediately when we have publish permissions.
+        // immediately when we have publish permissions AND the user wants the
+        // mic on.
         final room = _room;
         if (room != null) {
           // Keep the UI in sync with the REAL publication state — never an
@@ -933,11 +943,12 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           final published = _localAudioPublished(room, state.canPublish);
           state = state.copyWith(
             localAudioPublished: published,
-            micEnabled: state.canPublish ? published : state.micEnabled,
+            // Only sync micEnabled from LiveKit when the user hasn't
+            // explicitly muted — a muted mic must stay muted.
+            micEnabled: state.canPublish && _userMicEnabled ? published : (_userMicEnabled ? state.micEnabled : false),
           );
-          // If the local mic track was unpublished unexpectedly (browser
-          // stopped the track, permission revoked, ...), re-publish it.
-          if (state.canPublish && !published) {
+          // Re-publish only when the user wants the mic on.
+          if (state.canPublish && !published && _userMicEnabled) {
             _log('Local audio track unpublished — attempting to re-publish');
             unawaited(_republishMicrophone());
           }
@@ -946,12 +957,13 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       case TrackUnmutedEvent _:
         // Keep micEnabled in sync with the REAL publication state — an
         // optimistic flag would let the UI show "live" with no audio.
+        // BUT: never override the user's explicit mute intent.
         final room = _room;
         if (room != null) {
           final published = _localAudioPublished(room, state.canPublish);
           state = state.copyWith(
             localAudioPublished: published,
-            micEnabled: state.canPublish ? published : state.micEnabled,
+            micEnabled: state.canPublish && _userMicEnabled ? published : (_userMicEnabled ? state.micEnabled : false),
           );
         }
       case AudioPlaybackStatusChanged e:

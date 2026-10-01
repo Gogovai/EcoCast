@@ -48,7 +48,10 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
-    _fadeIn = CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic);
+    _fadeIn = CurvedAnimation(
+      parent: _animController,
+      curve: Curves.easeOutCubic,
+    );
     _animController.forward();
   }
 
@@ -92,27 +95,48 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                     physics: const BouncingScrollPhysics(),
                     slivers: [
                       SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xl,
+                        ),
                         sliver: SliverList.list(
                           children: [
                             const SizedBox(height: AppSpacing.m),
 
                             // Audio upload hero
-                            _buildAudioUploadHero(context, isDark, state, textPrimary, textSecondary),
+                            _buildAudioUploadHero(
+                              context,
+                              isDark,
+                              state,
+                              textPrimary,
+                              textSecondary,
+                            ),
                             const SizedBox(height: AppSpacing.xxl),
 
                             // Thumbnail + episode info row
-                            _buildThumbnailAndInfo(context, isDark, state, textPrimary, textSecondary),
+                            _buildThumbnailAndInfo(
+                              context,
+                              isDark,
+                              state,
+                              textPrimary,
+                              textSecondary,
+                            ),
                             const SizedBox(height: AppSpacing.xxl),
 
                             // Title
-                            _buildSectionLabel('Title', Icons.title_rounded, true, textPrimary),
+                            _buildSectionLabel(
+                              'Title',
+                              Icons.title_rounded,
+                              true,
+                              textPrimary,
+                            ),
                             const SizedBox(height: AppSpacing.s),
                             _buildGlassTextField(
                               controller: _titleController,
                               hint: 'Episode title',
                               maxLength: 200,
-                              onChanged: (v) => ref.read(episodeUploadProvider.notifier).updateTitle(v),
+                              onChanged: (v) => ref
+                                  .read(episodeUploadProvider.notifier)
+                                  .updateTitle(v),
                               error: state.errors['title'],
                               isDark: isDark,
                               textPrimary: textPrimary,
@@ -121,9 +145,20 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             const SizedBox(height: AppSpacing.l),
 
                             // Podcast target
-                            _buildSectionLabel('Podcast', Icons.podcasts_rounded, true, textPrimary),
+                            _buildSectionLabel(
+                              'Podcast',
+                              Icons.podcasts_rounded,
+                              true,
+                              textPrimary,
+                            ),
                             const SizedBox(height: AppSpacing.s),
-                            _buildPodcastPicker(context, isDark, state, textPrimary, textSecondary),
+                            _buildPodcastPicker(
+                              context,
+                              isDark,
+                              state,
+                              textPrimary,
+                              textSecondary,
+                            ),
                             const SizedBox(height: AppSpacing.l),
 
                             // Episode number + Season row
@@ -138,7 +173,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                                     isDark: isDark,
                                     textPrimary: textPrimary,
                                     textSecondary: textSecondary,
-                                    onChanged: (v) => ref.read(episodeUploadProvider.notifier).updateEpisodeNumber(v),
+                                    onChanged: (v) => ref
+                                        .read(episodeUploadProvider.notifier)
+                                        .updateEpisodeNumber(v),
                                   ),
                                 ),
                                 const SizedBox(width: AppSpacing.m),
@@ -151,7 +188,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                                     isDark: isDark,
                                     textPrimary: textPrimary,
                                     textSecondary: textSecondary,
-                                    onChanged: (v) => ref.read(episodeUploadProvider.notifier).updateSeason(v),
+                                    onChanged: (v) => ref
+                                        .read(episodeUploadProvider.notifier)
+                                        .updateSeason(v),
                                   ),
                                 ),
                               ],
@@ -159,7 +198,12 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             const SizedBox(height: AppSpacing.l),
 
                             // Description
-                            _buildSectionLabel('Description', Icons.description_rounded, true, textPrimary),
+                            _buildSectionLabel(
+                              'Description',
+                              Icons.description_rounded,
+                              true,
+                              textPrimary,
+                            ),
                             const SizedBox(height: AppSpacing.s),
                             _buildGlassTextField(
                               controller: _descriptionController,
@@ -167,7 +211,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                               maxLength: 5000,
                               maxLines: 5,
                               minLines: 3,
-                              onChanged: (v) => ref.read(episodeUploadProvider.notifier).updateDescription(v),
+                              onChanged: (v) => ref
+                                  .read(episodeUploadProvider.notifier)
+                                  .updateDescription(v),
                               error: state.errors['description'],
                               isDark: isDark,
                               textPrimary: textPrimary,
@@ -176,11 +222,22 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             const SizedBox(height: AppSpacing.xxl),
 
                             // Chapter markers
-                            _buildChapterSection(context, isDark, state, textPrimary, textSecondary),
+                            _buildChapterSection(
+                              context,
+                              isDark,
+                              state,
+                              textPrimary,
+                              textSecondary,
+                            ),
                             const SizedBox(height: AppSpacing.xxl),
 
                             // Transcript
-                            _buildSectionLabel('Transcript', Icons.subtitles_rounded, false, textPrimary),
+                            _buildSectionLabel(
+                              'Transcript',
+                              Icons.subtitles_rounded,
+                              false,
+                              textPrimary,
+                            ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
                               'Add a transcript for accessibility',
@@ -196,7 +253,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                               hint: 'Paste or type your transcript here...',
                               maxLines: 6,
                               minLines: 3,
-                              onChanged: (v) => ref.read(episodeUploadProvider.notifier).updateTranscript(v),
+                              onChanged: (v) => ref
+                                  .read(episodeUploadProvider.notifier)
+                                  .updateTranscript(v),
                               isDark: isDark,
                               textPrimary: textPrimary,
                               textSecondary: textSecondary,
@@ -204,15 +263,33 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             const SizedBox(height: AppSpacing.xxl),
 
                             // Tags
-                            _buildTagsSection(context, isDark, state, textPrimary, textSecondary),
+                            _buildTagsSection(
+                              context,
+                              isDark,
+                              state,
+                              textPrimary,
+                              textSecondary,
+                            ),
                             const SizedBox(height: AppSpacing.xxl),
 
                             // Visibility
-                            _buildVisibilitySection(context, isDark, state, textPrimary, textSecondary),
+                            _buildVisibilitySection(
+                              context,
+                              isDark,
+                              state,
+                              textPrimary,
+                              textSecondary,
+                            ),
                             const SizedBox(height: AppSpacing.section),
 
                             // Premium (subscriber-only)
-                            _buildPremiumSection(context, isDark, state, textPrimary, textSecondary),
+                            _buildPremiumSection(
+                              context,
+                              isDark,
+                              state,
+                              textPrimary,
+                              textSecondary,
+                            ),
                             const SizedBox(height: AppSpacing.section),
                             const SizedBox(height: 80), // space for bottom bar
                           ],
@@ -247,14 +324,19 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
   void _syncController(TextEditingController c, String value) {
     if (c.text != value) {
       c.text = value;
-      c.selection = TextSelection.fromPosition(TextPosition(offset: c.text.length));
+      c.selection = TextSelection.fromPosition(
+        TextPosition(offset: c.text.length),
+      );
     }
   }
 
   // ── App Bar ─────────────────────────────────────────────────────
 
   PreferredSizeWidget _buildAppBar(
-    BuildContext context, bool isDark, EpisodeUploadState state, Color textPrimary,
+    BuildContext context,
+    bool isDark,
+    EpisodeUploadState state,
+    Color textPrimary,
   ) {
     return AppBar(
       backgroundColor: Colors.transparent,
@@ -279,15 +361,21 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
   // ── Audio Upload Hero ───────────────────────────────────────────
 
   Widget _buildAudioUploadHero(
-    BuildContext context, bool isDark, EpisodeUploadState state,
-    Color textPrimary, Color textSecondary,
+    BuildContext context,
+    bool isDark,
+    EpisodeUploadState state,
+    Color textPrimary,
+    Color textSecondary,
   ) {
     final hasAudio = state.draft.hasAudio;
 
     return FadeTransition(
       opacity: _fadeIn,
       child: SlideTransition(
-        position: Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(_fadeIn),
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.05),
+          end: Offset.zero,
+        ).animate(_fadeIn),
         child: GestureDetector(
           onTap: () => ref.read(episodeUploadProvider.notifier).pickAudio(),
           child: AnimatedContainer(
@@ -301,10 +389,19 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
               border: Border.all(
                 color: hasAudio
                     ? AppColors.eco.withValues(alpha: 0.3)
-                    : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08)),
+                    : (isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.08)),
                 width: hasAudio ? 1.5 : AppBorders.hairline,
               ),
-              boxShadow: hasAudio ? [BoxShadow(color: AppColors.eco.withValues(alpha: 0.1), blurRadius: 16)] : null,
+              boxShadow: hasAudio
+                  ? [
+                      BoxShadow(
+                        color: AppColors.eco.withValues(alpha: 0.1),
+                        blurRadius: 16,
+                      ),
+                    ]
+                  : null,
             ),
             child: hasAudio
                 ? Stack(
@@ -315,15 +412,25 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: List.generate(24, (i) {
-                              final h = (i % 3 == 0) ? 28.0 : (i % 2 == 0) ? 20.0 : 14.0;
+                              final h = (i % 3 == 0)
+                                  ? 28.0
+                                  : (i % 2 == 0)
+                                  ? 20.0
+                                  : 14.0;
                               return Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                ),
                                 child: AnimatedContainer(
-                                  duration: Duration(milliseconds: 400 + i * 30),
+                                  duration: Duration(
+                                    milliseconds: 400 + i * 30,
+                                  ),
                                   width: 3,
                                   height: h,
                                   decoration: BoxDecoration(
-                                    color: AppColors.eco.withValues(alpha: 0.4 + (i % 3) * 0.15),
+                                    color: AppColors.eco.withValues(
+                                      alpha: 0.4 + (i % 3) * 0.15,
+                                    ),
                                     borderRadius: BorderRadius.circular(2),
                                   ),
                                 ),
@@ -338,14 +445,23 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                         left: 0,
                         right: 0,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.m),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.l,
+                            vertical: AppSpacing.m,
+                          ),
                           decoration: BoxDecoration(
-                            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.xl)),
+                            borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(AppRadius.xl),
+                            ),
                             color: Colors.black.withValues(alpha: 0.3),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.audiotrack_rounded, size: 18, color: AppColors.eco),
+                              const Icon(
+                                Icons.audiotrack_rounded,
+                                size: 18,
+                                color: AppColors.eco,
+                              ),
                               const SizedBox(width: AppSpacing.s),
                               Expanded(
                                 child: Column(
@@ -353,7 +469,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      state.draft.audioFilePath!.split('/').last,
+                                      state.draft.audioFilePath!
+                                          .split('/')
+                                          .last,
                                       style: TextStyle(
                                         fontFamily: AppTypography.fontFamily,
                                         fontSize: AppTypography.body,
@@ -367,21 +485,31 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                                       style: TextStyle(
                                         fontFamily: AppTypography.fontFamily,
                                         fontSize: AppTypography.meta,
-                                        color: Colors.white.withValues(alpha: 0.7),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.7,
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                               GestureDetector(
-                                onTap: () => ref.read(episodeUploadProvider.notifier).removeAudio(),
+                                onTap: () => ref
+                                    .read(episodeUploadProvider.notifier)
+                                    .removeAudio(),
                                 child: Container(
                                   padding: const EdgeInsets.all(AppSpacing.xs),
                                   decoration: BoxDecoration(
-                                    color: AppColors.coral.withValues(alpha: 0.2),
+                                    color: AppColors.coral.withValues(
+                                      alpha: 0.2,
+                                    ),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(Icons.close_rounded, size: 16, color: AppColors.coral),
+                                  child: const Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                    color: AppColors.coral,
+                                  ),
                                 ),
                               ),
                             ],
@@ -399,9 +527,15 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                         decoration: BoxDecoration(
                           color: AppColors.eco.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.eco.withValues(alpha: 0.2)),
+                          border: Border.all(
+                            color: AppColors.eco.withValues(alpha: 0.2),
+                          ),
                         ),
-                        child: const Icon(Icons.audio_file_rounded, size: 32, color: AppColors.eco),
+                        child: const Icon(
+                          Icons.audio_file_rounded,
+                          size: 32,
+                          color: AppColors.eco,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.m),
                       Text(
@@ -433,8 +567,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
   // ── Thumbnail + Episode Info ────────────────────────────────────
 
   Widget _buildThumbnailAndInfo(
-    BuildContext context, bool isDark, EpisodeUploadState state,
-    Color textPrimary, Color textSecondary,
+    BuildContext context,
+    bool isDark,
+    EpisodeUploadState state,
+    Color textPrimary,
+    Color textSecondary,
   ) {
     final hasThumb = state.draft.thumbnailPath != null;
 
@@ -442,13 +579,19 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
       opacity: _fadeIn,
       child: SlideTransition(
         position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
-            .animate(CurvedAnimation(parent: _fadeIn, curve: const Interval(0.1, 0.5, curve: Curves.easeOut))),
+            .animate(
+              CurvedAnimation(
+                parent: _fadeIn,
+                curve: const Interval(0.1, 0.5, curve: Curves.easeOut),
+              ),
+            ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Thumbnail
             GestureDetector(
-              onTap: () => ref.read(episodeUploadProvider.notifier).pickThumbnail(),
+              onTap: () =>
+                  ref.read(episodeUploadProvider.notifier).pickThumbnail(),
               child: AnimatedContainer(
                 duration: AppAnimations.press,
                 width: 100,
@@ -459,7 +602,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                   border: Border.all(
                     color: hasThumb
                         ? AppColors.eco.withValues(alpha: 0.3)
-                        : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.1)),
+                        : (isDark
+                              ? Colors.white.withValues(alpha: 0.1)
+                              : Colors.black.withValues(alpha: 0.1)),
                   ),
                 ),
                 child: hasThumb
@@ -469,33 +614,53 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                           Container(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(AppRadius.l),
-                              color: AppColors.evergreen.withValues(alpha: 0.35),
+                              color: AppColors.evergreen.withValues(
+                                alpha: 0.35,
+                              ),
                             ),
-                            child: Icon(Icons.music_note_rounded, size: 36, color: Colors.white.withValues(alpha: 0.6)),
+                            child: Icon(
+                              Icons.music_note_rounded,
+                              size: 36,
+                              color: Colors.white.withValues(alpha: 0.6),
+                            ),
                           ),
                           Positioned(
                             bottom: 0,
                             left: 0,
                             right: 0,
                             child: GestureDetector(
-                              onTap: () => ref.read(episodeUploadProvider.notifier).removeThumbnail(),
+                              onTap: () => ref
+                                  .read(episodeUploadProvider.notifier)
+                                  .removeThumbnail(),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
-                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.l)),
+                                  borderRadius: const BorderRadius.vertical(
+                                    bottom: Radius.circular(AppRadius.l),
+                                  ),
                                   color: Colors.black.withValues(alpha: 0.4),
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Icons.edit_rounded, size: 10, color: Colors.white.withValues(alpha: 0.8)),
+                                    Icon(
+                                      Icons.edit_rounded,
+                                      size: 10,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.8,
+                                      ),
+                                    ),
                                     const SizedBox(width: 3),
                                     Text(
                                       'Edit',
                                       style: TextStyle(
                                         fontFamily: AppTypography.fontFamily,
                                         fontSize: AppTypography.micro,
-                                        color: Colors.white.withValues(alpha: 0.8),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.8,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -508,7 +673,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.add_photo_alternate_outlined, size: 28, color: textPrimary.withValues(alpha: 0.3)),
+                          Icon(
+                            Icons.add_photo_alternate_outlined,
+                            size: 28,
+                            color: textPrimary.withValues(alpha: 0.3),
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             'Thumbnail',
@@ -552,7 +721,10 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                     if (state.draft.duration != null) ...[
                       const SizedBox(height: AppSpacing.m),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xs),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s,
+                          vertical: AppSpacing.xs,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.eco.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(AppRadius.s),
@@ -560,7 +732,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.timer_rounded, size: 14, color: AppColors.eco),
+                            const Icon(
+                              Icons.timer_rounded,
+                              size: 14,
+                              color: AppColors.eco,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               state.draft.formattedDuration,
@@ -606,10 +782,14 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
             : () => _showPodcastSheet(context, isDark, state),
         child: Ink(
           decoration: BoxDecoration(
-            color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
+            color: (isDark ? Colors.white : Colors.black).withValues(
+              alpha: 0.05,
+            ),
             borderRadius: BorderRadius.circular(AppRadius.l),
             border: Border.all(
-              color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.1),
+              color: (isDark ? Colors.white : Colors.black).withValues(
+                alpha: 0.1,
+              ),
             ),
           ),
           padding: const EdgeInsets.symmetric(
@@ -661,10 +841,7 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                 ),
               ),
               if (state.myPodcasts.isNotEmpty)
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: textSecondary,
-                ),
+                Icon(Icons.chevron_right_rounded, color: textSecondary),
             ],
           ),
         ),
@@ -712,37 +889,37 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                 child: ListView(
                   shrinkWrap: true,
                   children: [
-                  for (final p in state.myPodcasts)
-                    ListTile(
-                      leading: Icon(
-                        p.id == state.selectedPodcastId
-                            ? Icons.radio_button_checked_rounded
-                            : Icons.radio_button_off_rounded,
-                        color: p.id == state.selectedPodcastId
-                            ? AppColors.eco
-                            : (isDark
-                                ? AppColors.darkTextTertiary
-                                : AppColors.lightTextTertiary),
-                      ),
-                      title: Text(
-                        p.title,
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.body,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? AppColors.darkTextPrimary
-                              : AppColors.lightTextPrimary,
+                    for (final p in state.myPodcasts)
+                      ListTile(
+                        leading: Icon(
+                          p.id == state.selectedPodcastId
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_off_rounded,
+                          color: p.id == state.selectedPodcastId
+                              ? AppColors.eco
+                              : (isDark
+                                    ? AppColors.darkTextTertiary
+                                    : AppColors.lightTextTertiary),
                         ),
+                        title: Text(
+                          p.title,
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: AppTypography.body,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? AppColors.darkTextPrimary
+                                : AppColors.lightTextPrimary,
+                          ),
+                        ),
+                        onTap: () {
+                          notifier.selectPodcast(p.id);
+                          Navigator.pop(sheetContext);
+                        },
                       ),
-                      onTap: () {
-                        notifier.selectPodcast(p.id);
-                        Navigator.pop(sheetContext);
-                      },
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
               const SizedBox(height: AppSpacing.s),
             ],
           ),
@@ -754,18 +931,31 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
   // ── Chapter Markers Section ─────────────────────────────────────
 
   Widget _buildChapterSection(
-    BuildContext context, bool isDark, EpisodeUploadState state,
-    Color textPrimary, Color textSecondary,
+    BuildContext context,
+    bool isDark,
+    EpisodeUploadState state,
+    Color textPrimary,
+    Color textSecondary,
   ) {
     return FadeTransition(
       opacity: _fadeIn,
       child: SlideTransition(
         position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
-            .animate(CurvedAnimation(parent: _fadeIn, curve: const Interval(0.3, 0.7, curve: Curves.easeOut))),
+            .animate(
+              CurvedAnimation(
+                parent: _fadeIn,
+                curve: const Interval(0.3, 0.7, curve: Curves.easeOut),
+              ),
+            ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionLabel('Chapter Markers', Icons.bookmark_rounded, false, textPrimary),
+            _buildSectionLabel(
+              'Chapter Markers',
+              Icons.bookmark_rounded,
+              false,
+              textPrimary,
+            ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               'Add timestamps so listeners can jump to sections',
@@ -787,18 +977,26 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                     scale: 1.0,
                     duration: AppAnimations.press,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.s),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.m,
+                        vertical: AppSpacing.s,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceSoft,
                         borderRadius: BorderRadius.circular(AppRadius.m),
                         border: Border.all(
-                          color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.06),
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : Colors.black.withValues(alpha: 0.06),
                         ),
                       ),
                       child: Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.indigo.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(AppRadius.xs),
@@ -826,8 +1024,14 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             ),
                           ),
                           GestureDetector(
-                            onTap: () => ref.read(episodeUploadProvider.notifier).removeChapter(i),
-                            child: Icon(Icons.close_rounded, size: 16, color: textSecondary),
+                            onTap: () => ref
+                                .read(episodeUploadProvider.notifier)
+                                .removeChapter(i),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -869,7 +1073,10 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             ),
                             border: InputBorder.none,
                             isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.s),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s,
+                              vertical: AppSpacing.s,
+                            ),
                           ),
                         ),
                       ),
@@ -892,7 +1099,10 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             ),
                             border: InputBorder.none,
                             isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.s),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s,
+                              vertical: AppSpacing.s,
+                            ),
                           ),
                         ),
                       ),
@@ -908,7 +1118,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             color: AppColors.eco.withValues(alpha: 0.15),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.add_rounded, size: 18, color: AppColors.eco),
+                          child: const Icon(
+                            Icons.add_rounded,
+                            size: 18,
+                            color: AppColors.eco,
+                          ),
                         ),
                       ),
                     ],
@@ -925,14 +1139,22 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
   // ── Tags Section ────────────────────────────────────────────────
 
   Widget _buildTagsSection(
-    BuildContext context, bool isDark, EpisodeUploadState state,
-    Color textPrimary, Color textSecondary,
+    BuildContext context,
+    bool isDark,
+    EpisodeUploadState state,
+    Color textPrimary,
+    Color textSecondary,
   ) {
     return FadeTransition(
       opacity: _fadeIn,
       child: SlideTransition(
         position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
-            .animate(CurvedAnimation(parent: _fadeIn, curve: const Interval(0.5, 0.9, curve: Curves.easeOut))),
+            .animate(
+              CurvedAnimation(
+                parent: _fadeIn,
+                curve: const Interval(0.5, 0.9, curve: Curves.easeOut),
+              ),
+            ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -955,28 +1177,37 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                         ref.read(episodeUploadProvider.notifier).addTag(v);
                         _tagController.clear();
                       },
-                      onChanged: (v) => ref.read(episodeUploadProvider.notifier).updateTagInput(v),
+                      onChanged: (v) => ref
+                          .read(episodeUploadProvider.notifier)
+                          .updateTagInput(v),
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.body,
                         color: textPrimary,
                       ),
                       decoration: InputDecoration(
-                        hintText: state.draft.tags.length >= 30 ? 'Maximum 30 tags' : 'Add a tag and press Enter',
+                        hintText: state.draft.tags.length >= 30
+                            ? 'Maximum 30 tags'
+                            : 'Add a tag and press Enter',
                         hintStyle: TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.body,
                           color: textPrimary.withValues(alpha: 0.25),
                         ),
                         border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.m),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.l,
+                          vertical: AppSpacing.m,
+                        ),
                       ),
                     ),
                   ),
                   if (state.tagInput.trim().isNotEmpty)
                     GestureDetector(
                       onTap: () {
-                        ref.read(episodeUploadProvider.notifier).addTag(state.tagInput);
+                        ref
+                            .read(episodeUploadProvider.notifier)
+                            .addTag(state.tagInput);
                         _tagController.clear();
                       },
                       child: Container(
@@ -986,7 +1217,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                           color: AppColors.eco.withValues(alpha: 0.2),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.add_rounded, size: 18, color: AppColors.eco),
+                        child: const Icon(
+                          Icons.add_rounded,
+                          size: 18,
+                          color: AppColors.eco,
+                        ),
                       ),
                     ),
                 ],
@@ -1003,11 +1238,16 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                 runSpacing: AppSpacing.xs,
                 children: state.draft.tags.map((tag) {
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s,
+                      vertical: AppSpacing.xxs,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.eco.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(AppRadius.s),
-                      border: Border.all(color: AppColors.eco.withValues(alpha: 0.25)),
+                      border: Border.all(
+                        color: AppColors.eco.withValues(alpha: 0.25),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1023,8 +1263,14 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                         ),
                         const SizedBox(width: 4),
                         GestureDetector(
-                          onTap: () => ref.read(episodeUploadProvider.notifier).removeTag(tag),
-                          child: Icon(Icons.close_rounded, size: 12, color: AppColors.eco.withValues(alpha: 0.6)),
+                          onTap: () => ref
+                              .read(episodeUploadProvider.notifier)
+                              .removeTag(tag),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 12,
+                            color: AppColors.eco.withValues(alpha: 0.6),
+                          ),
                         ),
                       ],
                     ),
@@ -1053,31 +1299,37 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                     .where((t) => !state.draft.tags.contains(t))
                     .take(10)
                     .map((tag) {
-                  return GestureDetector(
-                    onTap: () {
-                      ref.read(episodeUploadProvider.notifier).addTag(tag);
-                      HapticFeedback.lightImpact();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceSoft,
-                        borderRadius: BorderRadius.circular(AppRadius.s),
-                        border: Border.all(
-                          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
+                      return GestureDetector(
+                        onTap: () {
+                          ref.read(episodeUploadProvider.notifier).addTag(tag);
+                          HapticFeedback.lightImpact();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s,
+                            vertical: AppSpacing.xxs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceSoft,
+                            borderRadius: BorderRadius.circular(AppRadius.s),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : Colors.black.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          child: Text(
+                            '+ $tag',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: AppTypography.meta,
+                              color: textSecondary,
+                            ),
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        '+ $tag',
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.meta,
-                          color: textSecondary,
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
+                      );
+                    })
+                    .toList(),
               ),
             ],
           ],
@@ -1089,18 +1341,31 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
   // ── Visibility Section ──────────────────────────────────────────
 
   Widget _buildVisibilitySection(
-    BuildContext context, bool isDark, EpisodeUploadState state,
-    Color textPrimary, Color textSecondary,
+    BuildContext context,
+    bool isDark,
+    EpisodeUploadState state,
+    Color textPrimary,
+    Color textSecondary,
   ) {
     return FadeTransition(
       opacity: _fadeIn,
       child: SlideTransition(
         position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
-            .animate(CurvedAnimation(parent: _fadeIn, curve: const Interval(0.55, 0.95, curve: Curves.easeOut))),
+            .animate(
+              CurvedAnimation(
+                parent: _fadeIn,
+                curve: const Interval(0.55, 0.95, curve: Curves.easeOut),
+              ),
+            ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionLabel('Visibility', Icons.visibility_rounded, false, textPrimary),
+            _buildSectionLabel(
+              'Visibility',
+              Icons.visibility_rounded,
+              false,
+              textPrimary,
+            ),
             const SizedBox(height: AppSpacing.s),
 
             ...EpisodeVisibility.values.map((vis) {
@@ -1109,7 +1374,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                 padding: const EdgeInsets.only(bottom: AppSpacing.s),
                 child: GestureDetector(
                   onTap: () {
-                    ref.read(episodeUploadProvider.notifier).updateVisibility(vis);
+                    ref
+                        .read(episodeUploadProvider.notifier)
+                        .updateVisibility(vis);
                     HapticFeedback.selectionClick();
                   },
                   child: AnimatedContainer(
@@ -1123,7 +1390,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                       border: Border.all(
                         color: isSelected
                             ? AppColors.eco.withValues(alpha: 0.4)
-                            : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08)),
+                            : (isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : Colors.black.withValues(alpha: 0.08)),
                       ),
                     ),
                     child: Row(
@@ -1132,10 +1401,20 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: isSelected ? AppColors.eco.withValues(alpha: 0.15) : (isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05)),
+                            color: isSelected
+                                ? AppColors.eco.withValues(alpha: 0.15)
+                                : (isDark
+                                      ? Colors.white.withValues(alpha: 0.06)
+                                      : Colors.black.withValues(alpha: 0.05)),
                             borderRadius: BorderRadius.circular(AppRadius.s),
                           ),
-                          child: Icon(vis.icon, size: 18, color: isSelected ? AppColors.eco : textPrimary.withValues(alpha: 0.5)),
+                          child: Icon(
+                            vis.icon,
+                            size: 18,
+                            color: isSelected
+                                ? AppColors.eco
+                                : textPrimary.withValues(alpha: 0.5),
+                          ),
                         ),
                         const SizedBox(width: AppSpacing.m),
                         Expanded(
@@ -1147,8 +1426,12 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                                 style: TextStyle(
                                   fontFamily: AppTypography.fontFamily,
                                   fontSize: AppTypography.body,
-                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                  color: isSelected ? AppColors.eco : textPrimary,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? AppColors.eco
+                                      : textPrimary,
                                 ),
                               ),
                               Text(
@@ -1162,7 +1445,12 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             ],
                           ),
                         ),
-                        if (isSelected) const Icon(Icons.check_circle_rounded, size: 20, color: AppColors.eco),
+                        if (isSelected)
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            size: 20,
+                            color: AppColors.eco,
+                          ),
                       ],
                     ),
                   ),
@@ -1177,18 +1465,26 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: state.draft.scheduledDate ?? DateTime.now().add(const Duration(days: 1)),
+                    initialDate:
+                        state.draft.scheduledDate ??
+                        DateTime.now().add(const Duration(days: 1)),
                     firstDate: DateTime.now(),
                     lastDate: DateTime.now().add(const Duration(days: 365)),
                     builder: (context, child) {
                       return Theme(
-                        data: Theme.of(context).copyWith(colorScheme: Theme.of(context).colorScheme.copyWith(primary: AppColors.eco)),
+                        data: Theme.of(context).copyWith(
+                          colorScheme: Theme.of(
+                            context,
+                          ).colorScheme.copyWith(primary: AppColors.eco),
+                        ),
                         child: child!,
                       );
                     },
                   );
                   if (picked != null) {
-                    ref.read(episodeUploadProvider.notifier).updateScheduledDate(picked);
+                    ref
+                        .read(episodeUploadProvider.notifier)
+                        .updateScheduledDate(picked);
                   }
                 },
                 child: Container(
@@ -1196,11 +1492,17 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                   decoration: BoxDecoration(
                     color: AppColors.surfaceSoft,
                     borderRadius: BorderRadius.circular(AppRadius.m),
-                    border: Border.all(color: AppColors.amber.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: AppColors.amber.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.calendar_today_rounded, size: 18, color: AppColors.amber),
+                      const Icon(
+                        Icons.calendar_today_rounded,
+                        size: 18,
+                        color: AppColors.amber,
+                      ),
                       const SizedBox(width: AppSpacing.m),
                       Expanded(
                         child: Text(
@@ -1210,11 +1512,17 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                           style: TextStyle(
                             fontFamily: AppTypography.fontFamily,
                             fontSize: AppTypography.body,
-                            color: state.draft.scheduledDate != null ? textPrimary : textSecondary,
+                            color: state.draft.scheduledDate != null
+                                ? textPrimary
+                                : textSecondary,
                           ),
                         ),
                       ),
-                      Icon(Icons.chevron_right_rounded, size: 18, color: textSecondary),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: textSecondary,
+                      ),
                     ],
                   ),
                 ),
@@ -1232,15 +1540,23 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
   /// stays publicly discoverable but only active subscribers can stream it
   /// (RLS), and the public RSS feed excludes it.
   Widget _buildPremiumSection(
-    BuildContext context, bool isDark, EpisodeUploadState state,
-    Color textPrimary, Color textSecondary,
+    BuildContext context,
+    bool isDark,
+    EpisodeUploadState state,
+    Color textPrimary,
+    Color textSecondary,
   ) {
     final isPremium = state.draft.isPremium;
     return FadeTransition(
       opacity: _fadeIn,
       child: SlideTransition(
         position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
-            .animate(CurvedAnimation(parent: _fadeIn, curve: const Interval(0.6, 1.0, curve: Curves.easeOut))),
+            .animate(
+              CurvedAnimation(
+                parent: _fadeIn,
+                curve: const Interval(0.6, 1.0, curve: Curves.easeOut),
+              ),
+            ),
         child: GestureDetector(
           onTap: () {
             ref.read(episodeUploadProvider.notifier).updatePremium(!isPremium);
@@ -1257,7 +1573,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
               border: Border.all(
                 color: isPremium
                     ? AppColors.gold.withValues(alpha: 0.45)
-                    : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08)),
+                    : (isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.08)),
               ),
             ),
             child: Row(
@@ -1266,13 +1584,19 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: isPremium ? AppColors.gold.withValues(alpha: 0.15) : (isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05)),
+                    color: isPremium
+                        ? AppColors.gold.withValues(alpha: 0.15)
+                        : (isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : Colors.black.withValues(alpha: 0.05)),
                     borderRadius: BorderRadius.circular(AppRadius.s),
                   ),
                   child: Icon(
                     Icons.workspace_premium_rounded,
                     size: 18,
-                    color: isPremium ? AppColors.gold : textPrimary.withValues(alpha: 0.5),
+                    color: isPremium
+                        ? AppColors.gold
+                        : textPrimary.withValues(alpha: 0.5),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.m),
@@ -1285,7 +1609,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                         style: TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.body,
-                          fontWeight: isPremium ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: isPremium
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                           color: isPremium ? AppColors.gold : textPrimary,
                         ),
                       ),
@@ -1321,25 +1647,40 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
 
   // ── Bottom Bar ──────────────────────────────────────────────────
 
-  Widget _buildBottomBar(BuildContext context, bool isDark, EpisodeUploadState state, Color textPrimary) {
-    final canPublish = state.draft.canPublish && !state.hasErrors;
+  Widget _buildBottomBar(
+    BuildContext context,
+    bool isDark,
+    EpisodeUploadState state,
+    Color textPrimary,
+  ) {
+    final canPublish =
+        state.draft.canPublish && !state.hasErrors && !state.isPublishing;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
-        AppSpacing.xl, AppSpacing.m,
-        AppSpacing.xl, MediaQuery.paddingOf(context).bottom + AppSpacing.m,
+        AppSpacing.xl,
+        AppSpacing.m,
+        AppSpacing.xl,
+        MediaQuery.paddingOf(context).bottom + AppSpacing.m,
       ),
       decoration: BoxDecoration(
         color: AppColors.background,
         border: Border(
-          top: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.06)),
+          top: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : Colors.black.withValues(alpha: 0.06),
+          ),
         ),
       ),
       child: Row(
         children: [
           if (state.draft.id != null)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s,
+                vertical: AppSpacing.xs,
+              ),
               decoration: BoxDecoration(
                 color: AppColors.eco.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(AppRadius.s),
@@ -1361,25 +1702,42 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                 : null,
             child: AnimatedContainer(
               duration: AppAnimations.press,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl, vertical: AppSpacing.m),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xxl,
+                vertical: AppSpacing.m,
+              ),
               decoration: BoxDecoration(
                 gradient: canPublish ? AppGradients.primary : null,
                 color: canPublish ? null : textPrimary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(AppRadius.button),
-                boxShadow: canPublish ? AppShadows.buttonPrimary(AppColors.eco) : null,
+                boxShadow: canPublish
+                    ? AppShadows.buttonPrimary(AppColors.eco)
+                    : null,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.publish_rounded, size: 18, color: canPublish ? Colors.white : textPrimary.withValues(alpha: 0.3)),
+                  Icon(
+                    Icons.publish_rounded,
+                    size: 18,
+                    color: canPublish
+                        ? Colors.white
+                        : textPrimary.withValues(alpha: 0.3),
+                  ),
                   const SizedBox(width: AppSpacing.s),
                   Text(
-                    state.draft.visibility == EpisodeVisibility.scheduled ? 'Schedule' : 'Publish',
+                    state.isPublishing
+                        ? 'Uploading...'
+                        : state.draft.visibility == EpisodeVisibility.scheduled
+                        ? 'Schedule'
+                        : 'Upload & Publish',
                     style: TextStyle(
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.button,
                       fontWeight: FontWeight.w700,
-                      color: canPublish ? Colors.white : textPrimary.withValues(alpha: 0.3),
+                      color: canPublish
+                          ? Colors.white
+                          : textPrimary.withValues(alpha: 0.3),
                     ),
                   ),
                 ],
@@ -1393,7 +1751,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
 
   // ── Success View ────────────────────────────────────────────────
 
-  Widget _buildSuccessView(BuildContext context, bool isDark, EpisodeUploadState state) {
+  Widget _buildSuccessView(
+    BuildContext context,
+    bool isDark,
+    EpisodeUploadState state,
+  ) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -1413,9 +1775,15 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                     decoration: BoxDecoration(
                       color: AppColors.eco.withValues(alpha: 0.15),
                       shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.eco.withValues(alpha: 0.3)),
+                      border: Border.all(
+                        color: AppColors.eco.withValues(alpha: 0.3),
+                      ),
                     ),
-                    child: const Icon(Icons.check_rounded, size: 48, color: AppColors.eco),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      size: 48,
+                      color: AppColors.eco,
+                    ),
                   ),
                 );
               },
@@ -1444,14 +1812,20 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _buildActionChip(
-                  context, icon: Icons.podcasts_rounded, label: 'View Episode',
-                  onTap: () => context.pop(), isDark: isDark,
+                  context,
+                  icon: Icons.podcasts_rounded,
+                  label: 'View Episode',
+                  onTap: () => context.pop(),
+                  isDark: isDark,
                 ),
                 const SizedBox(width: AppSpacing.l),
                 _buildActionChip(
-                  context, icon: Icons.add_rounded, label: 'New Episode',
+                  context,
+                  icon: Icons.add_rounded,
+                  label: 'New Episode',
                   onTap: () => ref.read(episodeUploadProvider.notifier).reset(),
-                  isDark: isDark, isPrimary: true,
+                  isDark: isDark,
+                  isPrimary: true,
                 ),
               ],
             ),
@@ -1472,17 +1846,34 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.m),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: AppSpacing.m,
+        ),
         decoration: BoxDecoration(
           gradient: isPrimary ? AppGradients.primary : null,
-          color: isPrimary ? null : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05)),
+          color: isPrimary
+              ? null
+              : (isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.05)),
           borderRadius: BorderRadius.circular(AppRadius.button),
-          border: isPrimary ? null : Border.all(color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.1)),
+          border: isPrimary
+              ? null
+              : Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.1)
+                      : Colors.black.withValues(alpha: 0.1),
+                ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: isPrimary ? Colors.white : AppColors.eco),
+            Icon(
+              icon,
+              size: 18,
+              color: isPrimary ? Colors.white : AppColors.eco,
+            ),
             const SizedBox(width: AppSpacing.s),
             Text(
               label,
@@ -1501,7 +1892,12 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
 
   // ── Progress Overlay ────────────────────────────────────────────
 
-  Widget _buildProgressOverlay(BuildContext context, bool isDark, EpisodeUploadState state, Color textPrimary) {
+  Widget _buildProgressOverlay(
+    BuildContext context,
+    bool isDark,
+    EpisodeUploadState state,
+    Color textPrimary,
+  ) {
     final progress = state.progress?.progress ?? 0.0;
     final message = state.progress?.message ?? 'Processing...';
 
@@ -1525,14 +1921,16 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                     fit: StackFit.expand,
                     children: [
                       CircularProgressIndicator(
-                        value: progress,
+                        value: progress <= 0 ? null : progress,
                         strokeWidth: 4,
                         backgroundColor: textPrimary.withValues(alpha: 0.1),
                         valueColor: const AlwaysStoppedAnimation(AppColors.eco),
                       ),
                       Center(
                         child: Text(
-                          '${(progress * 100).toInt()}%',
+                          progress <= 0
+                              ? '...'
+                              : '${(progress * 100).toInt()}%',
                           style: TextStyle(
                             fontFamily: AppTypography.fontFamily,
                             fontSize: AppTypography.body,
@@ -1577,7 +1975,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
         ),
         child: Row(
           children: [
-            const Icon(Icons.error_outline_rounded, color: AppColors.coral, size: 20),
+            const Icon(
+              Icons.error_outline_rounded,
+              color: AppColors.coral,
+              size: 20,
+            ),
             const SizedBox(width: AppSpacing.s),
             Expanded(
               child: Text(
@@ -1597,7 +1999,12 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
 
   // ── Shared Helpers ──────────────────────────────────────────────
 
-  Widget _buildSectionLabel(String label, IconData icon, bool required, Color textPrimary) {
+  Widget _buildSectionLabel(
+    String label,
+    IconData icon,
+    bool required,
+    Color textPrimary,
+  ) {
     return Row(
       children: [
         Icon(icon, size: 16, color: AppColors.eco),
@@ -1613,7 +2020,14 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
         ),
         if (required) ...[
           const SizedBox(width: 2),
-          Text('*', style: TextStyle(fontFamily: AppTypography.fontFamily, fontSize: AppTypography.body, color: AppColors.coral)),
+          Text(
+            '*',
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.body,
+              color: AppColors.coral,
+            ),
+          ),
         ],
       ],
     );
@@ -1624,7 +2038,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
       padding: const EdgeInsets.only(top: AppSpacing.xs),
       child: Text(
         error,
-        style: TextStyle(fontFamily: AppTypography.fontFamily, fontSize: AppTypography.meta, color: AppColors.coral),
+        style: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.meta,
+          color: AppColors.coral,
+        ),
       ),
     );
   }
@@ -1723,7 +2141,10 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                 color: textPrimary.withValues(alpha: 0.25),
               ),
               border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.m),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.l,
+                vertical: AppSpacing.m,
+              ),
             ),
           ),
         ),

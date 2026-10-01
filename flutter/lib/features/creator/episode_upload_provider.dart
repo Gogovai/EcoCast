@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,13 +41,20 @@ class EpisodeUploadState {
   Map<String, String> get errors {
     final e = <String, String>{};
     if (draft.title.trim().isEmpty) e['title'] = 'Title is required';
-    if (draft.title.trim().length > 200) e['title'] = 'Title must be 200 characters or less';
-    if (draft.description.trim().isEmpty) e['description'] = 'Description is required';
-    if (draft.description.trim().length > 5000) e['description'] = 'Description must be 5000 characters or less';
-    if (myPodcasts.isEmpty) e['podcast'] = 'Create a podcast before adding an episode';
-    if (selectedPodcastId == null && myPodcasts.isNotEmpty) e['podcast'] = 'Select a podcast';
-    if (!draft.hasAudio) e['audio'] = 'Select a non-empty audio file before publishing';
-    if (draft.visibility == EpisodeVisibility.scheduled && draft.scheduledDate == null) {
+    if (draft.title.trim().length > 200)
+      e['title'] = 'Title must be 200 characters or less';
+    if (draft.description.trim().isEmpty)
+      e['description'] = 'Description is required';
+    if (draft.description.trim().length > 5000)
+      e['description'] = 'Description must be 5000 characters or less';
+    if (myPodcasts.isEmpty)
+      e['podcast'] = 'Create a podcast before adding an episode';
+    if (selectedPodcastId == null && myPodcasts.isNotEmpty)
+      e['podcast'] = 'Select a podcast';
+    if (!draft.hasAudio)
+      e['audio'] = 'Select a non-empty audio file before publishing';
+    if (draft.visibility == EpisodeVisibility.scheduled &&
+        draft.scheduledDate == null) {
       e['scheduled'] = 'Choose a publication date and time';
     }
     if (draft.tags.length > 30) e['tags'] = 'Maximum 30 tags';
@@ -82,12 +90,14 @@ class EpisodeUploadState {
   PodcastChoice? get selectedPodcast {
     if (myPodcasts.isEmpty) return null;
     if (selectedPodcastId == null) return myPodcasts.first;
-    return myPodcasts.where((p) => p.id == selectedPodcastId).firstOrNull ?? myPodcasts.first;
+    return myPodcasts.where((p) => p.id == selectedPodcastId).firstOrNull ??
+        myPodcasts.first;
   }
 }
 
 class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
-  EpisodeUploadRepository get _repo => ref.read(episodeUploadRepositoryProvider);
+  EpisodeUploadRepository get _repo =>
+      ref.read(episodeUploadRepositoryProvider);
   StreamSubscription<EpisodeUploadProgress>? _progressSub;
 
   @override
@@ -108,7 +118,8 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
         if (ref.mounted) state = state.copyWith(progress: progress);
       });
     } catch (error) {
-      if (ref.mounted) _setError(_friendlyError(error, 'Could not load episode upload data.'));
+      if (ref.mounted)
+        _setError(_friendlyError(error, 'Could not load episode upload data.'));
     }
   }
 
@@ -116,7 +127,9 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     try {
       final podcasts = await _repo.getMyPodcasts();
       if (!ref.mounted) return;
-      final selected = state.selectedPodcastId ?? (podcasts.isEmpty ? null : podcasts.first.id);
+      final selected =
+          state.selectedPodcastId ??
+          (podcasts.isEmpty ? null : podcasts.first.id);
       state = state.copyWith(
         myPodcasts: podcasts,
         selectedPodcastId: selected,
@@ -125,7 +138,8 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
             : state.draft.copyWith(podcastId: selected),
       );
     } catch (error) {
-      if (ref.mounted) _setError(_friendlyError(error, 'Could not load your podcasts.'));
+      if (ref.mounted)
+        _setError(_friendlyError(error, 'Could not load your podcasts.'));
     }
   }
 
@@ -137,14 +151,24 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     );
   }
 
-  void updateTitle(String value) => state = state.copyWith(draft: state.draft.copyWith(title: value));
-  void updateEpisodeNumber(String value) => state = state.copyWith(draft: state.draft.copyWith(episodeNumber: int.tryParse(value)));
-  void updateSeason(String value) => state = state.copyWith(draft: state.draft.copyWith(season: int.tryParse(value)));
-  void updateDescription(String value) => state = state.copyWith(draft: state.draft.copyWith(description: value));
-  void updateTranscript(String value) => state = state.copyWith(draft: state.draft.copyWith(transcript: value));
-  void updateVisibility(EpisodeVisibility value) => state = state.copyWith(draft: state.draft.copyWith(visibility: value));
-  void updatePremium(bool value) => state = state.copyWith(draft: state.draft.copyWith(isPremium: value));
-  void updateScheduledDate(DateTime? value) => state = state.copyWith(draft: state.draft.copyWith(scheduledDate: value));
+  void updateTitle(String value) =>
+      state = state.copyWith(draft: state.draft.copyWith(title: value));
+  void updateEpisodeNumber(String value) => state = state.copyWith(
+    draft: state.draft.copyWith(episodeNumber: int.tryParse(value)),
+  );
+  void updateSeason(String value) => state = state.copyWith(
+    draft: state.draft.copyWith(season: int.tryParse(value)),
+  );
+  void updateDescription(String value) =>
+      state = state.copyWith(draft: state.draft.copyWith(description: value));
+  void updateTranscript(String value) =>
+      state = state.copyWith(draft: state.draft.copyWith(transcript: value));
+  void updateVisibility(EpisodeVisibility value) =>
+      state = state.copyWith(draft: state.draft.copyWith(visibility: value));
+  void updatePremium(bool value) =>
+      state = state.copyWith(draft: state.draft.copyWith(isPremium: value));
+  void updateScheduledDate(DateTime? value) =>
+      state = state.copyWith(draft: state.draft.copyWith(scheduledDate: value));
 
   static const XTypeGroup _audioTypes = XTypeGroup(
     label: 'Audio',
@@ -157,28 +181,45 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       if (file == null) return;
       final bytes = await file.readAsBytes();
       const maxSize = 200 * 1024 * 1024;
-      if (bytes.isEmpty) throw StateError('The selected audio file is empty. Please choose a different file.');
-      if (bytes.length > maxSize) throw StateError('Audio file is too large. Maximum size is 200 MB.');
+      if (bytes.isEmpty)
+        throw StateError(
+          'The selected audio file is empty. Please choose a different file.',
+        );
+      if (bytes.length > maxSize)
+        throw StateError('Audio file is too large. Maximum size is 200 MB.');
 
       if (!ref.mounted) return;
-      state = state.copyWith(draft: state.draft.copyWith(audioFilePath: file.path, audioFileBytes: bytes), progress: null);
+      setAudioFile(file.path, bytes);
 
       try {
         final duration = await _repo.parseAudioDuration(file.path);
         if (ref.mounted && duration > Duration.zero) {
-          state = state.copyWith(draft: state.draft.copyWith(duration: duration));
+          state = state.copyWith(
+            draft: state.draft.copyWith(duration: duration),
+          );
         }
       } catch (_) {
         // Duration is optional metadata; it must never block an otherwise valid upload.
       }
     } catch (error) {
-      if (ref.mounted) _setError(_friendlyError(error, 'Could not read the selected audio file.'));
+      if (ref.mounted)
+        _setError(
+          _friendlyError(error, 'Could not read the selected audio file.'),
+        );
     }
   }
 
-  void removeAudio() => state = state.copyWith(
-    draft: state.draft.copyWith(clearAudio: true),
-  );
+  void setAudioFile(String path, Uint8List bytes) {
+    if (bytes.isEmpty)
+      throw ArgumentError.value(bytes, 'bytes', 'Must not be empty');
+    state = state.copyWith(
+      draft: state.draft.copyWith(audioFilePath: path, audioFileBytes: bytes),
+      progress: null,
+    );
+  }
+
+  void removeAudio() =>
+      state = state.copyWith(draft: state.draft.copyWith(clearAudio: true));
 
   static const XTypeGroup _imageTypes = XTypeGroup(
     label: 'Images',
@@ -192,19 +233,27 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) throw StateError('The selected thumbnail is empty.');
       if (ref.mounted) {
-        state = state.copyWith(draft: state.draft.copyWith(thumbnailPath: file.path, thumbnailBytes: bytes), progress: null);
+        state = state.copyWith(
+          draft: state.draft.copyWith(
+            thumbnailPath: file.path,
+            thumbnailBytes: bytes,
+          ),
+          progress: null,
+        );
       }
     } catch (error) {
-      if (ref.mounted) _setError(_friendlyError(error, 'Could not read the thumbnail.'));
+      if (ref.mounted)
+        _setError(_friendlyError(error, 'Could not read the thumbnail.'));
     }
   }
 
-  void removeThumbnail() => state = state.copyWith(
-    draft: state.draft.copyWith(clearThumbnail: true),
-  );
+  void removeThumbnail() =>
+      state = state.copyWith(draft: state.draft.copyWith(clearThumbnail: true));
 
-  void updateChapterTitleInput(String value) => state = state.copyWith(chapterTitleInput: value);
-  void updateChapterTimeInput(String value) => state = state.copyWith(chapterTimeInput: value);
+  void updateChapterTitleInput(String value) =>
+      state = state.copyWith(chapterTitleInput: value);
+  void updateChapterTimeInput(String value) =>
+      state = state.copyWith(chapterTimeInput: value);
 
   void addChapter() {
     final title = state.chapterTitleInput.trim();
@@ -214,9 +263,15 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       _setError('Chapter time must be before the episode duration.');
       return;
     }
-    final chapters = [...state.draft.chapters, ChapterMarker(title: title, startTime: time)]
-      ..sort((a, b) => a.startTime.compareTo(b.startTime));
-    state = state.copyWith(draft: state.draft.copyWith(chapters: chapters), chapterTitleInput: '', chapterTimeInput: '');
+    final chapters = [
+      ...state.draft.chapters,
+      ChapterMarker(title: title, startTime: time),
+    ]..sort((a, b) => a.startTime.compareTo(b.startTime));
+    state = state.copyWith(
+      draft: state.draft.copyWith(chapters: chapters),
+      chapterTitleInput: '',
+      chapterTimeInput: '',
+    );
   }
 
   void removeChapter(int index) {
@@ -228,28 +283,48 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
   Duration? _parseDuration(String input) {
     final parts = input.trim().split(':').map(int.tryParse).toList();
     if (parts.any((p) => p == null)) return null;
-    if (parts.length == 2) return Duration(minutes: parts[0]!, seconds: parts[1]!);
-    if (parts.length == 3) return Duration(hours: parts[0]!, minutes: parts[1]!, seconds: parts[2]!);
+    if (parts.length == 2)
+      return Duration(minutes: parts[0]!, seconds: parts[1]!);
+    if (parts.length == 3)
+      return Duration(hours: parts[0]!, minutes: parts[1]!, seconds: parts[2]!);
     return null;
   }
 
   void updateTagInput(String value) => state = state.copyWith(tagInput: value);
   void addTag(String tag) {
     final trimmed = tag.trim().toLowerCase();
-    if (trimmed.isEmpty || state.draft.tags.contains(trimmed) || state.draft.tags.length >= 30) return;
-    state = state.copyWith(draft: state.draft.copyWith(tags: [...state.draft.tags, trimmed]), tagInput: '');
+    if (trimmed.isEmpty ||
+        state.draft.tags.contains(trimmed) ||
+        state.draft.tags.length >= 30)
+      return;
+    state = state.copyWith(
+      draft: state.draft.copyWith(tags: [...state.draft.tags, trimmed]),
+      tagInput: '',
+    );
   }
-  void removeTag(String tag) => state = state.copyWith(draft: state.draft.copyWith(tags: state.draft.tags.where((t) => t != tag).toList()));
+
+  void removeTag(String tag) => state = state.copyWith(
+    draft: state.draft.copyWith(
+      tags: state.draft.tags.where((t) => t != tag).toList(),
+    ),
+  );
 
   void _setError(String message) {
     if (!ref.mounted) return;
-    state = state.copyWith(progress: EpisodeUploadProgress(status: EpisodeUploadStatus.error, error: message));
+    state = state.copyWith(
+      progress: EpisodeUploadProgress(
+        status: EpisodeUploadStatus.error,
+        error: message,
+      ),
+    );
   }
 
   String _friendlyError(Object error, String fallback) {
     final raw = error.toString();
     if (raw.startsWith('Bad state: ')) return raw.substring(11);
-    if (raw.contains('StorageApiException') || raw.contains('StorageException') || raw.contains('upload')) {
+    if (raw.contains('StorageApiException') ||
+        raw.contains('StorageException') ||
+        raw.contains('upload')) {
       return 'Upload failed. Check your connection and Storage permissions, then try again.';
     }
     if (raw.contains('PostgrestException')) {
@@ -266,7 +341,8 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     }
     try {
       final id = await _repo.saveDraft(state.draft);
-      if (ref.mounted) state = state.copyWith(draft: state.draft.copyWith(id: id));
+      if (ref.mounted)
+        state = state.copyWith(draft: state.draft.copyWith(id: id));
     } catch (error) {
       _setError(_friendlyError(error, 'Could not save the episode draft.'));
     }
@@ -278,9 +354,25 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       _setError(state.errors.values.first);
       return;
     }
+    state = state.copyWith(
+      progress: const EpisodeUploadProgress(
+        status: EpisodeUploadStatus.uploadingAudio,
+        progress: 0,
+        message: 'Preparing your episode upload...',
+      ),
+    );
     try {
       final result = await _repo.publish(state.draft);
-      if (ref.mounted) state = state.copyWith(publishResult: result);
+      if (ref.mounted) {
+        state = state.copyWith(
+          publishResult: result,
+          progress: EpisodeUploadProgress(
+            status: EpisodeUploadStatus.success,
+            progress: 1,
+            message: 'Episode published successfully!',
+          ),
+        );
+      }
     } catch (error) {
       _setError(_friendlyError(error, 'Could not publish the episode.'));
     }
@@ -288,9 +380,15 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
 
   void reset() {
     _progressSub?.cancel();
-    state = EpisodeUploadState(draft: EpisodeDraft(createdAt: DateTime.now()), trendingTags: state.trendingTags);
+    state = EpisodeUploadState(
+      draft: EpisodeDraft(createdAt: DateTime.now()),
+      trendingTags: state.trendingTags,
+    );
     _loadMetaData();
   }
 }
 
-final episodeUploadProvider = NotifierProvider<EpisodeUploadNotifier, EpisodeUploadState>(EpisodeUploadNotifier.new);
+final episodeUploadProvider =
+    NotifierProvider<EpisodeUploadNotifier, EpisodeUploadState>(
+      EpisodeUploadNotifier.new,
+    );

@@ -1,0 +1,87 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:ecocast/features/creator/episode_upload_data.dart';
+import 'package:ecocast/features/creator/episode_upload_provider.dart';
+import 'package:ecocast/repositories/episode_upload_repository.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test(
+    'publish enters uploading state before the repository completes',
+    () async {
+      final repository = _PendingEpisodeRepository();
+      final container = ProviderContainer(
+        overrides: [
+          episodeUploadRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(episodeUploadProvider);
+      while (container.read(episodeUploadProvider).myPodcasts.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      final notifier = container.read(episodeUploadProvider.notifier);
+      notifier
+        ..updateTitle('Field Notes')
+        ..updateDescription('A short field recording episode.')
+        ..selectPodcast('podcast-id')
+        ..setAudioFile(
+          '/device/field-notes.mp3',
+          Uint8List.fromList([1, 2, 3]),
+        );
+      expect(container.read(episodeUploadProvider).errors, isEmpty);
+
+      final publish = notifier.publish();
+      final uploading = container.read(episodeUploadProvider);
+      expect(uploading.progress?.status, EpisodeUploadStatus.uploadingAudio);
+      expect(uploading.progress?.message, 'Preparing your episode upload...');
+
+      repository.publishResult.complete(
+        EpisodePublishResult(
+          episodeId: '42',
+          title: 'Field Notes',
+          publishedAt: DateTime.now(),
+        ),
+      );
+      await publish;
+      expect(container.read(episodeUploadProvider).isSuccess, isTrue);
+    },
+  );
+}
+
+class _PendingEpisodeRepository implements EpisodeUploadRepository {
+  final publishResult = Completer<EpisodePublishResult>();
+
+  @override
+  Stream<EpisodeUploadProgress> get uploadProgress => const Stream.empty();
+
+  @override
+  Future<List<PodcastChoice>> getMyPodcasts() async => const [
+    PodcastChoice(id: 'podcast-id', publicId: 1, title: 'Field Notes'),
+  ];
+
+  @override
+  List<String> getTrendingTags() => const [];
+
+  @override
+  Future<Duration> parseAudioDuration(String filePath) async => Duration.zero;
+
+  @override
+  Future<EpisodePublishResult> publish(EpisodeDraft draft) =>
+      publishResult.future;
+
+  @override
+  Future<String> saveDraft(EpisodeDraft draft) async => '1';
+
+  @override
+  Future<String> uploadAudioBytes(Uint8List bytes, String ext) async =>
+      'audio-url';
+
+  @override
+  Future<String> uploadThumbnailBytes(Uint8List bytes, String ext) async =>
+      'thumbnail-url';
+}

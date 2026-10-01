@@ -43,6 +43,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   Timer? _elapsedTimer;
   Duration _elapsed = Duration.zero;
   bool _commentExpanded = false;
+  DateTime? _recordingStartedAt;
 
   @override
   void initState() {
@@ -53,7 +54,15 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         if (startedAt != null) {
           setState(() => _elapsed = DateTime.now().difference(startedAt));
         }
+        // Tick the recording timer too
+        if (_recordingStartedAt != null) {
+          setState(() {});
+        }
       }
+    });
+    // Subscribe to scripture broadcasts so the creator can send AND receive.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(scriptureBroadcastProvider.notifier).subscribe(widget.room.id);
     });
   }
 
@@ -123,7 +132,6 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                     hostName: room.host.name.split(' ').first,
                     hostAvatar: room.host.avatar,
                     speakers: stageSpeakers,
-                    onInviteTap: () => _navigate(context, const CallInRequestsScreen()),
                     onCallInTap: () => _navigate(context, const CallInRequestsScreen()),
                   ),
                 ),
@@ -155,12 +163,12 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                   _FooterDock(
                     isMicEnabled: isMicEnabled,
                     isRecording: host?.isRecording ?? false,
+                    recordingStartedAt: _recordingStartedAt,
                     onCommentTap: () => setState(() => _commentExpanded = true),
                     onMicTap: () => _toggleMic(),
                     onBibleTap: () => _navigate(context, BibleVerseShieldScreen(roomId: room.id)),
                     onRecordTap: () => _toggleRecord(),
                     onEndTap: () => _endRoom(context),
-                    onShareTap: () => showShareSheet(context, roomId: room.id, roomTitle: room.title),
                   ),
               ],
             ),
@@ -178,28 +186,31 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
 
   void _toggleMic() {
     final voice = ref.read(liveVoiceProvider);
-    ref.read(liveVoiceProvider.notifier).setMicrophoneEnabled(!voice.micEnabled);
+    final next = !voice.micEnabled;
+    ref.read(liveVoiceProvider.notifier).setMicrophoneEnabled(next);
   }
 
   Future<void> _toggleRecord() async {
     final host = ref.read(liveHostProvider).host;
     final wasRecording = host?.isRecording ?? false;
     if (wasRecording) {
-      // Stop the actual recording
       final result = await LiveRecorder.instance.stop();
       ref.read(liveHostProvider.notifier).setRecording(false);
+      setState(() => _recordingStartedAt = null);
       if (result != null && mounted) {
+        final mins = result.durationSeconds ~/ 60;
+        final secs = result.durationSeconds % 60;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Recording saved (${result.durationSeconds}s)')),
+          SnackBar(content: Text('Recording saved (${mins}m ${secs}s) — open Creator Studio to publish')),
         );
       }
     } else {
-      // Start recording — get the LiveKit room from the voice service
       final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
       if (liveKitRoom != null) {
         await LiveRecorder.instance.start(liveKitRoom);
       }
       ref.read(liveHostProvider.notifier).setRecording(true);
+      setState(() => _recordingStartedAt = DateTime.now());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Recording started')),
@@ -509,14 +520,12 @@ class _StageGridCard extends StatelessWidget {
     required this.hostName,
     required this.hostAvatar,
     required this.speakers,
-    required this.onInviteTap,
     required this.onCallInTap,
   });
 
   final String hostName;
   final String hostAvatar;
   final List<LiveSpeaker> speakers;
-  final VoidCallback onInviteTap;
   final VoidCallback onCallInTap;
 
   @override
@@ -541,21 +550,23 @@ class _StageGridCard extends StatelessWidget {
       ));
     }
 
-    // Empty seats
+    // Empty seats — all say "Call in", no red styling until someone joins
     final emptyCount = 10 - cells.length;
     for (var i = 0; i < emptyCount; i++) {
-      final isInvite = cells.length < 3;
       cells.add(_StageSeat(
         isEmpty: true,
-        isInvite: isInvite,
-        name: isInvite ? 'Invite' : 'Call in',
-        onTap: isInvite ? onInviteTap : onCallInTap,
+        name: 'Call in',
+        onTap: onCallInTap,
       ));
     }
 
     return Container(
       padding: const EdgeInsets.all(CR.sp2),
-      decoration: CR.cardShadowDec(),
+      decoration: BoxDecoration(
+        color: CR.card,
+        borderRadius: BorderRadius.circular(CR.radiusButton),
+        border: Border.all(color: CR.border.withValues(alpha: 0.5)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -602,7 +613,6 @@ class _StageSeat extends StatelessWidget {
     this.isHost = false,
     this.hasMic = false,
     this.isEmpty = false,
-    this.isInvite = false,
     this.onTap,
   });
 
@@ -611,7 +621,6 @@ class _StageSeat extends StatelessWidget {
   final bool isHost;
   final bool hasMic;
   final bool isEmpty;
-  final bool isInvite;
   final VoidCallback? onTap;
 
   @override
@@ -634,17 +643,14 @@ class _StageSeat extends StatelessWidget {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: isInvite ? CR.primary : CR.card,
+                      color: CR.secondary,
                       shape: BoxShape.circle,
-                      border: isInvite ? null : Border.all(color: CR.border),
-                      boxShadow: isInvite
-                          ? const [BoxShadow(color: Color(0x33ED1C24), blurRadius: 4)]
-                          : null,
+                      border: Border.all(color: CR.border),
                     ),
-                    child: Icon(
-                      Icons.person_add,
+                    child: const Icon(
+                      Icons.mic_none,
                       size: 14,
-                      color: isInvite ? CR.primaryForeground : CR.cardForeground,
+                      color: CR.mutedForeground,
                     ),
                   )
                 else
@@ -841,8 +847,8 @@ class _ChatSection extends ConsumerWidget {
             bottomOffset: 8,
           ),
         ),
-        const SizedBox(height: CR.sp2),
-        if (commentExpanded)
+        if (commentExpanded) ...[
+          const SizedBox(height: CR.sp2),
           Row(
             children: [
               Expanded(
@@ -871,31 +877,8 @@ class _ChatSection extends ConsumerWidget {
                 ),
               ),
             ],
-          )
-        else
-          GestureDetector(
-            onTap: () {}, // Parent handles expansion via onCommentTap
-            child: Container(
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: CR.sp3),
-              decoration: BoxDecoration(
-                color: CR.secondary,
-                borderRadius: BorderRadius.circular(CR.radiusButton),
-                border: Border.all(color: CR.border),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.message, size: 14, color: CR.mutedForeground),
-                  SizedBox(width: CR.sp2),
-                  Text('Say something…', style: TextStyle(
-                    fontFamily: CR.font,
-                    fontSize: 12,
-                    color: CR.mutedForeground,
-                  )),
-                ],
-              ),
-            ),
           ),
+        ],
       ],
     );
   }
@@ -907,22 +890,30 @@ class _FooterDock extends StatelessWidget {
   const _FooterDock({
     required this.isMicEnabled,
     required this.isRecording,
+    this.recordingStartedAt,
     required this.onCommentTap,
     required this.onMicTap,
     required this.onBibleTap,
     required this.onRecordTap,
     required this.onEndTap,
-    required this.onShareTap,
   });
 
   final bool isMicEnabled;
   final bool isRecording;
+  final DateTime? recordingStartedAt;
   final VoidCallback onCommentTap;
   final VoidCallback onMicTap;
   final VoidCallback onBibleTap;
   final VoidCallback onRecordTap;
   final VoidCallback onEndTap;
-  final VoidCallback onShareTap;
+
+  String _recordingLabel() {
+    if (!isRecording || recordingStartedAt == null) return 'Record';
+    final d = DateTime.now().difference(recordingStartedAt!);
+    final m = d.inMinutes.toString().padLeft(2, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -944,12 +935,11 @@ class _FooterDock extends StatelessWidget {
           Expanded(child: _DockButton(icon: Icons.menu_book, label: 'Bible', onTap: onBibleTap)),
           Expanded(child: _DockButton(
             icon: Icons.circle,
-            label: isRecording ? 'Stop' : 'Record',
+            label: _recordingLabel(),
             iconColor: isRecording ? Colors.red : CR.primary,
             isActive: isRecording,
             onTap: onRecordTap,
           )),
-          Expanded(child: _DockButton(icon: Icons.share, label: 'Share', onTap: onShareTap)),
           Expanded(child: _DockButton(
             icon: Icons.power_settings_new,
             label: 'End',

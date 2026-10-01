@@ -7,6 +7,7 @@ import '../core/services/app_user.dart';
 import '../data/ecocast.dart';
 import '../features/library/playlist_data.dart' show Playlist;
 import '../features/profile/profile_data.dart';
+import '../features/profile/profile_edit_page.dart';
 import '../repositories/authentication_repository.dart';
 import '../repositories/playlist_repository.dart';
 import '../repositories/podcast_repository.dart';
@@ -341,47 +342,20 @@ class _CreatorDashboardCard extends StatelessWidget {
   }
 }
 
-/// Opens the edit-profile dialog, persists changes via [ProfileRepository]
-/// and refreshes the signed-in user so the header reflects the update.
+/// Opens the full Edit Profile page (supports avatar, name, bio, links).
+/// Refreshes the signed-in user so the header reflects the update.
 Future<void> _editProfile(
   BuildContext context,
   WidgetRef ref,
   AppUser? user,
 ) async {
   if (user == null) return;
-  final result = await showDialog<ProfileEditResult>(
-    context: context,
-    builder: (_) => _EditProfileDialog(
-      displayName: user.displayName,
-      username: user.username ?? '',
-    ),
+  await Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => const ProfileEditPage()),
   );
-  if (result == null) return;
   try {
-    await ref
-        .read(profileRepositoryProvider)
-        .updateProfile(
-          displayName: result.displayName,
-          username: result.username,
-          bio: result.bio,
-        );
     await ref.read(authUserProvider.notifier).refreshCurrentUser();
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Profile updated'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  } catch (_) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Could not save changes. Please try again.'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
+  } catch (_) {}
 }
 
 /// Edit display name / username / bio and save to the backend.
