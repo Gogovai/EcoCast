@@ -113,7 +113,8 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
     required UploadStatus status,
   }) async {
     final uid = _userId;
-    final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final normalizedExt = ext.toLowerCase().replaceFirst('.', '');
+    final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$normalizedExt';
 
     _progressController.add(UploadProgress(
       status: status,
@@ -125,7 +126,11 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
           path,
           bytes,
           fileOptions: FileOptions(
-            contentType: ext == 'png' ? 'image/png' : 'image/jpeg',
+            contentType: switch (normalizedExt) {
+              'png' => 'image/png',
+              'webp' => 'image/webp',
+              _ => 'image/jpeg',
+            },
           ),
         );
 
@@ -215,10 +220,30 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       progress: 0.5,
       message: 'Saving draft...',
     ));
-    final id = await _insert(_toRow(
+    final existing = draft.id == null
+        ? null
+        : await _client
+            .from('podcasts')
+            .select('"CoverImageUrl","BannerImageUrl"')
+            .eq('PublicId', int.tryParse(draft.id!) ?? -1)
+            .maybeSingle();
+    String? coverUrl = existing?['CoverImageUrl'] as String?;
+    if (draft.coverImageBytes != null) {
+      final ext = draft.coverImagePath?.split('.').lastOrNull ?? 'jpg';
+      coverUrl = await uploadCoverBytes(draft.coverImageBytes!, ext);
+    }
+    String? bannerUrl = existing?['BannerImageUrl'] as String?;
+    if (draft.bannerImageBytes != null) {
+      final ext = draft.bannerImagePath?.split('.').lastOrNull ?? 'jpg';
+      bannerUrl = await uploadBannerBytes(draft.bannerImageBytes!, ext);
+    }
+    final row = _toRow(
       draft,
+      coverUrl: coverUrl,
+      bannerUrl: bannerUrl,
       status: 'draft',
-    ));
+    );
+    final id = draft.id == null ? await _insert(row) : await _update(draft.id!, row);
     _progressController.add(const UploadProgress(
       status: UploadStatus.savingDraft,
       progress: 1.0,

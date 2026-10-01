@@ -11,6 +11,9 @@ import '../../features/admin/admin_users_page.dart';
 import '../../features/auth/forgot_password_page.dart';
 import '../../features/auth/oauth_callback_page.dart';
 import '../../features/auth/reset_password_page.dart';
+import '../../features/auth/welcome_screen.dart';
+import '../../features/auth/login_screen.dart';
+import '../../features/auth/register_screen.dart';
 import '../../screens/email_verification_page.dart';
 import '../../screens/profile_setup_page.dart';
 import '../../features/creator/creator_analytics_page.dart';
@@ -37,7 +40,6 @@ import '../../features/onboarding/onboarding_page.dart';
 import '../../features/splash/splash_page.dart';
 import '../../features/wallet/wallet_page.dart';
 import '../../repositories/authentication_repository.dart';
-import '../../screens/auth_screen.dart';
 import '../../screens/creator_profile_screen.dart';
 import '../../screens/discover_screen.dart';
 import '../../screens/main_shell.dart';
@@ -80,6 +82,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final recoveryPending = recoveryRefresh.value;
       final isAuthRoute = location == AppRoutes.login ||
           location == AppRoutes.register ||
+          location == AppRoutes.welcome ||
           location == AppRoutes.forgotPassword ||
           location == AppRoutes.splash ||
           location == AppRoutes.onboarding ||
@@ -89,11 +92,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return null;
       }
       if (location == AppRoutes.resetPassword) {
-        return isAuthenticated ? AppRoutes.home : AppRoutes.login;
+        return isAuthenticated ? AppRoutes.home : AppRoutes.welcome;
       }
       if (!isAuthenticated && !isAuthRoute) {
         pendingRedirectPath = location;
-        return AppRoutes.login;
+        return AppRoutes.welcome;
       }
       if (isAuthenticated && isAuthRoute && location != AppRoutes.splash) {
         final redirect = pendingRedirectPath;
@@ -121,8 +124,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.onboarding, pageBuilder: (_, state) => AppPageTransitions.fade(const OnboardingPage(), state.uri.toString())),
       GoRoute(path: '/', builder: (_, _) => const MainShell()),
       GoRoute(path: AppRoutes.home, builder: (_, _) => const MainShell()),
-      GoRoute(path: AppRoutes.login, pageBuilder: (_, state) => AppPageTransitions.fade(const AuthScreen(initialMode: AuthMode.signIn), state.uri.toString())),
-      GoRoute(path: AppRoutes.register, pageBuilder: (_, state) => AppPageTransitions.fade(const AuthScreen(initialMode: AuthMode.createAccount), state.uri.toString())),
+      GoRoute(path: AppRoutes.welcome, pageBuilder: (_, state) => AppPageTransitions.fade(const WelcomeScreen(), state.uri.toString())),
+      GoRoute(path: AppRoutes.login, pageBuilder: (_, state) => AppPageTransitions.fade(const LoginScreen(), state.uri.toString())),
+      GoRoute(path: AppRoutes.register, pageBuilder: (_, state) => AppPageTransitions.fade(const RegisterScreen(), state.uri.toString())),
       GoRoute(path: AppRoutes.forgotPassword, pageBuilder: (_, state) => AppPageTransitions.fade(const ForgotPasswordPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.resetPassword, pageBuilder: (_, state) => AppPageTransitions.fade(const ResetPasswordPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.emailVerification, pageBuilder: (_, state) => AppPageTransitions.fade(EmailVerificationPage(email: state.extra as String? ?? ''), state.uri.toString())),

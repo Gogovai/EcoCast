@@ -39,6 +39,7 @@ dependencies:
 
   # Supabase
   supabase_flutter: ^2.17.2
+  flutter_svg: ^2.0.10
 
   # Direct HTTP client (Bible API + other REST lookups)
   http: ^1.2.0
@@ -100,6 +101,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/icons/google.svg
 
   # New UI design fonts (Satoshi body / Cabinet Grotesk display).
   fonts:

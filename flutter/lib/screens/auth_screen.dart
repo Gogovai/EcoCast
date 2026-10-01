@@ -8,6 +8,7 @@ import '../core/theme/app_inputs.dart';
 import '../core/theme/app_radius.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
+import '../core/widgets/google_logo.dart';
 import '../repositories/authentication_repository.dart';
 import '../responsive/responsive.dart';
 import '../widgets/brand_logo.dart';
@@ -480,7 +481,7 @@ class _SocialButton extends StatelessWidget {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: const Icon(Icons.g_mobiledata, size: 24, color: AppColors.textPrimary),
+              child: const GoogleLogo(size: 24),
             ),
             Text(
               label,

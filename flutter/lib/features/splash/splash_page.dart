@@ -107,7 +107,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
     }
     final seenOnboarding = await OnboardingPrefs.hasSeen();
     if (!mounted) return;
-    context.go(seenOnboarding ? AppRoutes.login : AppRoutes.onboarding);
+    context.go(seenOnboarding ? AppRoutes.welcome : AppRoutes.onboarding);
   }
 
   @override

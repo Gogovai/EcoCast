@@ -233,7 +233,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
         bytes,
         ext,
         'thumbnails',
-        contentType: 'image/jpeg',
+      contentType: _imageContentType(ext),
         status: EpisodeUploadStatus.uploadingThumbnail,
         message: 'Uploading thumbnail...',
       );
@@ -246,21 +246,56 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       message: 'Saving draft...',
     ));
     final podcastUuid = await _resolvePodcastUuid(draft.podcastId);
-    final inserted = await _client
-        .from('episodes')
-        .insert(_toRow(
-          draft,
-          podcastUuid: podcastUuid,
-          status: 'draft',
-        ))
-        .select('"PublicId"')
-        .single();
+    final existing = draft.id == null
+        ? null
+        : await _client
+            .from('episodes')
+            .select('"AudioUrl","ThumbnailUrl"')
+            .eq('PublicId', int.tryParse(draft.id!) ?? -1)
+            .maybeSingle();
+    String? audioUrl = existing?['AudioUrl'] as String?;
+    if (draft.audioFileBytes != null && draft.audioFileBytes!.isNotEmpty) {
+      final ext = draft.audioFilePath?.split('.').lastOrNull ?? 'mp3';
+      audioUrl = await uploadAudioBytes(draft.audioFileBytes!, ext);
+    }
+    String? thumbnailUrl = existing?['ThumbnailUrl'] as String?;
+    if (draft.thumbnailBytes != null && draft.thumbnailBytes!.isNotEmpty) {
+      final ext = draft.thumbnailPath?.split('.').lastOrNull ?? 'jpg';
+      thumbnailUrl = await uploadThumbnailBytes(draft.thumbnailBytes!, ext);
+    }
+    final row = _toRow(
+      draft,
+      podcastUuid: podcastUuid,
+      audioUrl: audioUrl,
+      thumbnailUrl: thumbnailUrl,
+      status: 'draft',
+    );
+    final int publicId;
+    if (draft.id != null && int.tryParse(draft.id!) != null) {
+      row.remove('CreatedAt');
+      row.remove('PlayCount');
+      row['UpdatedAt'] = DateTime.now().toUtc().toIso8601String();
+      final updated = await _client
+          .from('episodes')
+          .update(row)
+          .eq('PublicId', int.parse(draft.id!))
+          .select('"PublicId"')
+          .single();
+      publicId = (updated['PublicId'] as num).toInt();
+    } else {
+      final inserted = await _client
+          .from('episodes')
+          .insert(row)
+          .select('"PublicId"')
+          .single();
+      publicId = (inserted['PublicId'] as num).toInt();
+    }
     _progressController.add(const EpisodeUploadProgress(
       status: EpisodeUploadStatus.savingDraft,
       progress: 1.0,
       message: 'Draft saved!',
     ));
-    return '${(inserted['PublicId'] as num).toInt()}';
+    return '$publicId';
   }
 
   @override
@@ -350,6 +385,17 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
         return 'audio/flac';
       default:
         return 'audio/mpeg';
+    }
+  }
+
+  String _imageContentType(String extension) {
+    switch (extension.toLowerCase().replaceFirst('.', '')) {
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      default:
+        return 'image/jpeg';
     }
   }
 

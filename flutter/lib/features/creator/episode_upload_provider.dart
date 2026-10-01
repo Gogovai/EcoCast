@@ -176,7 +176,9 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     }
   }
 
-  void removeAudio() => state = state.copyWith(draft: state.draft.copyWith(audioFilePath: null, audioFileBytes: null, duration: null));
+  void removeAudio() => state = state.copyWith(
+    draft: state.draft.copyWith(clearAudio: true),
+  );
 
   static const XTypeGroup _imageTypes = XTypeGroup(
     label: 'Images',
@@ -197,7 +199,9 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     }
   }
 
-  void removeThumbnail() => state = state.copyWith(draft: state.draft.copyWith(thumbnailPath: null, thumbnailBytes: null));
+  void removeThumbnail() => state = state.copyWith(
+    draft: state.draft.copyWith(clearThumbnail: true),
+  );
 
   void updateChapterTitleInput(String value) => state = state.copyWith(chapterTitleInput: value);
   void updateChapterTimeInput(String value) => state = state.copyWith(chapterTimeInput: value);

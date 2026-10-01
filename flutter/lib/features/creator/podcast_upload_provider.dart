@@ -167,10 +167,16 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
   }
 
   void removeCoverImage() => state = state.copyWith(
-    draft: state.draft.copyWith(coverImagePath: null, coverImageBytes: null),
+    draft: state.draft.copyWith(
+      clearCoverImage: true,
+      clearCoverImageBytes: true,
+    ),
   );
   void removeBannerImage() => state = state.copyWith(
-    draft: state.draft.copyWith(bannerImagePath: null, bannerImageBytes: null),
+    draft: state.draft.copyWith(
+      clearBannerImage: true,
+      clearBannerImageBytes: true,
+    ),
   );
   void updateTagInput(String value) => state = state.copyWith(tagInput: value);
 

@@ -128,9 +128,13 @@ class PodcastUploadDraft {
   PodcastUploadDraft copyWith({
     String? id,
     String? coverImagePath,
+    bool clearCoverImage = false,
     String? bannerImagePath,
+    bool clearBannerImage = false,
     Uint8List? coverImageBytes,
     Uint8List? bannerImageBytes,
+    bool clearCoverImageBytes = false,
+    bool clearBannerImageBytes = false,
     String? title,
     String? subtitle,
     String? author,
@@ -149,10 +153,10 @@ class PodcastUploadDraft {
   }) {
     return PodcastUploadDraft(
       id: id ?? this.id,
-      coverImagePath: coverImagePath ?? this.coverImagePath,
-      bannerImagePath: bannerImagePath ?? this.bannerImagePath,
-      coverImageBytes: coverImageBytes ?? this.coverImageBytes,
-      bannerImageBytes: bannerImageBytes ?? this.bannerImageBytes,
+      coverImagePath: clearCoverImage ? null : coverImagePath ?? this.coverImagePath,
+      bannerImagePath: clearBannerImage ? null : bannerImagePath ?? this.bannerImagePath,
+      coverImageBytes: clearCoverImageBytes ? null : coverImageBytes ?? this.coverImageBytes,
+      bannerImageBytes: clearBannerImageBytes ? null : bannerImageBytes ?? this.bannerImageBytes,
       title: title ?? this.title,
       subtitle: subtitle ?? this.subtitle,
       author: author ?? this.author,

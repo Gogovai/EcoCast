@@ -20,6 +20,7 @@ import 'design_tokens.dart';
 import 'call_in_requests_screen.dart';
 import 'bible_verse_shield_screen.dart';
 import 'listener_count_screen.dart';
+import 'live_room_settings_screen.dart';
 
 /// Host live room layout matching UXMagic "Host Live Room" frame.
 class CreatorLiveRoomLayout extends ConsumerStatefulWidget {
@@ -253,7 +254,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   }
 
   void _openSettings(BuildContext context) {
-    // TODO: Open live room settings sheet
+    _navigate(context, LiveRoomSettingsScreen(room: widget.room));
   }
 
   void _openTopFans(BuildContext context) {
