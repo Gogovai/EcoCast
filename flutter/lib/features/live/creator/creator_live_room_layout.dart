@@ -13,9 +13,11 @@ import '../bible/bible.dart';
 import '../live_data.dart';
 import '../live_host_provider.dart';
 import '../live_reaction_provider.dart';
+import '../live_recorder.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_voice_service.dart';
 import '../widgets/gift_room_event_layer.dart';
+import '../widgets/share_sheet.dart';
 import 'design_tokens.dart';
 import 'call_in_requests_screen.dart';
 import 'bible_verse_shield_screen.dart';
@@ -40,6 +42,7 @@ class CreatorLiveRoomLayout extends ConsumerStatefulWidget {
 class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   Timer? _elapsedTimer;
   Duration _elapsed = Duration.zero;
+  bool _commentExpanded = false;
 
   @override
   void initState() {
@@ -78,7 +81,10 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     final listeners = stats?.listeners ?? 0;
     final hearts = ref.watch(liveReactionProvider.select((s) => s.total));
     final host = hostState.host;
-    final stageSpeakers = host?.stage ?? [];
+    final allStage = host?.stage ?? [];
+    // Filter out the host from speakers — the host is always shown as the
+    // first seat via _StageGridCard, so including them again duplicates them.
+    final stageSpeakers = allStage.where((s) => !s.isHost).toList();
     final requests = hostState.requests;
     final room = widget.room;
 
@@ -136,18 +142,26 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp2, CR.sp3, 0),
-                    child: _ChatSection(roomId: room.id, isHost: true),
+                    child: _ChatSection(
+                      roomId: room.id,
+                      isHost: true,
+                      commentExpanded: _commentExpanded,
+                      onCloseComment: () => setState(() => _commentExpanded = false),
+                    ),
                   ),
                 ),
-                // Footer dock
-                _FooterDock(
-                  isMicEnabled: isMicEnabled,
-                  onCommentTap: () => _scrollToChat(context),
-                  onMicTap: () => _toggleMic(),
-                  onBibleTap: () => _navigate(context, BibleVerseShieldScreen(roomId: room.id)),
-                  onRecordTap: () => _toggleRecord(),
-                  onEndTap: () => _endRoom(context),
-                ),
+                // Footer dock (hidden when comment input is expanded)
+                if (!_commentExpanded)
+                  _FooterDock(
+                    isMicEnabled: isMicEnabled,
+                    isRecording: host?.isRecording ?? false,
+                    onCommentTap: () => setState(() => _commentExpanded = true),
+                    onMicTap: () => _toggleMic(),
+                    onBibleTap: () => _navigate(context, BibleVerseShieldScreen(roomId: room.id)),
+                    onRecordTap: () => _toggleRecord(),
+                    onEndTap: () => _endRoom(context),
+                    onShareTap: () => showShareSheet(context, roomId: room.id, roomTitle: room.title),
+                  ),
               ],
             ),
           ),
@@ -167,10 +181,30 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     ref.read(liveVoiceProvider.notifier).setMicrophoneEnabled(!voice.micEnabled);
   }
 
-  void _toggleRecord() {
+  Future<void> _toggleRecord() async {
     final host = ref.read(liveHostProvider).host;
-    if (host != null) {
-      ref.read(liveHostProvider.notifier).setRecording(!host.isRecording);
+    final wasRecording = host?.isRecording ?? false;
+    if (wasRecording) {
+      // Stop the actual recording
+      final result = await LiveRecorder.instance.stop();
+      ref.read(liveHostProvider.notifier).setRecording(false);
+      if (result != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Recording saved (${result.durationSeconds}s)')),
+        );
+      }
+    } else {
+      // Start recording — get the LiveKit room from the voice service
+      final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
+      if (liveKitRoom != null) {
+        await LiveRecorder.instance.start(liveKitRoom);
+      }
+      ref.read(liveHostProvider.notifier).setRecording(true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Recording started')),
+        );
+      }
     }
   }
 
@@ -249,15 +283,12 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   }
 
   void _openTopFans(BuildContext context) {
-    // TODO: Open top fans sheet
+    // Navigate to listener count which shows the audience list
+    _navigate(context, ListenerCountScreen(room: widget.room));
   }
 
   void _shareRoom(BuildContext context) {
-    // TODO: Open share sheet
-  }
-
-  void _scrollToChat(BuildContext context) {
-    // TODO: Scroll to chat section
+    showShareSheet(context, roomId: widget.room.id, roomTitle: widget.room.title);
   }
 }
 
@@ -523,37 +554,37 @@ class _StageGridCard extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(CR.sp3),
+      padding: const EdgeInsets.all(CR.sp2),
       decoration: CR.cardShadowDec(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('LIVE STAGE', style: TextStyle(
             fontFamily: CR.font,
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: FontWeight.w600,
             color: CR.primaryText,
             letterSpacing: 0.1,
           )),
-          const SizedBox(height: CR.sp1),
+          const SizedBox(height: 2),
           Text(
             '${speakers.length + 1} voices in conversation',
             style: const TextStyle(
               fontFamily: CR.font,
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: CR.cardForeground,
             ),
           ),
-          const SizedBox(height: CR.sp2),
+          const SizedBox(height: CR.sp1),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 5,
-              crossAxisSpacing: CR.sp1,
-              mainAxisSpacing: CR.sp2,
-              childAspectRatio: 0.65,
+              crossAxisSpacing: 4,
+              mainAxisSpacing: 6,
+              childAspectRatio: 0.7,
             ),
             itemCount: cells.length,
             itemBuilder: (_, i) => cells[i],
@@ -592,55 +623,55 @@ class _StageSeat extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 40,
-            height: 40,
+            width: 32,
+            height: 32,
             child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
                 if (isEmpty)
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
                       color: isInvite ? CR.primary : CR.card,
                       shape: BoxShape.circle,
                       border: isInvite ? null : Border.all(color: CR.border),
                       boxShadow: isInvite
-                          ? const [BoxShadow(color: Color(0x33ED1C24), blurRadius: 6)]
+                          ? const [BoxShadow(color: Color(0x33ED1C24), blurRadius: 4)]
                           : null,
                     ),
                     child: Icon(
                       Icons.person_add,
-                      size: 18,
+                      size: 14,
                       color: isInvite ? CR.primaryForeground : CR.cardForeground,
                     ),
                   )
                 else
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: CR.primary, width: 1.5),
                     ),
                     child: ClipOval(
-                      child: Avatar(photoId: avatar ?? '', size: 40),
+                      child: Avatar(photoId: avatar ?? '', size: 32),
                     ),
                   ),
                 // HOST tag
                 if (isHost)
                   Positioned(
-                    top: -6,
+                    top: -5,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
                       decoration: BoxDecoration(
                         color: CR.primary,
-                        borderRadius: BorderRadius.circular(3),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                       child: const Text('HOST', style: TextStyle(
                         fontFamily: CR.font,
-                        fontSize: 7,
+                        fontSize: 6,
                         fontWeight: FontWeight.w700,
                         color: CR.primaryForeground,
                       )),
@@ -649,22 +680,22 @@ class _StageSeat extends StatelessWidget {
                 // Mic badge
                 if (hasMic && !isEmpty)
                   Positioned(
-                    bottom: -3,
-                    right: -3,
+                    bottom: -2,
+                    right: -2,
                     child: Container(
-                      width: 18,
-                      height: 18,
+                      width: 14,
+                      height: 14,
                       decoration: const BoxDecoration(
                         color: CR.tertiary,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.mic, size: 10, color: CR.tertiaryForeground),
+                      child: const Icon(Icons.mic, size: 8, color: CR.tertiaryForeground),
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: CR.sp1),
+          const SizedBox(height: 2),
           Text(
             name,
             style: const TextStyle(
@@ -769,10 +800,12 @@ class _BibleVerseCard extends StatelessWidget {
 // ─── Chat Section ───────────────────────────────────────────
 
 class _ChatSection extends ConsumerWidget {
-  const _ChatSection({required this.roomId, required this.isHost});
+  const _ChatSection({required this.roomId, required this.isHost, this.commentExpanded = false, this.onCloseComment});
 
   final int roomId;
   final bool isHost;
+  final bool commentExpanded;
+  final VoidCallback? onCloseComment;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -797,25 +830,72 @@ class _ChatSection extends ConsumerWidget {
             ),
           ],
         ),
-        LiveCommentOverlay(
-          roomId: roomId,
-          currentUserId: user?.id ?? '',
-          isHost: isHost,
-          isModerator: isHost,
-          maxVisible: 50,
-          commentLifetime: Duration.zero,
-          bottomOffset: 8,
+        Expanded(
+          child: LiveCommentOverlay(
+            roomId: roomId,
+            currentUserId: user?.id ?? '',
+            isHost: isHost,
+            isModerator: isHost,
+            maxVisible: 50,
+            commentLifetime: Duration.zero,
+            bottomOffset: 8,
+          ),
         ),
-        const SizedBox(height: CR.sp3),
-        CommentInputWidget(
-          roomId: roomId,
-          currentUserId: user?.id ?? '',
-          currentUserName: user?.displayName ?? '',
-          currentUserAvatar: user?.avatarUrl ?? '',
-          currentUserRole: isHost ? CommentAuthorRole.host : CommentAuthorRole.viewer,
-          roomJoined: true,
-          showVoiceControl: false,
-        ),
+        const SizedBox(height: CR.sp2),
+        if (commentExpanded)
+          Row(
+            children: [
+              Expanded(
+                child: CommentInputWidget(
+                  roomId: roomId,
+                  currentUserId: user?.id ?? '',
+                  currentUserName: user?.displayName ?? '',
+                  currentUserAvatar: user?.avatarUrl ?? '',
+                  currentUserRole: isHost ? CommentAuthorRole.host : CommentAuthorRole.viewer,
+                  roomJoined: true,
+                  showVoiceControl: false,
+                ),
+              ),
+              const SizedBox(width: CR.sp2),
+              GestureDetector(
+                onTap: onCloseComment,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: CR.secondary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: CR.border),
+                  ),
+                  child: const Icon(Icons.close, size: 16, color: CR.cardForeground),
+                ),
+              ),
+            ],
+          )
+        else
+          GestureDetector(
+            onTap: () {}, // Parent handles expansion via onCommentTap
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: CR.sp3),
+              decoration: BoxDecoration(
+                color: CR.secondary,
+                borderRadius: BorderRadius.circular(CR.radiusButton),
+                border: Border.all(color: CR.border),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.message, size: 14, color: CR.mutedForeground),
+                  SizedBox(width: CR.sp2),
+                  Text('Say something…', style: TextStyle(
+                    fontFamily: CR.font,
+                    fontSize: 12,
+                    color: CR.mutedForeground,
+                  )),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -826,24 +906,28 @@ class _ChatSection extends ConsumerWidget {
 class _FooterDock extends StatelessWidget {
   const _FooterDock({
     required this.isMicEnabled,
+    required this.isRecording,
     required this.onCommentTap,
     required this.onMicTap,
     required this.onBibleTap,
     required this.onRecordTap,
     required this.onEndTap,
+    required this.onShareTap,
   });
 
   final bool isMicEnabled;
+  final bool isRecording;
   final VoidCallback onCommentTap;
   final VoidCallback onMicTap;
   final VoidCallback onBibleTap;
   final VoidCallback onRecordTap;
   final VoidCallback onEndTap;
+  final VoidCallback onShareTap;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.fromLTRB(CR.sp3, CR.sp3, CR.sp3, CR.sp3 + MediaQuery.of(context).padding.bottom),
+      padding: EdgeInsets.fromLTRB(CR.sp2, CR.sp2, CR.sp2, CR.sp2 + MediaQuery.of(context).padding.bottom),
       decoration: const BoxDecoration(
         color: CR.background,
         border: Border(top: BorderSide(color: CR.border)),
@@ -852,13 +936,20 @@ class _FooterDock extends StatelessWidget {
         children: [
           Expanded(child: _DockButton(icon: Icons.message, label: 'Comment', onTap: onCommentTap)),
           Expanded(child: _DockButton(
-            icon: Icons.mic,
-            label: 'Mic',
+            icon: isMicEnabled ? Icons.mic : Icons.mic_off,
+            label: isMicEnabled ? 'Mic' : 'Muted',
             isActive: isMicEnabled,
             onTap: onMicTap,
           )),
           Expanded(child: _DockButton(icon: Icons.menu_book, label: 'Bible', onTap: onBibleTap)),
-          Expanded(child: _DockButton(icon: Icons.circle, label: 'Record', iconColor: CR.primary, onTap: onRecordTap)),
+          Expanded(child: _DockButton(
+            icon: Icons.circle,
+            label: isRecording ? 'Stop' : 'Record',
+            iconColor: isRecording ? Colors.red : CR.primary,
+            isActive: isRecording,
+            onTap: onRecordTap,
+          )),
+          Expanded(child: _DockButton(icon: Icons.share, label: 'Share', onTap: onShareTap)),
           Expanded(child: _DockButton(
             icon: Icons.power_settings_new,
             label: 'End',

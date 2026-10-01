@@ -22,8 +22,6 @@ import '../live_stage_provider.dart';
 import '../live_voice_service.dart';
 import 'creator_live_control_panel.dart';
 import 'floating_reactions_layer.dart';
-import 'gift_sheet.dart';
-import 'share_sheet.dart';
 
 // ── Design tokens from the UI reference ────────────────────────────────────
 class _Live {
@@ -422,21 +420,20 @@ class _BottomBar extends StatelessWidget {
         Expanded(child: CommentInputWidget(roomId: room.id, currentUserId: '', currentUserName: userName, currentUserAvatar: userAvatar, currentUserRole: composerRole, replyToComment: replyTo, onCancelReply: onCancelReply, roomJoined: true, showVoiceControl: false)),
         const SizedBox(width: 6),
         if (!isHost) ...[
-          _CircleActionButton(
-            icon: isOnStage ? (voice.micEnabled ? Icons.mic : Icons.mic_off) : Icons.phone,
-            onTap: isOnStage ? onToggleMic : (isPending ? onLeaveStage : onRequestStage),
-            active: isOnStage && voice.micEnabled,
-          ),
-          const SizedBox(width: 6),
-          _CircleActionButton(icon: Icons.share, onTap: () => showShareSheet(context, roomId: room.id, roomTitle: room.title)),
-          const SizedBox(width: 6),
-          _CircleActionButton(icon: Icons.card_giftcard, onTap: canGift ? () => showGiftSheet(context, roomId: room.id, recipientName: room.host.name) : () {}),
+          // Pending state: show cancel button
+          if (isPending)
+            _CircleActionButton(
+              icon: Icons.close,
+              onTap: onLeaveStage,
+              active: true,
+            )
+          else if (!isOnStage)
+            _CircleActionButton(
+              icon: Icons.mic,
+              onTap: onRequestStage,
+            ),
         ] else ...[
           _CircleActionButton(icon: Icons.tune, onTap: () => showCreatorLiveControlPanel(context, room: room)),
-          const SizedBox(width: 6),
-          _CircleActionButton(icon: Icons.share, onTap: () => showShareSheet(context, roomId: room.id, roomTitle: room.title)),
-          const SizedBox(width: 6),
-          _CircleActionButton(icon: Icons.close, onTap: onLeaveStage),
         ],
       ]),
     );

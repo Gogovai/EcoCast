@@ -21,7 +21,7 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
   List<ScripturePassage> _suggested = [];
   bool _searching = false;
 
-  static const _versions = ['KJV', 'NKJV', 'NIV', 'NLT', 'NASB', 'ESV'];
+  static final _versions = BibleVersion.all.map((v) => v.abbreviation).toList();
 
   @override
   void initState() {
@@ -216,7 +216,15 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                       children: _versions.map((v) {
                         final isActive = v == _selectedVersion;
                         return GestureDetector(
-                          onTap: () => setState(() => _selectedVersion = v),
+                          onTap: () {
+                            if (!isActive) {
+                              setState(() {
+                                _selectedVersion = v;
+                                _suggested = [];
+                              });
+                              _loadSuggested();
+                            }
+                          },
                           child: Container(
                             height: 44,
                             padding: const EdgeInsets.symmetric(horizontal: 16),
