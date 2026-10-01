@@ -10,6 +10,7 @@ import '../../repositories/authentication_repository.dart';
 import '../../repositories/live_host_repository.dart';
 import '../../repositories/live_repository.dart';
 import 'comments/comments.dart';
+import 'creator/creator_live_room_layout.dart';
 import 'live_data.dart';
 import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
@@ -106,6 +107,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         });
       });
     }
-    return Stack(children:[Positioned.fill(child:PodbeanLiveRoomLayout(room:room,isHost:_effectiveIsHost,onExitRequest:_handleExitRequest)),if(_effectiveIsHost&&_sessionWarningShown)Positioned(top:0,left:0,right:0,child:MaterialBanner(padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),backgroundColor:AppColors.red,content:const Text('5 minutes remaining in this live session',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),leading:const Icon(Icons.timer_off,color:Colors.white),actions:[TextButton(onPressed:()=>setState(()=>_sessionWarningShown=false),child:const Text('DISMISS',style:TextStyle(color:Colors.white70))),TextButton(onPressed:(){_sessionWarningTimer?.cancel();_sessionEndTimer?.cancel();_toast('Session extended');setState(()=>_sessionWarningShown=false);},child:const Text('EXTEND',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)))])),if(!_effectiveIsHost)Positioned(right:14,bottom:92,child:LiveReactionFloatingButton(key:const ValueKey('live-reaction-fab'),roomId:room.id)),Positioned.fill(child:GiftRoomEventLayer(roomId:room.id))]);}
+    return Stack(children:[Positioned.fill(child:_effectiveIsHost?CreatorLiveRoomLayout(room:room,onExitRequest:_handleExitRequest):PodbeanLiveRoomLayout(room:room,isHost:false,onExitRequest:_handleExitRequest)),if(_effectiveIsHost&&_sessionWarningShown)Positioned(top:0,left:0,right:0,child:MaterialBanner(padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),backgroundColor:AppColors.red,content:const Text('5 minutes remaining in this live session',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),leading:const Icon(Icons.timer_off,color:Colors.white),actions:[TextButton(onPressed:()=>setState(()=>_sessionWarningShown=false),child:const Text('DISMISS',style:TextStyle(color:Colors.white70))),TextButton(onPressed:(){_sessionWarningTimer?.cancel();_sessionEndTimer?.cancel();_toast('Session extended');setState(()=>_sessionWarningShown=false);},child:const Text('EXTEND',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)))])),if(!_effectiveIsHost)Positioned(right:14,bottom:92,child:LiveReactionFloatingButton(key:const ValueKey('live-reaction-fab'),roomId:room.id)),Positioned.fill(child:GiftRoomEventLayer(roomId:room.id))]);}
   void _toast(String message){if(mounted)ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content:Text(message),behavior:SnackBarBehavior.floating));}
 }
