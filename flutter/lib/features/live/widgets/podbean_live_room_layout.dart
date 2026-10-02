@@ -407,33 +407,32 @@ class _ChatSection extends StatelessWidget {
 }
 
 // ── Bottom bar: input + call-in ───────────────────────────────────────────
-class _BottomBar extends StatelessWidget {
+class _BottomBar extends ConsumerStatefulWidget {
   const _BottomBar({required this.room, required this.voice, required this.stage, required this.isHost, required this.canGift, required this.onToggleMic, required this.onRequestStage, required this.onLeaveStage, required this.userName, required this.userAvatar, required this.userId, required this.composerRole, required this.replyTo, required this.onCancelReply});
   final LiveRoom room; final LiveVoiceState voice; final LiveStageStatus? stage; final bool isHost; final bool canGift; final VoidCallback onToggleMic; final VoidCallback onRequestStage; final VoidCallback onLeaveStage; final String userName; final String userAvatar; final String userId; final CommentAuthorRole composerRole; final LiveComment? replyTo; final VoidCallback onCancelReply;
+  @override ConsumerState<_BottomBar> createState() => _BottomBarState();
+}
+class _BottomBarState extends ConsumerState<_BottomBar> {
+  bool _focused = false;
   @override Widget build(BuildContext context) {
-    final isOnStage = stage?.status == StageStatus.speaker;
-    final isPending = stage?.status == StageStatus.pending;
+    final isOnStage = widget.stage?.status == StageStatus.speaker;
+    final isPending = widget.stage?.status == StageStatus.pending;
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
       decoration: const BoxDecoration(color: _Live.bg, border: Border(top: BorderSide(color: _Live.border, width: 0.5))),
       child: Row(children: [
-        Expanded(child: CommentInputWidget(roomId: room.id, currentUserId: userId, currentUserName: userName, currentUserAvatar: userAvatar, currentUserRole: composerRole, replyToComment: replyTo, onCancelReply: onCancelReply, roomJoined: true, showVoiceControl: false)),
-        const SizedBox(width: 6),
-        if (!isHost) ...[
-          // Pending state: show cancel button
-          if (isPending)
-            _CircleActionButton(
-              icon: Icons.close,
-              onTap: onLeaveStage,
-              active: true,
-            )
-          else if (!isOnStage)
-            _CircleActionButton(
-              icon: Icons.mic,
-              onTap: onRequestStage,
-            ),
-        ] else ...[
-          _CircleActionButton(icon: Icons.tune, onTap: () => showCreatorLiveControlPanel(context, room: room)),
+        Expanded(child: CommentInputWidget(roomId: widget.room.id, currentUserId: widget.userId, currentUserName: widget.userName, currentUserAvatar: widget.userAvatar, currentUserRole: widget.composerRole, replyToComment: widget.replyTo, onCancelReply: widget.onCancelReply, roomJoined: true, showVoiceControl: false, onFocusChanged: (f) { if (mounted) setState(() => _focused = f); })),
+        // When focused: hide all trailing buttons, comment box covers full width
+        if (!_focused) ...[
+          const SizedBox(width: 6),
+          if (!widget.isHost) ...[
+            if (isPending)
+              _CircleActionButton(icon: Icons.close, onTap: widget.onLeaveStage, active: true)
+            else if (!isOnStage)
+              _CircleActionButton(icon: Icons.mic, onTap: widget.onRequestStage),
+          ] else ...[
+            _CircleActionButton(icon: Icons.tune, onTap: () => showCreatorLiveControlPanel(context, room: widget.room)),
+          ],
         ],
       ]),
     );

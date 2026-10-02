@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
+import '../../../core/config/supabase_config.dart';
 import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../repositories/authentication_repository.dart';
+import '../../creator/live_recording_editor_page.dart';
 import '../comments/comment_overlay.dart';
 import '../comments/comment_input_widget.dart';
 import '../comments/comment_models.dart';
@@ -43,6 +47,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   Timer? _elapsedTimer;
   Duration _elapsed = Duration.zero;
   bool _commentExpanded = false;
+  bool _commentFocused = false;
   DateTime? _recordingStartedAt;
 
   @override
@@ -153,13 +158,27 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                     child: _ChatSection(
                       roomId: room.id,
                       isHost: true,
-                      commentExpanded: _commentExpanded,
-                      onCloseComment: () => setState(() => _commentExpanded = false),
                     ),
                   ),
                 ),
-                // Footer dock (hidden when comment input is expanded)
-                if (!_commentExpanded)
+                // Full-width comment bar when typing (mockup style)
+                if (_commentFocused || _commentExpanded)
+                  _CommentBar(
+                    roomId: room.id,
+                    isHost: true,
+                    onFocusChanged: (focused) {
+                      setState(() => _commentFocused = focused);
+                      if (!focused && !_commentExpanded) {
+                        // Keep expanded state if user tapped Comment button
+                      }
+                    },
+                    onClose: () => setState(() {
+                      _commentExpanded = false;
+                      _commentFocused = false;
+                    }),
+                  )
+                // Footer dock (hidden when comment input is expanded/focused)
+                else
                   _FooterDock(
                     isMicEnabled: isMicEnabled,
                     isRecording: host?.isRecording ?? false,
@@ -198,11 +217,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       ref.read(liveHostProvider.notifier).setRecording(false);
       setState(() => _recordingStartedAt = null);
       if (result != null && mounted) {
-        final mins = result.durationSeconds ~/ 60;
-        final secs = result.durationSeconds % 60;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Recording saved (${mins}m ${secs}s) — open Creator Studio to publish')),
-        );
+        await _handleRecordingSaved(result.bytes, result.durationSeconds, result.mimeType);
       }
     } else {
       final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
@@ -214,6 +229,63 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Recording started')),
+        );
+      }
+    }
+  }
+
+  /// Uploads the recording bytes, calls finalize-live-recording, then
+  /// offers the creator to edit + publish or keep as draft.
+  Future<void> _handleRecordingSaved(List<int> bytes, int duration, String mimeType) async {
+    try {
+      final client = SupabaseConfig.tryResolveClient();
+      if (client == null) throw StateError('Supabase unavailable');
+      final roomId = widget.room.id;
+      final ext = mimeType.contains('webm') ? 'webm' : mimeType.contains('ogg') ? 'ogg' : mimeType.contains('mp4') ? 'm4a' : 'webm';
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) throw StateError('User not authenticated');
+      final storagePath = '$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await client.storage.from('audio').uploadBinary(
+        storagePath,
+        Uint8List.fromList(bytes),
+        fileOptions: FileOptions(upsert: false, contentType: 'audio/webm'),
+      );
+      final result = await client.functions.invoke('finalize-live-recording', body: {
+        'room_id': roomId,
+        'storage_path': storagePath,
+        'duration': duration,
+        'mime_type': mimeType,
+        'markers': LiveRecorder.instance.markers.map((m) => m.toJson()).toList(growable: false),
+      });
+      // Extract episode id from various response shapes
+      int? episodeId;
+      final data = result.data;
+      if (data is Map) {
+        episodeId = (data['episode_id'] ?? data['episodeId'] ?? data['public_id'] ?? data['PublicId']) as int?;
+        final nested = data['episode'];
+        if (episodeId == null && nested is Map) {
+          episodeId = (nested['PublicId'] ?? nested['public_id']) as int?;
+        }
+      }
+      if (!mounted) return;
+      final mins = duration ~/ 60;
+      final secs = duration % 60;
+      if (episodeId != null && episodeId > 0) {
+        // Navigate to the live recording editor for title/description/publish
+        _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Recording saved (${mins}m ${secs}s) — edit and publish')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Recording saved (${mins}m ${secs}s) — open Creator Studio to finish')),
+        );
+      }
+    } catch (e) {
+      debugPrint('[creator_live] recording upload failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Recording could not be saved. Please try again.')),
         );
       }
     }
@@ -560,13 +632,8 @@ class _StageGridCard extends StatelessWidget {
       ));
     }
 
-    return Container(
-      padding: const EdgeInsets.all(CR.sp2),
-      decoration: BoxDecoration(
-        color: CR.card,
-        borderRadius: BorderRadius.circular(CR.radiusButton),
-        border: Border.all(color: CR.border.withValues(alpha: 0.5)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: CR.sp1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -806,12 +873,10 @@ class _BibleVerseCard extends StatelessWidget {
 // ─── Chat Section ───────────────────────────────────────────
 
 class _ChatSection extends ConsumerWidget {
-  const _ChatSection({required this.roomId, required this.isHost, this.commentExpanded = false, this.onCloseComment});
+  const _ChatSection({required this.roomId, required this.isHost});
 
   final int roomId;
   final bool isHost;
-  final bool commentExpanded;
-  final VoidCallback? onCloseComment;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -847,39 +912,60 @@ class _ChatSection extends ConsumerWidget {
             bottomOffset: 8,
           ),
         ),
-        if (commentExpanded) ...[
-          const SizedBox(height: CR.sp2),
-          Row(
-            children: [
-              Expanded(
-                child: CommentInputWidget(
-                  roomId: roomId,
-                  currentUserId: user?.id ?? '',
-                  currentUserName: user?.displayName ?? '',
-                  currentUserAvatar: user?.avatarUrl ?? '',
-                  currentUserRole: isHost ? CommentAuthorRole.host : CommentAuthorRole.viewer,
-                  roomJoined: true,
-                  showVoiceControl: false,
-                ),
+      ],
+    );
+  }
+}
+
+// ─── Full-width comment bar (mockup style) ─────────────────
+
+class _CommentBar extends ConsumerWidget {
+  const _CommentBar({required this.roomId, required this.isHost, required this.onFocusChanged, required this.onClose});
+
+  final int roomId;
+  final bool isHost;
+  final ValueChanged<bool> onFocusChanged;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
+    return Container(
+      padding: EdgeInsets.fromLTRB(CR.sp2, CR.sp1, CR.sp2, CR.sp1 + MediaQuery.of(context).padding.bottom),
+      decoration: const BoxDecoration(
+        color: CR.background,
+        border: Border(top: BorderSide(color: CR.border)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: CommentInputWidget(
+              roomId: roomId,
+              currentUserId: user?.id ?? '',
+              currentUserName: user?.displayName ?? '',
+              currentUserAvatar: user?.avatarUrl ?? '',
+              currentUserRole: isHost ? CommentAuthorRole.host : CommentAuthorRole.viewer,
+              roomJoined: true,
+              showVoiceControl: false,
+              onFocusChanged: onFocusChanged,
+            ),
+          ),
+          const SizedBox(width: CR.sp2),
+          GestureDetector(
+            onTap: onClose,
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: CR.secondary,
+                shape: BoxShape.circle,
+                border: Border.all(color: CR.border),
               ),
-              const SizedBox(width: CR.sp2),
-              GestureDetector(
-                onTap: onCloseComment,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: CR.secondary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: CR.border),
-                  ),
-                  child: const Icon(Icons.close, size: 16, color: CR.cardForeground),
-                ),
-              ),
-            ],
+              child: const Icon(Icons.close, size: 16, color: CR.cardForeground),
+            ),
           ),
         ],
-      ],
+      ),
     );
   }
 }
