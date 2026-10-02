@@ -13,6 +13,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../core/router/app_routes.dart';
 import 'wallet_data.dart';
@@ -48,14 +49,30 @@ class _WalletPageState extends ConsumerState<WalletPage> {
 
     // Initial load — never stuck: failures land in the error view below.
     if (state.isLoading && state.balance == null) {
-      return Center(
-        child: CircularProgressIndicator(
-          color: AppColors.eco,
-          strokeWidth: 2.5,
-          backgroundColor: isDark
-              ? Colors.white.withValues(alpha: 0.1)
-              : Colors.black.withValues(alpha: 0.05),
-        ),
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: const [
+          // Balance hero skeleton
+          SkeletonBlock(height: 140, radius: AppRadius.xl),
+          SizedBox(height: 20),
+          // Breakdown cards skeleton
+          Row(
+            children: [
+              Expanded(child: SkeletonBlock(height: 70, radius: AppRadius.l)),
+              SizedBox(width: 12),
+              Expanded(child: SkeletonBlock(height: 70, radius: AppRadius.l)),
+            ],
+          ),
+          SizedBox(height: 24),
+          // Transaction rows skeleton
+          SkeletonBlock(width: 140, height: 18),
+          SizedBox(height: 12),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+        ],
       );
     }
     if (state.error != null && state.balance == null) {

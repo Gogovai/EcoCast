@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../repositories/fan_club_repository.dart';
 
 class FanClubPage extends ConsumerStatefulWidget {
@@ -126,8 +127,17 @@ class _FanClubPageState extends ConsumerState<FanClubPage>
             : null,
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.eco),
+          ? ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: const [
+                SkeletonBlock(width: 160, height: 18),
+                SizedBox(height: 16),
+                SkeletonListRow(),
+                SkeletonListRow(),
+                SkeletonListRow(),
+                SkeletonListRow(),
+              ],
             )
           : _error != null
               ? _buildError()

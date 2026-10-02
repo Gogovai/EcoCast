@@ -8,6 +8,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/glass_container.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../repositories/creator_comments_repository.dart';
 
 /// Creator comment moderation — every comment left on the creator's episodes,
@@ -114,8 +115,16 @@ class _CreatorCommentsPageState extends ConsumerState<CreatorCommentsPage> {
         centerTitle: true,
       ),
       body: switch ((_comments, _error)) {
-        (null, null) => const Center(
-            child: CircularProgressIndicator(color: AppColors.eco, strokeWidth: 2.5),
+        (null, null) => ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: const [
+              SkeletonListRow(),
+              SkeletonListRow(),
+              SkeletonListRow(),
+              SkeletonListRow(),
+              SkeletonListRow(),
+            ],
           ),
         (_, String err) => _buildError(err, isDark, textPrimary, textSecondary),
         (final comments?, _) when comments.isEmpty => _buildEmpty(isDark, textPrimary, textSecondary),

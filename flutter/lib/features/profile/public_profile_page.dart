@@ -12,6 +12,7 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/glass_icon_button.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/surface_card.dart';
 import '../home/home_data.dart';
 import '../live/live_data.dart';
@@ -340,7 +341,36 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
       return Scaffold(
         backgroundColor:
             AppColors.background,
-        body: const Center(child: CircularProgressIndicator()),
+        body: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: const [
+            // Avatar + name skeleton
+            Center(child: SkeletonCircle(size: 96)),
+            SizedBox(height: 16),
+            Center(child: SkeletonBlock(width: 180, height: 22)),
+            SizedBox(height: 8),
+            Center(child: SkeletonBlock(width: 120, height: 14)),
+            SizedBox(height: 16),
+            // Stats row skeleton
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SkeletonBlock(width: 70, height: 36, radius: AppRadius.l),
+                SizedBox(width: 12),
+                SkeletonBlock(width: 70, height: 36, radius: AppRadius.l),
+                SizedBox(width: 12),
+                SkeletonBlock(width: 70, height: 36, radius: AppRadius.l),
+              ],
+            ),
+            SizedBox(height: 24),
+            // Content tabs skeleton
+            SkeletonListRow(),
+            SkeletonListRow(),
+            SkeletonListRow(),
+            SkeletonListRow(),
+          ],
+        ),
       );
     }
 

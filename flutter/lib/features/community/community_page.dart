@@ -6,6 +6,7 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/community_repository.dart';
 
@@ -103,8 +104,18 @@ class _CommunityPageState extends ConsumerState<CommunityPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.amber),
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: const [
+          SkeletonBlock(width: 160, height: 18),
+          SizedBox(height: 16),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+        ],
       );
     }
     if (_error != null) {

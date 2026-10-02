@@ -450,7 +450,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 },
                 loading: () => const Padding(
                   padding: EdgeInsets.all(AppSpacing.xl),
-                  child: Center(child: CircularProgressIndicator(color: AppColors.eco)),
+                  child: _SectionSkeleton(rows: 3),
                 ),
                 error: (e, _) => Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),

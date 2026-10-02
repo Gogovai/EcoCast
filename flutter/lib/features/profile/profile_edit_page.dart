@@ -9,6 +9,7 @@ import '../../core/theme/app_inputs.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/widgets/skeleton.dart';
 import '../creator/creator_profile_data.dart';
 import '../../repositories/creator_profile_repository.dart';
 
@@ -321,9 +322,23 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppColors.background,
-        body: Center(child: CircularProgressIndicator()),
+        body: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: const [
+            Center(child: SkeletonCircle(size: 96)),
+            SizedBox(height: 24),
+            SkeletonBlock(height: 48, radius: AppRadius.m),
+            SizedBox(height: 12),
+            SkeletonBlock(height: 48, radius: AppRadius.m),
+            SizedBox(height: 12),
+            SkeletonBlock(height: 48, radius: AppRadius.m),
+            SizedBox(height: 12),
+            SkeletonBlock(height: 48, radius: AppRadius.m),
+          ],
+        ),
       );
     }
 

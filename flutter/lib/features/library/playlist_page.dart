@@ -14,6 +14,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/cover.dart';
 import '../../core/widgets/sheet_chrome.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/surface_card.dart';
 import '../../repositories/playlist_repository.dart';
 import '../../repositories/podcast_repository.dart';
@@ -313,8 +314,22 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.eco, strokeWidth: 2.5),
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: const [
+          Center(child: SkeletonBlock(width: 180, height: 180, radius: AppRadius.l)),
+          SizedBox(height: 16),
+          Center(child: SkeletonBlock(width: 200, height: 22)),
+          SizedBox(height: 8),
+          Center(child: SkeletonBlock(width: 140, height: 14)),
+          SizedBox(height: 24),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+        ],
       );
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;

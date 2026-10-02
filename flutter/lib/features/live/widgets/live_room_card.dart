@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/live_badge.dart';
 import '../live_discovery_data.dart';
@@ -148,16 +149,7 @@ class _RoomCover extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
       child: AspectRatio(
         aspectRatio: 16 / 9,
-        child: Image.network(
-          url,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Container(
-            color: AppColors.surfaceSubtle,
-            child: const Center(
-              child: Icon(Icons.live_tv_rounded, color: AppColors.textDim, size: 24),
-            ),
-          ),
-        ),
+        child: AppNetworkImage(url: url),
       ),
     );
   }

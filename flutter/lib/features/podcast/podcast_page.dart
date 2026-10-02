@@ -19,6 +19,7 @@ import '../../core/widgets/category_badge.dart';
 import '../../core/widgets/follow_button.dart';
 import '../../core/widgets/glass_icon_button.dart';
 import '../../core/widgets/live_badge.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/surface_card.dart';
 import '../../repositories/podcast_repository.dart';
 import '../../repositories/follow_repository.dart';
@@ -186,7 +187,38 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
       return Scaffold(
         backgroundColor:
             AppColors.background,
-        body: const Center(child: CircularProgressIndicator()),
+        body: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: const [
+            // Cover + title skeleton
+            Row(
+              children: [
+                SkeletonBlock(width: 120, height: 120, radius: AppRadius.m),
+                SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBlock(width: 180, height: 20),
+                      SizedBox(height: 8),
+                      SkeletonBlock(width: 120, height: 14),
+                      SizedBox(height: 8),
+                      SkeletonBlock(width: 100, height: 12),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 24),
+            // Episode rows skeleton
+            SkeletonListRow(),
+            SkeletonListRow(),
+            SkeletonListRow(),
+            SkeletonListRow(),
+            SkeletonListRow(),
+          ],
+        ),
       );
     }
 

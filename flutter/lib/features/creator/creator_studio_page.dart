@@ -11,6 +11,7 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/live_badge.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../repositories/studio_repository.dart';
 import '../../screens/main_shell.dart';
 import 'studio_data.dart';
@@ -139,7 +140,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
 
     // Initial load — never stuck: failures land in the error view below.
     if (state.isLoading && state.overview == null) {
-      return Scaffold(backgroundColor: bg, body: const _LoadingShimmer());
+      return Scaffold(backgroundColor: bg, body: const _StudioSkeleton());
     }
     if (state.error != null && state.overview == null) {
       return Scaffold(
@@ -1918,35 +1919,49 @@ class _TransactionRow extends StatelessWidget {
   }
 }
 
-/// Loading shimmer.
-class _LoadingShimmer extends StatelessWidget {
-  const _LoadingShimmer();
+/// Skeleton loading state for Creator Studio dashboard.
+class _StudioSkeleton extends StatelessWidget {
+  const _StudioSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.eco.withValues(alpha: 0.5),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.m),
-          Text(
-            'Loading Creator Studio...',
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.meta,
-              color: AppColors.textTertiary,
-            ),
-          ),
-        ],
-      ),
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: const [
+        // Header skeleton
+        SkeletonBlock(width: 200, height: 24),
+        SizedBox(height: 8),
+        SkeletonBlock(width: 140, height: 14),
+        SizedBox(height: 20),
+        // Search bar skeleton
+        SkeletonBlock(height: 44, radius: AppRadius.m),
+        SizedBox(height: 20),
+        // KPI stat cards skeleton
+        Row(
+          children: [
+            Expanded(child: SkeletonBlock(height: 80, radius: AppRadius.l)),
+            SizedBox(width: 12),
+            Expanded(child: SkeletonBlock(height: 80, radius: AppRadius.l)),
+          ],
+        ),
+        SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: SkeletonBlock(height: 80, radius: AppRadius.l)),
+            SizedBox(width: 12),
+            Expanded(child: SkeletonBlock(height: 80, radius: AppRadius.l)),
+          ],
+        ),
+        SizedBox(height: 24),
+        // Episode list skeleton
+        SkeletonBlock(width: 160, height: 18),
+        SizedBox(height: 12),
+        SkeletonListRow(),
+        SkeletonListRow(),
+        SkeletonListRow(),
+        SkeletonListRow(),
+      ],
     );
   }
 }

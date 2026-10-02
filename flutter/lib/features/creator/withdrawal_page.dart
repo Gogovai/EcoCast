@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/widgets/skeleton.dart';
 import '../wallet/wallet_data.dart';
 import '../wallet/wallet_provider.dart';
 import '../wallet/wallet_sheets.dart';
@@ -61,7 +62,19 @@ class _WithdrawalPageState extends ConsumerState<WithdrawalPage> {
           maxWidth: AppConstants.phoneShellMaxWidth,
         ),
         child: state.isLoading && state.balance == null
-            ? const Center(child: CircularProgressIndicator())
+            ? ListView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16),
+                children: const [
+                  SkeletonBlock(height: 140, radius: AppRadius.xl),
+                  SizedBox(height: 20),
+                  SkeletonBlock(width: 140, height: 18),
+                  SizedBox(height: 12),
+                  SkeletonListRow(),
+                  SkeletonListRow(),
+                  SkeletonListRow(),
+                ],
+              )
             : ListView(
                 padding: EdgeInsets.fromLTRB(
                   AppSpacing.xl,

@@ -6,6 +6,7 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/detail_scaffold.dart';
+import '../../core/widgets/skeleton.dart';
 import 'admin_data.dart';
 import 'admin_provider.dart';
 
@@ -45,8 +46,18 @@ class AdminModerationPage extends ConsumerWidget {
       child: RefreshIndicator(
         onRefresh: () => ref.refresh(adminModerationQueueProvider.future),
         child: queueAsync.when(
-          loading: () =>
-              const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          loading: () => const Padding(
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              children: [
+                SkeletonBlock(height: 100, radius: AppRadius.l),
+                SizedBox(height: 12),
+                SkeletonBlock(height: 100, radius: AppRadius.l),
+                SizedBox(height: 12),
+                SkeletonBlock(height: 100, radius: AppRadius.l),
+              ],
+            ),
+          ),
           error: (_, _) => ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(AppSpacing.xl),

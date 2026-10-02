@@ -21,6 +21,7 @@ import '../../core/widgets/category_chip.dart';
 import '../../core/widgets/live_badge.dart';
 import '../../core/widgets/section_entrance.dart';
 import '../../core/widgets/shell_scope.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/live_host_repository.dart';
 import '../../repositories/live_repository.dart';
@@ -243,11 +244,24 @@ class _LivePageState extends ConsumerState<LivePage> {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           _wrapEntrance(0, _buildHeader(isDark, 0, isCreator)),
-          const SizedBox(height: AppSpacing.xxxl * 2),
-          const Center(
-            child: CircularProgressIndicator(
-              color: AppColors.eco,
-              strokeWidth: 2.5,
+          const SizedBox(height: AppSpacing.xl),
+          _wrapEntrance(1, _buildSearch()),
+          const SizedBox(height: AppSpacing.l),
+          _wrapEntrance(2, _buildCategoryChips(isDark)),
+          const SizedBox(height: AppSpacing.xl),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBlock(width: 160, height: 18),
+                SizedBox(height: AppSpacing.m),
+                SkeletonCardRow(count: 3),
+                SizedBox(height: AppSpacing.xl),
+                SkeletonBlock(width: 140, height: 18),
+                SizedBox(height: AppSpacing.m),
+                SkeletonCardRow(count: 4, cardWidth: 140, cardHeight: 180),
+              ],
             ),
           ),
         ],

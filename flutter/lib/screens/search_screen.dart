@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/widgets/skeleton.dart';
 import '../data/ecocast.dart';
 import '../features/discover/discover_models.dart';
 import '../features/home/home_data.dart';
@@ -278,10 +279,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 Expanded(
                   child: _loading
-                      ? const Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.evergreen,
-                          ),
+                      ? ListView(
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(16),
+                          children: const [
+                            SkeletonListRow(),
+                            SkeletonListRow(),
+                            SkeletonListRow(),
+                            SkeletonListRow(),
+                            SkeletonListRow(),
+                            SkeletonListRow(),
+                          ],
                         )
                       : _results.isEmpty && _searchController.text.isEmpty
                           ? _PreSearchPanel(

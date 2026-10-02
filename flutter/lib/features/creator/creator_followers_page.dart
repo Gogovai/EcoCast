@@ -9,6 +9,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/glass_container.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../features/profile/profile_data.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/follow_repository.dart';
@@ -171,8 +172,17 @@ class _CreatorFollowersPageState extends ConsumerState<CreatorFollowersPage> {
     }
 
     if (_followers.isEmpty && _loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.eco, strokeWidth: 2.5),
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: const [
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+          SkeletonListRow(),
+        ],
       );
     }
 

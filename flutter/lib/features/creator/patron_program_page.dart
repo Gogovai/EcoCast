@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../repositories/patron_repository.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -98,8 +99,18 @@ class _PatronProgramPageState extends ConsumerState<PatronProgramPage> {
         ],
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.eco),
+          ? ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: const [
+                SkeletonBlock(width: 180, height: 18),
+                SizedBox(height: 16),
+                SkeletonBlock(height: 100, radius: AppRadius.l),
+                SizedBox(height: 12),
+                SkeletonBlock(height: 100, radius: AppRadius.l),
+                SizedBox(height: 12),
+                SkeletonBlock(height: 100, radius: AppRadius.l),
+              ],
             )
           : _error != null
               ? _buildError()

@@ -257,23 +257,24 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         ext = 'jpg';
       }
       final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
-      // Fire-and-forget upload — don't block going live.
-      unawaited(_client.storage
-          .from('covers')
-          .uploadBinary(
-            path,
-            coverImageBytes,
-            fileOptions: FileOptions(
-              contentType: ext == 'png'
-                  ? 'image/png'
-                  : ext == 'webp'
-                  ? 'image/webp'
-                  : 'image/jpeg',
-            ),
-          )
-          .then((_) {})
-          .catchError((_) {}));
-      coverUrl = _client.storage.from('covers').getPublicUrl(path);
+      try {
+        await _client.storage
+            .from('covers')
+            .uploadBinary(
+              path,
+              coverImageBytes,
+              fileOptions: FileOptions(
+                contentType: ext == 'png'
+                    ? 'image/png'
+                    : ext == 'webp'
+                    ? 'image/webp'
+                    : 'image/jpeg',
+              ),
+            );
+        coverUrl = _client.storage.from('covers').getPublicUrl(path);
+      } catch (_) {
+        coverUrl = null;
+      }
     }
 
     // Delegate to the start_live_room RPC which creates the room, inserts

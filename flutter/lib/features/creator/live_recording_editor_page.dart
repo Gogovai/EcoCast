@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radius.dart';
+import '../../core/widgets/skeleton.dart';
 
 class LiveRecordingEditorPage extends StatefulWidget {
   const LiveRecordingEditorPage({super.key, required this.episodeId});
@@ -131,8 +133,20 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        body: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: const [
+            SkeletonBlock(width: 220, height: 24),
+            SizedBox(height: 20),
+            SkeletonBlock(height: 48, radius: AppRadius.m),
+            SizedBox(height: 12),
+            SkeletonBlock(height: 120, radius: AppRadius.m),
+            SizedBox(height: 12),
+            SkeletonBlock(height: 48, radius: AppRadius.m),
+          ],
+        ),
       );
     }
     if (_error != null && _titleController.text.isEmpty) {

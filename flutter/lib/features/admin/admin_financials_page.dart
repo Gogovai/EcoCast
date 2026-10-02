@@ -6,6 +6,7 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/detail_scaffold.dart';
+import '../../core/widgets/skeleton.dart';
 import 'admin_data.dart';
 import 'admin_provider.dart';
 
@@ -73,7 +74,18 @@ class AdminFinancialsPage extends ConsumerWidget {
                 ],
               )
             : financialsAsync.isLoading
-                ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+                ? const Padding(
+                    padding: EdgeInsets.all(AppSpacing.xl),
+                    child: Column(
+                      children: [
+                        SkeletonBlock(height: 80, radius: AppRadius.l),
+                        SizedBox(height: 12),
+                        SkeletonBlock(height: 80, radius: AppRadius.l),
+                        SizedBox(height: 12),
+                        SkeletonBlock(height: 80, radius: AppRadius.l),
+                      ],
+                    ),
+                  )
                 : _FinancialsView(
                     financials: financialsAsync.value ?? const AdminFinancials(),
                     isDark: isDark,

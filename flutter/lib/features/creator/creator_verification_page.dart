@@ -23,6 +23,7 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/surface_card.dart';
 import '../../core/widgets/waveform_bars.dart';
 import '../../repositories/creator_repository.dart';
@@ -321,14 +322,20 @@ class _CreatorVerificationPageState
     final muted = AppColors.textSecondary;
 
     if (_loading || _selected == null) {
-      return Center(
-        child: CircularProgressIndicator(
-          color: AppColors.eco,
-          strokeWidth: 2.5,
-          backgroundColor: isDark
-              ? Colors.white.withValues(alpha: 0.1)
-              : Colors.black.withValues(alpha: 0.05),
-        ),
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: const [
+          SkeletonBlock(height: 120, radius: AppRadius.l),
+          SizedBox(height: 20),
+          SkeletonBlock(width: 160, height: 18),
+          SizedBox(height: 12),
+          SkeletonBlock(height: 80, radius: AppRadius.l),
+          SizedBox(height: 12),
+          SkeletonBlock(height: 80, radius: AppRadius.l),
+          SizedBox(height: 12),
+          SkeletonBlock(height: 80, radius: AppRadius.l),
+        ],
       );
     }
 

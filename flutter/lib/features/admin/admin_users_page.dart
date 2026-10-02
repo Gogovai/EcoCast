@@ -8,6 +8,7 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/detail_scaffold.dart';
+import '../../core/widgets/skeleton.dart';
 import 'admin_data.dart';
 import 'admin_provider.dart';
 
@@ -99,7 +100,13 @@ class _AdminUsersPageState extends ConsumerState<AdminUsersPage> {
           verificationAsync.when(
             loading: () => const Padding(
               padding: EdgeInsets.symmetric(vertical: AppSpacing.m),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: Column(
+                children: [
+                  SkeletonListRow(),
+                  SkeletonListRow(),
+                  SkeletonListRow(),
+                ],
+              ),
             ),
             error: (_, _) => _InlineError(
               isDark: isDark,

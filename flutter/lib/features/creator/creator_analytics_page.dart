@@ -13,6 +13,7 @@ import '../../core/animations/app_animations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../core/theme/app_typography.dart';
 import 'analytics_data.dart';
 import 'creator_analytics_provider.dart';
@@ -134,12 +135,30 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
   }
 
   Widget _buildLoading(bool isDark) {
-    return Center(
-      child: CircularProgressIndicator(
-        color: AppColors.eco,
-        strokeWidth: 2.5,
-        backgroundColor: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
-      ),
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: const [
+        SkeletonBlock(width: 180, height: 22),
+        SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(child: SkeletonBlock(height: 80, radius: AppRadius.l)),
+            SizedBox(width: 12),
+            Expanded(child: SkeletonBlock(height: 80, radius: AppRadius.l)),
+          ],
+        ),
+        SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: SkeletonBlock(height: 80, radius: AppRadius.l)),
+            SizedBox(width: 12),
+            Expanded(child: SkeletonBlock(height: 80, radius: AppRadius.l)),
+          ],
+        ),
+        SizedBox(height: 24),
+        SkeletonBlock(height: 200, radius: AppRadius.l),
+      ],
     );
   }
 

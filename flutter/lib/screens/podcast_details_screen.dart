@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/theme/app_radius.dart';
+import '../core/widgets/skeleton.dart';
 import '../data/ecocast.dart';
 import '../features/home/home_data.dart';
 import '../features/podcast/podcast_data.dart';
@@ -75,10 +77,21 @@ class PodcastDetailsScreen extends ConsumerWidget {
                   ),
                   Expanded(
                     child: podcastAsync.isLoading && podcast == null
-                        ? const Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.evergreen,
-                            ),
+                        ? ListView(
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(16),
+                            children: const [
+                              Center(child: SkeletonBlock(width: 160, height: 160, radius: AppRadius.l)),
+                              SizedBox(height: 16),
+                              Center(child: SkeletonBlock(width: 200, height: 22)),
+                              SizedBox(height: 8),
+                              Center(child: SkeletonBlock(width: 140, height: 14)),
+                              SizedBox(height: 24),
+                              SkeletonListRow(),
+                              SkeletonListRow(),
+                              SkeletonListRow(),
+                              SkeletonListRow(),
+                            ],
                           )
                         : ListView(
                             padding: const EdgeInsets.only(bottom: 132),

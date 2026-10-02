@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
+import '../core/widgets/skeleton.dart';
 import '../features/home/home_data.dart';
 import '../features/home/home_provider.dart';
 
@@ -62,7 +63,21 @@ class FeedScreen extends ConsumerWidget {
             // Feed posts
             trendingAsync.when(
               loading: () => const SliverFillRemaining(
-                child: Center(child: CircularProgressIndicator(color: AppColors.amber)),
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonBlock(width: 160, height: 18),
+                      SizedBox(height: 16),
+                      SkeletonListRow(),
+                      SkeletonListRow(),
+                      SkeletonListRow(),
+                      SkeletonListRow(),
+                      SkeletonListRow(),
+                    ],
+                  ),
+                ),
               ),
               error: (e, _) => SliverFillRemaining(
                 child: Center(

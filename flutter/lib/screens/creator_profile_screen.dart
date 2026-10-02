@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/router/app_routes.dart';
 import '../core/widgets/ecocast_icon.dart';
 import '../core/widgets/follow_button.dart';
+import '../core/widgets/skeleton.dart';
 import '../data/ecocast.dart';
 import '../features/home/home_data.dart' show Podcast;
 import '../features/profile/profile_data.dart';
@@ -552,8 +553,21 @@ class _ProfileLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: CircularProgressIndicator(color: AppColors.evergreen),
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: const [
+        Center(child: SkeletonCircle(size: 96)),
+        SizedBox(height: 16),
+        Center(child: SkeletonBlock(width: 180, height: 22)),
+        SizedBox(height: 8),
+        Center(child: SkeletonBlock(width: 120, height: 14)),
+        SizedBox(height: 24),
+        SkeletonListRow(),
+        SkeletonListRow(),
+        SkeletonListRow(),
+        SkeletonListRow(),
+      ],
     );
   }
 }

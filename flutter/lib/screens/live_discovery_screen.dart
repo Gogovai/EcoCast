@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/theme/app_radius.dart';
+import '../core/widgets/skeleton.dart';
 import '../data/ecocast.dart';
 import '../features/home/home_data.dart' show Creator;
 import '../features/live/live_data.dart';
@@ -110,10 +112,45 @@ class LiveDiscoveryScreen extends ConsumerWidget {
             ),
             Expanded(
               child: state.loading && rooms.isEmpty
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.evergreen,
-                      ),
+                  ? ListView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.only(bottom: 132),
+                      children: const [
+                        SizedBox(height: 8),
+                        // Featured card skeleton
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(20, 8, 20, 32),
+                          child: SkeletonBlock(
+                            height: 280,
+                            radius: AppRadius.xxl,
+                          ),
+                        ),
+                        // Trending row skeleton
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SkeletonBlock(width: 140, height: 18),
+                              SizedBox(height: 16),
+                              SkeletonCardRow(count: 3),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: 24),
+                        // Followed row skeleton
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SkeletonBlock(width: 180, height: 18),
+                              SizedBox(height: 16),
+                              SkeletonCardRow(count: 4, cardWidth: 140, cardHeight: 180),
+                            ],
+                          ),
+                        ),
+                      ],
                     )
                   : ListView(
                       padding: const EdgeInsets.only(bottom: 132),
@@ -346,6 +383,9 @@ class _FeaturedLiveRoom extends StatelessWidget {
     final hostAvatar = room.host.avatar.isEmpty
         ? '1494790108377-be9c29b29330'
         : room.host.avatar;
+    final coverImage = room.coverUrl?.isNotEmpty == true
+        ? room.coverUrl!
+        : artworkUrl('1687618084591-8523977ae737', width: 800);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       child: AspectRatio(
@@ -359,9 +399,7 @@ class _FeaturedLiveRoom extends StatelessWidget {
             ],
             color: AppColors.surfaceSubtle,
             image: DecorationImage(
-              image: NetworkImage(
-                artworkUrl('1687618084591-8523977ae737', width: 800),
-              ),
+              image: NetworkImage(coverImage),
               fit: BoxFit.cover,
               opacity: 0.8,
               onError: (_, _) {},
@@ -581,6 +619,26 @@ class _TrendingNow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (room.coverUrl?.isNotEmpty == true) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: AspectRatio(
+                            aspectRatio: 16 / 9,
+                            child: Image.network(
+                              room.coverUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
+                                color: AppColors.surfaceSubtle,
+                                child: const Center(
+                                  child: Icon(Icons.live_tv_rounded,
+                                      color: AppColors.textDim, size: 24),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -753,39 +811,67 @@ class _PeopleYouFollow extends ConsumerWidget {
                   ),
                   child: Column(
                     children: [
-                      Stack(
-                        children: [
-                          Container(
-                            width: 80,
-                            height: 80,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppColors.evergreen,
-                                width: 2,
-                              ),
-                            ),
-                            child: ClipOval(
-                              child: Image.network(
-                                avatarUrl(
-                                  room.host.avatar.isEmpty
-                                      ? '1494790108377-be9c29b29330'
-                                      : room.host.avatar,
-                                  width: 150,
+                      if (room.coverUrl?.isNotEmpty == true) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: AspectRatio(
+                            aspectRatio: 16 / 9,
+                            child: Stack(
+                              children: [
+                                Image.network(
+                                  room.coverUrl!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Container(
+                                    color: AppColors.surfaceSubtle,
+                                    child: const Center(
+                                      child: Icon(Icons.live_tv_rounded,
+                                          color: AppColors.textDim, size: 24),
+                                    ),
+                                  ),
                                 ),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    ColoredBox(color: AppColors.surfaceSubtle),
-                              ),
+                                const Positioned(
+                                  right: 6,
+                                  bottom: 6,
+                                  child: _LiveDot(),
+                                ),
+                              ],
                             ),
                           ),
-                          const Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: _LiveDot(),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ] else
+                        Stack(
+                          children: [
+                            Container(
+                              width: 80,
+                              height: 80,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.evergreen,
+                                  width: 2,
+                                ),
+                              ),
+                              child: ClipOval(
+                                child: Image.network(
+                                  avatarUrl(
+                                    room.host.avatar.isEmpty
+                                        ? '1494790108377-be9c29b29330'
+                                        : room.host.avatar,
+                                    width: 150,
+                                  ),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) =>
+                                      ColoredBox(color: AppColors.surfaceSubtle),
+                                ),
+                              ),
+                            ),
+                            const Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: _LiveDot(),
+                            ),
+                          ],
+                        ),
                       const SizedBox(height: 12),
                       Text(
                         room.host.name,

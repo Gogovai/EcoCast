@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/settings_repository.dart';
 import 'settings_provider.dart';
@@ -61,11 +62,15 @@ class _BlockedUsersPageState extends ConsumerState<BlockedUsersPage> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.accent,
-                strokeWidth: 2.5,
-              ),
+            return ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: const [
+                SkeletonListRow(),
+                SkeletonListRow(),
+                SkeletonListRow(),
+                SkeletonListRow(),
+              ],
             );
           }
           if (snapshot.hasError) {

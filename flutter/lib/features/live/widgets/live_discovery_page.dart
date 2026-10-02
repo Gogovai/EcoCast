@@ -68,6 +68,7 @@ List<LiveDiscoverySection> _buildSectionsFrom(
       duration: byListeners[i].duration,
       isVerified: byListeners[i].isVerified,
       isTrending: true,
+      coverUrl: byListeners[i].coverUrl,
     );
   }
 
