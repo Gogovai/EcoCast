@@ -59,6 +59,13 @@ abstract class LiveHostRepository {
 
   /// Uploads a new room backdrop image and patches the room's cover URL.
   Future<LiveHostState> setRoomCover(int roomId, Uint8List imageBytes, String extension);
+  Future<LiveHostState> removeRoomCover(int roomId);
+  Future<LiveHostState> setBackgroundAudio(
+    int roomId, {
+    required String? url,
+    required double volume,
+    required bool isPlaying,
+  });
 
   Future<LiveHostState> inviteSpeaker(int roomId, String userId);
   Future<LiveHostState> removeSpeaker(int roomId, String userId);
@@ -139,7 +146,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final room = await _client
         .from('live_audio_rooms')
         .select(
-          '"Status","Title","Category","HostMicMuted","IsRecording","IsLocked","GiftsEnabled","StageRequestsEnabled","MaxSpeakers","GreetingMessage"',
+          '"Status","Title","Category","HostMicMuted","IsRecording","IsLocked","GiftsEnabled","StageRequestsEnabled","MaxSpeakers","GreetingMessage","CoverImageUrl","BackgroundAudioUrl","BackgroundAudioVolume","BackgroundAudioPlaying"',
         )
         .eq('"Id"', uuid)
         .maybeSingle();
@@ -149,7 +156,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
 
     final members = await _client
         .from('live_room_members')
-        .select('"UserId","Role","IsMuted"')
+        .select('"UserId","Role","IsMuted","IsForceMuted"')
         .eq('RoomId', uuid)
         .isFilter('"LeftAt"', null);
 
@@ -195,6 +202,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             avatar: photoIdFromUrl(u?['avatar_url'] as String? ?? ''),
             isHost: m['Role'] == 'host',
             speaking: !(m['IsMuted'] as bool? ?? false),
+            isMuted: m['IsMuted'] as bool? ?? false,
+            isForceMuted: m['IsForceMuted'] as bool? ?? false,
           ),
         );
       }
@@ -212,6 +221,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       stageRequestsEnabled: room['StageRequestsEnabled'] as bool? ?? true,
       maxSpeakers: (room['MaxSpeakers'] as num?)?.toInt() ?? 8,
       greetingMessage: room['GreetingMessage'] as String? ?? '',
+      coverImageUrl: room['CoverImageUrl'] as String?,
+      backgroundAudioUrl: room['BackgroundAudioUrl'] as String?,
+      backgroundAudioVolume:
+          (room['BackgroundAudioVolume'] as num?)?.toDouble() ?? 0.35,
+      backgroundAudioPlaying:
+          room['BackgroundAudioPlaying'] as bool? ?? false,
     );
   }
 
@@ -847,6 +862,30 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     );
     final url = _client.storage.from('covers').getPublicUrl(path);
     return _patchRoom(roomId, {'CoverImageUrl': url});
+  }
+
+  @override
+  Future<LiveHostState> removeRoomCover(int roomId) =>
+      _patchRoom(roomId, {'CoverImageUrl': null});
+
+  @override
+  Future<LiveHostState> setBackgroundAudio(
+    int roomId, {
+    required String? url,
+    required double volume,
+    required bool isPlaying,
+  }) {
+    if (url != null && Uri.tryParse(url)?.scheme != 'https') {
+      throw ArgumentError.value(url, 'url', 'Must be an HTTPS audio URL.');
+    }
+    if (!volume.isFinite || volume < 0 || volume > 1) {
+      throw RangeError.range(volume, 0, 1, 'volume');
+    }
+    return _patchRoom(roomId, {
+      'BackgroundAudioUrl': url,
+      'BackgroundAudioVolume': volume,
+      'BackgroundAudioPlaying': isPlaying && url != null,
+    });
   }
 
   /// Stream of the current user's stage state, rebuilt from their membership

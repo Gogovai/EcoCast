@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgresChangeEvent
 import '../../core/config/supabase_config.dart';
 import '../../core/router/app_router.dart';
 import '../../core/router/app_routes.dart';
+import '../../core/services/content_filter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/platform_icon.dart';
 import '../../repositories/authentication_repository.dart';
@@ -20,6 +21,12 @@ import '../podcast/podcast_data.dart';
 import 'home_cache.dart';
 import 'home_data.dart';
 import 'home_models.dart';
+
+/// Content filter provider for explicit content handling
+final contentFilterProvider = Provider<ContentFilter>((ref) => ContentFilter());
+
+/// Age verification status provider
+final ageVerificationProvider = ageVerificationProvider;
 
 // ═══════════════════════════════════════════════════════════════════
 // Home dashboard data layer.

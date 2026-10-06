@@ -5,15 +5,58 @@ import '../home/home_data.dart';
 class LiveRoom {
   const LiveRoom({required this.id, required this.title, required this.host, required this.category, required this.listeners, required this.pinnedMessage, this.coverUrl});
   final int id; final String title; final Creator host; final String category; final String listeners; final String pinnedMessage; final String? coverUrl;
+
+  LiveRoom copyWith({String? title, String? category, String? coverUrl}) =>
+      LiveRoom(
+        id: id,
+        title: title ?? this.title,
+        host: host,
+        category: category ?? this.category,
+        listeners: listeners,
+        pinnedMessage: pinnedMessage,
+        coverUrl: coverUrl ?? this.coverUrl,
+      );
 }
 
 const List<String> liveCategories = ['All','Technology','Business','Music','Comedy','Gaming','Health','Science','Finance','News','Education','Sports'];
 enum NetworkQuality { excellent, good, fair, poor }
 
 class LiveSpeaker {
-  const LiveSpeaker({required this.id, required this.name, required this.avatar, required this.isHost, this.speaking = false, this.giftCount = 0});
-  final String id; final String name; final String avatar; final bool isHost; final bool speaking; final int giftCount;
-  LiveSpeaker copyWith({bool? speaking, int? giftCount}) => LiveSpeaker(id:id,name:name,avatar:avatar,isHost:isHost,speaking:speaking??this.speaking,giftCount:giftCount??this.giftCount);
+  const LiveSpeaker({
+    required this.id,
+    required this.name,
+    required this.avatar,
+    required this.isHost,
+    this.speaking = false,
+    this.isMuted = false,
+    this.isForceMuted = false,
+    this.giftCount = 0,
+  });
+
+  final String id;
+  final String name;
+  final String avatar;
+  final bool isHost;
+  final bool speaking;
+  final bool isMuted;
+  final bool isForceMuted;
+  final int giftCount;
+
+  LiveSpeaker copyWith({
+    bool? speaking,
+    bool? isMuted,
+    bool? isForceMuted,
+    int? giftCount,
+  }) => LiveSpeaker(
+    id: id,
+    name: name,
+    avatar: avatar,
+    isHost: isHost,
+    speaking: speaking ?? this.speaking,
+    isMuted: isMuted ?? this.isMuted,
+    isForceMuted: isForceMuted ?? this.isForceMuted,
+    giftCount: giftCount ?? this.giftCount,
+  );
 }
 class LiveRoomStats {
   const LiveRoomStats({required this.listeners,required this.peakListeners,required this.online,required this.startedAt,required this.network,required this.hostSpeaking,required this.speakers});

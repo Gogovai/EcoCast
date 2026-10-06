@@ -8,6 +8,7 @@ import '../core/services/app_user.dart';
 import '../data/ecocast.dart';
 import '../features/settings/settings_provider.dart';
 import '../repositories/authentication_repository.dart';
+import '../repositories/offline_cache_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
@@ -25,13 +26,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  double _textScale = 3;
-
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(() => ref.read(settingsProvider.notifier).load());
-  }
+  bool _clearingCache = false;
 
   /// Current persisted snapshot (loaded via [settingsProvider]).
   AppSettings get _settings => ref.watch(settingsProvider).settings;
@@ -49,6 +44,72 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void _patch(Map<String, dynamic> patch) =>
       ref.read(settingsProvider.notifier).applyPatch(patch);
 
+  Future<void> _clearTemporaryCache() async {
+    if (_clearingCache) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear temporary cache?'),
+        content: const Text(
+          'This removes cached browsing data. Downloads and listening history '
+          'will be kept.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Clear cache'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _clearingCache = true);
+    try {
+      final cache = ref.read(offlineCacheRepositoryProvider);
+      await Future.wait([
+        cache.clearArea(CacheArea.home),
+        cache.clearArea(CacheArea.discover),
+        cache.clearArea(CacheArea.podcast),
+        cache.clearArea(CacheArea.episodes),
+        cache.clearArea(CacheArea.profile),
+      ]);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Temporary cache cleared'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'settings',
+          context: ErrorDescription('while clearing the temporary cache'),
+        ),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Could not clear the temporary cache. Try again.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _clearingCache = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -58,165 +119,176 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: ResponsiveFrame(
           maxWidth: AppResponsive.maxColumnWidth,
           child: Stack(
-          children: [
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          GlassIconButton(
-                            icon: Icons.chevron_left,
-                            iconSize: 24,
-                            color: AppColors.textSecondary,
-                            onTap: () => Navigator.of(context).pop(),
-                          ),
-                          const SizedBox(width: 16),
-                          Text(
-                            'Settings',
-                            style: TextStyle(
-                              fontFamily: AppFonts.display,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      _SettingsAvatar(),
-                    ],
-                  ),
-                ),
-                // SingleChildScrollView + Column (not a lazy ListView) so
-                // every settings section is always built — the Creator entry
-                // must exist in the tree even when it sits below the fold.
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 150),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                      _SectionLabel('Account'),
-                      _AccountCard(
-                        name: _user?.displayName ?? 'Your account',
-                        email: _user?.email ?? '',
-                        avatarUrl: _user == null
-                            ? ''
-                            : (_user!.avatarUrl ?? ''),
-                      ),
-                      const SizedBox(height: 20),
-                      _SectionLabel('Privacy & Security'),
-                      _PrivacyCard(
-                        onBlockedUsers: () =>
-                            context.push(AppRoutes.settingsBlocked),
-                        onSecurity: () =>
-                            context.push(AppRoutes.settingsSecurity),
-                        onDataManagement: () =>
-                            context.push(AppRoutes.settingsData),
-                      ),
-                      const SizedBox(height: 20),
-                      _SectionLabel('Playback'),
-                      _PlaybackCard(
-                        speedIndex: _speedIndex,
-                        onSpeedChanged: (i) =>
-                            _patch({'playback_speed': _speeds[i]}),
-                        autoplay: _settings.autoplay,
-                        onAutoplayChanged: (v) => _patch({'autoplay': v}),
-                      ),
-                      const SizedBox(height: 20),
-                      _SectionLabel('Downloads & Storage'),
-                      _DownloadsCard(
-                        offlineMode: _settings.wifiOnly,
-                        onOfflineChanged: (v) => _patch({'wifi_only': v}),
-                      ),
-                      const SizedBox(height: 20),
-                      _SectionLabel('Notifications'),
-                      _NotificationsCard(
-                        pushEnabled: _settings.pushEnabled,
-                        newEpisodes: _settings.newEpisodeAlerts,
-                        newFollowers: _settings.newFollowerAlerts,
-                        comments: _settings.commentAlerts,
-                        replies: _settings.replyAlerts,
-                        mentions: _settings.mentionAlerts,
-                        liveInvites: _settings.liveAlerts,
-                        creatorUploads: _settings.creatorUploadAlerts,
-                        transactions: _settings.transactionAlerts,
-                        withdrawals: _settings.withdrawalAlerts,
-                        verification: _settings.verificationAlerts,
-                        weeklyDigest: _settings.weeklyDigest,
-                        systemAnnouncements: _settings.systemAnnouncements,
-                        gifts: _settings.giftAlerts,
-                        onPushEnabled: (v) => _patch({'push_enabled': v}),
-                        onNewEpisodes: (v) =>
-                            _patch({'new_episode_alerts': v}),
-                        onNewFollowers: (v) =>
-                            _patch({'new_follower_alerts': v}),
-                        onComments: (v) => _patch({'comment_alerts': v}),
-                        onReplies: (v) => _patch({'reply_alerts': v}),
-                        onMentions: (v) => _patch({'mention_alerts': v}),
-                        onLiveInvites: (v) => _patch({'live_alerts': v}),
-                        onCreatorUploads: (v) =>
-                            _patch({'creator_upload_alerts': v}),
-                        onTransactions: (v) =>
-                            _patch({'transaction_alerts': v}),
-                        onWithdrawals: (v) =>
-                            _patch({'withdrawal_alerts': v}),
-                        onVerification: (v) =>
-                            _patch({'verification_alerts': v}),
-                        onWeeklyDigest: (v) =>
-                            _patch({'weekly_digest': v}),
-                        onSystemAnnouncements: (v) =>
-                            _patch({'system_announcements': v}),
-                        onGifts: (v) => _patch({'gift_alerts': v}),
-                      ),
-                      const SizedBox(height: 20),
-                      _SectionLabel('Appearance'),
-                      _AppearanceCard(
-                        textScale: _textScale,
-                        onTextScale: (v) => setState(() => _textScale = v),
-                      ),
-                      const SizedBox(height: 20),
-                      _SectionLabel('Creator'),
-                      _CreatorSection(isCreator: _user?.isCreator == true),
-                      const SizedBox(height: 20),
-                      _SectionLabel('About'),
-                      const _AboutCard(),
-                      const SizedBox(height: 20),
-                      _LogoutRow(
-                        onLogout: () async {
-                          await ref
-                              .read(authUserProvider.notifier)
-                              .signOut();
-                          if (context.mounted) context.go(AppRoutes.login);
-                        },
-                      ),
+                        Row(
+                          children: [
+                            GlassIconButton(
+                              icon: Icons.chevron_left,
+                              iconSize: 24,
+                              color: AppColors.textSecondary,
+                              onTap: () => Navigator.of(context).pop(),
+                            ),
+                            const SizedBox(width: 16),
+                            Text(
+                              'Settings',
+                              style: TextStyle(
+                                fontFamily: AppFonts.display,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.5,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        _SettingsAvatar(),
                       ],
                     ),
                   ),
-                ),
-              ],
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: MiniPlayer(
-                onOpen: () => context.push(AppRoutes.player),
-                onClose: () => ref.read(playerProvider.notifier).stop(),
+                  // SingleChildScrollView + Column (not a lazy ListView) so
+                  // every settings section is always built — the Creator entry
+                  // must exist in the tree even when it sits below the fold.
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 150),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _SectionLabel('Account'),
+                          _AccountCard(
+                            name: _user?.displayName ?? 'Your account',
+                            email: _user?.email ?? '',
+                            avatarUrl: _user == null
+                                ? ''
+                                : (_user!.avatarUrl ?? ''),
+                          ),
+                          const SizedBox(height: 20),
+                          _SectionLabel('Privacy & Security'),
+                          _PrivacyCard(
+                            onBlockedUsers: () =>
+                                context.push(AppRoutes.settingsBlocked),
+                            onSecurity: () =>
+                                context.push(AppRoutes.settingsSecurity),
+                            onDataManagement: () =>
+                                context.push(AppRoutes.settingsData),
+                          ),
+                          const SizedBox(height: 20),
+                          _SectionLabel('Playback'),
+                          _PlaybackCard(
+                            speedIndex: _speedIndex,
+                            onSpeedChanged: (i) =>
+                                _patch({'playback_speed': _speeds[i]}),
+                            autoplay: _settings.autoplay,
+                            onAutoplayChanged: (v) => _patch({'autoplay': v}),
+                          ),
+                          const SizedBox(height: 20),
+                          _SectionLabel('Downloads & Storage'),
+                          _DownloadsCard(
+                            wifiOnly: _settings.wifiOnly,
+                            onWifiOnlyChanged: (v) => _patch({'wifi_only': v}),
+                            clearingCache: _clearingCache,
+                            onClearCache: _clearTemporaryCache,
+                          ),
+                          const SizedBox(height: 20),
+                          _SectionLabel('Notifications'),
+                          _NotificationsCard(
+                            pushEnabled: _settings.pushEnabled,
+                            newEpisodes: _settings.newEpisodeAlerts,
+                            newFollowers: _settings.newFollowerAlerts,
+                            comments: _settings.commentAlerts,
+                            replies: _settings.replyAlerts,
+                            mentions: _settings.mentionAlerts,
+                            liveInvites: _settings.liveAlerts,
+                            creatorUploads: _settings.creatorUploadAlerts,
+                            transactions: _settings.transactionAlerts,
+                            withdrawals: _settings.withdrawalAlerts,
+                            verification: _settings.verificationAlerts,
+                            weeklyDigest: _settings.weeklyDigest,
+                            systemAnnouncements: _settings.systemAnnouncements,
+                            gifts: _settings.giftAlerts,
+                            onPushEnabled: (v) => _patch({'push_enabled': v}),
+                            onNewEpisodes: (v) =>
+                                _patch({'new_episode_alerts': v}),
+                            onNewFollowers: (v) =>
+                                _patch({'new_follower_alerts': v}),
+                            onComments: (v) => _patch({'comment_alerts': v}),
+                            onReplies: (v) => _patch({'reply_alerts': v}),
+                            onMentions: (v) => _patch({'mention_alerts': v}),
+                            onLiveInvites: (v) => _patch({'live_alerts': v}),
+                            onCreatorUploads: (v) =>
+                                _patch({'creator_upload_alerts': v}),
+                            onTransactions: (v) =>
+                                _patch({'transaction_alerts': v}),
+                            onWithdrawals: (v) =>
+                                _patch({'withdrawal_alerts': v}),
+                            onVerification: (v) =>
+                                _patch({'verification_alerts': v}),
+                            onWeeklyDigest: (v) => _patch({'weekly_digest': v}),
+                            onSystemAnnouncements: (v) =>
+                                _patch({'system_announcements': v}),
+                            onGifts: (v) => _patch({'gift_alerts': v}),
+                          ),
+                          const SizedBox(height: 20),
+                          _SectionLabel('Appearance'),
+                          _AppearanceCard(
+                            textScale:
+                                ((double.tryParse(
+                                              _settings.fontScale.replaceAll(
+                                                '%',
+                                                '',
+                                              ),
+                                            ) ??
+                                            100) /
+                                        100)
+                                    .clamp(0.8, 1.4)
+                                    .toDouble(),
+                            onTextScale: (v) =>
+                                _patch({'font_scale': '${(v * 100).round()}%'}),
+                          ),
+                          const SizedBox(height: 20),
+                          _SectionLabel('Creator'),
+                          _CreatorSection(isCreator: _user?.isCreator == true),
+                          const SizedBox(height: 20),
+                          _SectionLabel('About'),
+                          const _AboutCard(),
+                          const SizedBox(height: 20),
+                          _LogoutRow(
+                            onLogout: () async {
+                              await ref
+                                  .read(authUserProvider.notifier)
+                                  .signOut();
+                              if (context.mounted) context.go(AppRoutes.login);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: MiniPlayer(
+                  onOpen: () => context.push(AppRoutes.player),
+                  onClose: () => ref.read(playerProvider.notifier).stop(),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
-
 
 /// Creator section in Settings — creators get the dashboard; listeners get
 /// a "Become a Creator" entry that opens the request flow.
@@ -304,7 +376,10 @@ class _LogoutRow extends StatelessWidget {
                   ),
                   content: Text(
                     'You will need to sign in again to access your account.',
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                    ),
                   ),
                   actions: [
                     TextButton(
@@ -340,24 +415,19 @@ class _SettingsAvatar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
     final raw = user?.avatarUrl ?? '';
-    final avatar = raw.trim().isEmpty
-        ? '1494790108377-be9c29b29330'
-        : raw;
+    final avatar = raw.trim().isEmpty ? '1494790108377-be9c29b29330' : raw;
     return Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(
-          color: AppColors.evergreen.withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: AppColors.evergreen.withValues(alpha: 0.3)),
       ),
       child: ClipOval(
         child: Image.network(
           avatarUrl(avatar, width: 100),
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) =>
-              ColoredBox(color: AppColors.surfaceSubtle),
+          errorBuilder: (_, _, _) => ColoredBox(color: AppColors.surfaceSubtle),
         ),
       ),
     );
@@ -376,7 +446,7 @@ class _SectionLabel extends StatelessWidget {
       child: Text(
         label.toUpperCase(),
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           letterSpacing: 2.0,
           color: AppColors.textTertiary,
@@ -550,23 +620,30 @@ class _PlaybackCard extends StatelessWidget {
                         Expanded(
                           child: GestureDetector(
                             onTap: () => onSpeedChanged(i),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                color: i == speedIndex
-                                    ? AppColors.evergreen
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                _speeds[i],
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
+                            child: Semantics(
+                              button: true,
+                              selected: i == speedIndex,
+                              label: 'Playback speed ${_speeds[i]}',
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
                                   color: i == speedIndex
-                                      ? Colors.white
-                                      : AppColors.textTertiary,
+                                      ? AppColors.evergreen
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  _speeds[i],
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: i == speedIndex
+                                        ? Colors.white
+                                        : AppColors.textTertiary,
+                                  ),
                                 ),
                               ),
                             ),
@@ -580,31 +657,18 @@ class _PlaybackCard extends StatelessWidget {
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
-            title: 'Audio Quality',
-            subtitle: 'Normal (96kbps)',
-            trailing: Row(
-              children: [
-                Text(
-                  'Change',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.keyboard_arrow_down,
-                  size: 16,
-                  color: AppColors.textSecondary,
-                ),
-              ],
-            ),
+            title: 'Streaming Quality',
+            subtitle: 'Set by the published audio file',
+            trailing: const SizedBox.shrink(),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Autoplay Next Episode',
-            trailing: _Toggle(active: autoplay, onChanged: onAutoplayChanged),
+            trailing: _Toggle(
+              active: autoplay,
+              label: 'Autoplay next episode',
+              onChanged: onAutoplayChanged,
+            ),
           ),
         ],
       ),
@@ -613,10 +677,17 @@ class _PlaybackCard extends StatelessWidget {
 }
 
 class _DownloadsCard extends StatelessWidget {
-  const _DownloadsCard({required this.offlineMode, required this.onOfflineChanged});
+  const _DownloadsCard({
+    required this.wifiOnly,
+    required this.onWifiOnlyChanged,
+    required this.clearingCache,
+    required this.onClearCache,
+  });
 
-  final bool offlineMode;
-  final ValueChanged<bool> onOfflineChanged;
+  final bool wifiOnly;
+  final ValueChanged<bool> onWifiOnlyChanged;
+  final bool clearingCache;
+  final VoidCallback onClearCache;
 
   @override
   Widget build(BuildContext context) {
@@ -624,80 +695,37 @@ class _DownloadsCard extends StatelessWidget {
       radius: 24,
       padding: const EdgeInsets.all(20),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Storage Usage',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        '4.2 GB of 128 GB used',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '3%',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const ProgressBar(progress: 0.03, height: 8),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Offline Mode',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              _Toggle(active: offlineMode, onChanged: onOfflineChanged),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+          Text(
+            'Clear cached browsing data without removing downloads or listening history.',
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.4,
+              color: AppColors.textSecondary,
             ),
-            child: Text(
-              'Clear Cache (240MB)',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary,
-              ),
+          ),
+          const SizedBox(height: 24),
+          _SettingRow(
+            title: 'Download over Wi-Fi only',
+            subtitle: 'Avoid using mobile data for downloads',
+            trailing: _Toggle(
+              active: wifiOnly,
+              label: 'Download over Wi-Fi only',
+              onChanged: onWifiOnlyChanged,
+            ),
+          ),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: clearingCache ? null : onClearCache,
+            icon: clearingCache
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.delete_sweep_outlined),
+            label: Text(
+              clearingCache ? 'Clearing cache' : 'Clear temporary cache',
             ),
           ),
         ],
@@ -776,63 +804,110 @@ class _NotificationsCard extends StatelessWidget {
           _SettingRow(
             title: 'Push Notifications',
             subtitle: 'Master switch for device alerts',
-            trailing: _Toggle(active: pushEnabled, onChanged: onPushEnabled),
+            trailing: _Toggle(
+              active: pushEnabled,
+              label: 'Push notifications',
+              onChanged: onPushEnabled,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'New Episodes',
-            trailing: _Toggle(active: newEpisodes, onChanged: onNewEpisodes),
+            trailing: _Toggle(
+              active: newEpisodes,
+              label: 'New episodes',
+              onChanged: onNewEpisodes,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'New Followers',
-            trailing: _Toggle(active: newFollowers, onChanged: onNewFollowers),
+            trailing: _Toggle(
+              active: newFollowers,
+              label: 'New followers',
+              onChanged: onNewFollowers,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Comments & Replies',
-            trailing: _Toggle(active: comments, onChanged: onComments),
+            trailing: _Toggle(
+              active: comments,
+              label: 'Comments and replies',
+              onChanged: onComments,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Mentions',
-            trailing: _Toggle(active: mentions, onChanged: onMentions),
+            trailing: _Toggle(
+              active: mentions,
+              label: 'Mentions',
+              onChanged: onMentions,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Live Room Invites',
-            trailing: _Toggle(active: liveInvites, onChanged: onLiveInvites),
+            trailing: _Toggle(
+              active: liveInvites,
+              label: 'Live room invites',
+              onChanged: onLiveInvites,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Creator Uploads',
-            trailing: _Toggle(active: creatorUploads, onChanged: onCreatorUploads),
+            trailing: _Toggle(
+              active: creatorUploads,
+              label: 'Creator uploads',
+              onChanged: onCreatorUploads,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Gifts & Coins',
-            trailing: _Toggle(active: gifts, onChanged: onGifts),
+            trailing: _Toggle(
+              active: gifts,
+              label: 'Gifts and coins',
+              onChanged: onGifts,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Payments & Withdrawals',
-            trailing: _Toggle(active: withdrawals, onChanged: onWithdrawals),
+            trailing: _Toggle(
+              active: withdrawals,
+              label: 'Payments and withdrawals',
+              onChanged: onWithdrawals,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Account & Verification',
-            trailing: _Toggle(active: verification, onChanged: onVerification),
+            trailing: _Toggle(
+              active: verification,
+              label: 'Account and verification',
+              onChanged: onVerification,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'System Announcements',
-            trailing:
-                _Toggle(active: systemAnnouncements, onChanged: onSystemAnnouncements),
+            trailing: _Toggle(
+              active: systemAnnouncements,
+              label: 'System announcements',
+              onChanged: onSystemAnnouncements,
+            ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Weekly Digest',
-            trailing: _Toggle(active: weeklyDigest, onChanged: onWeeklyDigest),
+            trailing: _Toggle(
+              active: weeklyDigest,
+              label: 'Weekly digest',
+              onChanged: onWeeklyDigest,
+            ),
           ),
         ],
       ),
@@ -911,22 +986,35 @@ class _AppearanceCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Text Scaling',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Text size',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
               ),
-            ),
+              Text(
+                '${(textScale * 100).round()}%',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.evergreenBright,
+                ),
+              ),
+            ],
           ),
           Slider(
             value: textScale,
-            min: 1,
-            max: 5,
-            divisions: 4,
+            min: 0.8,
+            max: 1.4,
+            divisions: 6,
+            semanticFormatterCallback: (value) =>
+                '${(value * 100).round()} percent',
             activeColor: AppColors.evergreen,
             inactiveColor: AppColors.border,
             onChanged: onTextScale,
@@ -936,7 +1024,6 @@ class _AppearanceCard extends StatelessWidget {
     );
   }
 }
-
 
 class _AboutCard extends StatelessWidget {
   const _AboutCard();
@@ -957,7 +1044,11 @@ class _AboutCard extends StatelessWidget {
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Terms of Service',
-            trailing: Icon(Icons.open_in_new, size: 16, color: AppColors.textDim),
+            trailing: Icon(
+              Icons.open_in_new,
+              size: 16,
+              color: AppColors.textDim,
+            ),
             onTap: () => launchUrl(
               Uri.parse('https://ecocast.app/terms'),
               mode: LaunchMode.externalApplication,
@@ -966,7 +1057,11 @@ class _AboutCard extends StatelessWidget {
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
             title: 'Privacy Policy',
-            trailing: Icon(Icons.open_in_new, size: 16, color: AppColors.textDim),
+            trailing: Icon(
+              Icons.open_in_new,
+              size: 16,
+              color: AppColors.textDim,
+            ),
             onTap: () => launchUrl(
               Uri.parse('https://ecocast.app/privacy'),
               mode: LaunchMode.externalApplication,
@@ -1028,7 +1123,7 @@ class _SettingRow extends StatelessWidget {
                     Text(
                       subtitle!,
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         color: AppColors.textTertiary,
                       ),
                     ),
@@ -1046,41 +1141,25 @@ class _SettingRow extends StatelessWidget {
 }
 
 class _Toggle extends StatelessWidget {
-  const _Toggle({required this.active, required this.onChanged});
+  const _Toggle({
+    required this.active,
+    required this.label,
+    required this.onChanged,
+  });
 
   final bool active;
+  final String label;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => onChanged(!active),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 44,
-        height: 24,
-        decoration: BoxDecoration(
-          color: active ? AppColors.evergreen : AppColors.border,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: AnimatedAlign(
-          duration: const Duration(milliseconds: 200),
-          alignment: active ? Alignment.centerRight : Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                color: active ? Colors.white : AppColors.textPrimary,
-                shape: BoxShape.circle,
-                boxShadow: const [
-                  BoxShadow(color: Colors.black26, blurRadius: 2),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return Semantics(
+      label: label,
+      toggled: active,
+      child: Switch.adaptive(
+        value: active,
+        onChanged: onChanged,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
       ),
     );
   }

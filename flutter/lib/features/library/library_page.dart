@@ -162,7 +162,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     ref.read(downloadsProvider.notifier).refresh();
   }
 
-  Future<void> _loadSection<T>(_Section<T> section, Future<T> Function() fetch) async {
+  Future<void> _loadSection<T>(
+    _Section<T> section,
+    Future<T> Function() fetch,
+  ) async {
     section.loading = true;
     section.error = null;
     try {
@@ -262,9 +265,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
   // ── Playlist flows ─────────────────────────────────────────────────
 
-  void _openPlaylist(int id) => context.push(
-        AppRoutes.playlist.replaceFirst(':id', '$id'),
-      );
+  void _openPlaylist(int id) =>
+      context.push(AppRoutes.playlist.replaceFirst(':id', '$id'));
 
   void _createPlaylist() {
     showModalBottomSheet<void>(
@@ -275,7 +277,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       builder: (_) => PlaylistFormSheet(
         playlist: null,
         onSave: (name, description, isPublic, isCollaborative) async {
-          await ref.read(playlistRepositoryProvider).createPlaylist(
+          await ref
+              .read(playlistRepositoryProvider)
+              .createPlaylist(
                 name: name,
                 description: description,
                 isPublic: isPublic,
@@ -367,7 +371,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               ),
             ),
           ),
-          ref.watch(foldersProvider).when(
+          ref
+              .watch(foldersProvider)
+              .when(
                 data: (folders) {
                   if (folders.isEmpty) {
                     return Padding(
@@ -411,7 +417,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                                 const SizedBox(width: AppSpacing.m),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         item.folder.name,
@@ -483,12 +490,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         title: folder.name,
         children: [
           FutureBuilder<List<Episode>>(
-            future: ref.read(libraryFolderRepositoryProvider).getFolderEpisodes(folder.id),
+            future: ref
+                .read(libraryFolderRepositoryProvider)
+                .getFolderEpisodes(folder.id),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Padding(
                   padding: EdgeInsets.all(AppSpacing.xl),
-                  child: Center(child: CircularProgressIndicator(color: AppColors.eco)),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.eco),
+                  ),
                 );
               }
               final episodes = snapshot.data ?? [];
@@ -643,8 +654,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
   void _showAllPlaylists() {
     final text = AppColors.textPrimary;
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
     final playlists = _playlists.data ?? const <Playlist>[];
 
     showModalBottomSheet<void>(
@@ -781,9 +791,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   void _openCreator(Creator creator) {
     final username = creator.handle.replaceFirst('@', '').trim();
     if (username.isEmpty) return;
-    context.push(
-      AppRoutes.publicProfile.replaceFirst(':username', username),
-    );
+    context.push(AppRoutes.publicProfile.replaceFirst(':username', username));
   }
 
   // ── History actions ────────────────────────────────────────────────
@@ -802,7 +810,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(ok ? 'Download added' : 'Could not download this episode'),
+          content: Text(
+            ok ? 'Download added' : 'Could not download this episode',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -875,7 +885,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   ),
                 );
             },
-            child: const Text('Clear', style: TextStyle(color: AppColors.coral)),
+            child: const Text(
+              'Clear',
+              style: TextStyle(color: AppColors.coral),
+            ),
           ),
         ],
       ),
@@ -901,7 +914,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Unfollow', style: TextStyle(color: AppColors.coral)),
+            child: const Text(
+              'Unfollow',
+              style: TextStyle(color: AppColors.coral),
+            ),
           ),
         ],
       ),
@@ -952,12 +968,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       case LibrarySort.recent:
         break;
       case LibrarySort.alpha:
-        list.sort((a, b) => a.episode.title
-            .toLowerCase()
-            .compareTo(b.episode.title.toLowerCase()));
+        list.sort(
+          (a, b) => a.episode.title.toLowerCase().compareTo(
+            b.episode.title.toLowerCase(),
+          ),
+        );
       case LibrarySort.popular:
         list.sort(
-          (a, b) => _parsePlays(b.episode.plays).compareTo(_parsePlays(a.episode.plays)),
+          (a, b) => _parsePlays(
+            b.episode.plays,
+          ).compareTo(_parsePlays(a.episode.plays)),
         );
     }
     return list;
@@ -969,9 +989,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       case LibrarySort.recent:
         break;
       case LibrarySort.alpha:
-        list.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+        list.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
       case LibrarySort.popular:
-        list.sort((a, b) => _parsePlays(b.plays).compareTo(_parsePlays(a.plays)));
+        list.sort(
+          (a, b) => _parsePlays(b.plays).compareTo(_parsePlays(a.plays)),
+        );
     }
     return list;
   }
@@ -982,29 +1006,32 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       case LibrarySort.recent:
         break;
       case LibrarySort.alpha:
-        list.sort((a, b) => a.episode.title
-            .toLowerCase()
-            .compareTo(b.episode.title.toLowerCase()));
+        list.sort(
+          (a, b) => a.episode.title.toLowerCase().compareTo(
+            b.episode.title.toLowerCase(),
+          ),
+        );
       case LibrarySort.popular:
         list.sort(
-          (a, b) =>
-              _parsePlays(b.episode.plays).compareTo(_parsePlays(a.episode.plays)),
+          (a, b) => _parsePlays(
+            b.episode.plays,
+          ).compareTo(_parsePlays(a.episode.plays)),
         );
     }
     return list;
   }
 
   String get _sortLabel => switch (_sort) {
-        LibrarySort.recent => 'Recent',
-        LibrarySort.alpha => 'A–Z',
-        LibrarySort.popular => 'Most Played',
-      };
+    LibrarySort.recent => 'Recent',
+    LibrarySort.alpha => 'A–Z',
+    LibrarySort.popular => 'Most Played',
+  };
 
   static LibrarySort _sortFromLabel(String label) => switch (label) {
-        'Recent' => LibrarySort.recent,
-        'Title A–Z' => LibrarySort.alpha,
-        _ => LibrarySort.popular,
-      };
+    'Recent' => LibrarySort.recent,
+    'Title A–Z' => LibrarySort.alpha,
+    _ => LibrarySort.popular,
+  };
 
   void _showSortSheet() {
     showModalBottomSheet<void>(
@@ -1030,13 +1057,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final text = AppColors.textPrimary;
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
     final downloads = ref.watch(downloadsProvider);
 
     return Scaffold(
-      backgroundColor:
-          AppColors.background,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         top: true,
         bottom: false,
@@ -1059,7 +1084,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   _wrapEntrance(2, _buildFilters(isDark)),
                   if (_historyOffline) _buildOfflineBanner(isDark),
                   if (_query.trim().isNotEmpty)
-                    _wrapEntrance(3, _buildSearchResults(isDark, text, muted, downloads))
+                    _wrapEntrance(
+                      3,
+                      _buildSearchResults(isDark, text, muted, downloads),
+                    )
                   else
                     ..._buildSections(isDark, text, muted, downloads),
                 ],
@@ -1126,7 +1154,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           child: Row(
             children: [
               const SizedBox(width: AppSpacing.mPlus),
-              Icon(Icons.search_rounded, size: AppIconSizes.compact, color: const Color(0xFF707070)),
+              Icon(
+                Icons.search_rounded,
+                size: AppIconSizes.compact,
+                color: const Color(0xFF707070),
+              ),
               const SizedBox(width: AppSpacing.s),
               Expanded(
                 child: TextField(
@@ -1210,19 +1242,39 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.cloud_off_rounded, color: AppColors.amber, size: 18),
+            const Icon(
+              Icons.cloud_off_rounded,
+              color: AppColors.amber,
+              size: 18,
+            ),
             const SizedBox(width: AppSpacing.s),
             Expanded(
-              child: Text(
-                'Offline — showing a saved copy of your history.',
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.caption,
-                  fontWeight: FontWeight.w600,
-                  color: isDark
-                      ? AppColors.darkTextPrimary
-                      : AppColors.lightTextPrimary,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Offline — showing a saved copy of your history.',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.caption,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? AppColors.darkTextPrimary
+                          : AppColors.lightTextPrimary,
+                    ),
+                  ),
+                  Text(
+                    'Saved history is for reference and cannot resume playback offline.',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.caption,
+                      height: 1.4,
+                      color: isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.lightTextSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
             GestureDetector(
@@ -1261,74 +1313,91 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     for (final entry in _sortedHistory()) {
       final podcast = entry.podcast;
       if (podcast != null &&
-          !_matches(query, [entry.episode.title, podcast.title, podcast.creator])) {
+          !_matches(query, [
+            entry.episode.title,
+            podcast.title,
+            podcast.creator,
+          ])) {
         continue;
       }
       if (podcast == null && !_matches(query, [entry.episode.title])) continue;
-      rows.add(_SearchRowData(
-        tag: 'History',
-        title: entry.episode.title,
-        subtitle: podcast?.title ?? '',
-        cover: podcast?.cover ?? '',
-        onTap: podcast == null
-            ? null
-            : () => _resume(podcast, entry.episode, entry.position),
-      ));
+      rows.add(
+        _SearchRowData(
+          tag: 'History',
+          title: entry.episode.title,
+          subtitle: podcast?.title ?? '',
+          cover: podcast?.cover ?? '',
+          onTap: podcast == null
+              ? null
+              : () => _resume(podcast, entry.episode, entry.position),
+        ),
+      );
     }
 
     // Downloads.
     for (final item in _sortedDownloads(downloads.downloads)) {
-      if (!_matches(
-        query,
-        [item.episode.title, item.podcast.title, item.podcast.creator],
-      )) {
+      if (!_matches(query, [
+        item.episode.title,
+        item.podcast.title,
+        item.podcast.creator,
+      ])) {
         continue;
       }
-      rows.add(_SearchRowData(
-        tag: 'Download',
-        title: item.episode.title,
-        subtitle: item.podcast.title,
-        cover: item.podcast.cover,
-        onTap: () => _play(item.podcast, item.episode),
-      ));
+      rows.add(
+        _SearchRowData(
+          tag: 'Download',
+          title: item.episode.title,
+          subtitle: item.podcast.title,
+          cover: item.podcast.cover,
+          onTap: () => _play(item.podcast, item.episode),
+        ),
+      );
     }
 
     // Saved podcasts.
     for (final podcast in _sortedSaved()) {
       if (!_matches(query, [podcast.title, podcast.creator])) continue;
-      rows.add(_SearchRowData(
-        tag: 'Saved',
-        title: podcast.title,
-        subtitle: podcast.creator,
-        cover: podcast.cover,
-        onTap: () => _openPodcast(podcast.id),
-      ));
+      rows.add(
+        _SearchRowData(
+          tag: 'Saved',
+          title: podcast.title,
+          subtitle: podcast.creator,
+          cover: podcast.cover,
+          onTap: () => _openPodcast(podcast.id),
+        ),
+      );
     }
 
     // Following.
     for (final creator in [...?_following.data]) {
       if (!_matches(query, [creator.name, creator.handle])) continue;
-      rows.add(_SearchRowData(
-        tag: 'Following',
-        title: creator.name,
-        subtitle: creator.handle,
-        cover: creator.avatar,
-        isAvatar: true,
-        onTap: () => _openCreator(creator),
-      ));
+      rows.add(
+        _SearchRowData(
+          tag: 'Following',
+          title: creator.name,
+          subtitle: creator.handle,
+          cover: creator.avatar,
+          isAvatar: true,
+          onTap: () => _openCreator(creator),
+        ),
+      );
     }
 
     // Playlists.
     for (final playlist in [...?_playlists.data]) {
-      if (!_matches(query, [playlist.name, playlist.description ?? ''])) continue;
-      rows.add(_SearchRowData(
-        tag: 'Playlist',
-        title: playlist.name,
-        subtitle: '${playlist.episodeCount} '
-            '${playlist.episodeCount == 1 ? 'episode' : 'episodes'}',
-        color: playlist.color,
-        onTap: () => _openPlaylist(playlist.id),
-      ));
+      if (!_matches(query, [playlist.name, playlist.description ?? '']))
+        continue;
+      rows.add(
+        _SearchRowData(
+          tag: 'Playlist',
+          title: playlist.name,
+          subtitle:
+              '${playlist.episodeCount} '
+              '${playlist.episodeCount == 1 ? 'episode' : 'episodes'}',
+          color: playlist.color,
+          onTap: () => _openPlaylist(playlist.id),
+        ),
+      );
     }
 
     return Padding(
@@ -1356,7 +1425,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               child: Column(
                 children: [
                   for (final row in rows)
-                    _SearchRow(isDark: isDark, text: text, muted: muted, data: row),
+                    _SearchRow(
+                      isDark: isDark,
+                      text: text,
+                      muted: muted,
+                      data: row,
+                    ),
                 ],
               ),
             ),
@@ -1422,7 +1496,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
   // ── Queue (Up Next) ──────────────────────────────────────────────────
 
-  Widget _buildQueue(bool isDark, Color text, Color muted, List<Episode> queue) {
+  Widget _buildQueue(
+    bool isDark,
+    Color text,
+    Color muted,
+    List<Episode> queue,
+  ) {
     final podcast = ref.read(playerProvider).podcast;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.section),
@@ -1456,10 +1535,20 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
               itemCount: queue.length,
               onReorderItem: (oldKey, newKey) {
-                final oldIndex = queue.indexWhere((e) => (e.id ?? 'queue_${queue.indexOf(e)}').toString() == oldKey.toString());
-                final newIndex = queue.indexWhere((e) => (e.id ?? 'queue_${queue.indexOf(e)}').toString() == newKey.toString());
+                final oldIndex = queue.indexWhere(
+                  (e) =>
+                      (e.id ?? 'queue_${queue.indexOf(e)}').toString() ==
+                      oldKey.toString(),
+                );
+                final newIndex = queue.indexWhere(
+                  (e) =>
+                      (e.id ?? 'queue_${queue.indexOf(e)}').toString() ==
+                      newKey.toString(),
+                );
                 if (oldIndex >= 0 && newIndex >= 0) {
-                  ref.read(playerProvider.notifier).moveInQueue(oldIndex, newIndex);
+                  ref
+                      .read(playerProvider.notifier)
+                      .moveInQueue(oldIndex, newIndex);
                 }
               },
               itemBuilder: (context, index) {
@@ -1474,7 +1563,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     alignment: Alignment.centerRight,
                     padding: const EdgeInsets.only(right: AppSpacing.l),
                     color: const Color(0xFFE53935),
-                    child: const Icon(Icons.delete_outline, color: Colors.white),
+                    child: const Icon(
+                      Icons.delete_outline,
+                      color: Colors.white,
+                    ),
                   ),
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -1517,17 +1609,29 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.close, size: 18, color: AppColors.textSecondary),
+                          icon: const Icon(
+                            Icons.close,
+                            size: 18,
+                            color: AppColors.textSecondary,
+                          ),
                           onPressed: () {
-                            ref.read(playerProvider.notifier).removeFromQueue(episode);
+                            ref
+                                .read(playerProvider.notifier)
+                                .removeFromQueue(episode);
                           },
                         ),
-                        const Icon(Icons.drag_handle, size: 20, color: AppColors.textSecondary),
+                        const Icon(
+                          Icons.drag_handle,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
                       ],
                     ),
                     onTap: () {
                       if (podcast != null) {
-                        ref.read(playerProvider.notifier).start(podcast, episode);
+                        ref
+                            .read(playerProvider.notifier)
+                            .start(podcast, episode);
                       }
                     },
                   ),
@@ -1555,11 +1659,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   _ContinueCard(
                     isDark: isDark,
                     entry: entry,
-                    onTap: () => _resume(
-                      entry.podcast!,
-                      entry.episode,
-                      entry.position,
-                    ),
+                    onTap: () =>
+                        _resume(entry.podcast!, entry.episode, entry.position),
                   ),
             ],
           ),
@@ -1584,11 +1685,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   _RecentCard(
                     isDark: isDark,
                     entry: entry,
-                    onTap: () => _resume(
-                      entry.podcast!,
-                      entry.episode,
-                      entry.position,
-                    ),
+                    onTap: () =>
+                        _resume(entry.podcast!, entry.episode, entry.position),
                   ),
             ],
           ),
@@ -1628,7 +1726,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       ),
                       title: podcast.title,
                       subtitle: podcast.creator,
-                      trailing: _PlayCircle(onTap: () => _openPodcast(podcast.id)),
+                      trailing: _PlayCircle(
+                        onTap: () => _openPodcast(podcast.id),
+                      ),
                       onTap: () => _openPodcast(podcast.id),
                     ),
                 ],
@@ -1792,15 +1892,15 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     child: const SizedBox(
                       height: 4,
                       child: DecoratedBox(
-                        decoration: BoxDecoration(color: AppColors.surfaceSubtle),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceSubtle,
+                        ),
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: FractionallySizedBox(
                             widthFactor: 0.22,
                             child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: AppColors.amber,
-                              ),
+                              decoration: BoxDecoration(color: AppColors.amber),
                             ),
                           ),
                         ),
@@ -1814,9 +1914,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           if (downloads.loading)
             const _SectionSkeleton(rows: 3)
           else if (downloads.error != null)
-            _ErrorRetry(message: downloads.error!, onRetry: () {
-              ref.read(downloadsProvider.notifier).refresh();
-            }, muted: muted)
+            _ErrorRetry(
+              message: downloads.error!,
+              onRetry: () {
+                ref.read(downloadsProvider.notifier).refresh();
+              },
+              muted: muted,
+            )
           else if (downloads.downloads.isEmpty)
             _EmptyState(
               icon: Icons.download_rounded,
@@ -1841,8 +1945,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       isBusy: downloads.isBusy(item.episode.id ?? -1),
                       onTap: _isBatchMode
                           ? () => _toggleDownloadSelection(
-                                (item.episode.id ?? -1).toString(),
-                              )
+                              (item.episode.id ?? -1).toString(),
+                            )
                           : () => _play(item.podcast, item.episode),
                       onLongPress: () => _toggleDownloadSelection(
                         (item.episode.id ?? -1).toString(),
@@ -1850,8 +1954,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       onRemove: _isBatchMode
                           ? null
                           : () => ref
-                              .read(downloadsProvider.notifier)
-                              .remove(item),
+                                .read(downloadsProvider.notifier)
+                                .remove(item),
                     ),
                 ],
               ),
@@ -1863,7 +1967,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
   // ── History (listening_history) ───────────────────────────────────
 
-  Widget _buildHistory(bool isDark, Color text, Color muted, List<LibraryHistoryEntry> history) {
+  Widget _buildHistory(
+    bool isDark,
+    Color text,
+    Color muted,
+    List<LibraryHistoryEntry> history,
+  ) {
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.xl,
@@ -1917,13 +2026,18 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           if (_history.loading)
             const _SectionSkeleton(rows: 4)
           else if (_history.error != null && !_historyOffline)
-            _ErrorRetry(message: _history.error!, onRetry: _loadAll, muted: muted)
+            _ErrorRetry(
+              message: _history.error!,
+              onRetry: _loadAll,
+              muted: muted,
+            )
           else if (_historyOffline && history.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
               child: Column(
                 children: [
-                  for (final row in _offlineHistory) _buildOfflineRow(isDark, text, muted, row),
+                  for (final row in _offlineHistory)
+                    _buildOfflineRow(isDark, text, muted, row),
                 ],
               ),
             )
@@ -1947,7 +2061,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       entry: entry,
                       onTap: entry.podcast == null
                           ? null
-                          : () => _resume(entry.podcast!, entry.episode, entry.position),
+                          : () => _resume(
+                              entry.podcast!,
+                              entry.episode,
+                              entry.position,
+                            ),
                       onDownload: entry.podcast == null
                           ? null
                           : () => _downloadEntry(entry),
@@ -1961,14 +2079,27 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     );
   }
 
-  Widget _buildOfflineRow(bool isDark, Color text, Color muted, Map<dynamic, dynamic> row) {
-    final position = Duration(seconds: (row['positionSeconds'] as num?)?.toInt() ?? 0);
-    final duration = Duration(seconds: (row['durationSeconds'] as num?)?.toInt() ?? 0);
+  Widget _buildOfflineRow(
+    bool isDark,
+    Color text,
+    Color muted,
+    Map<dynamic, dynamic> row,
+  ) {
+    final position = Duration(
+      seconds: (row['positionSeconds'] as num?)?.toInt() ?? 0,
+    );
+    final duration = Duration(
+      seconds: (row['durationSeconds'] as num?)?.toInt() ?? 0,
+    );
     return _LibraryRow(
       isDark: isDark,
       text: text,
       muted: muted,
-      leading: Cover(photoId: row['cover'] as String? ?? '', size: 48, radius: AppRadius.m),
+      leading: Cover(
+        photoId: row['cover'] as String? ?? '',
+        size: 48,
+        radius: AppRadius.m,
+      ),
       title: row['title'] as String? ?? 'Episode',
       subtitle: row['podcastTitle'] as String? ?? '',
       progress: duration.inSeconds > 0
@@ -2006,14 +2137,18 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                           Stack(
                             clipBehavior: Clip.none,
                             children: [
-                              Avatar(photoId: creator.avatar, size: 64, ring: true),
+                              Avatar(
+                                photoId: creator.avatar,
+                                size: 64,
+                                ring: true,
+                              ),
                               if (creator.verified)
                                 const Positioned(
                                   right: -2,
                                   bottom: -2,
                                   child: Icon(
                                     Icons.verified_rounded,
-              color: AppColors.amber,
+                                    color: AppColors.amber,
                                     size: AppIconSizes.verified,
                                   ),
                                 ),
@@ -2110,18 +2245,23 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionHeader(title: 'Folders', onSeeAll: _showAllFolders),
-          ref.watch(foldersProvider).when(
+          ref
+              .watch(foldersProvider)
+              .when(
                 data: (folders) => Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xl,
+                  ),
                   child: GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: AppSpacing.m,
-                      crossAxisSpacing: AppSpacing.m,
-                      childAspectRatio: 120 / 80,
-                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: AppSpacing.m,
+                          crossAxisSpacing: AppSpacing.m,
+                          childAspectRatio: 120 / 80,
+                        ),
                     itemCount: folders.length + 1,
                     itemBuilder: (context, index) {
                       if (index < folders.length) {
@@ -2146,7 +2286,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   child: _SectionSkeleton(rows: 1),
                 ),
                 error: (e, _) => Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xl,
+                  ),
                   child: Text(
                     'Could not load folders.',
                     style: TextStyle(
@@ -2219,7 +2361,11 @@ String _formatRemaining(Duration remaining) {
 // ── Sort pill ────────────────────────────────────────────────────────
 
 class _SortPill extends StatelessWidget {
-  const _SortPill({required this.label, required this.muted, required this.onTap});
+  const _SortPill({
+    required this.label,
+    required this.muted,
+    required this.onTap,
+  });
 
   final String label;
   final Color muted;
@@ -2252,7 +2398,11 @@ class _SortPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.tune_rounded, size: AppIconSizes.compact, color: muted),
+              Icon(
+                Icons.tune_rounded,
+                size: AppIconSizes.compact,
+                color: muted,
+              ),
               const SizedBox(width: 6),
               Text(
                 label,
@@ -2273,10 +2423,12 @@ class _SortPill extends StatelessWidget {
 
 // ── Continue-listening card ───────────────────────────────────────────
 
-
-
 class _ContinueCard extends StatelessWidget {
-  const _ContinueCard({required this.isDark, required this.entry, required this.onTap});
+  const _ContinueCard({
+    required this.isDark,
+    required this.entry,
+    required this.onTap,
+  });
 
   final bool isDark;
   final ContinueEntry entry;
@@ -2308,8 +2460,7 @@ class _ContinueCard extends StatelessWidget {
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.cardTitle,
                   fontWeight: FontWeight.w700,
-                  color:
-                      AppColors.textPrimary,
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 4),
@@ -2326,7 +2477,12 @@ class _ContinueCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.s),
               Row(
                 children: [
-                  Expanded(child: _ProgressBar(percent: entry.progress, isDark: isDark)),
+                  Expanded(
+                    child: _ProgressBar(
+                      percent: entry.progress,
+                      isDark: isDark,
+                    ),
+                  ),
                   const SizedBox(width: AppSpacing.s),
                   Text(
                     _formatRemaining(remaining),
@@ -2350,7 +2506,11 @@ class _ContinueCard extends StatelessWidget {
 // ── Recently-played rail card ─────────────────────────────────────────
 
 class _RecentCard extends StatelessWidget {
-  const _RecentCard({required this.isDark, required this.entry, required this.onTap});
+  const _RecentCard({
+    required this.isDark,
+    required this.entry,
+    required this.onTap,
+  });
 
   final bool isDark;
   final LibraryHistoryEntry entry;
@@ -2516,11 +2676,7 @@ class _HistoryRow extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.m),
         child: Row(
           children: [
-            Cover(
-              photoId: podcast?.cover ?? '',
-              size: 48,
-              radius: AppRadius.m,
-            ),
+            Cover(photoId: podcast?.cover ?? '', size: 48, radius: AppRadius.m),
             const SizedBox(width: AppSpacing.mPlus),
             Expanded(
               child: Column(
@@ -2884,7 +3040,11 @@ class _SectionSkeletonState extends State<_SectionSkeleton>
 
 /// Error state with a retry action.
 class _ErrorRetry extends StatelessWidget {
-  const _ErrorRetry({required this.message, required this.onRetry, required this.muted});
+  const _ErrorRetry({
+    required this.message,
+    required this.onRetry,
+    required this.muted,
+  });
 
   final String message;
   final VoidCallback onRetry;
@@ -3030,7 +3190,9 @@ class _PlaylistCard extends StatelessWidget {
                     ],
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.l),
-                  border: Border.all(color: color.withValues(alpha: 0.28 / 255)),
+                  border: Border.all(
+                    color: color.withValues(alpha: 0.28 / 255),
+                  ),
                 ),
                 child: Center(
                   child: Icon(
@@ -3305,11 +3467,7 @@ class _DownloadRow extends StatelessWidget {
                   color: AppColors.eco,
                 ),
               ),
-            Cover(
-              photoId: item.podcast.cover,
-              size: 48,
-              radius: AppRadius.m,
-            ),
+            Cover(photoId: item.podcast.cover, size: 48, radius: AppRadius.m),
             const SizedBox(width: AppSpacing.mPlus),
             Expanded(
               child: Column(
@@ -3342,8 +3500,7 @@ class _DownloadRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.s),
-            if (onRemove != null)
-              _RemoveButton(busy: isBusy, onTap: onRemove!),
+            if (onRemove != null) _RemoveButton(busy: isBusy, onTap: onRemove!),
           ],
         ),
       ),

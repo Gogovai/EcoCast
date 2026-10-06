@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
-import '../../core/router/app_routes.dart';
 import '../../repositories/authentication_repository.dart';
+import '../../repositories/creator_application_repository.dart';
 import '../../repositories/creator_repository.dart';
 import '../../core/icons/icon_sizes.dart';
 import '../../core/theme/app_colors.dart';
@@ -18,6 +17,7 @@ import '../../core/widgets/horizontal_scroll.dart';
 import '../../core/widgets/live_badge.dart';
 import '../../core/widgets/surface_card.dart';
 import '../../core/widgets/waveform_bars.dart';
+import '../../repositories/legal_repository.dart';
 import 'creator_data.dart';
 
 /// Creator Center — where listeners upgrade to Creator accounts.
@@ -26,18 +26,20 @@ import 'creator_data.dart';
 /// a bare SetupScreen), so this is a new, richer take: a premium hero card,
 /// benefits grid, requirements checklist, selectable creator categories,
 /// podcast + live-streaming previews, verification information, the Creator
-/// Economy + an illustrative earnings overview, and a "Create Creator
-/// Account" CTA. Glass cards throughout, fully light/dark adaptive, mock
-/// data only — no APIs connected. Creator activation happens exclusively from
-/// here (never during signup).
+/// Economy + an illustrative earnings overview, and an approval-based
+/// application form.
 class CreatorRegisterPage extends ConsumerStatefulWidget {
   const CreatorRegisterPage({super.key});
 
   @override
-  ConsumerState<CreatorRegisterPage> createState() => _CreatorRegisterPageState();
+  ConsumerState<CreatorRegisterPage> createState() =>
+      _CreatorRegisterPageState();
 }
 
 class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
+  final _legalNameController = TextEditingController();
+  final _displayNameController = TextEditingController();
+  final _bioController = TextEditingController();
   String _category = '';
   List<CreatorBenefit> _benefits = [];
   List<String> _requirements = [];
@@ -46,11 +48,28 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
   List<EconomyStat> _economyStats = [];
   List<EarningsRow> _earningsRows = [];
   String _earningsTotal = '';
+  CreatorApplication? _application;
+  Map<LegalDocType, LegalDocument> _legalDocuments = {};
+  String? _applicationError;
+  bool _applicationLoading = true;
+  bool _submittingApplication = false;
+  bool _creatorAgreementAccepted = false;
+  bool _termsAccepted = false;
+  bool _privacyAccepted = false;
 
   @override
   void initState() {
     super.initState();
     _loadData();
+    _loadApplication();
+  }
+
+  @override
+  void dispose() {
+    _legalNameController.dispose();
+    _displayNameController.dispose();
+    _bioController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -72,8 +91,79 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
       _economyStats = results[4] as List<EconomyStat>;
       _earningsRows = results[5] as List<EarningsRow>;
       _earningsTotal = repo.getEarningsTotal();
-      _category = _categories.isNotEmpty ? _categories.first : '';
+      if (_application == null && _categories.isNotEmpty) {
+        _category = _categories.first;
+      }
     });
+  }
+
+  Future<void> _loadApplication() async {
+    try {
+      final applicationRepository = ref.read(
+        creatorApplicationRepositoryProvider,
+      );
+      final legalRepository = ref.read(legalRepositoryProvider);
+      final results = await Future.wait<Object?>([
+        applicationRepository.getMyApplication(),
+        legalRepository.getActiveDocument(LegalDocType.creatorAgreement),
+        legalRepository.getActiveDocument(LegalDocType.termsOfService),
+        legalRepository.getActiveDocument(LegalDocType.privacyPolicy),
+      ]);
+      final application = results[0] as CreatorApplication?;
+      final documents = <LegalDocType, LegalDocument?>{
+        LegalDocType.creatorAgreement: results[1] as LegalDocument?,
+        LegalDocType.termsOfService: results[2] as LegalDocument?,
+        LegalDocType.privacyPolicy: results[3] as LegalDocument?,
+      };
+      if (documents.values.any((document) => document == null)) {
+        throw StateError(
+          'One or more required legal documents are unavailable.',
+        );
+      }
+      if (!mounted) return;
+      final user = ref.read(currentUserProvider);
+      setState(() {
+        _application = application;
+        _legalDocuments = documents.cast<LegalDocType, LegalDocument>();
+        _applicationError = null;
+        _applicationLoading = false;
+        _legalNameController.text =
+            application?.legalName ?? user?.fullName ?? '';
+        _displayNameController.text =
+            application?.displayName ?? user?.displayName ?? '';
+        _bioController.text = application?.bio ?? '';
+        if (application != null) {
+          _category = application.category;
+          _creatorAgreementAccepted =
+              application.creatorAgreementAccepted &&
+              application.creatorAgreementVersion ==
+                  documents[LegalDocType.creatorAgreement]!.version;
+          _termsAccepted =
+              application.tosAccepted &&
+              application.tosVersion ==
+                  documents[LegalDocType.termsOfService]!.version;
+          _privacyAccepted =
+              application.privacyPolicyAccepted &&
+              application.privacyPolicyVersion ==
+                  documents[LegalDocType.privacyPolicy]!.version;
+        }
+      });
+    } catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'creator onboarding',
+          context: ErrorDescription('while loading the creator application'),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _applicationError =
+            'Could not load your application and required agreements. Check your connection and try again.';
+        _applicationLoading = false;
+      });
+    }
   }
 
   static void _toast(BuildContext context, String message) {
@@ -84,34 +174,65 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
       );
   }
 
-  bool _activating = false;
+  Future<void> _submitApplication() async {
+    if (_submittingApplication || _applicationLoading) return;
+    if (_applicationError != null) {
+      _toast(context, 'Reload your application before submitting.');
+      return;
+    }
+    if (_legalNameController.text.trim().isEmpty ||
+        _displayNameController.text.trim().isEmpty ||
+        _category.trim().isEmpty ||
+        !_creatorAgreementAccepted ||
+        !_termsAccepted ||
+        !_privacyAccepted) {
+      _toast(context, 'Complete the required fields and agreements first.');
+      return;
+    }
 
-  /// Activates the signed-in user as a Creator via the `become_creator`
-  /// RPC, then returns to Home so the creator features unlock.
-  Future<void> _createAccount() async {
-    if (_activating) return;
-    setState(() => _activating = true);
+    setState(() => _submittingApplication = true);
     try {
-      final ok = await ref.read(creatorRepositoryProvider).activateCreator();
-      if (!mounted) return;
-      if (ok) {
-        // activateCreator already verified `users.role` persisted; re-emit
-        // the refreshed user so every creator gate (Settings → Creator
-        // Center, Go Live, wallet, router guards) unlocks immediately —
-        // no sign-out/sign-in required.
-        await ref.read(authUserProvider.notifier).refreshCurrentUser();
-        if (!mounted) return;
-        _toast(context, 'Creator account activated — welcome aboard!');
-        context.go(AppRoutes.home);
-      } else {
-        _toast(context, 'Could not activate your creator account. Please try again.');
+      final legalRepository = ref.read(legalRepositoryProvider);
+      for (final type in [
+        LegalDocType.creatorAgreement,
+        LegalDocType.termsOfService,
+        LegalDocType.privacyPolicy,
+      ]) {
+        await legalRepository.acceptDocument(_legalDocuments[type]!.documentId);
       }
-    } catch (_) {
+      final repository = ref.read(creatorApplicationRepositoryProvider);
+      await repository.upsertApplication(
+        legalName: _legalNameController.text.trim(),
+        displayName: _displayNameController.text.trim(),
+        category: _category,
+        bio: _bioController.text.trim(),
+        creatorAgreementAccepted: _creatorAgreementAccepted,
+        tosAccepted: _termsAccepted,
+        privacyPolicyAccepted: _privacyAccepted,
+        agreementVersion:
+            _legalDocuments[LegalDocType.creatorAgreement]!.version,
+        tosVersion: _legalDocuments[LegalDocType.termsOfService]!.version,
+        privacyVersion: _legalDocuments[LegalDocType.privacyPolicy]!.version,
+        status: ApplicationStatus.draft,
+      );
+      final application = await repository.submitApplication();
+      if (!mounted) return;
+      setState(() => _application = application);
+      _toast(context, 'Application submitted for review.');
+    } catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'creator onboarding',
+          context: ErrorDescription('while submitting the creator application'),
+        ),
+      );
       if (mounted) {
-        _toast(context, 'Something went wrong. Please try again.');
+        _toast(context, 'Could not submit your application. Please try again.');
       }
     } finally {
-      if (mounted) setState(() => _activating = false);
+      if (mounted) setState(() => _submittingApplication = false);
     }
   }
 
@@ -119,8 +240,7 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final text = AppColors.textPrimary;
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
 
     return Center(
       child: ConstrainedBox(
@@ -160,6 +280,9 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
             _buildEarnings(isDark, text, muted),
             const SizedBox(height: AppSpacing.xxl),
 
+            _buildApplicationForm(text, muted),
+            const SizedBox(height: AppSpacing.xxl),
+
             _buildCta(),
           ],
         ),
@@ -189,9 +312,7 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
             decoration: BoxDecoration(
               color: AppColors.eco.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(AppRadius.circle),
-              border: Border.all(
-                color: AppColors.eco.withValues(alpha: 0.45),
-              ),
+              border: Border.all(color: AppColors.eco.withValues(alpha: 0.45)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -243,11 +364,7 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
           const SizedBox(height: AppSpacing.xl),
 
           // Mini waveform flourish
-          const WaveformBars(
-            count: 14,
-            color: AppColors.eco,
-            height: 26,
-          ),
+          const WaveformBars(count: 14, color: AppColors.eco, height: 26),
         ],
       ),
     );
@@ -343,9 +460,10 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle('Pick your category', isDark
-            ? AppColors.darkTextPrimary
-            : AppColors.lightTextPrimary),
+        _sectionTitle(
+          'Pick your category',
+          isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+        ),
         const SizedBox(height: AppSpacing.m),
         HorizontalScroll(
           children: [
@@ -580,7 +698,9 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
                             ),
                             const SizedBox(height: AppSpacing.xsPlus),
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(AppRadius.micro),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.micro,
+                              ),
                               child: SizedBox(
                                 height: 3,
                                 child: Stack(
@@ -588,10 +708,10 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
                                   children: [
                                     ColoredBox(
                                       color: isDark
-                                          ? Colors.white
-                                              .withValues(alpha: 0.1)
-                                          : Colors.black
-                                              .withValues(alpha: 0.08),
+                                          ? Colors.white.withValues(alpha: 0.1)
+                                          : Colors.black.withValues(
+                                              alpha: 0.08,
+                                            ),
                                     ),
                                     Align(
                                       alignment: Alignment.centerLeft,
@@ -627,9 +747,239 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
     );
   }
 
+  Widget _buildApplicationForm(Color text, Color muted) {
+    if (_applicationLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_applicationError != null) {
+      return _glassCard(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.l),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_applicationError!, style: TextStyle(color: muted)),
+              const SizedBox(height: AppSpacing.s),
+              TextButton.icon(
+                onPressed: () {
+                  setState(() => _applicationLoading = true);
+                  _loadApplication();
+                },
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final application = _application;
+    if (application != null && application.status != ApplicationStatus.draft) {
+      final (title, message) = switch (application.status) {
+        ApplicationStatus.submitted || ApplicationStatus.underReview => (
+          'Application under review',
+          'Your creator application has been submitted. We’ll notify you when it has been reviewed.',
+        ),
+        ApplicationStatus.approved => (
+          'Application approved',
+          'Your creator application has been approved.',
+        ),
+        ApplicationStatus.rejected => (
+          'Application not approved',
+          application.rejectionReason ??
+              'Your creator application was not approved.',
+        ),
+        ApplicationStatus.requiresChanges => (
+          'Changes requested',
+          application.rejectionReason ??
+              'The review team has requested changes to your application. Contact support for next steps.',
+        ),
+        ApplicationStatus.draft => ('', ''),
+      };
+      return _glassCard(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.l),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.cardTitle,
+                  fontWeight: FontWeight.w700,
+                  color: text,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.s),
+              Text(
+                message,
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.body,
+                  height: 1.5,
+                  color: muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final creatorAgreement = _legalDocuments[LegalDocType.creatorAgreement]!;
+    final terms = _legalDocuments[LegalDocType.termsOfService]!;
+    final privacy = _legalDocuments[LegalDocType.privacyPolicy]!;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle('Apply to become a creator', text),
+        const SizedBox(height: AppSpacing.s),
+        Text(
+          'Complete your details and accept the current agreements. Your application will be reviewed before creator features are enabled.',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            height: 1.5,
+            color: muted,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.m),
+        _glassCard(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _legalNameController,
+                  textCapitalization: TextCapitalization.words,
+                  autofillHints: const [AutofillHints.name],
+                  decoration: const InputDecoration(
+                    labelText: 'Legal name',
+                    hintText: 'Your full legal name',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.m),
+                TextField(
+                  controller: _displayNameController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Creator name',
+                    hintText: 'How your name appears to listeners',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.m),
+                TextField(
+                  controller: _bioController,
+                  minLines: 3,
+                  maxLines: 5,
+                  maxLength: 500,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Short bio (optional)',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.m),
+                _agreementTile(
+                  document: creatorAgreement,
+                  accepted: _creatorAgreementAccepted,
+                  onChanged: (value) => setState(
+                    () => _creatorAgreementAccepted = value ?? false,
+                  ),
+                ),
+                _agreementTile(
+                  document: terms,
+                  accepted: _termsAccepted,
+                  onChanged: (value) =>
+                      setState(() => _termsAccepted = value ?? false),
+                ),
+                _agreementTile(
+                  document: privacy,
+                  accepted: _privacyAccepted,
+                  onChanged: (value) =>
+                      setState(() => _privacyAccepted = value ?? false),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _agreementTile({
+    required LegalDocument document,
+    required bool accepted,
+    required ValueChanged<bool?> onChanged,
+  }) {
+    return CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      value: accepted,
+      onChanged: onChanged,
+      controlAffinity: ListTileControlAffinity.leading,
+      title: Text(document.title),
+      subtitle: Text('Version ${document.version}'),
+      secondary: TextButton(
+        onPressed: () => _showLegalDocument(document),
+        child: const Text('Read'),
+      ),
+    );
+  }
+
+  Future<void> _showLegalDocument(LegalDocument document) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.l,
+            AppSpacing.s,
+            AppSpacing.l,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                document.title,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text('Version ${document.version}'),
+              const SizedBox(height: AppSpacing.m),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    document.contentMd,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(height: 1.55),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // ── CTA ───────────────────────────────────────────────────────────
 
   Widget _buildCta() {
+    final applicationIsEditable =
+        _application == null || _application!.status == ApplicationStatus.draft;
+    if (!applicationIsEditable || _applicationError != null) {
+      return const SizedBox.shrink();
+    }
+
     return SizedBox(
       width: double.infinity,
       height: AppSpacing.authButtonHeight,
@@ -642,10 +992,12 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
             boxShadow: AppShadows.buttonPrimary(AppColors.eco),
           ),
           child: InkWell(
-            onTap: _createAccount,
+            onTap: _applicationLoading || _submittingApplication
+                ? null
+                : _submitApplication,
             borderRadius: BorderRadius.circular(AppRadius.button),
             child: Center(
-              child: _activating
+              child: _submittingApplication
                   ? const SizedBox(
                       width: 22,
                       height: 22,
@@ -655,7 +1007,7 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
                       ),
                     )
                   : const Text(
-                      'Create Creator Account',
+                      'Submit application for review',
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.button,
@@ -709,42 +1061,42 @@ class _BenefitCard extends StatelessWidget {
       child: SurfaceCard(
         padding: const EdgeInsets.all(AppSpacing.mPlus),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: benefit.color.withValues(alpha: 0x14 / 255),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: benefit.color.withValues(alpha: 0x14 / 255),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Icon(
+                benefit.icon,
+                color: benefit.color,
+                size: AppIconSizes.action,
+              ),
             ),
-            child: Icon(
-              benefit.icon,
-              color: benefit.color,
-              size: AppIconSizes.action,
+            const SizedBox(height: AppSpacing.m),
+            Text(
+              benefit.title,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.cardTitle,
+                fontWeight: FontWeight.w700,
+                color: text,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.m),
-          Text(
-            benefit.title,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.cardTitle,
-              fontWeight: FontWeight.w700,
-              color: text,
+            const SizedBox(height: 2),
+            Text(
+              benefit.subtitle,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.caption,
+                color: muted,
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            benefit.subtitle,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.caption,
-              color: muted,
-            ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -753,10 +1105,7 @@ class _BenefitCard extends StatelessWidget {
 // ── Podcast upload preview ──────────────────────────────────────────
 
 class _PodcastPreviewCard extends StatelessWidget {
-  const _PodcastPreviewCard({
-    required this.text,
-    required this.muted,
-  });
+  const _PodcastPreviewCard({required this.text, required this.muted});
 
   final Color text;
   final Color muted;
@@ -769,68 +1118,65 @@ class _PodcastPreviewCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-          Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.indigo.withValues(alpha: 0x14 / 255),
-                  borderRadius: BorderRadius.circular(AppRadius.thumb),
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.indigo.withValues(alpha: 0x14 / 255),
+                    borderRadius: BorderRadius.circular(AppRadius.thumb),
+                  ),
+                  child: const Icon(
+                    Icons.mic_rounded,
+                    color: AppColors.indigo,
+                    size: AppIconSizes.nav,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.mic_rounded,
+                const SizedBox(width: AppSpacing.mPlus),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Upload podcasts',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.body,
+                          fontWeight: FontWeight.w700,
+                          color: text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'MP3, WAV, AAC · up to 4 hours',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.caption,
+                          color: muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.cloud_upload_outlined,
                   color: AppColors.indigo,
-                  size: AppIconSizes.nav,
+                  size: AppIconSizes.action,
                 ),
-              ),
-              const SizedBox(width: AppSpacing.mPlus),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Upload podcasts',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.body,
-                        fontWeight: FontWeight.w700,
-                        color: text,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'MP3, WAV, AAC · up to 4 hours',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.caption,
-                        color: muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.cloud_upload_outlined,
-                color: AppColors.indigo,
-                size: AppIconSizes.action,
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
   }
 }
 
 // ── Live streaming preview ──────────────────────────────────────────
 
 class _LivePreviewCard extends StatelessWidget {
-  const _LivePreviewCard({
-    required this.text,
-    required this.muted,
-  });
+  const _LivePreviewCard({required this.text, required this.muted});
 
   final Color text;
   final Color muted;

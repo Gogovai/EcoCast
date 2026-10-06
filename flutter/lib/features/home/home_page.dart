@@ -5,15 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_constants.dart';
-import '../../core/icons/icon_sizes.dart';
-import '../../core/router/app_routes.dart';
+import '../../core/theme/design_tokens.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/utils/accessibility.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/apple_search_field.dart';
 import '../../core/widgets/avatar.dart';

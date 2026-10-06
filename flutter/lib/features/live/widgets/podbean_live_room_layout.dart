@@ -21,6 +21,7 @@ import '../live_room_telemetry_provider.dart';
 import '../live_stage_provider.dart';
 import '../live_voice_service.dart';
 import '../room_gift_totals_provider.dart';
+import 'live_room_background_audio.dart';
 import 'creator_live_control_panel.dart';
 import 'floating_reactions_layer.dart';
 
@@ -49,6 +50,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   bool _chatVisible = true;
   bool _showStats = false;
   bool _showGreeting = true;
+  bool _hasRefreshedCover = false;
   final Set<String> _knownRequestIds = <String>{};
   bool _requestsInitialized = false;
   Timer? _greetingTimer;
@@ -75,8 +77,11 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
       if (client == null) return;
       final row = await client.from('live_audio_rooms').select('"CoverImageUrl"').eq('PublicId', widget.room.id).maybeSingle();
       final url = row?['CoverImageUrl'] as String?;
-      if (mounted && url != null && url != _refreshedCoverUrl) {
-        setState(() => _refreshedCoverUrl = url);
+      if (mounted && (!_hasRefreshedCover || url != _refreshedCoverUrl)) {
+        setState(() {
+          _refreshedCoverUrl = url;
+          _hasRefreshedCover = true;
+        });
       }
     } catch (_) {}
   }
@@ -111,6 +116,13 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   Widget build(BuildContext context) {
     ref.watch(currentUserProvider);
     final hostState = ref.watch(liveHostProvider); final telemetry = ref.watch(liveRoomTelemetryProvider); final stats = telemetry.stats; final stage = ref.watch(liveStageStatusProvider(widget.room.id)).value; final voice = ref.watch(liveVoiceProvider);
+    final currentCoverUrl = hostState.host == null
+        ? (_hasRefreshedCover ? _refreshedCoverUrl : widget.room.coverUrl)
+        : hostState.host!.coverImageUrl;
+    final displayedRoom =
+        hostState.host?.title.isNotEmpty == true
+            ? widget.room.copyWith(title: hostState.host!.title)
+            : widget.room;
     _ensureVoiceMatchesStage(stage, voice, widget.isHost);
     if (widget.isHost) _watchHostRequests(hostState.requests); else _watchListenerInvites();
     if (stats == null) return const Scaffold(backgroundColor: _Live.bg, body: Center(child: CircularProgressIndicator(strokeWidth: 2, color: _Live.red)));
@@ -118,11 +130,12 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     final speakers = [for (final s in stats.speakers) s.speaking || voiceSpeaking.contains(s.id) ? s.copyWith(speaking: true) : s];
     void toggleStats() => setState(() { _showStats = !_showStats; });
     return Scaffold(backgroundColor: _Live.bg, resizeToAvoidBottomInset: true, body: SafeArea(bottom: false, child: Stack(children: [
-      Positioned.fill(child: _RoomBackdrop(coverUrl: _refreshedCoverUrl ?? widget.room.coverUrl)),
+      LiveRoomBackgroundAudio(key: ValueKey(widget.room.id)),
+      Positioned.fill(child: _RoomBackdrop(coverUrl: currentCoverUrl)),
       Positioned.fill(child: Container(color: Colors.black54)),
       Positioned.fill(child: LayoutBuilder(builder: (context, constraints) => constraints.maxWidth >= 900
-          ? _DesktopRoom(room: widget.room, stats: stats, hostState: hostState.host, speakers: speakers, isHost: widget.isHost, showStats: _showStats, onToggleStats: toggleStats, voice: voice, stage: stage, userId: _userId, userName: _userName, userAvatar: _userAvatar, replyTo: _replyTo, chatVisible: _chatVisible, showGreeting: _showGreeting, onReply: (c) => setState(() { _replyTo = c; }), onCancelReply: () => setState(() { _replyTo = null; }), onExit: widget.onExitRequest, onToggleChat: () => setState(() { _chatVisible = !_chatVisible; }), onRequestStage: _requestStage, onCancelStage: _cancelStage, onToggleMic: _toggleMic)
-          : _MobileRoom(room: widget.room, stats: stats, hostState: hostState.host, speakers: speakers, isHost: widget.isHost, showStats: _showStats, onToggleStats: toggleStats, voice: voice, stage: stage, userId: _userId, userName: _userName, userAvatar: _userAvatar, replyTo: _replyTo, showGreeting: _showGreeting, onReply: (c) => setState(() { _replyTo = c; }), onCancelReply: () => setState(() { _replyTo = null; }), onExit: widget.onExitRequest, onToggleChat: () => setState(() { _chatVisible = !_chatVisible; }), onRequestStage: _requestStage, onCancelStage: _cancelStage, onToggleMic: _toggleMic))),
+          ? _DesktopRoom(room: displayedRoom, stats: stats, hostState: hostState.host, speakers: speakers, isHost: widget.isHost, showStats: _showStats, onToggleStats: toggleStats, voice: voice, stage: stage, userId: _userId, userName: _userName, userAvatar: _userAvatar, replyTo: _replyTo, chatVisible: _chatVisible, showGreeting: _showGreeting, onReply: (c) => setState(() { _replyTo = c; }), onCancelReply: () => setState(() { _replyTo = null; }), onExit: widget.onExitRequest, onToggleChat: () => setState(() { _chatVisible = !_chatVisible; }), onRequestStage: _requestStage, onCancelStage: _cancelStage, onToggleMic: _toggleMic)
+          : _MobileRoom(room: displayedRoom, stats: stats, hostState: hostState.host, speakers: speakers, isHost: widget.isHost, showStats: _showStats, onToggleStats: toggleStats, voice: voice, stage: stage, userId: _userId, userName: _userName, userAvatar: _userAvatar, replyTo: _replyTo, showGreeting: _showGreeting, onReply: (c) => setState(() { _replyTo = c; }), onCancelReply: () => setState(() { _replyTo = null; }), onExit: widget.onExitRequest, onToggleChat: () => setState(() { _chatVisible = !_chatVisible; }), onRequestStage: _requestStage, onCancelStage: _cancelStage, onToggleMic: _toggleMic))),
       if (!widget.isHost) Positioned.fill(child: FloatingReactionsLayer(roomId: widget.room.id)),
       if (voice.needsAudioUnlock)
         const Positioned(top: 12, left: 12, right: 12, child: _AudioUnlockBanner()),
@@ -387,23 +400,53 @@ class _WelcomeBanner extends StatelessWidget {
 }
 
 // ── Chat section ───────────────────────────────────────────────────────────
-class _ChatSection extends StatelessWidget {
+class _ChatSection extends StatefulWidget {
   const _ChatSection({required this.room, required this.userId, required this.isHost, required this.replyTo, required this.onReply});
   final LiveRoom room; final String userId; final bool isHost; final LiveComment? replyTo; final ValueChanged<LiveComment> onReply;
-  @override Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-      child: Row(children: [
-        const Expanded(child: Text('Live chat', style: _T.chatHeading)),
-        GestureDetector(onTap: () {}, child: const Text('See all', style: _T.seeAll)),
-      ]),
-    ),
-    const Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 6),
-      child: Text('Fast-moving conversation · tap Reply to join in', style: _T.chatSubtitle),
-    ),
-    Expanded(child: LiveCommentOverlay(roomId: room.id, currentUserId: userId, isHost: isHost, isModerator: isHost, maxVisible: 50, bottomOffset: 3, onReplyToComment: onReply, replyToComment: replyTo)),
-  ]);
+  @override State<_ChatSection> createState() => _ChatSectionState();
+}
+
+class _ChatSectionState extends State<_ChatSection> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        child: Row(children: [
+          const Expanded(child: Text('Live chat', style: _T.chatHeading)),
+          GestureDetector(
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Text(
+              _expanded ? 'Show fewer' : 'Show more',
+              style: _T.seeAll,
+            ),
+          ),
+        ]),
+      ),
+      const Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 6),
+        child: Text(
+          'Fast-moving conversation · tap Reply to join in',
+          style: _T.chatSubtitle,
+        ),
+      ),
+      Expanded(
+        child: LiveCommentOverlay(
+          roomId: widget.room.id,
+          currentUserId: widget.userId,
+          isHost: widget.isHost,
+          isModerator: widget.isHost,
+          maxVisible: _expanded ? 250 : 50,
+          bottomOffset: 3,
+          onReplyToComment: widget.onReply,
+          replyToComment: widget.replyTo,
+        ),
+      ),
+    ],
+  );
 }
 
 // ── Bottom bar: input + call-in ───────────────────────────────────────────

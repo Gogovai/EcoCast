@@ -156,6 +156,10 @@ class LiveHostState {
     this.stageRequestsEnabled = true,
     this.maxSpeakers = 8,
     this.greetingMessage = '',
+    this.coverImageUrl,
+    this.backgroundAudioUrl,
+    this.backgroundAudioVolume = 0.35,
+    this.backgroundAudioPlaying = false,
     this.recordingStartedAt,
   });
 
@@ -181,6 +185,14 @@ class LiveHostState {
   /// Message emitted into chat whenever a listener joins this room.
   final String greetingMessage;
 
+  /// Current room backdrop URL, or null when no custom backdrop is set.
+  final String? coverImageUrl;
+
+  /// Public audio URL and playback controls applied to every connected listener.
+  final String? backgroundAudioUrl;
+  final double backgroundAudioVolume;
+  final bool backgroundAudioPlaying;
+
   /// When the current recording started (null when not recording).
   /// Used for the REC timer in the header.
   final DateTime? recordingStartedAt;
@@ -205,8 +217,14 @@ class LiveHostState {
     bool? stageRequestsEnabled,
     int? maxSpeakers,
     String? greetingMessage,
+    String? coverImageUrl,
+    String? backgroundAudioUrl,
+    double? backgroundAudioVolume,
+    bool? backgroundAudioPlaying,
     DateTime? recordingStartedAt,
     bool clearRecordingStartedAt = false,
+    bool clearCoverImageUrl = false,
+    bool clearBackgroundAudioUrl = false,
   }) {
     return LiveHostState(
       isLive: isLive ?? this.isLive,
@@ -220,6 +238,16 @@ class LiveHostState {
       stageRequestsEnabled: stageRequestsEnabled ?? this.stageRequestsEnabled,
       maxSpeakers: maxSpeakers ?? this.maxSpeakers,
       greetingMessage: greetingMessage ?? this.greetingMessage,
+      coverImageUrl: clearCoverImageUrl
+          ? null
+          : (coverImageUrl ?? this.coverImageUrl),
+      backgroundAudioUrl: clearBackgroundAudioUrl
+          ? null
+          : (backgroundAudioUrl ?? this.backgroundAudioUrl),
+      backgroundAudioVolume:
+          backgroundAudioVolume ?? this.backgroundAudioVolume,
+      backgroundAudioPlaying:
+          backgroundAudioPlaying ?? this.backgroundAudioPlaying,
       recordingStartedAt: clearRecordingStartedAt
           ? null
           : (recordingStartedAt ?? this.recordingStartedAt),

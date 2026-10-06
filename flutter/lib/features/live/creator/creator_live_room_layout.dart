@@ -21,6 +21,7 @@ import '../live_recorder.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_voice_service.dart';
 import '../widgets/gift_room_event_layer.dart';
+import '../widgets/live_room_background_audio.dart';
 import '../widgets/share_sheet.dart';
 import 'design_tokens.dart';
 import 'call_in_requests_screen.dart';
@@ -40,7 +41,8 @@ class CreatorLiveRoomLayout extends ConsumerStatefulWidget {
   final VoidCallback onExitRequest;
 
   @override
-  ConsumerState<CreatorLiveRoomLayout> createState() => _CreatorLiveRoomLayoutState();
+  ConsumerState<CreatorLiveRoomLayout> createState() =>
+      _CreatorLiveRoomLayoutState();
 }
 
 class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
@@ -67,7 +69,8 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     });
     // Subscribe to scripture broadcasts so the creator can send AND receive.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(scriptureBroadcastProvider.notifier).subscribe(widget.room.id);
+      if (mounted)
+        ref.read(scriptureBroadcastProvider.notifier).subscribe(widget.room.id);
     });
   }
 
@@ -101,25 +104,36 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     final stageSpeakers = allStage.where((s) => !s.isHost).toList();
     final requests = hostState.requests;
     final room = widget.room;
+    final displayedRoom = host?.title.isNotEmpty == true
+        ? room.copyWith(title: host!.title)
+        : room;
 
     return Scaffold(
       backgroundColor: CR.background,
       body: Stack(
         children: [
+          LiveRoomBackgroundAudio(key: ValueKey(room.id)),
           // Backdrop
-          _RoomBackdrop(coverUrl: room.coverUrl),
+          _RoomBackdrop(
+            coverUrl: host == null ? room.coverUrl : host.coverImageUrl,
+          ),
           // Content
           SafeArea(
-            child: Column(
-              children: [
+            child: Center(
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Column(
+                  children: [
                 // Header
                 _HostHeader(
-                  room: room,
+                  room: displayedRoom,
                   hostName: room.host.name,
                   hostAvatar: room.host.avatar,
                   requestsCount: requests.length,
                   hearts: hearts,
-                  onInboxTap: () => _navigate(context, const CallInRequestsScreen()),
+                  onInboxTap: () =>
+                      _navigate(context, const CallInRequestsScreen()),
                   onShareTap: () => _shareRoom(context),
                   onSettingsTap: () => _openSettings(context),
                 ),
@@ -127,7 +141,8 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                 _LiveStatusRow(
                   listeners: listeners,
                   elapsed: _formatDuration(_elapsed),
-                  onListenersTap: () => _navigate(context, ListenerCountScreen(room: room)),
+                  onListenersTap: () =>
+                      _navigate(context, ListenerCountScreen(room: room)),
                   onTopFansTap: () => _openTopFans(context),
                 ),
                 // Static stage section (not scrollable)
@@ -137,28 +152,37 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                     hostName: room.host.name.split(' ').first,
                     hostAvatar: room.host.avatar,
                     speakers: stageSpeakers,
-                    onCallInTap: () => _navigate(context, const CallInRequestsScreen()),
+                    onCallInTap: () =>
+                        _navigate(context, const CallInRequestsScreen()),
                   ),
                 ),
                 // Static Bible verse card (only when scripture is displayed)
                 if (scripture != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp2, CR.sp3, 0),
+                    padding: const EdgeInsets.fromLTRB(
+                      CR.sp3,
+                      CR.sp2,
+                      CR.sp3,
+                      0,
+                    ),
                     child: _BibleVerseCard(
                       passage: scripture,
                       onPrevious: () => _prevVerse(),
                       onNext: () => _nextVerse(),
-                      onClose: () => ref.read(scriptureBroadcastProvider.notifier).clear(),
+                      onClose: () =>
+                          ref.read(scriptureBroadcastProvider.notifier).clear(),
                     ),
                   ),
                 // Scrollable chat section only
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp2, CR.sp3, 0),
-                    child: _ChatSection(
-                      roomId: room.id,
-                      isHost: true,
+                    padding: const EdgeInsets.fromLTRB(
+                      CR.sp3,
+                      CR.sp2,
+                      CR.sp3,
+                      0,
                     ),
+                    child: _ChatSection(roomId: room.id, isHost: true),
                   ),
                 ),
                 // Full-width comment bar when typing (mockup style)
@@ -185,11 +209,16 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                     recordingStartedAt: _recordingStartedAt,
                     onCommentTap: () => setState(() => _commentExpanded = true),
                     onMicTap: () => _toggleMic(),
-                    onBibleTap: () => _navigate(context, BibleVerseShieldScreen(roomId: room.id)),
+                    onBibleTap: () => _navigate(
+                      context,
+                      BibleVerseShieldScreen(roomId: room.id),
+                    ),
                     onRecordTap: () => _toggleRecord(),
                     onEndTap: () => _endRoom(context),
                   ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
           // Gift events
@@ -217,7 +246,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       ref.read(liveHostProvider.notifier).setRecording(false);
       setState(() => _recordingStartedAt = null);
       if (result != null && mounted) {
-        await _handleRecordingSaved(result.bytes, result.durationSeconds, result.mimeType);
+        await _handleRecordingSaved(
+          result.bytes,
+          result.durationSeconds,
+          result.mimeType,
+        );
       }
     } else {
       final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
@@ -227,41 +260,64 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       ref.read(liveHostProvider.notifier).setRecording(true);
       setState(() => _recordingStartedAt = DateTime.now());
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Recording started')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Recording started')));
       }
     }
   }
 
   /// Uploads the recording bytes, calls finalize-live-recording, then
   /// offers the creator to edit + publish or keep as draft.
-  Future<void> _handleRecordingSaved(List<int> bytes, int duration, String mimeType) async {
+  Future<void> _handleRecordingSaved(
+    List<int> bytes,
+    int duration,
+    String mimeType,
+  ) async {
     try {
       final client = SupabaseConfig.tryResolveClient();
       if (client == null) throw StateError('Supabase unavailable');
       final roomId = widget.room.id;
-      final ext = mimeType.contains('webm') ? 'webm' : mimeType.contains('ogg') ? 'ogg' : mimeType.contains('mp4') ? 'm4a' : 'webm';
+      final ext = mimeType.contains('webm')
+          ? 'webm'
+          : mimeType.contains('ogg')
+          ? 'ogg'
+          : mimeType.contains('mp4')
+          ? 'm4a'
+          : 'webm';
       final userId = client.auth.currentUser?.id;
       if (userId == null) throw StateError('User not authenticated');
-      final storagePath = '$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await client.storage.from('audio').uploadBinary(
-        storagePath,
-        Uint8List.fromList(bytes),
-        fileOptions: FileOptions(upsert: false, contentType: 'audio/webm'),
+      final storagePath =
+          '$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await client.storage
+          .from('audio')
+          .uploadBinary(
+            storagePath,
+            Uint8List.fromList(bytes),
+            fileOptions: FileOptions(upsert: false, contentType: 'audio/webm'),
+          );
+      final result = await client.functions.invoke(
+        'finalize-live-recording',
+        body: {
+          'room_id': roomId,
+          'storage_path': storagePath,
+          'duration': duration,
+          'mime_type': mimeType,
+          'markers': LiveRecorder.instance.markers
+              .map((m) => m.toJson())
+              .toList(growable: false),
+        },
       );
-      final result = await client.functions.invoke('finalize-live-recording', body: {
-        'room_id': roomId,
-        'storage_path': storagePath,
-        'duration': duration,
-        'mime_type': mimeType,
-        'markers': LiveRecorder.instance.markers.map((m) => m.toJson()).toList(growable: false),
-      });
       // Extract episode id from various response shapes
       int? episodeId;
       final data = result.data;
       if (data is Map) {
-        episodeId = (data['episode_id'] ?? data['episodeId'] ?? data['public_id'] ?? data['PublicId']) as int?;
+        episodeId =
+            (data['episode_id'] ??
+                    data['episodeId'] ??
+                    data['public_id'] ??
+                    data['PublicId'])
+                as int?;
         final nested = data['episode'];
         if (episodeId == null && nested is Map) {
           episodeId = (nested['PublicId'] ?? nested['public_id']) as int?;
@@ -274,18 +330,28 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         // Navigate to the live recording editor for title/description/publish
         _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Recording saved (${mins}m ${secs}s) — edit and publish')),
+          SnackBar(
+            content: Text(
+              'Recording saved (${mins}m ${secs}s) — edit and publish',
+            ),
+          ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Recording saved (${mins}m ${secs}s) — open Creator Studio to finish')),
+          SnackBar(
+            content: Text(
+              'Recording saved (${mins}m ${secs}s) — open Creator Studio to finish',
+            ),
+          ),
         );
       }
     } catch (e) {
       debugPrint('[creator_live] recording upload failed: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Recording could not be saved. Please try again.')),
+          const SnackBar(
+            content: Text('Recording could not be saved. Please try again.'),
+          ),
         );
       }
     }
@@ -295,48 +361,52 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     final current = ref.read(scriptureBroadcastProvider);
     if (current == null) return;
     final repo = ref.read(bibleRepositoryProvider);
-    repo.previousVerse(
-      version: current.version,
-      book: current.book,
-      chapter: current.chapter,
-      verse: current.verseStart,
-    ).then((v) {
-      if (v != null) {
-        final passage = ScripturePassage(
+    repo
+        .previousVerse(
           version: current.version,
           book: current.book,
           chapter: current.chapter,
-          verseStart: v.verse,
-          verseEnd: v.verse,
-          verses: [v],
-        );
-        ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
-      }
-    });
+          verse: current.verseStart,
+        )
+        .then((v) {
+          if (v != null) {
+            final passage = ScripturePassage(
+              version: current.version,
+              book: current.book,
+              chapter: current.chapter,
+              verseStart: v.verse,
+              verseEnd: v.verse,
+              verses: [v],
+            );
+            ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+          }
+        });
   }
 
   void _nextVerse() {
     final current = ref.read(scriptureBroadcastProvider);
     if (current == null) return;
     final repo = ref.read(bibleRepositoryProvider);
-    repo.nextVerse(
-      version: current.version,
-      book: current.book,
-      chapter: current.chapter,
-      verse: current.verseStart,
-    ).then((v) {
-      if (v != null) {
-        final passage = ScripturePassage(
+    repo
+        .nextVerse(
           version: current.version,
           book: current.book,
           chapter: current.chapter,
-          verseStart: v.verse,
-          verseEnd: v.verse,
-          verses: [v],
-        );
-        ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
-      }
-    });
+          verse: current.verseStart,
+        )
+        .then((v) {
+          if (v != null) {
+            final passage = ScripturePassage(
+              version: current.version,
+              book: current.book,
+              chapter: current.chapter,
+              verseStart: v.verse,
+              verseEnd: v.verse,
+              verses: [v],
+            );
+            ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+          }
+        });
   }
 
   void _endRoom(BuildContext context) {
@@ -345,16 +415,28 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       builder: (ctx) => AlertDialog(
         backgroundColor: CR.card,
         title: const Text('End live room?', style: CR.h2),
-        content: const Text('This will end the session for everyone.', style: CR.body),
+        content: const Text(
+          'This will end the session for everyone.',
+          style: CR.body,
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: CR.bodyBold)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: CR.bodyBold),
+          ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               ref.read(liveHostProvider.notifier).endLive();
               widget.onExitRequest();
             },
-            child: const Text('End', style: TextStyle(color: CR.primaryText, fontWeight: FontWeight.w700)),
+            child: const Text(
+              'End',
+              style: TextStyle(
+                color: CR.primaryText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
@@ -362,7 +444,13 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   }
 
   void _openSettings(BuildContext context) {
-    _navigate(context, LiveRoomSettingsScreen(room: widget.room));
+    _navigate(
+      context,
+      LiveRoomSettingsScreen(
+        room: widget.room,
+        onExitRequest: widget.onExitRequest,
+      ),
+    );
   }
 
   void _openTopFans(BuildContext context) {
@@ -371,7 +459,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   }
 
   void _shareRoom(BuildContext context) {
-    showShareSheet(context, roomId: widget.room.id, roomTitle: widget.room.title);
+    showShareSheet(
+      context,
+      roomId: widget.room.id,
+      roomTitle: widget.room.title,
+    );
   }
 }
 
@@ -436,7 +528,11 @@ class _HostHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(CR.radiusPill),
               border: Border.all(color: CR.border),
               boxShadow: const [
-                BoxShadow(color: Color(0x1A000000), blurRadius: 4, offset: Offset(0, 2)),
+                BoxShadow(
+                  color: Color(0x1A000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 2),
+                ),
               ],
             ),
             child: Row(
@@ -449,9 +545,7 @@ class _HostHeader extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: CR.primary, width: 1.5),
                   ),
-                  child: ClipOval(
-                    child: Avatar(photoId: hostAvatar, size: 40),
-                  ),
+                  child: ClipOval(child: Avatar(photoId: hostAvatar, size: 40)),
                 ),
                 const SizedBox(width: 8),
                 SizedBox(
@@ -494,7 +588,11 @@ class _HostHeader extends StatelessWidget {
               // Stat pills
               Row(
                 children: [
-                  _StatPill(icon: Icons.favorite, color: CR.primary, value: formatCount(hearts)),
+                  _StatPill(
+                    icon: Icons.favorite,
+                    color: CR.primary,
+                    value: formatCount(hearts),
+                  ),
                 ],
               ),
             ],
@@ -532,14 +630,20 @@ class _LiveStatusRow extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('♛', style: TextStyle(fontSize: 12, color: CR.primaryText)),
+                const Text(
+                  '♛',
+                  style: TextStyle(fontSize: 12, color: CR.primaryText),
+                ),
                 const SizedBox(width: 3),
-                const Text('Top Fans', style: TextStyle(
-                  fontFamily: CR.font,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: CR.cardForeground,
-                )),
+                const Text(
+                  'Top Fans',
+                  style: TextStyle(
+                    fontFamily: CR.font,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: CR.cardForeground,
+                  ),
+                ),
               ],
             ),
           ),
@@ -552,12 +656,15 @@ class _LiveStatusRow extends StatelessWidget {
               children: [
                 const Icon(Icons.people, size: 13, color: CR.primaryText),
                 const SizedBox(width: 3),
-                Text(formatCount(listeners), style: const TextStyle(
-                  fontFamily: CR.font,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: CR.cardForeground,
-                )),
+                Text(
+                  formatCount(listeners),
+                  style: const TextStyle(
+                    fontFamily: CR.font,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: CR.cardForeground,
+                  ),
+                ),
               ],
             ),
           ),
@@ -568,15 +675,21 @@ class _LiveStatusRow extends StatelessWidget {
               Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(color: CR.primary, shape: BoxShape.circle),
+                decoration: const BoxDecoration(
+                  color: CR.primary,
+                  shape: BoxShape.circle,
+                ),
               ),
               const SizedBox(width: CR.sp1),
-              Text(elapsed, style: const TextStyle(
-                fontFamily: CR.font,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: CR.cardForeground,
-              )),
+              Text(
+                elapsed,
+                style: const TextStyle(
+                  fontFamily: CR.font,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: CR.cardForeground,
+                ),
+              ),
             ],
           ),
         ],
@@ -614,22 +727,20 @@ class _StageGridCard extends StatelessWidget {
 
     // Speaker seats
     for (final s in speakers) {
-      cells.add(_StageSeat(
-        avatar: s.avatar,
-        name: s.name.split(' ').first,
-        isHost: false,
-        hasMic: true,
-      ));
+      cells.add(
+        _StageSeat(
+          avatar: s.avatar,
+          name: s.name.split(' ').first,
+          isHost: false,
+          hasMic: true,
+        ),
+      );
     }
 
     // Empty seats — all say "Call in", no red styling until someone joins
     final emptyCount = 10 - cells.length;
     for (var i = 0; i < emptyCount; i++) {
-      cells.add(_StageSeat(
-        isEmpty: true,
-        name: 'Call in',
-        onTap: onCallInTap,
-      ));
+      cells.add(_StageSeat(isEmpty: true, name: 'Call in', onTap: onCallInTap));
     }
 
     return Padding(
@@ -637,13 +748,16 @@ class _StageGridCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('LIVE STAGE', style: TextStyle(
-            fontFamily: CR.font,
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-            color: CR.primaryText,
-            letterSpacing: 0.1,
-          )),
+          const Text(
+            'LIVE STAGE',
+            style: TextStyle(
+              fontFamily: CR.font,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: CR.primaryText,
+              letterSpacing: 0.1,
+            ),
+          ),
           const SizedBox(height: 2),
           Text(
             '${speakers.length + 1} voices in conversation',
@@ -737,17 +851,23 @@ class _StageSeat extends StatelessWidget {
                   Positioned(
                     top: -5,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: CR.primary,
                         borderRadius: BorderRadius.circular(2),
                       ),
-                      child: const Text('HOST', style: TextStyle(
-                        fontFamily: CR.font,
-                        fontSize: 6,
-                        fontWeight: FontWeight.w700,
-                        color: CR.primaryForeground,
-                      )),
+                      child: const Text(
+                        'HOST',
+                        style: TextStyle(
+                          fontFamily: CR.font,
+                          fontSize: 6,
+                          fontWeight: FontWeight.w700,
+                          color: CR.primaryForeground,
+                        ),
+                      ),
                     ),
                   ),
                 // Mic badge
@@ -762,7 +882,11 @@ class _StageSeat extends StatelessWidget {
                         color: CR.tertiary,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.mic, size: 8, color: CR.tertiaryForeground),
+                      child: const Icon(
+                        Icons.mic,
+                        size: 8,
+                        color: CR.tertiaryForeground,
+                      ),
                     ),
                   ),
               ],
@@ -812,13 +936,16 @@ class _BibleVerseCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('BIBLE VERSE', style: TextStyle(
-                fontFamily: CR.font,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: CR.primaryText,
-                letterSpacing: 0.1,
-              )),
+              const Text(
+                'BIBLE VERSE',
+                style: TextStyle(
+                  fontFamily: CR.font,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: CR.primaryText,
+                  letterSpacing: 0.1,
+                ),
+              ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -826,7 +953,11 @@ class _BibleVerseCard extends StatelessWidget {
                   const SizedBox(width: CR.sp2),
                   GestureDetector(
                     onTap: onClose,
-                    child: const Icon(Icons.close, size: 16, color: CR.primaryText),
+                    child: const Icon(
+                      Icons.close,
+                      size: 16,
+                      color: CR.primaryText,
+                    ),
                   ),
                 ],
               ),
@@ -851,15 +982,26 @@ class _BibleVerseCard extends StatelessWidget {
           const SizedBox(height: CR.sp2),
           Container(
             padding: const EdgeInsets.only(top: CR.sp2),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: CR.border))),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: CR.border)),
+            ),
             child: Row(
               children: [
                 Expanded(
-                  child: _NavButton(label: 'Previous', icon: Icons.arrow_left, onTap: onPrevious),
+                  child: _NavButton(
+                    label: 'Previous',
+                    icon: Icons.arrow_left,
+                    onTap: onPrevious,
+                  ),
                 ),
                 const SizedBox(width: CR.sp2),
                 Expanded(
-                  child: _NavButton(label: 'Next', icon: Icons.arrow_right, onTap: onNext, iconAfter: true),
+                  child: _NavButton(
+                    label: 'Next',
+                    icon: Icons.arrow_right,
+                    onTap: onNext,
+                    iconAfter: true,
+                  ),
                 ),
               ],
             ),
@@ -889,15 +1031,31 @@ class _ChatSection extends ConsumerWidget {
           children: [
             const Text('Live chat', style: CR.h2),
             TextButton(
-              onPressed: () {
-                // TODO: Open moderation panel
-              },
-              child: const Text('Moderate', style: TextStyle(
-                fontFamily: CR.font,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: CR.primaryText,
-              )),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Moderate live chat'),
+                  content: const Text(
+                    'Press and hold a chat message to pin or delete it, or to '
+                    'mute or block its author.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('Got it'),
+                    ),
+                  ],
+                ),
+              ),
+              child: const Text(
+                'Moderate',
+                style: TextStyle(
+                  fontFamily: CR.font,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: CR.primaryText,
+                ),
+              ),
             ),
           ],
         ),
@@ -920,7 +1078,12 @@ class _ChatSection extends ConsumerWidget {
 // ─── Full-width comment bar (mockup style) ─────────────────
 
 class _CommentBar extends ConsumerWidget {
-  const _CommentBar({required this.roomId, required this.isHost, required this.onFocusChanged, required this.onClose});
+  const _CommentBar({
+    required this.roomId,
+    required this.isHost,
+    required this.onFocusChanged,
+    required this.onClose,
+  });
 
   final int roomId;
   final bool isHost;
@@ -931,7 +1094,12 @@ class _CommentBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
     return Container(
-      padding: EdgeInsets.fromLTRB(CR.sp2, CR.sp1, CR.sp2, CR.sp1 + MediaQuery.of(context).padding.bottom),
+      padding: EdgeInsets.fromLTRB(
+        CR.sp2,
+        CR.sp1,
+        CR.sp2,
+        CR.sp1 + MediaQuery.of(context).padding.bottom,
+      ),
       decoration: const BoxDecoration(
         color: CR.background,
         border: Border(top: BorderSide(color: CR.border)),
@@ -944,7 +1112,9 @@ class _CommentBar extends ConsumerWidget {
               currentUserId: user?.id ?? '',
               currentUserName: user?.displayName ?? '',
               currentUserAvatar: user?.avatarUrl ?? '',
-              currentUserRole: isHost ? CommentAuthorRole.host : CommentAuthorRole.viewer,
+              currentUserRole: isHost
+                  ? CommentAuthorRole.host
+                  : CommentAuthorRole.viewer,
               roomJoined: true,
               showVoiceControl: false,
               onFocusChanged: onFocusChanged,
@@ -961,7 +1131,11 @@ class _CommentBar extends ConsumerWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: CR.border),
               ),
-              child: const Icon(Icons.close, size: 16, color: CR.cardForeground),
+              child: const Icon(
+                Icons.close,
+                size: 16,
+                color: CR.cardForeground,
+              ),
             ),
           ),
         ],
@@ -1004,34 +1178,57 @@ class _FooterDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.fromLTRB(CR.sp2, CR.sp2, CR.sp2, CR.sp2 + MediaQuery.of(context).padding.bottom),
+      padding: EdgeInsets.fromLTRB(
+        CR.sp2,
+        CR.sp2,
+        CR.sp2,
+        CR.sp2 + MediaQuery.of(context).padding.bottom,
+      ),
       decoration: const BoxDecoration(
         color: CR.background,
         border: Border(top: BorderSide(color: CR.border)),
       ),
       child: Row(
         children: [
-          Expanded(child: _DockButton(icon: Icons.message, label: 'Comment', onTap: onCommentTap)),
-          Expanded(child: _DockButton(
-            icon: isMicEnabled ? Icons.mic : Icons.mic_off,
-            label: isMicEnabled ? 'Mic' : 'Muted',
-            isActive: isMicEnabled,
-            onTap: onMicTap,
-          )),
-          Expanded(child: _DockButton(icon: Icons.menu_book, label: 'Bible', onTap: onBibleTap)),
-          Expanded(child: _DockButton(
-            icon: Icons.circle,
-            label: _recordingLabel(),
-            iconColor: isRecording ? Colors.red : CR.primary,
-            isActive: isRecording,
-            onTap: onRecordTap,
-          )),
-          Expanded(child: _DockButton(
-            icon: Icons.power_settings_new,
-            label: 'End',
-            isDestructive: true,
-            onTap: onEndTap,
-          )),
+          Expanded(
+            child: _DockButton(
+              icon: Icons.message,
+              label: 'Comment',
+              onTap: onCommentTap,
+            ),
+          ),
+          Expanded(
+            child: _DockButton(
+              icon: isMicEnabled ? Icons.mic : Icons.mic_off,
+              label: isMicEnabled ? 'Mic' : 'Muted',
+              isActive: isMicEnabled,
+              onTap: onMicTap,
+            ),
+          ),
+          Expanded(
+            child: _DockButton(
+              icon: Icons.menu_book,
+              label: 'Bible',
+              onTap: onBibleTap,
+            ),
+          ),
+          Expanded(
+            child: _DockButton(
+              icon: Icons.circle,
+              label: _recordingLabel(),
+              iconColor: isRecording ? Colors.red : CR.primary,
+              isActive: isRecording,
+              onTap: onRecordTap,
+            ),
+          ),
+          Expanded(
+            child: _DockButton(
+              icon: Icons.power_settings_new,
+              label: 'End',
+              isDestructive: true,
+              onTap: onEndTap,
+            ),
+          ),
         ],
       ),
     );
@@ -1041,7 +1238,11 @@ class _FooterDock extends StatelessWidget {
 // ─── Shared small widgets ───────────────────────────────────
 
 class _CircleIconButton extends StatelessWidget {
-  const _CircleIconButton({required this.icon, this.badge = 0, required this.onTap});
+  const _CircleIconButton({
+    required this.icon,
+    this.badge = 0,
+    required this.onTap,
+  });
 
   final IconData icon;
   final int badge;
@@ -1066,14 +1267,20 @@ class _CircleIconButton extends StatelessWidget {
                 child: Container(
                   width: 16,
                   height: 16,
-                  decoration: const BoxDecoration(color: CR.primary, shape: BoxShape.circle),
+                  decoration: const BoxDecoration(
+                    color: CR.primary,
+                    shape: BoxShape.circle,
+                  ),
                   alignment: Alignment.center,
-                  child: Text('$badge', style: const TextStyle(
-                    fontFamily: CR.font,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: CR.primaryForeground,
-                  )),
+                  child: Text(
+                    '$badge',
+                    style: const TextStyle(
+                      fontFamily: CR.font,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      color: CR.primaryForeground,
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -1084,7 +1291,11 @@ class _CircleIconButton extends StatelessWidget {
 }
 
 class _StatPill extends StatelessWidget {
-  const _StatPill({required this.icon, required this.color, required this.value});
+  const _StatPill({
+    required this.icon,
+    required this.color,
+    required this.value,
+  });
 
   final IconData icon;
   final Color color;
@@ -1104,12 +1315,15 @@ class _StatPill extends StatelessWidget {
         children: [
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 3),
-          Text(value, style: const TextStyle(
-            fontFamily: CR.font,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: CR.cardForeground,
-          )),
+          Text(
+            value,
+            style: const TextStyle(
+              fontFamily: CR.font,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: CR.cardForeground,
+            ),
+          ),
         ],
       ),
     );
@@ -1140,7 +1354,12 @@ class _PillButton extends StatelessWidget {
 }
 
 class _NavButton extends StatelessWidget {
-  const _NavButton({required this.label, required this.icon, required this.onTap, this.iconAfter = false});
+  const _NavButton({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.iconAfter = false,
+  });
 
   final String label;
   final IconData icon;
@@ -1193,7 +1412,9 @@ class _DockButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = isDestructive || isActive ? CR.primary : CR.card;
-    final fg = isDestructive || isActive ? CR.primaryForeground : CR.cardForeground;
+    final fg = isDestructive || isActive
+        ? CR.primaryForeground
+        : CR.cardForeground;
     final ic = iconColor ?? (isActive ? CR.primaryForeground : CR.primaryText);
 
     return GestureDetector(
@@ -1205,19 +1426,24 @@ class _DockButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(CR.radiusButton),
-          border: (isDestructive || isActive) ? null : Border.all(color: CR.border),
+          border: (isDestructive || isActive)
+              ? null
+              : Border.all(color: CR.border),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: 15, color: ic),
             const SizedBox(height: 1),
-            Text(label, style: TextStyle(
-              fontFamily: CR.font,
-              fontSize: 9,
-              fontWeight: isDestructive ? FontWeight.w700 : FontWeight.w600,
-              color: fg,
-            )),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: CR.font,
+                fontSize: 9,
+                fontWeight: isDestructive ? FontWeight.w700 : FontWeight.w600,
+                color: fg,
+              ),
+            ),
           ],
         ),
       ),

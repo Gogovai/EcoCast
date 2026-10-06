@@ -240,6 +240,23 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
             .setRoomCover(_roomId, Uint8List.fromList(imageBytes), extension),
       );
 
+  Future<void> removeRoomCover() => _apply(
+        () => ref.read(liveHostRepositoryProvider).removeRoomCover(_roomId),
+      );
+
+  Future<void> setBackgroundAudio({
+    required String? url,
+    required double volume,
+    required bool isPlaying,
+  }) => _apply(
+        () => ref.read(liveHostRepositoryProvider).setBackgroundAudio(
+              _roomId,
+              url: url,
+              volume: volume,
+              isPlaying: isPlaying,
+            ),
+      );
+
   Future<void> setMemberRole(String userId, String role) => _apply(
         () => ref
             .read(liveHostRepositoryProvider)

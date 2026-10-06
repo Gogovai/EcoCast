@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/services/content_filter.dart';
 import '../core/utils/db_parse.dart';
 import '../core/widgets/platform_icon.dart';
 
@@ -95,6 +96,9 @@ abstract class PodcastRepository {
   /// All podcasts.
   Future<List<Podcast>> getPodcasts();
 
+  /// All podcasts with age gating.
+  Future<List<Podcast>> getPodcastsWithAgeGate(AgeVerificationStatus viewerAgeStatus);
+
   /// Published podcasts owned by [creatorUserId] (public creator profile).
   Future<List<Podcast>> getPodcastsForCreator(String creatorUserId);
 
@@ -107,11 +111,24 @@ abstract class PodcastRepository {
   /// Podcasts matching a category.
   Future<List<Podcast>> getPodcastsByCategory(String category);
 
+  /// Podcasts matching a category with age gating.
+  Future<List<Podcast>> getPodcastsByCategoryWithAgeGate(String category, AgeVerificationStatus viewerAgeStatus);
+
   /// Trending / featured podcasts (paginated).
   Future<List<Podcast>> getTrendingPodcasts({int limit = 10, int offset = 0});
 
+  /// Trending / featured podcasts (paginated) with age gating.
+  Future<List<Podcast>> getTrendingPodcastsWithAgeGate({
+    int limit = 10,
+    int offset = 0,
+    required AgeVerificationStatus viewerAgeStatus,
+  });
+
   /// Hero carousel items.
   Future<List<HeroItem>> getHeroItems();
+
+  /// Hero carousel items with age gating.
+  Future<List<HeroItem>> getHeroItemsWithAgeGate(AgeVerificationStatus viewerAgeStatus);
 
   /// Browse categories.
   Future<List<HomeCategory>> getCategories();
@@ -134,6 +151,9 @@ abstract class PodcastRepository {
 
   /// Podcasts matching a free-text query (title / subtitle / description).
   Future<List<Podcast>> searchPodcasts(String query);
+
+  /// Podcasts matching a free-text query with age gating.
+  Future<List<Podcast>> searchPodcastsWithAgeGate(String query, AgeVerificationStatus viewerAgeStatus);
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Discover (Sprint 3) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
@@ -421,6 +441,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     bool trending = false,
     int limit = 30,
     int offset = 0,
+    AgeVerificationStatus? viewerAgeStatus,
   }) async {
     var query = _client.from('podcasts').select(_podcastColumns.join(','));
     query = query.eq('Status', 'published');
@@ -443,7 +464,19 @@ class SupabasePodcastRepository implements PodcastRepository {
       ordered = ordered.limit(limit);
     }
     final rows = await ordered;
-    return _mapPodcastRows(rows);
+    var podcasts = await _mapPodcastRows(rows);
+
+    // Apply age gating filter
+    if (viewerAgeStatus != null) {
+      podcasts = ContentFilter().filterContent(
+        allContent: podcasts,
+        userStatus: viewerAgeStatus,
+        getRating: (p) => p.ageRating ?? AgeRating.general,
+        getExplicit: (p) => p.isExplicit,
+      );
+    }
+
+    return podcasts;
   }
 
   Future<Map<String, dynamic>?> _podcastRowByPublicId(int publicId) async {
@@ -570,6 +603,10 @@ class SupabasePodcastRepository implements PodcastRepository {
   Future<List<Podcast>> getPodcasts() => _fetchPodcasts();
 
   @override
+  Future<List<Podcast>> getPodcastsWithAgeGate(AgeVerificationStatus viewerAgeStatus) =>
+      _fetchPodcasts(viewerAgeStatus: viewerAgeStatus);
+
+  @override
   Future<List<Podcast>> getPodcastsForCreator(String creatorUserId) async {
     final rows = await _client
         .from('podcasts')
@@ -601,6 +638,10 @@ class SupabasePodcastRepository implements PodcastRepository {
       _fetchPodcasts(category: category);
 
   @override
+  Future<List<Podcast>> getPodcastsByCategoryWithAgeGate(String category, AgeVerificationStatus viewerAgeStatus) =>
+      _fetchPodcasts(category: category, viewerAgeStatus: viewerAgeStatus);
+
+  @override
   Future<List<Podcast>> getTrendingPodcasts({
     int limit = 10,
     int offset = 0,
@@ -608,6 +649,14 @@ class SupabasePodcastRepository implements PodcastRepository {
       _fetchPodcasts(trending: true, limit: limit, offset: offset);
 
   @override
+  Future<List<Podcast>> getTrendingPodcastsWithAgeGate({
+    int limit = 10,
+    int offset = 0,
+    required AgeVerificationStatus viewerAgeStatus,
+  }) =>
+      _fetchPodcasts(trending: true, limit: limit, offset: offset, viewerAgeStatus: viewerAgeStatus);
+
+@override
   Future<List<HeroItem>> getHeroItems() async {
     final top = await _fetchPodcasts(trending: true, limit: 4);
     if (top.isEmpty) return const [];
@@ -625,7 +674,35 @@ class SupabasePodcastRepository implements PodcastRepository {
       return HeroItem(
         id: p.id,
         title: p.title,
-        subtitle: '${p.creator} Ã‚Â· ${p.category}',
+        subtitle: '${p.creator} · ${p.category}',
+        cover: p.cover,
+        badge: badges[i % badges.length],
+        badgeColor: badgeColors[i % badgeColors.length],
+        gradientFrom: g.$1,
+        gradientTo: g.$2,
+      );
+    });
+  }
+
+  @override
+  Future<List<HeroItem>> getHeroItemsWithAgeGate(AgeVerificationStatus viewerAgeStatus) async {
+    final top = await _fetchPodcasts(trending: true, limit: 4, viewerAgeStatus: viewerAgeStatus);
+    if (top.isEmpty) return const [];
+    const badges = ['Trending', 'LIVE', 'Featured', 'LIVE'];
+    const badgeColors = [AppColors.indigo, AppColors.coral, AppColors.eco, AppColors.coral];
+    const gradients = [
+      (AppColors.indigo, Color(0xFF140A3C)),
+      (AppColors.eco, Color(0xFF1A1208)),
+      (AppColors.coral, Color(0xFF280A00)),
+      (AppColors.purple, Color(0xFF140A2E)),
+    ];
+    return List.generate(top.length, (i) {
+      final p = top[i];
+      final g = gradients[i % gradients.length];
+      return HeroItem(
+        id: p.id,
+        title: p.title,
+        subtitle: '${p.creator} · ${p.category}',
         cover: p.cover,
         badge: badges[i % badges.length],
         badgeColor: badgeColors[i % badgeColors.length],
@@ -847,6 +924,10 @@ class SupabasePodcastRepository implements PodcastRepository {
   @override
   Future<List<Podcast>> searchPodcasts(String query) =>
       _fetchPodcasts(search: query);
+
+  @override
+  Future<List<Podcast>> searchPodcastsWithAgeGate(String query, AgeVerificationStatus viewerAgeStatus) =>
+      _fetchPodcasts(search: query, viewerAgeStatus: viewerAgeStatus);
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: discover (Sprint 3) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
