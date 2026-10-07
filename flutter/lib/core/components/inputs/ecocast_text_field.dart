@@ -76,10 +76,8 @@ class _EcoCastTextFieldState extends State<EcoCastTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTokens.components;
     final semantic = DesignTokens.semantic;
     final spacing = DesignTokens.spacing;
-    final radius = DesignTokens.radius;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isDisabled = !widget.enabled;
 
@@ -136,8 +134,8 @@ class _EcoCastTextFieldState extends State<EcoCastTextField> {
           prefixIcon: widget.prefixIcon != null
               ? Padding(
                   padding: EdgeInsets.only(
-                    left: spacing.l,
-                    right: spacing.s,
+                    left: spacing.lg,
+                    right: spacing.xs,
                   ),
                   child: Icon(
                     widget.prefixIcon,
@@ -148,7 +146,7 @@ class _EcoCastTextFieldState extends State<EcoCastTextField> {
               : null,
           suffixIcon: widget.suffixIcon != null
               ? Padding(
-                  padding: EdgeInsets.only(right: spacing.s),
+                  padding: EdgeInsets.only(right: spacing.xs),
                   child: IconTheme(
                     data: IconThemeData(
                       size: 20,
@@ -192,7 +190,7 @@ class _EcoCastTextFieldState extends State<EcoCastTextField> {
     return field;
   }
 
-  _InputVariantTokens _getInputTokens(EcoCastTextFieldVariant variant) {
+  InputTokens _getInputTokens(EcoCastTextFieldVariant variant) {
     final tokens = DesignTokens.components;
     switch (variant) {
       case EcoCastTextFieldVariant.default_:
@@ -222,42 +220,4 @@ class _EcoCastTextFieldState extends State<EcoCastTextField> {
   }
 
   bool get isDark => Theme.of(context).brightness == Brightness.dark;
-}
-
-class _InputVariantTokens {
-  const _InputVariantTokens({
-    required this.height,
-    required this.heightCompact,
-    required this.paddingHorizontal,
-    required this.paddingVertical,
-    required this.borderRadius,
-    required this.fillColor,
-    required this.borderColor,
-    required this.borderWidth,
-    required this.focusBorderColor,
-    required this.focusBorderWidth,
-    required this.errorBorderColor,
-    required this.labelTextStyle,
-    required this.hintTextStyle,
-    required this.inputTextStyle,
-    required this.errorTextStyle,
-    required this.cursorColor,
-  });
-
-  final double height;
-  final double heightCompact;
-  final double paddingHorizontal;
-  final double paddingVertical;
-  final double borderRadius;
-  final Color fillColor;
-  final Color borderColor;
-  final double borderWidth;
-  final Color focusBorderColor;
-  final double focusBorderWidth;
-  final Color errorBorderColor;
-  final String labelTextStyle;
-  final String hintTextStyle;
-  final String inputTextStyle;
-  final String errorTextStyle;
-  final Color cursorColor;
 }

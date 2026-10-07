@@ -1065,7 +1065,7 @@ class _ChatSection extends ConsumerWidget {
             currentUserId: user?.id ?? '',
             isHost: isHost,
             isModerator: isHost,
-            maxVisible: 50,
+            maxVisible: 0,
             commentLifetime: Duration.zero,
             bottomOffset: 8,
           ),

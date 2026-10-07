@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,13 +19,11 @@ import 'comment_widgets.dart';
 /// TikTok-style flow: the newest comment is always at the BOTTOM (right
 /// above the input bar) and older comments flow upward as new ones arrive.
 ///
-/// - Only ~8-12 visible at a time
 /// - New comments pop in at the bottom
-/// - Old comments fade upward and disappear
+/// - Older comments remain available by scrolling upward
 /// - Does not cover host info or reaction animations
 ///
-/// Uses AnimatedList for smooth insertions and automatic removal of old
-/// comments after a configurable lifetime.
+/// Uses AnimatedList for smooth insertions without expiring chat history.
 class LiveCommentOverlay extends ConsumerStatefulWidget {
   const LiveCommentOverlay({
     super.key,
@@ -35,7 +31,7 @@ class LiveCommentOverlay extends ConsumerStatefulWidget {
     required this.currentUserId,
     required this.isHost,
     required this.isModerator,
-    this.maxVisible = 50,
+    this.maxVisible = 0,
     this.commentLifetime = Duration.zero,
     this.bottomOffset = 60,
     this.onReplyToComment,
@@ -64,7 +60,6 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
   final GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
   final ScrollController _scrollController = ScrollController();
   final List<LiveComment> _displayedComments = [];
-  Timer? _cleanupTimer;
 
   /// Feed keys already handed to the AnimatedList.
   ///
@@ -99,7 +94,6 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
 
   @override
   void dispose() {
-    _cleanupTimer?.cancel();
     _scrollController.dispose();
     // Leaving the room removes the realtime subscription instead of leaving
     // it open for the app's lifetime. Deferred post-frame: the notifier
@@ -263,7 +257,8 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
       duration: const Duration(milliseconds: 400),
     );
 
-    if (_displayedComments.length > widget.maxVisible) {
+    if (widget.maxVisible > 0 &&
+        _displayedComments.length > widget.maxVisible) {
       final oldestNonPinned = _displayedComments.lastIndexWhere(
         (c) => !c.isPinned,
       );
@@ -300,7 +295,11 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     }
   }
 
-  void _showContextMenu(BuildContext context, LiveComment comment, bool isDark) {
+  void _showContextMenu(
+    BuildContext context,
+    LiveComment comment,
+    bool isDark,
+  ) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -310,11 +309,15 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
         isHost: widget.isHost,
         isModerator: widget.isModerator,
         isDark: isDark,
-        onPin: () => ref.read(liveCommentProvider.notifier).pinComment(comment.id),
+        onPin: () =>
+            ref.read(liveCommentProvider.notifier).pinComment(comment.id),
         onUnpin: () => ref.read(liveCommentProvider.notifier).unpinComment(),
-        onDelete: () => ref.read(liveCommentProvider.notifier).deleteComment(comment.id),
-        onMute: () => ref.read(liveCommentProvider.notifier).muteUser(comment.authorId),
-        onBlock: () => ref.read(liveCommentProvider.notifier).blockUser(comment.authorId),
+        onDelete: () =>
+            ref.read(liveCommentProvider.notifier).deleteComment(comment.id),
+        onMute: () =>
+            ref.read(liveCommentProvider.notifier).muteUser(comment.authorId),
+        onBlock: () =>
+            ref.read(liveCommentProvider.notifier).blockUser(comment.authorId),
         onReply: () => widget.onReplyToComment?.call(comment),
         onCopy: () {
           Clipboard.setData(ClipboardData(text: comment.text));
@@ -348,8 +351,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     ];
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final text = AppColors.textPrimary;
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
 
     showModalBottomSheet<void>(
       context: context,
@@ -364,7 +366,9 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
               onTap: () async {
                 final messenger = ScaffoldMessenger.of(context);
                 try {
-                  await ref.read(commentRepositoryProvider).reportComment(
+                  await ref
+                      .read(commentRepositoryProvider)
+                      .reportComment(
                         contentId: comment.id,
                         contentType: 'live',
                         authorId: comment.authorId,
@@ -375,7 +379,9 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
                     ..hideCurrentSnackBar()
                     ..showSnackBar(
                       const SnackBar(
-                        content: Text('Report submitted — thanks for keeping EcoCast safe'),
+                        content: Text(
+                          'Report submitted — thanks for keeping EcoCast safe',
+                        ),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
@@ -385,7 +391,9 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
                     ..hideCurrentSnackBar()
                     ..showSnackBar(
                       const SnackBar(
-                        content: Text('Could not submit the report — please try again'),
+                        content: Text(
+                          'Could not submit the report — please try again',
+                        ),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );

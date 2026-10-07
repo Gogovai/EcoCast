@@ -4,8 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart'
-import '../../../../core/theme/app_shadows.dart';
+import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/detail_scaffold.dart';
@@ -18,10 +17,12 @@ class CreatorApplicationFlow extends ConsumerStatefulWidget {
   const CreatorApplicationFlow({super.key});
 
   @override
-  ConsumerState<CreatorApplicationFlow> createState() => _CreatorApplicationFlowState();
+  ConsumerState<CreatorApplicationFlow> createState() =>
+      _CreatorApplicationFlowState();
 }
 
-class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow> {
+class _CreatorApplicationFlowState
+    extends ConsumerState<CreatorApplicationFlow> {
   int _currentStep = 0;
   final _formKey = GlobalKey<FormState>();
 
@@ -42,13 +43,28 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
   String? _verificationDocUrl;
 
   final List<String> _categories = [
-    'Technology', 'Business', 'Science', 'Health', 'Education',
-    'Entertainment', 'Sports', 'Music', 'Comedy', 'News',
-    'True Crime', 'History', 'Fiction', 'Arts', 'Other',
+    'Technology',
+    'Business',
+    'Science',
+    'Health',
+    'Education',
+    'Entertainment',
+    'Sports',
+    'Music',
+    'Comedy',
+    'News',
+    'True Crime',
+    'History',
+    'Fiction',
+    'Arts',
+    'Other',
   ];
 
   final List<String> _docTypes = [
-    'Government ID', 'Passport', 'Driver License', 'Business Registration',
+    'Government ID',
+    'Passport',
+    'Driver License',
+    'Business Registration',
   ];
 
   @override
@@ -116,7 +132,9 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.titleS,
                 fontWeight: FontWeight.w800,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                color: isDark
+                    ? AppColors.darkTextPrimary
+                    : AppColors.lightTextPrimary,
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -125,7 +143,9 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
               ),
             ),
             const SizedBox(height: AppSpacing.xxl),
@@ -133,7 +153,10 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
             // Legal Name
             TextFormField(
               controller: _legalNameController,
-              decoration: _inputDecoration('Legal Name', 'Your full legal name'),
+              decoration: _inputDecoration(
+                'Legal Name',
+                'Your full legal name',
+              ),
               validator: (v) => v?.trim().isEmpty == true ? 'Required' : null,
             ),
             const SizedBox(height: AppSpacing.m),
@@ -141,17 +164,28 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
             // Display Name
             TextFormField(
               controller: _displayNameController,
-              decoration: _inputDecoration('Display Name', 'How listeners will see you'),
+              decoration: _inputDecoration(
+                'Display Name',
+                'How listeners will see you',
+              ),
               validator: (v) => v?.trim().isEmpty == true ? 'Required' : null,
             ),
             const SizedBox(height: AppSpacing.m),
 
             // Category
             DropdownButtonFormField<String>(
-              initialValue: _categoryController.text.isNotEmpty ? _categoryController.text : null,
-              decoration: _inputDecoration('Category', 'Select your content category'),
-              items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-              onChanged: (v) => setState(() => _categoryController.text = v ?? ''),
+              initialValue: _categoryController.text.isNotEmpty
+                  ? _categoryController.text
+                  : null,
+              decoration: _inputDecoration(
+                'Category',
+                'Select your content category',
+              ),
+              items: _categories
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                  .toList(),
+              onChanged: (v) =>
+                  setState(() => _categoryController.text = v ?? ''),
               validator: (v) => v == null ? 'Required' : null,
             ),
             const SizedBox(height: AppSpacing.m),
@@ -161,7 +195,10 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
               controller: _bioController,
               maxLines: 4,
               maxLength: 500,
-              decoration: _inputDecoration('Bio', 'Tell listeners about you and your content'),
+              decoration: _inputDecoration(
+                'Bio',
+                'Tell listeners about you and your content',
+              ),
               validator: (v) => v?.trim().isEmpty == true ? 'Required' : null,
             ),
             const SizedBox(height: AppSpacing.m),
@@ -169,7 +206,10 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
             // Website (optional)
             TextFormField(
               controller: _websiteController,
-              decoration: _inputDecoration('Website (Optional)', 'https://yourwebsite.com'),
+              decoration: _inputDecoration(
+                'Website (Optional)',
+                'https://yourwebsite.com',
+              ),
               keyboardType: TextInputType.url,
             ),
           ],
@@ -198,7 +238,9 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.titleS,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                  color: isDark
+                      ? AppColors.darkTextPrimary
+                      : AppColors.lightTextPrimary,
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -207,17 +249,20 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.body,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                  color: isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.xxl),
 
-              for (final doc in documents) _AgreementCard(
-                document: doc,
-                isAccepted: _getAcceptance(doc),
-                onChanged: (v) => _setAcceptance(doc, v),
-                isDark: isDark,
-              ),
+              for (final doc in documents)
+                _AgreementCard(
+                  document: doc,
+                  isAccepted: _getAcceptance(doc),
+                  onChanged: (v) => _setAcceptance(doc, v),
+                  isDark: isDark,
+                ),
 
               const SizedBox(height: AppSpacing.xl),
               Container(
@@ -225,7 +270,9 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
                 decoration: BoxDecoration(
                   color: AppColors.info.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(AppRadius.l),
-                  border: Border.all(color: AppColors.info.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: AppColors.info.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -263,7 +310,9 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
               fontFamily: AppTypography.fontFamily,
               fontSize: AppTypography.titleS,
               fontWeight: FontWeight.w800,
-              color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+              color: isDark
+                  ? AppColors.darkTextPrimary
+                  : AppColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -272,7 +321,9 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
               fontSize: AppTypography.body,
-              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+              color: isDark
+                  ? AppColors.darkTextSecondary
+                  : AppColors.lightTextSecondary,
             ),
           ),
           const SizedBox(height: AppSpacing.xxl),
@@ -280,8 +331,13 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
           // Document Type
           DropdownButtonFormField<String>(
             initialValue: _verificationDocType,
-            decoration: _inputDecoration('Document Type', 'Select document type'),
-            items: _docTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+            decoration: _inputDecoration(
+              'Document Type',
+              'Select document type',
+            ),
+            items: _docTypes
+                .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                .toList(),
             onChanged: (v) => setState(() => _verificationDocType = v),
           ),
           const SizedBox(height: AppSpacing.m),
@@ -294,7 +350,9 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
                 Icon(
                   Icons.cloud_upload_outlined,
                   size: 48,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                  color: isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary,
                 ),
                 const SizedBox(height: AppSpacing.m),
                 Text(
@@ -303,7 +361,9 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.body,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                    color: isDark
+                        ? AppColors.darkTextPrimary
+                        : AppColors.lightTextPrimary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -312,14 +372,20 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.meta,
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                    color: isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.l),
                 FilledButton.icon(
                   onPressed: _pickDocument,
                   icon: const Icon(Icons.file_upload_rounded),
-                  label: Text(_verificationDocUrl != null ? 'Document Selected' : 'Choose File'),
+                  label: Text(
+                    _verificationDocUrl != null
+                        ? 'Document Selected'
+                        : 'Choose File',
+                  ),
                 ),
                 if (_verificationDocUrl != null) ...[
                   const SizedBox(height: AppSpacing.m),
@@ -369,7 +435,11 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Row(
                       children: [
-                        Icon(Icons.check_circle_rounded, size: 14, color: AppColors.success),
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 14,
+                          color: AppColors.success,
+                        ),
                         const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
@@ -377,7 +447,9 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
                             style: TextStyle(
                               fontFamily: AppTypography.fontFamily,
                               fontSize: AppTypography.meta,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                              color: isDark
+                                  ? AppColors.darkTextSecondary
+                                  : AppColors.lightTextSecondary,
                             ),
                           ),
                         ),
@@ -411,7 +483,10 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
         borderRadius: BorderRadius.circular(AppRadius.input),
         borderSide: BorderSide(color: AppColors.eco, width: 2),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.m),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.l,
+        vertical: AppSpacing.m,
+      ),
     );
   }
 
@@ -432,7 +507,9 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
                 onPressed: () => setState(() => _currentStep--),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.button),
+                  ),
                 ),
                 child: const Text('Back'),
               ),
@@ -444,14 +521,18 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
               onPressed: canProceed ? _handleNext : null,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                ),
                 backgroundColor: AppColors.eco,
               ),
-              child: Text(_currentStep == 2 ? 'Submit Application' : 'Continue'),
+              child: Text(
+                _currentStep == 2 ? 'Submit Application' : 'Continue',
+              ),
             ),
           ),
         ],
-      );
+      ),
     );
   }
 
@@ -459,11 +540,13 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
     switch (_currentStep) {
       case 0:
         return _legalNameController.text.trim().isNotEmpty &&
-               _displayNameController.text.trim().isNotEmpty &&
-               _categoryController.text.isNotEmpty &&
-               _bioController.text.trim().isNotEmpty;
+            _displayNameController.text.trim().isNotEmpty &&
+            _categoryController.text.isNotEmpty &&
+            _bioController.text.trim().isNotEmpty;
       case 1:
-        return _creatorAgreementAccepted && _tosAccepted && _privacyPolicyAccepted;
+        return _creatorAgreementAccepted &&
+            _tosAccepted &&
+            _privacyPolicyAccepted;
       case 2:
         return _verificationDocType != null && _verificationDocUrl != null;
       default:
@@ -484,22 +567,28 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
 
     // Step 1: Create/update application
     try {
-      await ref.read(creatorApplicationRepositoryProvider).upsertApplication(
-        legalName: _legalNameController.text.trim(),
-        displayName: _displayNameController.text.trim(),
-        category: _categoryController.text,
-        bio: _bioController.text.trim(),
-        websiteUrl: _websiteController.text.trim().isEmpty ? null : _websiteController.text.trim(),
-        creatorAgreementAccepted: _creatorAgreementAccepted,
-        tosAccepted: _tosAccepted,
-        privacyPolicyAccepted: _privacyPolicyAccepted,
-        agreementVersion: '1.0',
-        tosVersion: '1.0',
-        privacyVersion: '1.0',
-        status: ApplicationStatus.submitted,
-      );
+      await ref
+          .read(creatorApplicationRepositoryProvider)
+          .upsertApplication(
+            legalName: _legalNameController.text.trim(),
+            displayName: _displayNameController.text.trim(),
+            category: _categoryController.text,
+            bio: _bioController.text.trim(),
+            websiteUrl: _websiteController.text.trim().isEmpty
+                ? null
+                : _websiteController.text.trim(),
+            creatorAgreementAccepted: _creatorAgreementAccepted,
+            tosAccepted: _tosAccepted,
+            privacyPolicyAccepted: _privacyPolicyAccepted,
+            agreementVersion: '1.0',
+            tosVersion: '1.0',
+            privacyVersion: '1.0',
+            status: ApplicationStatus.submitted,
+          );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Failed to save application: $e')));
+      messenger.showSnackBar(
+        SnackBar(content: Text('Failed to save application: $e')),
+      );
       return;
     }
 
@@ -514,24 +603,34 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
     // Step 3: Update verification
     if (_verificationDocType != null && _verificationDocUrl != null) {
       try {
-        await ref.read(creatorApplicationRepositoryProvider).updateVerification(
-          documentType: _verificationDocType!,
-          documentUrl: _verificationDocUrl!,
-        );
+        await ref
+            .read(creatorApplicationRepositoryProvider)
+            .updateVerification(
+              documentType: _verificationDocType!,
+              documentUrl: _verificationDocUrl!,
+            );
       } catch (e) {
-        messenger.showSnackBar(SnackBar(content: Text('Verification saved but upload failed: $e')));
+        messenger.showSnackBar(
+          SnackBar(content: Text('Verification saved but upload failed: $e')),
+        );
       }
     }
 
     if (!mounted) return;
-    messenger.showSnackBar(const SnackBar(content: Text('Application submitted! We\'ll review it shortly.')));
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Application submitted! We\'ll review it shortly.'),
+      ),
+    );
     context.go(AppRoutes.home);
   }
 
   Future<void> _pickDocument() async {
     // In production, use file_picker or image_picker
     // For now, simulate selection
-    setState(() => _verificationDocUrl = 'https://example.com/uploaded_doc.pdf');
+    setState(
+      () => _verificationDocUrl = 'https://example.com/uploaded_doc.pdf',
+    );
   }
 
   bool _getAcceptance(LegalDocument doc) {
@@ -558,7 +657,11 @@ class _CreatorApplicationFlowState extends ConsumerState<CreatorApplicationFlow>
           break;
         case LegalDocType.privacyPolicy:
           _privacyPolicyAccepted = value;
-          break:
+          break;
+        case LegalDocType.communityGuidelines:
+        case LegalDocType.dmcaPolicy:
+        case LegalDocType.copyrightPolicy:
+          break;
       }
     });
   }
@@ -583,7 +686,12 @@ class _ProgressIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xl, AppSpacing.xl, AppSpacing.m),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.xl,
+        AppSpacing.xl,
+        AppSpacing.m,
+      ),
       child: Row(
         children: [
           for (var i = 0; i < steps.length; i++) ...[
@@ -597,18 +705,26 @@ class _ProgressIndicator extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: i <= currentStep
                           ? AppColors.eco
-                          : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05)),
+                          : (isDark
+                                ? Colors.white.withValues(alpha: 0.1)
+                                : Colors.black.withValues(alpha: 0.05)),
                       border: Border.all(
                         color: i <= currentStep
                             ? AppColors.eco
-                            : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05)),
+                            : (isDark
+                                  ? Colors.white.withValues(alpha: 0.1)
+                                  : Colors.black.withValues(alpha: 0.05)),
                         width: 2,
                       ),
                     ),
                     child: Icon(
                       i < currentStep ? Icons.check_rounded : steps[i].icon,
                       size: 16,
-                      color: i <= currentStep ? Colors.white : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                      color: i <= currentStep
+                          ? Colors.white
+                          : (isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.lightTextSecondary),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
@@ -617,8 +733,14 @@ class _ProgressIndicator extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.micro,
-                      fontWeight: i <= currentStep ? FontWeight.w700 : FontWeight.w500,
-                      color: i <= currentStep ? AppColors.eco : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                      fontWeight: i <= currentStep
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: i <= currentStep
+                          ? AppColors.eco
+                          : (isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.lightTextSecondary),
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -630,7 +752,11 @@ class _ProgressIndicator extends StatelessWidget {
                 child: Container(
                   height: 2,
                   margin: const EdgeInsets.only(bottom: 20),
-                  color: i < currentStep ? AppColors.eco : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05)),
+                  color: i < currentStep
+                      ? AppColors.eco
+                      : (isDark
+                            ? Colors.white.withValues(alpha: 0.1)
+                            : Colors.black.withValues(alpha: 0.05)),
                 ),
               ),
           ],
@@ -660,12 +786,16 @@ class _AgreementCard extends ConsumerWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.m),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isAccepted
               ? AppColors.success.withValues(alpha: 0.5)
-              : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05)),
+              : (isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.05)),
         ),
       ),
       child: Column(
@@ -676,8 +806,12 @@ class _AgreementCard extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isAccepted
                   ? AppColors.success.withValues(alpha: 0.1)
-                  : (isDark ? Colors.white.withValues(alpha: 0.03) : Colors.black.withValues(alpha: 0.02)),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.group)),
+                  : (isDark
+                        ? Colors.white.withValues(alpha: 0.03)
+                        : Colors.black.withValues(alpha: 0.02)),
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(AppRadius.group),
+              ),
             ),
             child: Row(
               children: [
@@ -691,7 +825,9 @@ class _AgreementCard extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(AppRadius.l),
                   ),
                   child: Icon(
-                    isAccepted ? Icons.check_rounded : Icons.description_rounded,
+                    isAccepted
+                        ? Icons.check_rounded
+                        : Icons.description_rounded,
                     color: isAccepted ? AppColors.success : AppColors.ecoLight,
                     size: 20,
                   ),
@@ -727,7 +863,9 @@ class _AgreementCard extends ConsumerWidget {
                   onChanged: onChanged,
                   activeThumbColor: AppColors.success,
                   inactiveThumbColor: muted,
-                  inactiveTrackColor: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
+                  inactiveTrackColor: isDark
+                      ? Colors.white.withValues(alpha: 0.1)
+                      : Colors.black.withValues(alpha: 0.05),
                 ),
               ],
             ),
@@ -761,11 +899,16 @@ class _AgreementCard extends ConsumerWidget {
                     if (document.requiresAcceptance && !isAccepted) ...[
                       const SizedBox(width: AppSpacing.s),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s,
+                          vertical: AppSpacing.xxs,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.warning.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(AppRadius.badge),
-                          border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+                          border: Border.all(
+                            color: AppColors.warning.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Text(
                           'Required',
@@ -784,8 +927,9 @@ class _AgreementCard extends ConsumerWidget {
             ),
           ),
         ],
-      );
-    }
+      ),
+    );
+  }
 
   void _showFullDocument(BuildContext context) {
     showModalBottomSheet(
@@ -821,9 +965,12 @@ class _LegalDocumentSheet extends StatelessWidget {
         children: [
           Center(
             child: Container(
-              width: 36, height: 4,
+              width: 36,
+              height: 4,
               decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.25) : Colors.black.withValues(alpha: 0.15),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.25)
+                    : Colors.black.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -857,7 +1004,9 @@ class _LegalDocumentSheet extends StatelessWidget {
                   fontFamily: 'Inter',
                   fontSize: 15,
                   height: 1.6,
-                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                  color: isDark
+                      ? AppColors.darkTextPrimary
+                      : AppColors.lightTextPrimary,
                 ),
               ),
             ),

@@ -1,4 +1,5 @@
 import 'package:ecocast/theme/app_theme.dart';
+import 'package:ecocast/core/theme/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,7 +17,7 @@ void main() {
 
   test('dark theme uses the EcoCast scaffold background', () {
     final theme = AppTheme.dark;
-    expect(theme.scaffoldBackgroundColor, AppColors.background);
+    expect(theme.scaffoldBackgroundColor, DesignTokens.colors.background);
     expect(theme.brightness, Brightness.dark);
     expect(theme.textTheme.bodyMedium?.fontFamily, 'Satoshi');
   });

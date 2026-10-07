@@ -62,6 +62,9 @@ abstract final class AppColors {
   static const Color emerald = Color(0xFF10B981);
   static const Color blue = Color(0xFF60A5FA);
   static const Color rose = Color(0xFFFB7185);
+  static const Color success = green;
+  static const Color warning = gold;
+  static const Color info = sky;
 
   // ════════════════════════════════════════════════════════════════════
   //  SURFACES — dark-only

@@ -35,10 +35,8 @@ class LiveRoomSettingsScreen extends ConsumerStatefulWidget {
 class _LiveRoomSettingsScreenState
     extends ConsumerState<LiveRoomSettingsScreen> {
   double _bgVolume = 0.35;
-  bool _greetingEnabled = true;
-  final _greetingController = TextEditingController(
-    text: 'Welcome to the room — settle in and share what you notice.',
-  );
+  bool _greetingEnabled = false;
+  final _greetingController = TextEditingController();
   bool _callInsEnabled = true;
   bool _settingsInitialized = false;
   final Map<String, double> _micVolumes = {};
@@ -433,8 +431,12 @@ class _LiveRoomSettingsScreenState
         setState(() {
           _settingsInitialized = true;
           _callInsEnabled = currentHost.stageRequestsEnabled;
-          _greetingEnabled = currentHost.greetingMessage.isNotEmpty;
-          _greetingController.text = currentHost.greetingMessage;
+          final greeting = currentHost.greetingMessage ==
+                  'Welcome to the room — settle in and share what you notice.'
+              ? ''
+              : currentHost.greetingMessage;
+          _greetingEnabled = greeting.isNotEmpty;
+          _greetingController.text = greeting;
           _bgVolume = currentHost.backgroundAudioVolume;
           _musicName = currentHost.backgroundAudioUrl == null
               ? null
@@ -1082,6 +1084,8 @@ class _LiveRoomSettingsScreenState
                                             Expanded(
                                               child: Slider(
                                                 value: _bgVolume,
+                                                label:
+                                                    '${(_bgVolume * 100).round()}%',
                                                 onChanged: hostState.busy
                                                     ? null
                                                     : (v) {

@@ -7,8 +7,6 @@
 
 library;
 
-import 'package:flutter/material.dart';
-
 import 'breakpoint_tokens.dart';
 import 'color_tokens.dart';
 import 'component_tokens.dart';
@@ -25,7 +23,7 @@ export 'typography_tokens.dart';
 export 'spacing_tokens.dart';
 export 'radius_tokens.dart';
 export 'elevation_tokens.dart';
-export 'icon_tokens.dart';
+export 'icon_tokens.dart' show IconTokens;
 export 'motion_tokens.dart';
 export 'component_tokens.dart';
 export 'semantic_tokens.dart';

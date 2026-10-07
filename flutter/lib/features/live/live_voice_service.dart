@@ -11,8 +11,12 @@ import '../../core/config/supabase_config.dart';
 import '../../core/services/app_user.dart';
 import '../../repositories/live_repository.dart';
 import '_live_audio_volume_native.dart'
-    if (dart.library.js) '_live_audio_volume_web.dart' as audio_volume;
+    if (dart.library.js) '_live_audio_volume_web.dart'
+    as audio_volume;
 import 'live_data.dart';
+
+const _microphonePermissionError =
+    'Microphone access failed. Please allow microphone access and try again.';
 
 /// Connection status of the live voice room (LiveKit transport).
 enum LiveVoiceStatus {
@@ -211,6 +215,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   bool _canPublish = false;
   AppUser? _lastUser;
   bool _disposed = false;
+
   /// User's explicit mic intent — survives LiveKit track events so a muted
   /// mic is never force-unpublished-and-republished by the health check.
   bool _userMicEnabled = true;
@@ -361,11 +366,13 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     if (stale()) return;
 
     if (!micOk) {
-      state = LiveVoiceState(
+      state = state.copyWith(
         status: LiveVoiceStatus.error,
-        error: 'Microphone access failed. Please allow microphone access '
+        error:
+            'Microphone access failed. Please allow microphone access '
             'and try again.',
         canPublish: canPublish,
+        micEnabled: false,
       );
       return;
     }
@@ -783,7 +790,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     if (status.isPermanentlyDenied) {
       state = state.copyWith(
         status: LiveVoiceStatus.error,
-        error: 'microphone_denied',
+        error: _microphonePermissionError,
         micPermanentlyDenied: true,
       );
       return false;
@@ -791,7 +798,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     if (status.isRestricted) {
       state = state.copyWith(
         status: LiveVoiceStatus.error,
-        error: 'microphone_denied',
+        error: _microphonePermissionError,
         micRestricted: true,
       );
       return false;
@@ -810,19 +817,19 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     if (status.isPermanentlyDenied) {
       state = state.copyWith(
         status: LiveVoiceStatus.error,
-        error: 'microphone_denied',
+        error: _microphonePermissionError,
         micPermanentlyDenied: true,
       );
     } else if (status.isRestricted) {
       state = state.copyWith(
         status: LiveVoiceStatus.error,
-        error: 'microphone_denied',
+        error: _microphonePermissionError,
         micRestricted: true,
       );
     } else {
       state = LiveVoiceState(
         status: LiveVoiceStatus.error,
-        error: 'microphone_denied',
+        error: _microphonePermissionError,
         canPublish: state.canPublish,
       );
     }
@@ -945,7 +952,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             localAudioPublished: published,
             // Only sync micEnabled from LiveKit when the user hasn't
             // explicitly muted — a muted mic must stay muted.
-            micEnabled: state.canPublish && _userMicEnabled ? published : (_userMicEnabled ? state.micEnabled : false),
+            micEnabled: state.canPublish && _userMicEnabled
+                ? published
+                : (_userMicEnabled ? state.micEnabled : false),
           );
           // Re-publish only when the user wants the mic on.
           if (state.canPublish && !published && _userMicEnabled) {
@@ -963,7 +972,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           final published = _localAudioPublished(room, state.canPublish);
           state = state.copyWith(
             localAudioPublished: published,
-            micEnabled: state.canPublish && _userMicEnabled ? published : (_userMicEnabled ? state.micEnabled : false),
+            micEnabled: state.canPublish && _userMicEnabled
+                ? published
+                : (_userMicEnabled ? state.micEnabled : false),
           );
         }
       case AudioPlaybackStatusChanged e:

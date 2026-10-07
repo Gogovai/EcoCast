@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/detail_scaffold.dart';
 import '../../../../core/widgets/skeleton.dart';
+import '../admin_provider.dart' show adminDmcaNoticesProvider;
 import '../../../repositories/dmca_repository.dart';
 
 /// DMCA Notices admin page
@@ -35,8 +36,9 @@ class _DMCAAdminPageState extends ConsumerState<DMCAAdminPage>
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final noticesFuture = ref.watch(adminDmcaNoticesProvider.future);
 
     return DetailScaffold(
       title: 'DMCA Notices',
@@ -71,10 +73,7 @@ class _DMCAAdminPageState extends ConsumerState<DMCAAdminPage>
           // Notices list
           Expanded(
             child: FutureBuilder<List<DmcaNotice>>(
-              future: ref.read(dmcaRepositoryProvider).listNotices(
-                status: _statusFilter,
-                limit: 100,
-              ),
+              future: noticesFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return _buildSkeleton(isDark);
@@ -83,7 +82,13 @@ class _DMCAAdminPageState extends ConsumerState<DMCAAdminPage>
                   return _buildError(isDark, ref);
                 }
 
-                final notices = snapshot.data ?? [];
+                final notices = (snapshot.data ?? [])
+                    .where(
+                      (notice) =>
+                          _statusFilter == null ||
+                          notice.status == _statusFilter,
+                    )
+                    .toList();
                 if (notices.isEmpty) {
                   return _buildEmpty(isDark, 'No DMCA notices');
                 }
@@ -97,7 +102,9 @@ class _DMCAAdminPageState extends ConsumerState<DMCAAdminPage>
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.titleS,
                         fontWeight: FontWeight.w800,
-                        color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                        color: isDark
+                            ? AppColors.darkTextPrimary
+                            : AppColors.lightTextPrimary,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.m),
@@ -109,62 +116,66 @@ class _DMCAAdminPageState extends ConsumerState<DMCAAdminPage>
             ),
           ),
         ],
-      );
-    }
+      ),
+    );
   }
 
   Widget _buildSkeleton(bool isDark) => ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          const SizedBox(height: 56), // Filter bar space
-          for (var i = 0; i < 3; i++)
-            const Padding(
-              padding: EdgeInsets.only(bottom: AppSpacing.m),
-              child: SkeletonBlock(height: 200, radius: AppRadius.group),
-            ),
-        ],
-      );
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    physics: const AlwaysScrollableScrollPhysics(),
+    children: [
+      const SizedBox(height: 56), // Filter bar space
+      for (var i = 0; i < 3; i++)
+        const Padding(
+          padding: EdgeInsets.only(bottom: AppSpacing.m),
+          child: SkeletonBlock(height: 200, radius: AppRadius.group),
+        ),
+    ],
+  );
 
   Widget _buildError(bool isDark, WidgetRef ref) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          const SizedBox(height: AppSpacing.xl),
-          Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.ecoLight),
-          const SizedBox(height: AppSpacing.m),
-          Center(
-            child: Text(
-              'Could not load DMCA notices',
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
-            ),
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    children: [
+      const SizedBox(height: AppSpacing.xl),
+      Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.ecoLight),
+      const SizedBox(height: AppSpacing.m),
+      Center(
+        child: Text(
+          'Could not load DMCA notices',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
           ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 
   Widget _buildEmpty(bool isDark, String message) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          const SizedBox(height: AppSpacing.xl),
-          Icon(Icons.shield_rounded, size: 40, color: AppColors.ecoLight),
-          const SizedBox(height: AppSpacing.m),
-          Center(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
-            ),
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    children: [
+      const SizedBox(height: AppSpacing.xl),
+      Icon(Icons.shield_rounded, size: 40, color: AppColors.ecoLight),
+      const SizedBox(height: AppSpacing.m),
+      Center(
+        child: Text(
+          message,
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
           ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 
   String _formatStatus(DmcaStatus status) {
     return switch (status) {
@@ -179,7 +190,11 @@ class _DMCAAdminPageState extends ConsumerState<DMCAAdminPage>
 }
 
 class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.label, required this.selected, required this.onTap});
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -198,16 +213,28 @@ class _FilterChip extends StatelessWidget {
       ),
       selected: selected,
       onSelected: (_) => onTap(),
-      backgroundColor: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+      backgroundColor: isDark
+          ? Colors.white.withValues(alpha: 0.05)
+          : AppColors.lightSurface,
       selectedColor: AppColors.eco.withValues(alpha: 0.15),
       checkmarkColor: AppColors.ecoLight,
       labelStyle: TextStyle(
-        color: selected ? AppColors.ecoLight : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+        color: selected
+            ? AppColors.ecoLight
+            : (isDark
+                  ? AppColors.darkTextSecondary
+                  : AppColors.lightTextSecondary),
       ),
       side: BorderSide(
-        color: selected ? AppColors.ecoLight : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05)),
+        color: selected
+            ? AppColors.ecoLight
+            : (isDark
+                  ? Colors.white.withValues(alpha: 0.1)
+                  : Colors.black.withValues(alpha: 0.05)),
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.badge)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.badge),
+      ),
     );
   }
 }
@@ -226,7 +253,9 @@ class _DMCACard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.m),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -245,7 +274,11 @@ class _DMCACard extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.copyright_rounded, size: 18, color: AppColors.coral),
+                        Icon(
+                          Icons.copyright_rounded,
+                          size: 18,
+                          color: AppColors.coral,
+                        ),
                         const SizedBox(width: AppSpacing.s),
                         Text(
                           'DMCA Notice',
@@ -287,27 +320,37 @@ class _DMCACard extends ConsumerWidget {
             Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
-              children: notice.infringingMaterialUrls.map((url) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
-                  borderRadius: BorderRadius.circular(AppRadius.badge),
-                ),
-                child: Text(
-                  url.length > 40 ? '${url.substring(0, 40)}…' : url,
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.micro,
-                    color: muted,
-                  ),
-                ),
-              )).toList(),
+              children: notice.infringingMaterialUrls
+                  .map(
+                    (url) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s,
+                        vertical: AppSpacing.xxs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.04)
+                            : Colors.black.withValues(alpha: 0.03),
+                        borderRadius: BorderRadius.circular(AppRadius.badge),
+                      ),
+                      child: Text(
+                        url.length > 40 ? '${url.substring(0, 40)}…' : url,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.micro,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
             ),
           ],
           const SizedBox(height: AppSpacing.s),
           _DMCAActions(notice: notice),
         ],
-      );
+      ),
+    );
   }
 }
 
@@ -327,7 +370,10 @@ class _DMCAStatusChip extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppRadius.badge),
@@ -352,13 +398,12 @@ class _DMCAActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Wrap(
       spacing: AppSpacing.s,
       runSpacing: AppSpacing.s,
       children: [
-        if (notice.status == DmcaStatus.received || notice.status == DmcaStatus.underReview) ...[
+        if (notice.status == DmcaStatus.received ||
+            notice.status == DmcaStatus.underReview) ...[
           OutlinedButton.icon(
             onPressed: () => _updateStatus(ref, notice, DmcaStatus.underReview),
             icon: const Icon(Icons.visibility_rounded, size: 16),
@@ -400,19 +445,25 @@ class _DMCAActions extends ConsumerWidget {
     );
   }
 
-  Future<void> _updateStatus(WidgetRef ref, DmcaNotice notice, DmcaStatus status) async {
+  Future<void> _updateStatus(
+    WidgetRef ref,
+    DmcaNotice notice,
+    DmcaStatus status,
+  ) async {
     try {
-      await ref.read(dmcaRepositoryProvider).updateNotice(
-        noticeId: notice.noticeId,
-        status: status,
-        processedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider); // Refresh parent
+      await ref
+          .read(dmcaRepositoryProvider)
+          .updateNotice(
+            noticeId: notice.noticeId,
+            status: status,
+            processedBy: 'admin',
+          );
+      ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -422,18 +473,20 @@ class _DMCAActions extends ConsumerWidget {
     if (reason == null || reason.isEmpty) return;
 
     try {
-      await ref.read(dmcaRepositoryProvider).updateNotice(
-        noticeId: notice.noticeId,
-        status: DmcaStatus.actionTaken,
-        actionTaken: reason,
-        processedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(dmcaRepositoryProvider)
+          .updateNotice(
+            noticeId: notice.noticeId,
+            status: DmcaStatus.actionTaken,
+            actionTaken: reason,
+            processedBy: 'admin',
+          );
+      ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -443,10 +496,18 @@ class _DMCAActions extends ConsumerWidget {
       context: ref.context,
       builder: (context) => AlertDialog(
         title: const Text('Restore Content?'),
-        content: const Text('This will restore the content that was removed. The claimant has 10-14 business days to file a lawsuit.'),
+        content: const Text(
+          'This will restore the content that was removed. The claimant has 10-14 business days to file a lawsuit.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restore')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Restore'),
+          ),
         ],
       ),
     );
@@ -454,33 +515,34 @@ class _DMCAActions extends ConsumerWidget {
     if (confirmed != true) return;
 
     try {
-      await ref.read(dmcaRepositoryProvider).restoreContent(
-        noticeId: notice.noticeId,
-        restoredBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(dmcaRepositoryProvider)
+          .restoreContent(noticeId: notice.noticeId, restoredBy: 'admin');
+      ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
 
   Future<void> _closeNotice(WidgetRef ref, DmcaNotice notice) async {
     try {
-      await ref.read(dmcaRepositoryProvider).updateNotice(
-        noticeId: notice.noticeId,
-        status: DmcaStatus.closed,
-        processedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(dmcaRepositoryProvider)
+          .updateNotice(
+            noticeId: notice.noticeId,
+            status: DmcaStatus.closed,
+            processedBy: 'admin',
+          );
+      ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -504,12 +566,19 @@ class _DMCAActions extends ConsumerWidget {
           controller: controller,
           maxLines: 3,
           decoration: const InputDecoration(
-            hintText: 'Describe action taken (e.g., removed episode, muted track, disabled account)',
+            hintText:
+                'Describe action taken (e.g., removed episode, muted track, disabled account)',
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Submit')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Submit'),
+          ),
         ],
       ),
     );
@@ -542,30 +611,60 @@ class _DMCADetailSheet extends StatelessWidget {
           children: [
             Center(
               child: Container(
-                width: 36, height: 4,
+                width: 36,
+                height: 4,
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.25) : Colors.black.withValues(alpha: 0.15),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.25)
+                      : Colors.black.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: AppSpacing.l),
-            Text('DMCA Notice Details', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+            Text(
+              'DMCA Notice Details',
+              style: TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: AppSpacing.l),
             _DetailRow('Notice ID', notice.noticeId),
             _DetailRow('Status', notice.status.name),
-            _DetailRow('Claimant', '${notice.claimantName} (${notice.claimantEmail})'),
+            _DetailRow(
+              'Claimant',
+              '${notice.claimantName} (${notice.claimantEmail})',
+            ),
             _DetailRow('Received', notice.receivedAt.toString()),
-            if (notice.processedAt != null) _DetailRow('Processed', notice.processedAt.toString()),
+            if (notice.processedAt != null)
+              _DetailRow('Processed', notice.processedAt.toString()),
             _DetailRow('Infringed Work', notice.infringedWorkDescription),
-            _DetailRow('Infringing URLs', notice.infringingMaterialUrls.join(', ')),
-            _DetailRow('Good Faith Belief', notice.goodFaithBelief ? 'Yes' : 'No'),
-            _DetailRow('Accuracy Statement', notice.accuracyStatement ? 'Yes' : 'No'),
-            _DetailRow('Perjury Statement', notice.perjuryStatement ? 'Yes' : 'No'),
+            _DetailRow(
+              'Infringing URLs',
+              notice.infringingMaterialUrls.join(', '),
+            ),
+            _DetailRow(
+              'Good Faith Belief',
+              notice.goodFaithBelief ? 'Yes' : 'No',
+            ),
+            _DetailRow(
+              'Accuracy Statement',
+              notice.accuracyStatement ? 'Yes' : 'No',
+            ),
+            _DetailRow(
+              'Perjury Statement',
+              notice.perjuryStatement ? 'Yes' : 'No',
+            ),
             const SizedBox(height: AppSpacing.xl),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
             ),
           ],
         ),
@@ -595,7 +694,9 @@ class _DetailRow extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.textTertiary : AppColors.textSecondary,
+                color: isDark
+                    ? AppColors.textTertiary
+                    : AppColors.textSecondary,
               ),
             ),
           ),

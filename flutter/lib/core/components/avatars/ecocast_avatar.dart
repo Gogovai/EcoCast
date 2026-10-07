@@ -35,9 +35,6 @@ class EcoCastAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTokens.components;
-    final semantic = DesignTokens.semantic;
-    final spacing = DesignTokens.spacing;
-    final radius = DesignTokens.radius;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final avatarTokens = tokens.avatar;
@@ -111,7 +108,6 @@ class EcoCastAvatar extends StatelessWidget {
 
   Widget _buildAvatarContent(double size, bool isDark) {
     final semantic = DesignTokens.semantic;
-    final spacing = DesignTokens.spacing;
 
     if (photoUrl != null && photoUrl!.isNotEmpty) {
       return CachedNetworkImage(
@@ -164,7 +160,7 @@ class EcoCastAvatar extends StatelessWidget {
       EcoCastAvatarStatus.online => (DesignTokens.colors.success, Icons.circle),
       EcoCastAvatarStatus.busy => (DesignTokens.colors.error, Icons.circle),
       EcoCastAvatarStatus.away => (DesignTokens.colors.warning, Icons.circle),
-      EcoCastAvatarStatus.offline => (semantic.textQuaternary, Icons.circle),
+      EcoCastAvatarStatus.offline => (DesignTokens.semantic.textQuaternary, Icons.circle),
       EcoCastAvatarStatus.live => (DesignTokens.colors.liveRed, Icons.mic_rounded),
       EcoCastAvatarStatus.recording => (DesignTokens.colors.error, Icons.fiber_manual_record_rounded),
     };

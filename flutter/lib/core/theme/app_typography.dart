@@ -26,6 +26,7 @@ abstract final class AppTypography {
   static const double meta = 13;
   static const double micro = 12;
   static const double label = 12;
+  static const double labelMedium = label;
 
   // Keep backward compat aliases
   static const double largeTitle = hero;

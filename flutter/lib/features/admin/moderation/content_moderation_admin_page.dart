@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/detail_scaffold.dart';
 import '../../../../core/widgets/skeleton.dart';
+import '../admin_provider.dart' show adminContentModerationQueueProvider;
 import '../../../repositories/moderation_repository.dart';
 
 /// Content Moderation admin page
@@ -14,14 +15,14 @@ class ContentModerationAdminPage extends ConsumerStatefulWidget {
   const ContentModerationAdminPage({super.key});
 
   @override
-  ConsumerState<ContentModerationAdminPage> createState() => _ContentModerationAdminPageState();
+  ConsumerState<ContentModerationAdminPage> createState() =>
+      _ContentModerationAdminPageState();
 }
 
-class _ContentModerationAdminPageState extends ConsumerState<ContentModerationAdminPage>
+class _ContentModerationAdminPageState
+    extends ConsumerState<ContentModerationAdminPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  ModerationStatus? _statusFilter;
-  ModerationContentType? _typeFilter;
 
   @override
   void initState() {
@@ -36,7 +37,7 @@ class _ContentModerationAdminPageState extends ConsumerState<ContentModerationAd
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return DetailScaffold(
@@ -53,16 +54,33 @@ class _ContentModerationAdminPageState extends ConsumerState<ContentModerationAd
                 padding: const EdgeInsets.all(AppSpacing.xl),
                 child: Row(
                   children: [
-                    _StatChip(label: 'Total', value: stats.total.toString(), color: AppColors.info),
+                    _StatChip(
+                      label: 'Total',
+                      value: stats.total.toString(),
+                      color: AppColors.info,
+                    ),
                     const SizedBox(width: AppSpacing.s),
-                    _StatChip(label: 'Pending', value: stats.pendingCount.toString(), color: AppColors.warning),
+                    _StatChip(
+                      label: 'Pending',
+                      value: stats.pendingCount.toString(),
+                      color: AppColors.warning,
+                    ),
                     const SizedBox(width: AppSpacing.s),
-                    _StatChip(label: 'Flagged', value: stats.flaggedCount.toString(), color: AppColors.coral),
+                    _StatChip(
+                      label: 'Flagged',
+                      value: stats.flaggedCount.toString(),
+                      color: AppColors.coral,
+                    ),
                     const SizedBox(width: AppSpacing.s),
-                    _StatChip(label: 'Review', value: stats.underReviewCount.toString(), color: AppColors.info),
+                    _StatChip(
+                      label: 'Review',
+                      value: stats.underReviewCount.toString(),
+                      color: AppColors.info,
+                    ),
                   ],
-                );
-              },
+                ),
+              );
+            },
           ),
 
           // Tab bar
@@ -105,20 +123,30 @@ class _ContentModerationAdminPageState extends ConsumerState<ContentModerationAd
               controller: _tabController,
               children: [
                 _ContentModerationList(typeFilter: null),
-                _ContentModerationList(typeFilter: ModerationContentType.podcast),
-                _ContentModerationList(typeFilter: ModerationContentType.episode),
-                _ContentModerationList(typeFilter: ModerationContentType.liveRoom),
+                _ContentModerationList(
+                  typeFilter: ModerationContentType.podcast,
+                ),
+                _ContentModerationList(
+                  typeFilter: ModerationContentType.episode,
+                ),
+                _ContentModerationList(
+                  typeFilter: ModerationContentType.liveRoom,
+                ),
               ],
             ),
           ),
         ],
-      );
-    }
+      ),
+    );
   }
 }
 
 class _StatChip extends StatelessWidget {
-  const _StatChip({required this.label, required this.value, required this.color});
+  const _StatChip({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
   final String label;
   final String value;
   final Color color;
@@ -151,7 +179,9 @@ class _StatChip extends StatelessWidget {
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.meta,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
               ),
             ),
           ],
@@ -168,12 +198,10 @@ class _ContentModerationList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final queueFuture = ref.watch(adminContentModerationQueueProvider.future);
 
     return FutureBuilder<List<ModerationItem>>(
-      future: ref.read(moderationRepositoryProvider).listQueue(
-        contentType: typeFilter,
-        limit: 100,
-      ),
+      future: queueFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return _buildSkeleton(isDark);
@@ -182,7 +210,11 @@ class _ContentModerationList extends ConsumerWidget {
           return _buildError(isDark, ref);
         }
 
-        final items = snapshot.data ?? [];
+        final items = (snapshot.data ?? [])
+            .where(
+              (item) => typeFilter == null || item.contentType == typeFilter,
+            )
+            .toList();
         if (items.isEmpty) {
           return _buildEmpty(isDark, 'No items in queue');
         }
@@ -196,7 +228,9 @@ class _ContentModerationList extends ConsumerWidget {
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.titleS,
                 fontWeight: FontWeight.w800,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                color: isDark
+                    ? AppColors.darkTextPrimary
+                    : AppColors.lightTextPrimary,
               ),
             ),
             const SizedBox(height: AppSpacing.m),
@@ -209,58 +243,62 @@ class _ContentModerationList extends ConsumerWidget {
   }
 
   Widget _buildSkeleton(bool isDark) => ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          _StatChip(label: 'Total', value: '—', color: AppColors.info),
-          const SizedBox(height: AppSpacing.m),
-          for (var i = 0; i < 3; i++)
-            const Padding(
-              padding: EdgeInsets.only(bottom: AppSpacing.m),
-              child: SkeletonBlock(height: 200, radius: AppRadius.group),
-            ),
-        ],
-      );
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    physics: const AlwaysScrollableScrollPhysics(),
+    children: [
+      _StatChip(label: 'Total', value: '—', color: AppColors.info),
+      const SizedBox(height: AppSpacing.m),
+      for (var i = 0; i < 3; i++)
+        const Padding(
+          padding: EdgeInsets.only(bottom: AppSpacing.m),
+          child: SkeletonBlock(height: 200, radius: AppRadius.group),
+        ),
+    ],
+  );
 
   Widget _buildError(bool isDark, WidgetRef ref) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          const SizedBox(height: AppSpacing.xl),
-          Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.ecoLight),
-          const SizedBox(height: AppSpacing.m),
-          Center(
-            child: Text(
-              'Could not load moderation queue',
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
-            ),
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    children: [
+      const SizedBox(height: AppSpacing.xl),
+      Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.ecoLight),
+      const SizedBox(height: AppSpacing.m),
+      Center(
+        child: Text(
+          'Could not load moderation queue',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
           ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 
   Widget _buildEmpty(bool isDark, String message) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          const SizedBox(height: AppSpacing.xl),
-          Icon(Icons.check_circle_rounded, size: 40, color: AppColors.success),
-          const SizedBox(height: AppSpacing.m),
-          Center(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
-            ),
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    children: [
+      const SizedBox(height: AppSpacing.xl),
+      Icon(Icons.check_circle_rounded, size: 40, color: AppColors.success),
+      const SizedBox(height: AppSpacing.m),
+      Center(
+        child: Text(
+          message,
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
           ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 }
 
 class _ModerationItemCard extends ConsumerWidget {
@@ -277,7 +315,9 @@ class _ModerationItemCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.m),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -333,11 +373,17 @@ class _ModerationItemCard extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppColors.warning.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(AppRadius.l),
-                border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: AppColors.warning.withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.warning_rounded, size: 16, color: AppColors.warning),
+                  Icon(
+                    Icons.warning_rounded,
+                    size: 16,
+                    color: AppColors.warning,
+                  ),
                   const SizedBox(width: AppSpacing.s),
                   Expanded(
                     child: Text(
@@ -353,22 +399,29 @@ class _ModerationItemCard extends ConsumerWidget {
                   if (item.autoScreeningResults != null)
                     TextButton(
                       onPressed: () => _showAutoScreeningDetails(context, item),
-                      child: Text('Details', style: TextStyle(color: AppColors.warning)),
+                      child: Text(
+                        'Details',
+                        style: TextStyle(color: AppColors.warning),
+                      ),
                     ),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.s),
           ],
-          if (item.autoScreeningResults != null && item.autoScreeningResults!['details'] != null) ...[
+          if (item.autoScreeningResults != null &&
+              item.autoScreeningResults!['details'] != null) ...[
             Container(
               padding: const EdgeInsets.all(AppSpacing.s),
               decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : Colors.black.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(AppRadius.l),
               ),
               child: Text(
-                item.autoScreeningResults!['details'] as String? ?? 'No details',
+                item.autoScreeningResults!['details'] as String? ??
+                    'No details',
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.meta,
@@ -388,7 +441,9 @@ class _ModerationItemCard extends ConsumerWidget {
                     onPressed: () => _claimAndApprove(ref, item),
                     icon: const Icon(Icons.check_rounded, size: 16),
                     label: const Text('Approve'),
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.success),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.s),
@@ -397,7 +452,9 @@ class _ModerationItemCard extends ConsumerWidget {
                     onPressed: () => _reject(ref, item),
                     icon: const Icon(Icons.close_rounded, size: 16),
                     label: const Text('Reject'),
-                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.coral),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.coral,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.s),
@@ -406,11 +463,13 @@ class _ModerationItemCard extends ConsumerWidget {
                     onPressed: () => _requireChanges(ref, item),
                     icon: const Icon(Icons.edit_rounded, size: 16),
                     label: const Text('Changes'),
-                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.warning),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.warning,
+                    ),
                   ),
                 ),
               ] else if (item.status == ModerationStatus.underReview &&
-                         item.assignedTo != null) ...[
+                  item.assignedTo != null) ...[
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _unclaim(ref, item),
@@ -428,24 +487,29 @@ class _ModerationItemCard extends ConsumerWidget {
             ],
           ),
         ],
-      );
+      ),
+    );
   }
 
   Future<void> _claimAndApprove(WidgetRef ref, ModerationItem item) async {
     try {
-      await ref.read(moderationRepositoryProvider).claimItem(item.queueId, 'admin');
-      await ref.read(moderationRepositoryProvider).decideItem(
-        queueId: item.queueId,
-        decision: ModerationDecision.approve,
-        reason: 'Approved by admin',
-        reviewedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(moderationRepositoryProvider)
+          .claimItem(item.queueId, 'admin');
+      await ref
+          .read(moderationRepositoryProvider)
+          .decideItem(
+            queueId: item.queueId,
+            decision: ModerationDecision.approve,
+            reason: 'Approved by admin',
+            reviewedBy: 'admin',
+          );
+      ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -455,19 +519,23 @@ class _ModerationItemCard extends ConsumerWidget {
     if (reason == null || reason.isEmpty) return;
 
     try {
-      await ref.read(moderationRepositoryProvider).claimItem(item.queueId, 'admin');
-      await ref.read(moderationRepositoryProvider).decideItem(
-        queueId: item.queueId,
-        decision: ModerationDecision.reject,
-        reason: reason,
-        reviewedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(moderationRepositoryProvider)
+          .claimItem(item.queueId, 'admin');
+      await ref
+          .read(moderationRepositoryProvider)
+          .decideItem(
+            queueId: item.queueId,
+            decision: ModerationDecision.reject,
+            reason: reason,
+            reviewedBy: 'admin',
+          );
+      ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -477,19 +545,23 @@ class _ModerationItemCard extends ConsumerWidget {
     if (reason == null || reason.isEmpty) return;
 
     try {
-      await ref.read(moderationRepositoryProvider).claimItem(item.queueId, 'admin');
-      await ref.read(moderationRepositoryProvider).decideItem(
-        queueId: item.queueId,
-        decision: ModerationDecision.requireChanges,
-        reason: reason,
-        reviewedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(moderationRepositoryProvider)
+          .claimItem(item.queueId, 'admin');
+      await ref
+          .read(moderationRepositoryProvider)
+          .decideItem(
+            queueId: item.queueId,
+            decision: ModerationDecision.requireChanges,
+            reason: reason,
+            reviewedBy: 'admin',
+          );
+      ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -497,17 +569,19 @@ class _ModerationItemCard extends ConsumerWidget {
   Future<void> _unclaim(WidgetRef ref, ModerationItem item) async {
     try {
       // Reset to pending
-      await ref.read(moderationRepositoryProvider).updateAutoScreening(
-        queueId: item.queueId,
-        status: item.autoScreeningStatus,
-        results: item.autoScreeningResults,
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(moderationRepositoryProvider)
+          .updateAutoScreening(
+            queueId: item.queueId,
+            status: item.autoScreeningStatus,
+            results: item.autoScreeningResults,
+          );
+      ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -521,7 +595,10 @@ class _ModerationItemCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _showAutoScreeningDetails(BuildContext context, ModerationItem item) async {
+  Future<void> _showAutoScreeningDetails(
+    BuildContext context,
+    ModerationItem item,
+  ) async {
     await showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -533,7 +610,10 @@ class _ModerationItemCard extends ConsumerWidget {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
         ],
       ),
     );
@@ -551,8 +631,14 @@ class _ModerationItemCard extends ConsumerWidget {
           decoration: const InputDecoration(hintText: 'Enter reason...'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Submit')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Submit'),
+          ),
         ],
       ),
     );
@@ -567,8 +653,11 @@ class _ContentTypeIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final (icon, color) = switch (type) {
       ModerationContentType.podcast => (Icons.mic_rounded, AppColors.indigo),
-      ModerationContentType.episode => (Icons.play_circle_rounded, AppColors.success),
-      ModerationContentType.liveRoom => (Icons.broadcast_rounded, AppColors.coral),
+      ModerationContentType.episode => (
+        Icons.play_circle_rounded,
+        AppColors.success,
+      ),
+      ModerationContentType.liveRoom => (Icons.mic_rounded, AppColors.coral),
     };
     return Container(
       width: 36,
@@ -594,11 +683,17 @@ class _ModerationStatusChip extends StatelessWidget {
       ModerationStatus.underReview => (AppColors.info, 'Under Review'),
       ModerationStatus.approved => (AppColors.success, 'Approved'),
       ModerationStatus.rejected => (AppColors.coral, 'Rejected'),
-      ModerationStatus.requiresChanges => (AppColors.warning, 'Changes Required'),
+      ModerationStatus.requiresChanges => (
+        AppColors.warning,
+        'Changes Required',
+      ),
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppRadius.badge),
@@ -631,7 +726,10 @@ class _PriorityChip extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppRadius.badge),
@@ -676,15 +774,26 @@ class _ModerationDetailSheet extends StatelessWidget {
           children: [
             Center(
               child: Container(
-                width: 36, height: 4,
+                width: 36,
+                height: 4,
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.25) : Colors.black.withValues(alpha: 0.15),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.25)
+                      : Colors.black.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: AppSpacing.l),
-            Text('Moderation Details', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+            Text(
+              'Moderation Details',
+              style: TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: AppSpacing.l),
             _DetailRow('Queue ID', item.queueId),
             _DetailRow('Content Type', item.contentType.name),
@@ -695,19 +804,34 @@ class _ModerationDetailSheet extends StatelessWidget {
             _DetailRow('Priority', item.priority.name),
             _DetailRow('Auto-Screening', item.autoScreeningStatus.name),
             _DetailRow('Submitted', item.submittedAt.toString()),
-            if (item.autoScreenedAt != null) _DetailRow('Auto-Screened', item.autoScreenedAt.toString()),
-            if (item.reviewedAt != null) _DetailRow('Reviewed', item.reviewedAt.toString()),
-            if (item.reviewedBy != null) _DetailRow('Reviewed By', item.reviewedBy!),
-            if (item.decision != null) _DetailRow('Decision', item.decision!.name),
-            if (item.decisionReason != null) _DetailRow('Reason', item.decisionReason!),
+            if (item.autoScreenedAt != null)
+              _DetailRow('Auto-Screened', item.autoScreenedAt.toString()),
+            if (item.reviewedAt != null)
+              _DetailRow('Reviewed', item.reviewedAt.toString()),
+            if (item.reviewedBy != null)
+              _DetailRow('Reviewed By', item.reviewedBy!),
+            if (item.decision != null)
+              _DetailRow('Decision', item.decision!.name),
+            if (item.decisionReason != null)
+              _DetailRow('Reason', item.decisionReason!),
             const SizedBox(height: AppSpacing.l),
-            Text('Submission Data', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+            Text(
+              'Submission Data',
+              style: TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: AppSpacing.s),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(AppSpacing.m),
               decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : Colors.black.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(AppRadius.l),
               ),
               child: Text(
@@ -722,7 +846,10 @@ class _ModerationDetailSheet extends StatelessWidget {
             const SizedBox(height: AppSpacing.xl),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
             ),
           ],
         ),
@@ -752,7 +879,9 @@ class _DetailRow extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.textTertiary : AppColors.textSecondary,
+                color: isDark
+                    ? AppColors.textTertiary
+                    : AppColors.textSecondary,
               ),
             ),
           ),

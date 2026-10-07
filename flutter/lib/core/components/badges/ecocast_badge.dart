@@ -30,8 +30,6 @@ class EcoCastBadge extends StatelessWidget {
     final tokens = DesignTokens.components;
     final semantic = DesignTokens.semantic;
     final spacing = DesignTokens.spacing;
-    final radius = DesignTokens.radius;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final badgeTokens = tokens.badge;
     final displayText = maxCharacters != null && text.length > maxCharacters!

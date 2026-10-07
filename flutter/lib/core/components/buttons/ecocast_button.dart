@@ -42,10 +42,8 @@ class _EcoCastButtonState extends State<EcoCastButton> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTokens.components;
     final semantic = DesignTokens.semantic;
     final isDisabled = widget.onPressed == null || widget.isLoading;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final btnTokens = _getButtonTokens(variant: widget.variant, size: widget.size);
     final bgColor = _resolveBgColor(semantic, btnTokens, isDisabled, _isPressed, _isHovered);
@@ -102,7 +100,13 @@ class _EcoCastButtonState extends State<EcoCastButton> {
             duration: DesignTokens.motion.press.duration,
             curve: DesignTokens.motion.press.curve,
             transform: _isPressed && !isDisabled
-                ? Matrix4.identity()..scale(DesignTokens.motion.pressScale)
+                ? (Matrix4.identity()
+                  ..scaleByDouble(
+                    DesignTokens.motion.pressScale,
+                    DesignTokens.motion.pressScale,
+                    DesignTokens.motion.pressScale,
+                    1,
+                  ))
                 : Matrix4.identity(),
             height: widget.isFullWidth ? null : btnTokens.height,
             constraints: widget.isFullWidth
@@ -132,7 +136,7 @@ class _EcoCastButtonState extends State<EcoCastButton> {
     return widget.isFullWidth ? SizedBox(width: double.infinity, child: button) : button;
   }
 
-  _ButtonVariantTokens _getButtonTokens({required EcoCastButtonVariant variant, required EcoCastButtonSize size}) {
+  ButtonTokens _getButtonTokens({required EcoCastButtonVariant variant, required EcoCastButtonSize size}) {
     final tokens = DesignTokens.components;
 
     switch (variant) {
@@ -163,8 +167,8 @@ class _EcoCastButtonState extends State<EcoCastButton> {
     }
   }
 
-  _ButtonVariantTokens _scaledButton(_ButtonVariantTokens base, {required double height}) {
-    return _ButtonVariantTokens(
+  ButtonTokens _scaledButton(ButtonTokens base, {required double height}) {
+    return ButtonTokens(
       height: height,
       heightCompact: height,
       heightMini: height,
@@ -192,77 +196,22 @@ class _EcoCastButtonState extends State<EcoCastButton> {
     );
   }
 
-  Color _resolveBgColor(SemanticTokens semantic, _ButtonVariantTokens btn, bool disabled, bool pressed, bool hovered) {
+  Color _resolveBgColor(SemanticTokens semantic, ButtonTokens btn, bool disabled, bool pressed, bool hovered) {
     if (disabled) return btn.disabledColor;
     if (pressed) return btn.pressedColor;
     if (hovered) return btn.hoverColor;
     return btn.defaultColor;
   }
 
-  Color _resolveFgColor(SemanticTokens semantic, _ButtonVariantTokens btn, bool disabled) {
+  Color _resolveFgColor(SemanticTokens semantic, ButtonTokens btn, bool disabled) {
     if (disabled) return btn.disabledTextColor;
     return btn.defaultTextColor;
   }
 
-  Color? _resolveBorderColor(SemanticTokens semantic, _ButtonVariantTokens btn, bool disabled) {
+  Color? _resolveBorderColor(SemanticTokens semantic, ButtonTokens btn, bool disabled) {
     if (disabled && btn.disabledBorderColor != null) return btn.disabledBorderColor;
     return btn.borderColor;
   }
 }
 
 enum EcoCastIconPosition { leading, trailing }
-
-/// Internal button token class matching ComponentTokens
-class _ButtonVariantTokens {
-  const _ButtonVariantTokens({
-    required this.height,
-    required this.heightCompact,
-    required this.heightMini,
-    required this.paddingHorizontal,
-    required this.paddingHorizontalCompact,
-    required this.borderRadius,
-    required this.fontSize,
-    required this.fontWeight,
-    required this.letterSpacing,
-    required this.defaultColor,
-    required this.defaultTextColor,
-    this.borderColor,
-    required this.hoverColor,
-    required this.pressedColor,
-    required this.disabledColor,
-    required this.disabledTextColor,
-    this.disabledBorderColor,
-    required this.borderWidth,
-    required this.elevation,
-    required this.hoverElevation,
-    required this.shadowColor,
-    this.iconSize,
-    this.iconSizeCompact,
-    this.iconSizeMini,
-  });
-
-  final double height;
-  final double heightCompact;
-  final double heightMini;
-  final double paddingHorizontal;
-  final double paddingHorizontalCompact;
-  final double borderRadius;
-  final double fontSize;
-  final FontWeight fontWeight;
-  final double letterSpacing;
-  final Color defaultColor;
-  final Color defaultTextColor;
-  final Color? borderColor;
-  final Color hoverColor;
-  final Color pressedColor;
-  final Color disabledColor;
-  final Color disabledTextColor;
-  final Color? disabledBorderColor;
-  final double borderWidth;
-  final int elevation;
-  final int hoverElevation;
-  final Color shadowColor;
-  final double? iconSize;
-  final double? iconSizeCompact;
-  final double? iconSizeMini;
-}

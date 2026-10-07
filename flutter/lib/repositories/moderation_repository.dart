@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/supabase_config.dart';
 
 /// Repository for content moderation queue
@@ -19,13 +20,13 @@ class ModerationRepository {
 
     var query = client.from('moderation_queue')
         .select()
-        .eq('creator_id', userId)
-        .order('submitted_at', ascending: false)
-        .range(offset, offset + limit - 1);
+        .eq('creator_id', userId);
 
     if (status != null) query = query.eq('status', status.name);
 
-    final response = await query;
+    final response = await query
+        .order('submitted_at', ascending: false)
+        .range(offset, offset + limit - 1);
     return (response as List).map((e) => ModerationItem.fromJson(e)).toList();
   }
 
@@ -53,18 +54,17 @@ class ModerationRepository {
     int limit = 50,
     int offset = 0,
   }) async {
-    var query = client.from('moderation_queue')
-        .select()
-        .order('priority', ascending: false)
-        .order('submitted_at', ascending: true)
-        .range(offset, offset + limit - 1);
+    var query = client.from('moderation_queue').select();
 
     if (status != null) query = query.eq('status', status.name);
     if (priority != null) query = query.eq('priority', priority.name);
     if (contentType != null) query = query.eq('content_type', contentType.name);
     if (assignedTo != null) query = query.eq('assigned_to', assignedTo);
 
-    final response = await query;
+    final response = await query
+        .order('priority', ascending: false)
+        .order('submitted_at', ascending: true)
+        .range(offset, offset + limit - 1);
     return (response as List).map((e) => ModerationItem.fromJson(e)).toList();
   }
 

@@ -39,6 +39,21 @@ class MockLiveCommentRepository implements LiveCommentRepository {
   }
 
   @override
+  Stream<LiveComment> resumeCommentStream(
+    int roomId, {
+    DateTime? after,
+  }) async* {
+    for (final comment in _comments.where(
+      (comment) =>
+          comment.roomId == roomId &&
+          (after == null || !comment.timestamp.isBefore(after)),
+    )) {
+      yield comment;
+    }
+    yield* commentStream(roomId);
+  }
+
+  @override
   Future<void> sendComment(int roomId, LiveComment comment) async {
     _comments.add(comment);
     _controller.add(comment);

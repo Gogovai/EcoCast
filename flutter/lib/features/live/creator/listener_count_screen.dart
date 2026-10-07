@@ -16,7 +16,8 @@ class ListenerCountScreen extends ConsumerStatefulWidget {
   final LiveRoom room;
 
   @override
-  ConsumerState<ListenerCountScreen> createState() => _ListenerCountScreenState();
+  ConsumerState<ListenerCountScreen> createState() =>
+      _ListenerCountScreenState();
 }
 
 class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
@@ -38,9 +39,17 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
     final requests = hostState.requests;
     final audience = hostState.audience;
 
+    final listeners = audience.where(
+      (member) => !member.onStage && member.role != 'host',
+    );
     final filteredListeners = _query.isEmpty
-        ? audience
-        : audience.where((a) => a.name.toLowerCase().contains(_query.toLowerCase())).toList();
+        ? listeners.toList()
+        : listeners
+              .where(
+                (member) =>
+                    member.name.toLowerCase().contains(_query.toLowerCase()),
+              )
+              .toList();
 
     return Scaffold(
       backgroundColor: CR.background,
@@ -49,25 +58,36 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
           children: [
             // ── Header ──────────────────────────────────
             Container(
-              padding: const EdgeInsets.fromLTRB(CR.sp5, CR.sp5, CR.sp5, CR.sp4),
+              padding: const EdgeInsets.fromLTRB(
+                CR.sp5,
+                CR.sp5,
+                CR.sp5,
+                CR.sp4,
+              ),
               decoration: const BoxDecoration(
                 border: Border(bottom: BorderSide(color: CR.border)),
               ),
               child: Row(
                 children: [
-                  _CircleBtn(icon: Icons.arrow_back, onTap: () => Navigator.pop(context)),
+                  _CircleBtn(
+                    icon: Icons.arrow_back,
+                    onTap: () => Navigator.pop(context),
+                  ),
                   const SizedBox(width: CR.sp3),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('LIVE AUDIENCE', style: TextStyle(
-                          fontFamily: CR.font,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: CR.primaryText,
-                          letterSpacing: 0.05,
-                        )),
+                        const Text(
+                          'LIVE AUDIENCE',
+                          style: TextStyle(
+                            fontFamily: CR.font,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: CR.primaryText,
+                            letterSpacing: 0.05,
+                          ),
+                        ),
                         const SizedBox(height: 2),
                         Text('Listeners', style: CR.h1),
                       ],
@@ -75,7 +95,10 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                   ),
                   // Live pill
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: CR.primary,
                       borderRadius: BorderRadius.circular(CR.radiusPill),
@@ -85,12 +108,15 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                       children: [
                         Icon(Icons.circle, size: 8, color: CR.background),
                         SizedBox(width: 6),
-                        Text('Live', style: TextStyle(
-                          fontFamily: CR.font,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: CR.primaryForeground,
-                        )),
+                        Text(
+                          'Live',
+                          style: TextStyle(
+                            fontFamily: CR.font,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: CR.primaryForeground,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -100,7 +126,12 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
             // ── Main ────────────────────────────────────
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(CR.sp5, CR.sp5, CR.sp5, CR.sp8),
+                padding: const EdgeInsets.fromLTRB(
+                  CR.sp5,
+                  CR.sp5,
+                  CR.sp5,
+                  CR.sp8,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -146,8 +177,15 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                           Container(
                             width: 44,
                             height: 44,
-                            decoration: CR.circleDec(bg: CR.card, borderColor: CR.border),
-                            child: const Icon(Icons.headphones, size: 20, color: CR.cardForeground),
+                            decoration: CR.circleDec(
+                              bg: CR.card,
+                              borderColor: CR.border,
+                            ),
+                            child: const Icon(
+                              Icons.headphones,
+                              size: 20,
+                              color: CR.cardForeground,
+                            ),
                           ),
                         ],
                       ),
@@ -163,7 +201,11 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.search, size: 18, color: CR.mutedForeground),
+                          const Icon(
+                            Icons.search,
+                            size: 18,
+                            color: CR.mutedForeground,
+                          ),
                           const SizedBox(width: CR.sp3),
                           Expanded(
                             child: TextField(
@@ -179,7 +221,9 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                                 ),
                                 border: InputBorder.none,
                                 isDense: true,
-                                contentPadding: EdgeInsets.symmetric(vertical: 12),
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                               ),
                             ),
                           ),
@@ -196,7 +240,10 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('In the room', style: CR.h2Fg),
-                              const Text('Recently active listeners', style: CR.caption),
+                              const Text(
+                                'Recently active listeners',
+                                style: CR.caption,
+                              ),
                             ],
                           ),
                         ),
@@ -207,7 +254,11 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.filter_list, size: 16, color: CR.cardForeground),
+                              Icon(
+                                Icons.filter_list,
+                                size: 16,
+                                color: CR.cardForeground,
+                              ),
                               SizedBox(width: 4),
                               Text('Filter', style: CR.bodyBold),
                             ],
@@ -223,16 +274,19 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                       ...filteredListeners.asMap().entries.map((e) {
                         final i = e.key;
                         final member = e.value;
-                        final isTopFan = i == 0;
                         return Padding(
-                          padding: EdgeInsets.only(bottom: i < filteredListeners.length - 1 ? CR.sp3 : 0),
+                          padding: EdgeInsets.only(
+                            bottom: i < filteredListeners.length - 1
+                                ? CR.sp3
+                                : 0,
+                          ),
                           child: _ListenerCard(
                             name: member.name,
                             avatar: member.avatar,
-                            meta: _metaFor(member, i),
-                            isTopFan: isTopFan,
-                            onInvite: () => _invite(ref, member),
-                            onMore: () {},
+                            meta: _metaFor(member),
+                            onInvite: hostState.busy
+                                ? null
+                                : () => _invite(ref, member),
                           ),
                         );
                       }),
@@ -242,7 +296,12 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
             ),
             // ── Bottom bar ──────────────────────────────
             Container(
-              padding: EdgeInsets.fromLTRB(CR.sp5, CR.sp4, CR.sp5, CR.sp4 + MediaQuery.of(context).padding.bottom),
+              padding: EdgeInsets.fromLTRB(
+                CR.sp5,
+                CR.sp4,
+                CR.sp5,
+                CR.sp4 + MediaQuery.of(context).padding.bottom,
+              ),
               decoration: const BoxDecoration(
                 color: CR.background,
                 border: Border(top: BorderSide(color: CR.border)),
@@ -251,7 +310,9 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => CallInRequestsScreen(room: widget.room)),
+                    MaterialPageRoute(
+                      builder: (_) => CallInRequestsScreen(room: widget.room),
+                    ),
                   );
                 },
                 child: Container(
@@ -265,7 +326,11 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                         '${requests.length} call-in request${requests.length == 1 ? '' : 's'} waiting',
                         style: CR.bodyBold,
                       ),
-                      const Icon(Icons.arrow_right, size: 20, color: CR.primaryText),
+                      const Icon(
+                        Icons.arrow_right,
+                        size: 20,
+                        color: CR.primaryText,
+                      ),
                     ],
                   ),
                 ),
@@ -277,18 +342,27 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
     );
   }
 
-  void _invite(WidgetRef ref, AudienceMember member) {
-    ref.read(liveHostProvider.notifier).inviteSpeaker(member.id);
+  Future<void> _invite(WidgetRef ref, AudienceMember member) async {
+    await ref.read(liveHostProvider.notifier).inviteSpeaker(member.id);
+    if (!mounted) return;
+    final error = ref.read(liveHostProvider).error;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Invitation sent to stage'), backgroundColor: CR.primary),
+      SnackBar(
+        content: Text(
+          error == null
+              ? 'Invitation sent to stage'
+              : 'Could not invite ${member.name}: $error',
+        ),
+        backgroundColor: error == null ? CR.primary : null,
+      ),
     );
   }
 
-  String _metaFor(AudienceMember member, int index) {
-    final minutes = 42 - index * 7;
-    final cities = ['Portland', 'Seattle', 'Vancouver', 'Chicago', 'San Diego'];
-    final city = cities[index % cities.length];
-    return 'Listening for ${minutes > 0 ? minutes : 5} min · $city';
+  String _metaFor(AudienceMember member) {
+    final joinedAt = member.joinedAt;
+    if (joinedAt == null) return 'Listening now';
+    final minutes = DateTime.now().difference(joinedAt).inMinutes;
+    return minutes < 1 ? 'Listening now' : 'Listening for $minutes min';
   }
 
   String _formatCount(int n) {
@@ -305,17 +379,13 @@ class _ListenerCard extends StatelessWidget {
     required this.name,
     required this.avatar,
     required this.meta,
-    required this.isTopFan,
     required this.onInvite,
-    required this.onMore,
   });
 
   final String name;
   final String avatar;
   final String meta;
-  final bool isTopFan;
-  final VoidCallback onInvite;
-  final VoidCallback onMore;
+  final VoidCallback? onInvite;
 
   @override
   Widget build(BuildContext context) {
@@ -331,14 +401,9 @@ class _ListenerCard extends StatelessWidget {
                 height: 48,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isTopFan ? CR.tertiary : CR.border,
-                    width: 2,
-                  ),
+                  border: Border.all(color: CR.border, width: 2),
                 ),
-                child: ClipOval(
-                  child: Avatar(photoId: avatar, size: 48),
-                ),
+                child: ClipOval(child: Avatar(photoId: avatar, size: 48)),
               ),
               const SizedBox(width: CR.sp3),
               Expanded(
@@ -348,22 +413,12 @@ class _ListenerCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(name, style: CR.bodyBold, overflow: TextOverflow.ellipsis),
-                        ),
-                        if (isTopFan)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: CR.secondary,
-                              borderRadius: BorderRadius.circular(CR.radiusPill),
-                            ),
-                            child: const Text('Top fan', style: TextStyle(
-                              fontFamily: CR.font,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: CR.cardForeground,
-                            )),
+                          child: Text(
+                            name,
+                            style: CR.bodyBold,
+                            overflow: TextOverflow.ellipsis,
                           ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -371,45 +426,27 @@ class _ListenerCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (!isTopFan)
-                GestureDetector(
-                  onTap: onMore,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: CR.secondaryDec(),
-                    child: const Icon(Icons.more_horiz, size: 20, color: CR.cardForeground),
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: CR.sp4),
-          GestureDetector(
-            onTap: onInvite,
-            child: Container(
-              height: 44,
-              width: double.infinity,
-              decoration: isTopFan
-                  ? CR.primaryDec()
-                  : BoxDecoration(
-                      borderRadius: BorderRadius.circular(CR.radiusButton),
-                      border: Border.all(color: CR.primary),
-                    ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.mic, size: 18, color: isTopFan ? CR.primaryForeground : CR.primaryText),
-                  const SizedBox(width: CR.sp2),
-                  Text(
-                    'Invite to stage',
-                    style: TextStyle(
-                      fontFamily: CR.font,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: isTopFan ? CR.primaryForeground : CR.primaryText,
-                    ),
-                  ),
-                ],
+          SizedBox(
+            height: 44,
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onInvite,
+              icon: const Icon(Icons.mic_none_rounded, size: 18),
+              label: const Text('Invite to stage'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: CR.primaryText,
+                side: const BorderSide(color: CR.primary),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(CR.radiusButton),
+                ),
+                textStyle: const TextStyle(
+                  fontFamily: CR.font,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),

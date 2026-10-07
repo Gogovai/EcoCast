@@ -11,6 +11,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/skeleton.dart';
 import '../creator/creator_profile_data.dart';
+import '../../repositories/authentication_repository.dart';
 import '../../repositories/creator_profile_repository.dart';
 
 /// Full-screen Podbean-style Edit Profile page.
@@ -100,8 +101,9 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         _nameController = TextEditingController(text: settings.displayName);
         _usernameController = TextEditingController(text: settings.username);
         _bioController = TextEditingController(text: settings.bio);
-        _websiteController =
-            TextEditingController(text: settings.website ?? '');
+        _websiteController = TextEditingController(
+          text: settings.website ?? '',
+        );
         _facebookController = TextEditingController(text: facebook);
         _twitterController = TextEditingController(text: twitter);
         _instagramController = TextEditingController(text: instagram);
@@ -145,8 +147,9 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       if (mounted) {
         setState(() {
           _usernameAvailable = available;
-          _usernameError =
-              available ? null : 'That username is taken — try another.';
+          _usernameError = available
+              ? null
+              : 'That username is taken — try another.';
         });
       }
     } catch (_) {
@@ -178,24 +181,34 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       setState(() => _avatarUploading = true);
 
       final bytes = await picked.readAsBytes();
-      final ext = picked.path.split('.').last.toLowerCase();
+      final pathExtension = picked.path.split('.').last.toLowerCase();
+      final ext = switch (pathExtension) {
+        'png' => 'png',
+        'webp' => 'webp',
+        _ => 'jpg',
+      };
 
       final client = Supabase.instance.client;
       final userId = client.auth.currentUser?.id;
       if (userId == null) throw StateError('No signed-in user');
 
-      final path = '$userId/avatar.$ext';
-      await client.storage.from('avatars').uploadBinary(
+      final path =
+          '$userId/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await client.storage
+          .from('avatars')
+          .uploadBinary(
             path,
             bytes,
             fileOptions: FileOptions(
-              contentType: ext == 'png' ? 'image/png' : 'image/jpeg',
+              contentType: switch (ext) {
+                'png' => 'image/png',
+                'webp' => 'image/webp',
+                _ => 'image/jpeg',
+              },
               upsert: true,
             ),
           );
       final downloadUrl = client.storage.from('avatars').getPublicUrl(path);
-
-      await client.from('users').update({'avatar_url': downloadUrl}).eq('id', userId);
 
       if (!mounted) return;
       setState(() {
@@ -218,16 +231,18 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     // Validate username if changed.
     final username = _usernameController.text.trim();
     if (username.isNotEmpty && username != _original.username) {
-      final valid =
-          RegExp(r'^[a-zA-Z0-9_.]{3,30}$').hasMatch(username);
+      final valid = RegExp(r'^[a-zA-Z0-9_.]{3,30}$').hasMatch(username);
       if (!valid) {
-        setState(() => _usernameError =
-            'Username must be 3–30 letters, numbers, _ or .');
+        setState(
+          () =>
+              _usernameError = 'Username must be 3–30 letters, numbers, _ or .',
+        );
         return;
       }
       if (!_usernameAvailable) {
-        setState(() =>
-            _usernameError = 'That username is taken — try another.');
+        setState(
+          () => _usernameError = 'That username is taken — try another.',
+        );
         return;
       }
     }
@@ -243,7 +258,9 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
           username != _original.username ||
           bio != _original.bio) {
         await repo.updateIdentity(
-          displayName: displayName.isEmpty ? _original.displayName : displayName,
+          displayName: displayName.isEmpty
+              ? _original.displayName
+              : displayName,
           username: username.isEmpty ? _original.username : username,
           bio: bio,
         );
@@ -263,39 +280,46 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
           (p) => p.name == 'Facebook',
           orElse: () => platforms.first,
         );
-        links.add(SocialLink(
-          platform: fb,
-          handle: _facebookController.text.trim(),
-          url: _facebookController.text.trim(),
-        ));
+        links.add(
+          SocialLink(
+            platform: fb,
+            handle: _facebookController.text.trim(),
+            url: _facebookController.text.trim(),
+          ),
+        );
       }
       if (_twitterController.text.trim().isNotEmpty) {
         final tw = platforms.firstWhere(
           (p) => p.name == 'X (Twitter)',
           orElse: () => platforms.first,
         );
-        links.add(SocialLink(
-          platform: tw,
-          handle: _twitterController.text.trim(),
-          url: _twitterController.text.trim(),
-        ));
+        links.add(
+          SocialLink(
+            platform: tw,
+            handle: _twitterController.text.trim(),
+            url: _twitterController.text.trim(),
+          ),
+        );
       }
       if (_instagramController.text.trim().isNotEmpty) {
         final ig = platforms.firstWhere(
           (p) => p.name == 'Instagram',
           orElse: () => platforms.first,
         );
-        links.add(SocialLink(
-          platform: ig,
-          handle: _instagramController.text.trim(),
-          url: _instagramController.text.trim(),
-        ));
+        links.add(
+          SocialLink(
+            platform: ig,
+            handle: _instagramController.text.trim(),
+            url: _instagramController.text.trim(),
+          ),
+        );
       }
       await repo.updateSocialLinks(links);
 
       // 4. Avatar (if changed).
       if (_avatarChanged) {
         await repo.changeAvatar(_avatarPreview);
+        await ref.read(authUserProvider.notifier).refreshCurrentUser();
       }
 
       if (mounted) {
@@ -349,7 +373,10 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
           onPressed: () => context.pop(),
         ),
         title: Text(
@@ -380,9 +407,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.body,
                       fontWeight: FontWeight.w700,
-                      color: _hasChanges
-                          ? AppColors.amber
-                          : AppColors.textDim,
+                      color: _hasChanges ? AppColors.amber : AppColors.textDim,
                     ),
                   ),
           ),

@@ -29,6 +29,10 @@ abstract class AuthenticationRepository {
   /// Whether a user is currently authenticated.
   bool get isAuthenticated;
 
+  /// Returns the signed-in user's age-verification fields, or null when
+  /// there is no authenticated user or profile.
+  Future<Map<String, dynamic>?> getCurrentUserProfile();
+
   /// Sign in with Google.
   Future<AppUser> signInWithGoogle();
 
@@ -76,7 +80,7 @@ abstract class AuthenticationRepository {
 /// so login is restored automatically after an app restart.
 class SupabaseAuthenticationRepository implements AuthenticationRepository {
   SupabaseAuthenticationRepository({AuthService? service})
-      : _service = service ?? AuthService();
+    : _service = service ?? AuthService();
 
   final AuthService _service;
 
@@ -93,10 +97,11 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     if (user == null) return null;
     final client = SupabaseConfig.tryResolveClient();
     var role = UserRole.listener;
+    Map<String, dynamic>? row;
     try {
-      var row = await client
+      row = await client
           ?.from('users')
-          .select('role')
+          .select('role,avatar_url,full_name,username')
           .eq('id', user.id)
           .maybeSingle();
       if (row == null && client != null) {
@@ -104,7 +109,7 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
         await ensureUserProfile();
         row = await client
             .from('users')
-            .select('role')
+            .select('role,avatar_url,full_name,username')
             .eq('id', user.id)
             .maybeSingle();
       }
@@ -117,7 +122,13 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     } catch (e) {
       debugPrint('[auth] role lookup failed, keeping default: $e');
     }
-    return AppUser.fromSupabaseUser(user).copyWith(role: role);
+    final authUser = AppUser.fromSupabaseUser(user);
+    return authUser.copyWith(
+      role: role,
+      avatarUrl: row?['avatar_url'] as String? ?? authUser.avatarUrl,
+      fullName: row?['full_name'] as String? ?? authUser.fullName,
+      username: row?['username'] as String? ?? authUser.username,
+    );
   }
 
   /// Re-provisions the signed-in user's `users`, `profiles` and `settings`
@@ -135,19 +146,19 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
       await resolved.rpc('ensure_user_profile');
       return;
     } catch (e) {
-      debugPrint('[auth] ensure_user_profile RPC failed, using manual upserts: $e');
+      debugPrint(
+        '[auth] ensure_user_profile RPC failed, using manual upserts: $e',
+      );
     }
     final user = resolved.auth.currentUser;
     if (user == null) return;
     final metadata = user.userMetadata ?? {};
     final email = user.email ?? '';
-    final username = metadata['username'] as String? ??
-        email.split('@').first;
-    final fullName = metadata['full_name'] as String? ??
-        metadata['name'] as String? ??
-        '';
-    final avatar = metadata['avatar_url'] as String? ??
-        metadata['picture'] as String?;
+    final username = metadata['username'] as String? ?? email.split('@').first;
+    final fullName =
+        metadata['full_name'] as String? ?? metadata['name'] as String? ?? '';
+    final avatar =
+        metadata['avatar_url'] as String? ?? metadata['picture'] as String?;
     try {
       await resolved.from('users').upsert({
         'id': user.id,
@@ -162,8 +173,9 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
         'username': username,
         'avatar_url': avatar,
       }, onConflict: 'id');
-      await resolved.from('settings').upsert({'user_id': user.id},
-          onConflict: 'user_id');
+      await resolved.from('settings').upsert({
+        'user_id': user.id,
+      }, onConflict: 'user_id');
     } catch (e) {
       debugPrint('[auth] manual user profile upsert failed: $e');
     }
@@ -174,14 +186,16 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
   /// profiles row without copying the provider picture, which left Google
   /// accounts showing the generic person icon on stage/header avatars.
   /// Avatar-only — never touches display_name/username.
-  static Future<void> backfillAvatarFromMetadata({SupabaseClient? client}) async {
+  static Future<void> backfillAvatarFromMetadata({
+    SupabaseClient? client,
+  }) async {
     final resolved = client ?? SupabaseConfig.tryResolveClient();
     if (resolved == null) return;
     final user = resolved.auth.currentUser;
     if (user == null) return;
     final metadata = user.userMetadata ?? {};
-    final avatar = metadata['avatar_url'] as String? ??
-        metadata['picture'] as String?;
+    final avatar =
+        metadata['avatar_url'] as String? ?? metadata['picture'] as String?;
     if (avatar == null || avatar.isEmpty) return;
     try {
       final row = await resolved
@@ -193,7 +207,8 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
       if ((row['avatar_url'] as String? ?? '').isNotEmpty) return;
       await resolved
           .from('profiles')
-          .update({'avatar_url': avatar}).eq('id', user.id);
+          .update({'avatar_url': avatar})
+          .eq('id', user.id);
       debugPrint('[auth] backfilled profiles.avatar_url from OAuth metadata');
     } catch (e) {
       debugPrint('[auth] avatar backfill skipped: $e');
@@ -235,6 +250,21 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
 
   @override
   bool get isAuthenticated => _service.isAuthenticated;
+
+  @override
+  Future<Map<String, dynamic>?> getCurrentUserProfile() async {
+    final client = SupabaseConfig.tryResolveClient();
+    final userId = client?.auth.currentUser?.id;
+    if (client == null || userId == null) return null;
+
+    return client
+        .from('profiles')
+        .select(
+          'date_of_birth,age_verified,age_verification_method,age_verified_at',
+        )
+        .eq('id', userId)
+        .maybeSingle();
+  }
 
   @override
   Future<AppUser> signInWithGoogle() async {
@@ -295,13 +325,13 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     _passwordRecoveryPending = false;
     await _service.deleteAccount();
   }
-
 }
 
 // ── Riverpod providers ────────────────────────────────────────────────
 
-final authenticationRepositoryProvider =
-    Provider<AuthenticationRepository>((ref) {
+final authenticationRepositoryProvider = Provider<AuthenticationRepository>((
+  ref,
+) {
   if (!SupabaseConfig.isConfigured) {
     return _NullAuthenticationRepository();
   }
@@ -310,20 +340,44 @@ final authenticationRepositoryProvider =
 
 /// Fallback when Supabase is not yet initialized.
 class _NullAuthenticationRepository implements AuthenticationRepository {
-  @override Stream<AppUser?> authStateChanges() async* {}
-  @override Future<AppUser?> refreshUserRole() async => null;
-  @override bool get isAuthenticated => false;
-  @override AppUser? get currentUser => null;
-  @override Future<AppUser> signInWithGoogle() async => throw UnsupportedError('Supabase not ready');
-  @override Future<AppUser> signUpWithEmail({required String email, required String password, String? fullName}) async => throw UnsupportedError('Supabase not ready');
-  @override Future<AppUser> signInWithEmail({required String email, required String password}) async => throw UnsupportedError('Supabase not ready');
-  @override Future<void> resetPassword(String email) async {}
-  @override bool get isPasswordRecoveryPending => false;
-  @override Future<void> updatePassword(String newPassword) async {}
-  @override Future<void> resendEmailVerification() async {}
-  @override List<String> get connectedProviders => const [];
-  @override Future<void> signOut() async {}
-  @override Future<void> deleteAccount() async {}
+  @override
+  Stream<AppUser?> authStateChanges() async* {}
+  @override
+  Future<AppUser?> refreshUserRole() async => null;
+  @override
+  bool get isAuthenticated => false;
+  @override
+  Future<Map<String, dynamic>?> getCurrentUserProfile() async => null;
+  @override
+  AppUser? get currentUser => null;
+  @override
+  Future<AppUser> signInWithGoogle() async =>
+      throw UnsupportedError('Supabase not ready');
+  @override
+  Future<AppUser> signUpWithEmail({
+    required String email,
+    required String password,
+    String? fullName,
+  }) async => throw UnsupportedError('Supabase not ready');
+  @override
+  Future<AppUser> signInWithEmail({
+    required String email,
+    required String password,
+  }) async => throw UnsupportedError('Supabase not ready');
+  @override
+  Future<void> resetPassword(String email) async {}
+  @override
+  bool get isPasswordRecoveryPending => false;
+  @override
+  Future<void> updatePassword(String newPassword) async {}
+  @override
+  Future<void> resendEmailVerification() async {}
+  @override
+  List<String> get connectedProviders => const [];
+  @override
+  Future<void> signOut() async {}
+  @override
+  Future<void> deleteAccount() async {}
 }
 
 final authUserProvider = StreamNotifierProvider<AuthUserNotifier, AppUser?>(
@@ -412,7 +466,9 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
       final ext = avatarExt ?? 'jpg';
       final path =
           '$userId/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await client.storage.from('avatars').uploadBinary(
+      await client.storage
+          .from('avatars')
+          .uploadBinary(
             path,
             avatarBytes,
             fileOptions: const FileOptions(upsert: true),
@@ -420,15 +476,18 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
       avatarUrl = client.storage.from('avatars').getPublicUrl(path);
     }
 
-    await client.from('users').update({
-      'full_name': displayName,
-      'avatar_url': ?avatarUrl,
-    }).eq('id', userId);
-    await client.from('profiles').update({
-      'display_name': displayName,
-      if (bio != null && bio.isNotEmpty) 'bio': bio,
-      'avatar_url': ?avatarUrl,
-    }).eq('id', userId);
+    await client
+        .from('users')
+        .update({'full_name': displayName, 'avatar_url': ?avatarUrl})
+        .eq('id', userId);
+    await client
+        .from('profiles')
+        .update({
+          'display_name': displayName,
+          if (bio != null && bio.isNotEmpty) 'bio': bio,
+          'avatar_url': ?avatarUrl,
+        })
+        .eq('id', userId);
     await refreshCurrentUser();
   }
 
@@ -458,7 +517,9 @@ final currentUserProvider = Provider<AppUser?>((ref) {
 /// via a reset-email link and must set a new password). The router forces
 /// `/reset-password` while this is true.
 final passwordRecoveryProvider =
-    NotifierProvider<PasswordRecoveryNotifier, bool>(PasswordRecoveryNotifier.new);
+    NotifierProvider<PasswordRecoveryNotifier, bool>(
+      PasswordRecoveryNotifier.new,
+    );
 
 class PasswordRecoveryNotifier extends Notifier<bool> {
   @override
@@ -477,4 +538,3 @@ class PasswordRecoveryNotifier extends Notifier<bool> {
     state = false;
   }
 }
-

@@ -21,6 +21,11 @@ abstract class LiveCommentRepository {
   /// Stream of new comments for a room.
   Stream<LiveComment> commentStream(int roomId);
 
+  /// Resume a room feed after [after]. Implementations may use the room's
+  /// current membership start time when no cursor is available.
+  Stream<LiveComment> resumeCommentStream(int roomId, {DateTime? after}) =>
+      commentStream(roomId);
+
   /// Send a comment.
   Future<void> sendComment(int roomId, LiveComment comment);
 
@@ -90,30 +95,63 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
   }
 
   @override
-  Stream<LiveComment> commentStream(int roomId) {
+  Stream<LiveComment> commentStream(int roomId) =>
+      _createCommentStream(roomId);
+
+  @override
+  Stream<LiveComment> resumeCommentStream(int roomId, {DateTime? after}) =>
+      _createCommentStream(roomId, after: after);
+
+  Stream<LiveComment> _createCommentStream(int roomId, {DateTime? after}) {
     final controller = StreamController<LiveComment>.broadcast();
-    _setupCommentChannel(roomId, controller);
+    _setupCommentChannel(roomId, controller, after: after);
     return controller.stream;
   }
 
-  /// Replays the most recent messages, then subscribes to `live_room_messages`
-  /// inserts AND updates (for soft-delete propagation) for the room.
+  Future<DateTime> _membershipStart(String roomUuid) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return DateTime.now().toUtc();
+    final member = await _client
+        .from('live_room_members')
+        .select('"JoinedAt"')
+        .eq('RoomId', roomUuid)
+        .eq('UserId', userId)
+        .isFilter('"LeftAt"', null)
+        .order('"JoinedAt"', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    return dbDateTime(member?['JoinedAt']) ?? DateTime.now().toUtc();
+  }
+
+  /// Replays this listener's room history, then subscribes to inserts and
+  /// updates. A resumed feed uses its last comment timestamp; a new feed
+  /// starts at the listener's active membership time.
   Future<void> _setupCommentChannel(
     int roomId,
     StreamController<LiveComment> controller,
+    {DateTime? after}
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null || controller.isClosed) return;
-    final recent = await _client
-        .from('live_room_messages')
-        .select(
-          '"Id","UserId","Message","MessageType","IsPinned","ReplyToId","CreatedAt","DeletedAt"',
-        )
-        .eq('RoomId', uuid)
-        .order('"CreatedAt"', ascending: false)
-        .limit(50);
-    for (final row in recent.reversed) {
-      await _emitComment(roomId, uuid, controller, row);
+
+    final start = after ?? await _membershipStart(uuid);
+    const pageSize = 200;
+    var offset = 0;
+    while (!controller.isClosed) {
+      final page = await _client
+          .from('live_room_messages')
+          .select(
+            '"Id","UserId","Message","MessageType","IsPinned","ReplyToId","CreatedAt","DeletedAt"',
+          )
+          .eq('RoomId', uuid)
+          .gte('"CreatedAt"', start.toUtc().toIso8601String())
+          .order('"CreatedAt"', ascending: true)
+          .range(offset, offset + pageSize - 1);
+      for (final row in page) {
+        await _emitComment(roomId, uuid, controller, row);
+      }
+      if (page.length < pageSize) break;
+      offset += pageSize;
     }
     if (controller.isClosed) return;
     final channel = _client

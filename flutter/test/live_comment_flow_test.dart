@@ -41,6 +41,10 @@ class _ServerEchoCommentRepository implements LiveCommentRepository {
   Stream<LiveComment> commentStream(int roomId) =>
       _controller.stream.where((c) => c.roomId == roomId);
 
+  @override
+  Stream<LiveComment> resumeCommentStream(int roomId, {DateTime? after}) =>
+      commentStream(roomId);
+
   /// Pushes a comment from another user (no local placeholder involved).
   void pushFromOther(LiveComment comment) {
     _comments.add(comment);
@@ -178,41 +182,47 @@ ProviderContainer _containerFor(_ServerEchoCommentRepository repo) {
 
 void main() {
   group('Optimistic send', () {
-    test('a sent comment is visible immediately, before the server echo',
-        () async {
-      final repo = _ServerEchoCommentRepository();
-      final container = _containerFor(repo);
-      container.read(liveCommentProvider.notifier).startListening(7);
+    test(
+      'a sent comment is visible immediately, before the server echo',
+      () async {
+        final repo = _ServerEchoCommentRepository();
+        final container = _containerFor(repo);
+        container.read(liveCommentProvider.notifier).startListening(7);
 
-      final send = _send(container, text: 'hello live room');
+        final send = _send(container, text: 'hello live room');
 
-      final state = container.read(liveCommentProvider);
-      expect(state.comments.map((c) => c.text), contains('hello live room'));
-      expect(state.isSending, isTrue);
+        final state = container.read(liveCommentProvider);
+        expect(state.comments.map((c) => c.text), contains('hello live room'));
+        expect(state.isSending, isTrue);
 
-      await send;
-      expect(container.read(liveCommentProvider).isSending, isFalse);
-    });
+        await send;
+        expect(container.read(liveCommentProvider).isSending, isFalse);
+      },
+    );
 
-    test('the server echo confirms the placeholder instead of duplicating it',
-        () async {
-      final repo = _ServerEchoCommentRepository();
-      final container = _containerFor(repo);
-      container.read(liveCommentProvider.notifier).startListening(7);
+    test(
+      'the server echo confirms the placeholder instead of duplicating it',
+      () async {
+        final repo = _ServerEchoCommentRepository();
+        final container = _containerFor(repo);
+        container.read(liveCommentProvider.notifier).startListening(7);
 
-      await _send(container, text: 'confirmed once');
-      // Realtime echo is delivered asynchronously.
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+        await _send(container, text: 'confirmed once');
+        // Realtime echo is delivered asynchronously.
+        await Future<void>.delayed(const Duration(milliseconds: 60));
 
-      final comments = container.read(liveCommentProvider).comments;
-      expect(comments.where((c) => c.text == 'confirmed once').length, 1);
-      final confirmed = comments.singleWhere((c) => c.text == 'confirmed once');
-      // The row carries the server id but keeps the placeholder's feed key so
-      // the feed updates that row in place.
-      expect(confirmed.id, startsWith('srv-'));
-      expect(confirmed.clientRef, startsWith('local-'));
-      expect(confirmed.feedKey, confirmed.clientRef);
-    });
+        final comments = container.read(liveCommentProvider).comments;
+        expect(comments.where((c) => c.text == 'confirmed once').length, 1);
+        final confirmed = comments.singleWhere(
+          (c) => c.text == 'confirmed once',
+        );
+        // The row carries the server id but keeps the placeholder's feed key so
+        // the feed updates that row in place.
+        expect(confirmed.id, startsWith('srv-'));
+        expect(confirmed.clientRef, startsWith('local-'));
+        expect(confirmed.feedKey, confirmed.clientRef);
+      },
+    );
 
     test('a rejected send leaves no ghost comment in the feed', () async {
       final repo = _ServerEchoCommentRepository()..failSends = true;
@@ -237,7 +247,9 @@ void main() {
       await repo.sendComment(7, _comment('srv-parent', 'parent message'));
       await Future<void>.delayed(const Duration(milliseconds: 60));
 
-      await container.read(liveCommentProvider.notifier).sendComment(
+      await container
+          .read(liveCommentProvider.notifier)
+          .sendComment(
             authorId: 'me',
             authorName: 'Me',
             authorAvatar: '',
@@ -258,8 +270,9 @@ void main() {
   });
 
   group('Feed rendering', () {
-    testWidgets('a comment that arrives right after a delete still renders',
-        (tester) async {
+    testWidgets('a comment that arrives right after a delete still renders', (
+      tester,
+    ) async {
       final repo = _ServerEchoCommentRepository();
       final container = _containerFor(repo);
       await _pumpOverlay(tester, container);
@@ -281,8 +294,9 @@ void main() {
       expect(find.text('after the delete'), findsOneWidget);
     });
 
-    testWidgets('a soft-delete sentinel does not stall the feed',
-        (tester) async {
+    testWidgets('a soft-delete sentinel does not stall the feed', (
+      tester,
+    ) async {
       final repo = _ServerEchoCommentRepository();
       final container = _containerFor(repo);
       await _pumpOverlay(tester, container);
@@ -313,8 +327,9 @@ void main() {
       expect(find.text('after sentinel'), findsOneWidget);
     });
 
-    testWidgets('an update to an already rendered row refreshes it in place',
-        (tester) async {
+    testWidgets('an update to an already rendered row refreshes it in place', (
+      tester,
+    ) async {
       final repo = _ServerEchoCommentRepository();
       final container = _containerFor(repo);
       await _pumpOverlay(tester, container);
@@ -346,15 +361,18 @@ void main() {
       expect(find.textContaining('Aya Nakamura'), findsOneWidget);
     });
 
-    testWidgets('a sent comment renders once, before and after confirmation',
-        (tester) async {
+    testWidgets('a sent comment renders once, before and after confirmation', (
+      tester,
+    ) async {
       final repo = _ServerEchoCommentRepository();
       final container = _containerFor(repo);
       await _pumpOverlay(tester, container);
       container.read(liveCommentProvider.notifier).startListening(7);
       await _settle(tester);
 
-      await container.read(liveCommentProvider.notifier).sendComment(
+      await container
+          .read(liveCommentProvider.notifier)
+          .sendComment(
             authorId: 'me',
             authorName: 'Me',
             authorAvatar: '',

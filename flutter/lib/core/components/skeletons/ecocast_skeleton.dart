@@ -28,8 +28,6 @@ class EcoCastSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = DesignTokens.semantic;
-    final radius = DesignTokens.radius;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final baseColor = isDark
@@ -89,7 +87,7 @@ class EcoCastSkeleton extends StatelessWidget {
               height: height ?? 56,
               decoration: BoxDecoration(
                 color: baseColor,
-                borderRadius: BorderRadius.circular(borderRadius ?? radius.thumb),
+                borderRadius: BorderRadius.circular(borderRadius ?? radius.thumbnail),
               ),
             ),
             const SizedBox(width: 12),

@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/supabase_config.dart';
 
 /// Repository for content reports (listener-reported content)
@@ -53,16 +54,15 @@ class ContentReportRepository {
     int limit = 50,
     int offset = 0,
   }) async {
-    var query = client.from('content_reports')
-        .select()
-        .order('created_at', ascending: false)
-        .range(offset, offset + limit - 1);
+    var query = client.from('content_reports').select();
 
     if (status != null) query = query.eq('status', status.name);
     if (contentType != null) query = query.eq('content_type', contentType.name);
     if (reason != null) query = query.eq('reason', reason.name);
 
-    final response = await query;
+    final response = await query
+        .order('created_at', ascending: false)
+        .range(offset, offset + limit - 1);
     return (response as List).map((e) => ContentReport.fromJson(e)).toList();
   }
 

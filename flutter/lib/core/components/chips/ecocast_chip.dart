@@ -36,12 +36,9 @@ class _EcoCastChipState extends State<EcoCastChip> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTokens.components;
     final semantic = DesignTokens.semantic;
     final spacing = DesignTokens.spacing;
-    final radius = DesignTokens.radius;
     final motion = DesignTokens.motion;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isDisabled = widget.onPressed == null;
 
     final chipTokens = _getChipTokens(widget.variant);
@@ -66,7 +63,13 @@ class _EcoCastChipState extends State<EcoCastChip> {
             duration: motion.press.duration,
             curve: motion.press.curve,
             transform: _isPressed && !isDisabled
-                ? Matrix4.identity()..scale(motion.pressScale)
+                ? (Matrix4.identity()
+                  ..scaleByDouble(
+                    motion.pressScale,
+                    motion.pressScale,
+                    motion.pressScale,
+                    1,
+                  ))
                 : Matrix4.identity(),
             height: widget.selected ? chipTokens.height : chipTokens.height,
             padding: EdgeInsets.symmetric(
@@ -112,7 +115,7 @@ class _EcoCastChipState extends State<EcoCastChip> {
     return chip;
   }
 
-  _ChipVariantTokens _getChipTokens(EcoCastChipVariant variant) {
+  ChipTokens _getChipTokens(EcoCastChipVariant variant) {
     final tokens = DesignTokens.components;
     switch (variant) {
       case EcoCastChipVariant.default_:
@@ -122,7 +125,7 @@ class _EcoCastChipState extends State<EcoCastChip> {
     }
   }
 
-  Color _resolveBgColor(SemanticTokens semantic, _ChipVariantTokens tokens, bool selected, bool disabled, bool pressed, bool hovered) {
+  Color _resolveBgColor(SemanticTokens semantic, ChipTokens tokens, bool selected, bool disabled, bool pressed, bool hovered) {
     if (disabled) return tokens.disabledBackground;
     if (selected) return tokens.selectedBackground;
     if (pressed) return tokens.pressedBackground;
@@ -130,54 +133,14 @@ class _EcoCastChipState extends State<EcoCastChip> {
     return tokens.defaultBackground;
   }
 
-  Color _resolveFgColor(SemanticTokens semantic, _ChipVariantTokens tokens, bool selected, bool disabled) {
+  Color _resolveFgColor(SemanticTokens semantic, ChipTokens tokens, bool selected, bool disabled) {
     if (disabled) return tokens.disabledTextColor;
     if (selected) return tokens.selectedTextColor;
     return tokens.defaultTextColor;
   }
 
-  Color _resolveBorderColor(SemanticTokens semantic, _ChipVariantTokens tokens, bool selected, bool disabled) {
+  Color _resolveBorderColor(SemanticTokens semantic, ChipTokens tokens, bool selected, bool disabled) {
     if (disabled) return semantic.borderDefault.withValues(alpha: 0.5);
     return tokens.borderColor;
   }
-}
-
-class _ChipVariantTokens {
-  const _ChipVariantTokens({
-    required this.height,
-    required this.heightCompact,
-    required this.paddingHorizontal,
-    required this.paddingHorizontalCompact,
-    required this.borderRadius,
-    required this.fontSize,
-    required this.fontWeight,
-    required this.defaultBackground,
-    required this.defaultTextColor,
-    required this.selectedBackground,
-    required this.selectedTextColor,
-    required this.hoverBackground,
-    required this.pressedBackground,
-    required this.disabledBackground,
-    required this.disabledTextColor,
-    required this.borderColor,
-    required this.borderWidth,
-  });
-
-  final double height;
-  final double heightCompact;
-  final double paddingHorizontal;
-  final double paddingHorizontalCompact;
-  final double borderRadius;
-  final double fontSize;
-  final FontWeight fontWeight;
-  final Color defaultBackground;
-  final Color defaultTextColor;
-  final Color selectedBackground;
-  final Color selectedTextColor;
-  final Color hoverBackground;
-  final Color pressedBackground;
-  final Color disabledBackground;
-  final Color disabledTextColor;
-  final Color borderColor;
-  final double borderWidth;
 }

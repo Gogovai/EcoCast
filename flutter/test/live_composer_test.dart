@@ -206,164 +206,168 @@ Finder get _field => find.byType(TextField);
 
 void main() {
   group('Composer send states', () {
-    testWidgets('empty and whitespace input keep send disabled; typing enables it',
-        (tester) async {
-      final repo = _RecordingLiveCommentRepository();
-      await _pumpComposer(tester, repository: repo);
+    testWidgets(
+      'empty and whitespace input keep send disabled; typing enables it',
+      (tester) async {
+        final repo = _RecordingLiveCommentRepository();
+        await _pumpComposer(tester, repository: repo);
 
-      expect(find.text('Say something...'), findsOneWidget);
+        expect(find.text('Say something...'), findsOneWidget);
 
-      // Empty → the send button is not in the tree at all (iMessage
-      // style: no reserved dead space), so nothing can be sent.
-      expect(_sendButton, findsNothing);
-      expect(repo.sendCalls, 0);
+        // Empty → the send button is not in the tree at all (iMessage
+        // style: no reserved dead space), so nothing can be sent.
+        expect(_sendButton, findsNothing);
+        expect(repo.sendCalls, 0);
 
-      // Whitespace-only → still hidden, still nothing sent.
-      await tester.enterText(_field, '   ');
-      await tester.pump();
-      expect(_sendButton, findsNothing);
-      expect(repo.sendCalls, 0);
+        // Whitespace-only → still hidden, still nothing sent.
+        await tester.enterText(_field, '   ');
+        await tester.pump();
+        expect(_sendButton, findsNothing);
+        expect(repo.sendCalls, 0);
 
-      // Real text → send fires and the trimmed value is delivered.
-      await tester.enterText(_field, '  hello live  ');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(_sendButton);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-      await tester.pump();
-      expect(repo.sendCalls, 1);
-      expect(repo.sent.single.text, 'hello live');
-    });
+        // Real text → send fires and the trimmed value is delivered.
+        await tester.enterText(_field, '  hello live  ');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.tap(_sendButton);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.pump();
+        expect(repo.sendCalls, 1);
+        expect(repo.sent.single.text, 'hello live');
+      },
+    );
 
-    testWidgets('draft survives the in-flight window and duplicate taps are blocked',
-        (tester) async {
-      final repo = _RecordingLiveCommentRepository();
-      final container = await _pumpComposer(tester, repository: repo);
+    testWidgets(
+      'draft survives the in-flight window and duplicate taps are blocked',
+      (tester) async {
+        final repo = _RecordingLiveCommentRepository();
+        final container = await _pumpComposer(tester, repository: repo);
 
-      // Start the comment notifier for the room so the mock echoes the
-      // accepted message back through the stream.
-      container.read(liveCommentProvider.notifier).startListening(1);
+        // Start the comment notifier for the room so the mock echoes the
+        // accepted message back through the stream.
+        container.read(liveCommentProvider.notifier).startListening(1);
 
-      final gate = Completer<void>();
-      repo.gate = gate;
-      await tester.enterText(_field, 'still in flight');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+        final gate = Completer<void>();
+        repo.gate = gate;
+        await tester.enterText(_field, 'still in flight');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
-      await tester.tap(_sendButton);
-      await tester.pump();
+        await tester.tap(_sendButton);
+        await tester.pump();
 
-      // In flight: the draft must NOT be cleared yet, a progress indicator
-      // is shown, and a second tap cannot duplicate the send.
-      expect(
-        tester.widget<TextField>(_field).controller!.text,
-        'still in flight',
-      );
-      expect(
-        find.descendant(
-          of: _sendButton,
-          matching: find.byType(CircularProgressIndicator),
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(_sendButton, warnIfMissed: false);
-      await tester.pump();
-      expect(repo.sendCalls, 1);
+        // In flight: the draft must NOT be cleared yet, a progress indicator
+        // is shown, and a second tap cannot duplicate the send.
+        expect(
+          tester.widget<TextField>(_field).controller!.text,
+          'still in flight',
+        );
+        expect(
+          find.descendant(
+            of: _sendButton,
+            matching: find.byType(CircularProgressIndicator),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(_sendButton, warnIfMissed: false);
+        await tester.pump();
+        expect(repo.sendCalls, 1);
 
-      // Backend accepts → draft cleared, spinner gone.
-      gate.complete();
-      repo.gate = null;
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-      await tester.pump();
-      expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
-      expect(
-        find.descendant(
-          of: _sendButton,
-          matching: find.byType(CircularProgressIndicator),
-        ),
-        findsNothing,
-      );
-      expect(repo.sent.single.text, 'still in flight');
-      // The message also arrived back through the realtime echo.
-      expect(
-        container
-            .read(liveCommentProvider)
-            .comments
-            .any((c) => c.text == 'still in flight'),
-        isTrue,
-      );
-    });
+        // Backend accepts → draft cleared, spinner gone.
+        gate.complete();
+        repo.gate = null;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.pump();
+        expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+        expect(
+          find.descendant(
+            of: _sendButton,
+            matching: find.byType(CircularProgressIndicator),
+          ),
+          findsNothing,
+        );
+        expect(repo.sent.single.text, 'still in flight');
+        // The message also arrived back through the realtime echo.
+        expect(
+          container
+              .read(liveCommentProvider)
+              .comments
+              .any((c) => c.text == 'still in flight'),
+          isTrue,
+        );
+      },
+    );
 
-    testWidgets('failed send keeps the draft, shows an error chip and Retry resends',
-        (tester) async {
-      final repo = _RecordingLiveCommentRepository()..failSends = true;
-      await _pumpComposer(tester, repository: repo);
+    testWidgets(
+      'failed send keeps the draft, shows an error chip and Retry resends',
+      (tester) async {
+        final repo = _RecordingLiveCommentRepository()..failSends = true;
+        await _pumpComposer(tester, repository: repo);
 
-      await tester.enterText(_field, 'message that will fail');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(_sendButton);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-      await tester.pump();
+        await tester.enterText(_field, 'message that will fail');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.tap(_sendButton);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.pump();
 
-      // Error chip with the draft preserved for a retry.
-      expect(find.textContaining('Couldn\'t send.'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(_field).controller!.text,
-        'message that will fail',
-      );
-      expect(repo.sent, isEmpty);
+        // Error chip with the draft preserved for a retry.
+        expect(find.textContaining('Couldn\'t send.'), findsOneWidget);
+        expect(
+          tester.widget<TextField>(_field).controller!.text,
+          'message that will fail',
+        );
+        expect(repo.sent, isEmpty);
 
-      // Retry succeeds → draft clears, error chip disappears, message sent.
-      repo.failSends = false;
-      await tester.tap(find.byKey(const ValueKey('composer-retry')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-      await tester.pump();
-      expect(repo.sent.single.text, 'message that will fail');
-      expect(find.textContaining('Couldn\'t send.'), findsNothing);
-      expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
-    });
+        // Retry succeeds → draft clears, error chip disappears, message sent.
+        repo.failSends = false;
+        await tester.tap(find.byKey(const ValueKey('composer-retry')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.pump();
+        expect(repo.sent.single.text, 'message that will fail');
+        expect(find.textContaining('Couldn\'t send.'), findsNothing);
+        expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+      },
+    );
 
-    testWidgets('long message up to the server limit is accepted by the composer',
-        (tester) async {
-      final repo = _RecordingLiveCommentRepository();
-      await _pumpComposer(tester, repository: repo);
+    testWidgets(
+      'long message up to the server limit is accepted by the composer',
+      (tester) async {
+        final repo = _RecordingLiveCommentRepository();
+        await _pumpComposer(tester, repository: repo);
 
-      final longMessage = 'A' * 2000;
-      await tester.enterText(_field, longMessage);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(_sendButton);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-      await tester.pump();
+        final longMessage = 'A' * 2000;
+        await tester.enterText(_field, longMessage);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.tap(_sendButton);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.pump();
 
-      expect(repo.sent.single.text.length, 2000);
-      expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
-    });
+        expect(repo.sent.single.text.length, 2000);
+        expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+      },
+    );
   });
 
   group('Reply mode', () {
-    testWidgets('shows the @ reply context and cancel reply dismisses it',
-        (tester) async {
+    testWidgets('shows the @ reply context and cancel reply dismisses it', (
+      tester,
+    ) async {
       final parent = _comment(id: 'parent-1', authorName: 'Aya Nakamura');
       final replyTarget = await _pumpReplyComposer(
         tester,
         initialReply: parent,
       );
 
-      expect(
-        find.text('Replying to @Aya Nakamura'),
-        findsOneWidget,
-      );
+      expect(find.text('Replying to @Aya Nakamura'), findsOneWidget);
 
-      await tester.tap(
-        find.byKey(const ValueKey('composer-cancel-reply')),
-      );
+      await tester.tap(find.byKey(const ValueKey('composer-cancel-reply')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
@@ -372,8 +376,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     });
 
-    testWidgets('sending in reply mode preserves replyToId and replyToName',
-        (tester) async {
+    testWidgets('sending in reply mode preserves replyToId and replyToName', (
+      tester,
+    ) async {
       final repo = _RecordingLiveCommentRepository();
       final parent = _comment(id: 'parent-9', authorName: 'Kenji Tanaka');
       await _pumpComposer(tester, repository: repo, replyTo: parent);
@@ -395,8 +400,9 @@ void main() {
   });
 
   group('Layout, themes and keyboard', () {
-    testWidgets('composer renders in dark mode on a small screen',
-        (tester) async {
+    testWidgets('composer renders in dark mode on a small screen', (
+      tester,
+    ) async {
       await _pumpComposer(
         tester,
         brightness: Brightness.dark,
@@ -418,8 +424,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     });
 
-    testWidgets('speakers see the mic toggle in the row; viewers do not',
-        (tester) async {
+    testWidgets('speakers see the mic toggle in the row; viewers do not', (
+      tester,
+    ) async {
       // Viewer role → raise-hand control, no microphone.
       await _pumpComposer(
         tester,
@@ -444,122 +451,125 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     });
 
-    testWidgets('composer stays above the on-screen keyboard on a small device',
-        (tester) async {
-      final repo = _RecordingLiveCommentRepository();
-      await _pumpComposer(
-        tester,
-        repository: repo,
-        viewport: const Size(320, 640),
-      );
+    testWidgets(
+      'composer stays above the on-screen keyboard on a small device',
+      (tester) async {
+        final repo = _RecordingLiveCommentRepository();
+        await _pumpComposer(
+          tester,
+          repository: repo,
+          viewport: const Size(320, 640),
+        );
 
-      // Simulate the soft keyboard opening (Android-sized inset).
-      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+        // Simulate the soft keyboard opening (Android-sized inset).
+        tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-      // No overflow, and the composer stays visible. The send button only
-      // exists once text is typed (iMessage-style), so type first.
-      expect(tester.takeException(), isNull);
-      await tester.enterText(_field, 'above the keyboard');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(tester.getRect(_sendButton).bottom,
-          lessThanOrEqualTo(640 - 280 + 1));
-      expect(_sendButton.hitTestable(), findsOneWidget);
+        // No overflow, and the composer stays visible. The send button only
+        // exists once text is typed (iMessage-style), so type first.
+        expect(tester.takeException(), isNull);
+        await tester.enterText(_field, 'above the keyboard');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(
+          tester.getRect(_sendButton).bottom,
+          lessThanOrEqualTo(640 - 280 + 1),
+        );
+        expect(_sendButton.hitTestable(), findsOneWidget);
 
-      await tester.tap(_sendButton);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-      await tester.pump();
-      expect(repo.sent.single.text, 'above the keyboard');
-    });
+        await tester.tap(_sendButton);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.pump();
+        expect(repo.sent.single.text, 'above the keyboard');
+      },
+    );
   });
 
   group('Realtime feed', () {
-    testWidgets('streamed messages render once and redelivered ids never duplicate',
-        (tester) async {
-      final repo = _RecordingLiveCommentRepository();
-      tester.view.physicalSize = const Size(400, 700);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
+    testWidgets(
+      'streamed messages render once and redelivered ids never duplicate',
+      (tester) async {
+        final repo = _RecordingLiveCommentRepository();
+        tester.view.physicalSize = const Size(400, 700);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-      final container = ProviderContainer(overrides: [
-        liveCommentRepositoryProvider.overrideWithValue(repo),
-      ]);
-      addTearDown(container.dispose);
+        final container = ProviderContainer(
+          overrides: [liveCommentRepositoryProvider.overrideWithValue(repo)],
+        );
+        addTearDown(container.dispose);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            home: Scaffold(
-              body: SizedBox(
-                height: 400,
-                child: ColoredBox(
-                  color: const Color(0xFF0D0D0D),
-                  child: LiveCommentOverlay(
-                    roomId: 42,
-                    currentUserId: 'me',
-                    isHost: true,
-                    isModerator: true,
-                    maxVisible: 10,
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: Scaffold(
+                body: SizedBox(
+                  height: 400,
+                  child: ColoredBox(
+                    color: const Color(0xFF0D0D0D),
+                    child: LiveCommentOverlay(
+                      roomId: 42,
+                      currentUserId: 'me',
+                      isHost: true,
+                      isModerator: true,
+                      maxVisible: 10,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      // Let the mock seeds + entry animations settle.
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump(const Duration(milliseconds: 450));
-      await tester.pump(const Duration(milliseconds: 450));
+        );
+        // Let the mock seeds + entry animations settle.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump(const Duration(milliseconds: 450));
+        await tester.pump(const Duration(milliseconds: 450));
 
-      // A live message arrives through the stream and renders. (Not
-      // awaited: the mock send runs on a short timer that only fires when
-      // the test pumps its fake clock.)
-      final notifier = container.read(liveCommentProvider.notifier);
-      notifier.sendComment(
-        authorId: 'u-remote',
-        authorName: 'Remote User',
-        authorAvatar: '',
-        authorRole: CommentAuthorRole.viewer,
-        text: 'streamed hello',
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump(const Duration(milliseconds: 450));
-      expect(find.text('streamed hello'), findsOneWidget);
+        // A live message arrives through the stream and renders. (Not
+        // awaited: the mock send runs on a short timer that only fires when
+        // the test pumps its fake clock.)
+        final notifier = container.read(liveCommentProvider.notifier);
+        notifier.sendComment(
+          authorId: 'u-remote',
+          authorName: 'Remote User',
+          authorAvatar: '',
+          authorRole: CommentAuthorRole.viewer,
+          text: 'streamed hello',
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.text('streamed hello'), findsOneWidget);
 
-      // Redelivering the SAME id (realtime pin/soft-state UPDATE echo) must
-      // never render the row twice.
-      final dup = _comment(id: 'dup-1', roomId: 42, text: 'duplicate probe');
-      repo.sendComment(42, dup);
-      repo.sendComment(42, dup);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump(const Duration(milliseconds: 450));
-      expect(find.text('duplicate probe'), findsOneWidget);
-      final state = container.read(liveCommentProvider);
-      expect(
-        state.comments.where((c) => c.id == 'dup-1').length,
-        1,
-      );
+        // Redelivering the SAME id (realtime pin/soft-state UPDATE echo) must
+        // never render the row twice.
+        final dup = _comment(id: 'dup-1', roomId: 42, text: 'duplicate probe');
+        repo.sendComment(42, dup);
+        repo.sendComment(42, dup);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.text('duplicate probe'), findsOneWidget);
+        final state = container.read(liveCommentProvider);
+        expect(state.comments.where((c) => c.id == 'dup-1').length, 1);
 
-      // Leaving the room (unmount) tears the subscription down cleanly.
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
-    });
+        // Leaving the room (unmount) tears the subscription down cleanly.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
   });
 
   group('Provider lifecycle', () {
     test('switching rooms clears the previous room feed', () async {
       final repo = MockLiveCommentRepository();
-      final container = ProviderContainer(overrides: [
-        liveCommentRepositoryProvider.overrideWithValue(repo),
-      ]);
+      final container = ProviderContainer(
+        overrides: [liveCommentRepositoryProvider.overrideWithValue(repo)],
+      );
       addTearDown(() {
         repo.dispose();
         container.dispose();
@@ -577,7 +587,9 @@ void main() {
       );
       await Future<void>.delayed(const Duration(milliseconds: 80));
       expect(
-        container.read(liveCommentProvider).comments
+        container
+            .read(liveCommentProvider)
+            .comments
             .any((c) => c.text == 'Room 1 message'),
         isTrue,
       );
@@ -600,56 +612,68 @@ void main() {
       expect(state.comments.any((c) => c.text == 'Room 1 message'), isFalse);
     });
 
-    test('stopListening clears state; re-entering the room does not duplicate',
-        () async {
-      final repo = MockLiveCommentRepository();
-      final container = ProviderContainer(overrides: [
-        liveCommentRepositoryProvider.overrideWithValue(repo),
-      ]);
-      addTearDown(() {
-        repo.dispose();
-        container.dispose();
-      });
+    test(
+      'stopListening preserves history; re-entering does not duplicate',
+      () async {
+        final repo = MockLiveCommentRepository();
+        final container = ProviderContainer(
+          overrides: [liveCommentRepositoryProvider.overrideWithValue(repo)],
+        );
+        addTearDown(() {
+          repo.dispose();
+          container.dispose();
+        });
 
-      final notifier = container.read(liveCommentProvider.notifier);
-      notifier.startListening(7);
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      await notifier.sendComment(
-        authorId: 'u1',
-        authorName: 'User',
-        authorAvatar: '',
-        authorRole: CommentAuthorRole.viewer,
-        text: 'unique re-entry probe',
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      expect(
-        container.read(liveCommentProvider).comments
-            .where((c) => c.text == 'unique re-entry probe')
-            .length,
-        1,
-      );
+        final notifier = container.read(liveCommentProvider.notifier);
+        notifier.startListening(7);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        await notifier.sendComment(
+          authorId: 'u1',
+          authorName: 'User',
+          authorAvatar: '',
+          authorRole: CommentAuthorRole.viewer,
+          text: 'unique re-entry probe',
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(
+          container
+              .read(liveCommentProvider)
+              .comments
+              .where((c) => c.text == 'unique re-entry probe')
+              .length,
+          1,
+        );
 
-      // Leave → state cleared and the subscription cancelled.
-      notifier.stopListening();
-      expect(container.read(liveCommentProvider).comments, isEmpty);
+        // Leaving cancels realtime updates but keeps the visible scrollback.
+        notifier.stopListening();
+        expect(
+          container
+              .read(liveCommentProvider)
+              .comments
+              .where((c) => c.text == 'unique re-entry probe')
+              .length,
+          1,
+        );
 
-      // Re-enter the same room → feed starts fresh, message sent once.
-      notifier.startListening(7);
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      await notifier.sendComment(
-        authorId: 'u1',
-        authorName: 'User',
-        authorAvatar: '',
-        authorRole: CommentAuthorRole.viewer,
-        text: 'unique re-entry probe',
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      expect(
-        container.read(liveCommentProvider).comments
-            .where((c) => c.text == 'unique re-entry probe')
-            .length,
-        1,
-      );
-    });
+        // Re-entering replays the cursor window; existing messages are retained
+        // once and later messages continue in the same feed.
+        notifier.startListening(7);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        await notifier.sendComment(
+          authorId: 'u1',
+          authorName: 'User',
+          authorAvatar: '',
+          authorRole: CommentAuthorRole.viewer,
+          text: 'after re-entry',
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        final comments = container.read(liveCommentProvider).comments;
+        expect(
+          comments.where((c) => c.text == 'unique re-entry probe'),
+          hasLength(1),
+        );
+        expect(comments.where((c) => c.text == 'after re-entry'), hasLength(1));
+      },
+    );
   });
 }

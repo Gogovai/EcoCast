@@ -71,7 +71,13 @@ class _EcoCastIconButtonState extends State<EcoCastIconButton> {
               duration: motion.press.duration,
               curve: motion.press.curve,
               transform: _isPressed && !isDisabled
-                  ? Matrix4.identity()..scale(motion.pressScale)
+                  ? (Matrix4.identity()
+                    ..scaleByDouble(
+                      motion.pressScale,
+                      motion.pressScale,
+                      motion.pressScale,
+                      1,
+                    ))
                   : Matrix4.identity(),
               width: btnSize,
               height: btnSize,

@@ -8,7 +8,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'design_tokens.dart';
 
 /// Backward-compatible access to colors via old AppColors API.
 /// NEW CODE SHOULD USE DesignTokens.colors or DesignTokens.semantic DIRECTLY.

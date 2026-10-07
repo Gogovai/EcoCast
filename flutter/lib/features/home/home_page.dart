@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme/design_tokens.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/router/app_routes.dart';
+import '../../core/icons/icon_sizes.dart';
+import '../../core/utils/accessibility.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_shadows.dart';
@@ -113,10 +116,13 @@ class _HomePageState extends ConsumerState<HomePage> {
       DateTime(now.year, now.month, now.day + 1, 6),
     ];
     final next = candidates.firstWhere((t) => t.isAfter(now));
-    _greetingTimer = Timer(next.difference(now) + const Duration(seconds: 1), () {
-      if (!mounted) return;
-      setState(_scheduleGreetingUpdate);
-    });
+    _greetingTimer = Timer(
+      next.difference(now) + const Duration(seconds: 1),
+      () {
+        if (!mounted) return;
+        setState(_scheduleGreetingUpdate);
+      },
+    );
   }
 
   ({String label, AppIcon icon}) _greeting() {
@@ -124,18 +130,27 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (hour < 12) {
       return (
         label: 'Good Morning',
-        icon: const AppIcon(Icons.wb_sunny_rounded, cupertino: CupertinoIcons.sun_max),
+        icon: const AppIcon(
+          Icons.wb_sunny_rounded,
+          cupertino: CupertinoIcons.sun_max,
+        ),
       );
     }
     if (hour < 18) {
       return (
         label: 'Good Afternoon',
-        icon: const AppIcon(Icons.wb_cloudy_rounded, cupertino: CupertinoIcons.cloud_sun),
+        icon: const AppIcon(
+          Icons.wb_cloudy_rounded,
+          cupertino: CupertinoIcons.cloud_sun,
+        ),
       );
     }
     return (
       label: 'Good Evening',
-      icon: const AppIcon(Icons.nightlight_round, cupertino: CupertinoIcons.moon),
+      icon: const AppIcon(
+        Icons.nightlight_round,
+        cupertino: CupertinoIcons.moon,
+      ),
     );
   }
 
@@ -172,9 +187,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       _goToTab(AppRoutes.profile);
       return;
     }
-    context.push(
-      AppRoutes.publicProfile.replaceFirst(':username', username),
-    );
+    context.push(AppRoutes.publicProfile.replaceFirst(':username', username));
   }
 
   /// Opens a live room directly (Home → Live Room, no Live tab detour).
@@ -210,12 +223,16 @@ class _HomePageState extends ConsumerState<HomePage> {
     bool trending = false,
     bool creators = false,
   }) {
-    ref.read(discoverLaunchProvider.notifier).launch(DiscoverLaunch(
-      category: category,
-      query: query,
-      trending: trending,
-      creators: creators,
-    ));
+    ref
+        .read(discoverLaunchProvider.notifier)
+        .launch(
+          DiscoverLaunch(
+            category: category,
+            query: query,
+            trending: trending,
+            creators: creators,
+          ),
+        );
     _goToTab(AppRoutes.discover);
   }
 
@@ -270,7 +287,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// lets the mini player appear — no navigation, the user stays on Home.
   Future<void> _onCardPlay(Podcast p) async {
     try {
-      final episodes = await ref.read(podcastRepositoryProvider).getEpisodes(p.id);
+      final episodes = await ref
+          .read(podcastRepositoryProvider)
+          .getEpisodes(p.id);
       if (episodes.isEmpty) {
         _openPodcast(p.id);
         return;
@@ -289,12 +308,22 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _refreshAll() async {
     await Future.wait([
-      ref.refresh(trendingProvider.future).catchError((_) => const TrendingState()),
-      ref.refresh(continueListeningProvider.future).catchError((_) => const <ContinueEntry>[]),
-      ref.refresh(popularCreatorsProvider.future).catchError((_) => const <Creator>[]),
-      ref.refresh(recommendationsProvider.future).catchError((_) => const <Podcast>[]),
+      ref
+          .refresh(trendingProvider.future)
+          .catchError((_) => const TrendingState()),
+      ref
+          .refresh(continueListeningProvider.future)
+          .catchError((_) => const <ContinueEntry>[]),
+      ref
+          .refresh(popularCreatorsProvider.future)
+          .catchError((_) => const <Creator>[]),
+      ref
+          .refresh(recommendationsProvider.future)
+          .catchError((_) => const <Podcast>[]),
       ref.refresh(homeUserProvider.future).catchError((_) => null),
-      ref.refresh(homeHeroProvider.future).catchError((_) => const <HeroItem>[]),
+      ref
+          .refresh(homeHeroProvider.future)
+          .catchError((_) => const <HeroItem>[]),
     ]);
   }
 
@@ -319,8 +348,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final background =
-        AppColors.background;
+    final background = AppColors.background;
 
     final userAsync = ref.watch(homeUserProvider);
     final trendingAsync = ref.watch(trendingProvider);
@@ -333,7 +361,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     final player = ref.watch(playerProvider);
 
     final showMiniPlayer = player.podcast != null;
-    final offline = trendingAsync.value?.fromCache == true &&
+    final offline =
+        trendingAsync.value?.fromCache == true &&
         trendingAsync.value?.error != null;
 
     // Hardware/system back while the in-place search is open closes the
@@ -356,65 +385,66 @@ class _HomePageState extends ConsumerState<HomePage> {
               ),
               child: Stack(
                 children: [
-                // ── Home content (kept alive while searching so the ──
-                // ── scroll position survives the morph)             ──
-                Offstage(
-                  offstage: _searchActive,
-                  child: RefreshIndicator(
-                    color: AppColors.accent,
-                    backgroundColor: isDark
-                        ? AppColors.darkSurface
-                        : AppColors.lightSurface,
-                    onRefresh: _refreshAll,
-                    child: ListView(
-                      controller: _scrollController,
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsets.only(
-                        bottom: (showMiniPlayer
-                                ? AppSpacing.navBottomWithMiniPlayer
-                                : AppSpacing.navBottom) +
-                            AppSpacing.xxl,
-                      ),
-                      children: [
-                        if (offline) _OfflineBanner(isDark: isDark),
-                        _buildTopBar(userAsync, isDark),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.xl,
-                            0,
-                            AppSpacing.xl,
-                            AppSpacing.xxl,
-                          ),
-                          child: _buildHero(heroAsync, isDark),
+                  // ── Home content (kept alive while searching so the ──
+                  // ── scroll position survives the morph)             ──
+                  Offstage(
+                    offstage: _searchActive,
+                    child: RefreshIndicator(
+                      color: AppColors.accent,
+                      backgroundColor: isDark
+                          ? AppColors.darkSurface
+                          : AppColors.lightSurface,
+                      onRefresh: _refreshAll,
+                      child: ListView(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.only(
+                          bottom:
+                              (showMiniPlayer
+                                  ? AppSpacing.navBottomWithMiniPlayer
+                                  : AppSpacing.navBottom) +
+                              AppSpacing.xxl,
                         ),
-                        _buildTrending(trendingAsync, isDark),
-                        _buildContinueListening(continueAsync, isDark),
-                        _buildPopularCreators(creatorsAsync, isDark),
-                        _buildLiveNow(liveAsync, isDark),
-                        _buildRecommended(recommendationsAsync, isDark),
-                        _buildNewEpisodes(newEpisodesAsync, isDark),
-                        _buildCategories(isDark),
-                      ],
+                        children: [
+                          if (offline) _OfflineBanner(isDark: isDark),
+                          _buildTopBar(userAsync, isDark),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.xl,
+                              0,
+                              AppSpacing.xl,
+                              AppSpacing.xxl,
+                            ),
+                            child: _buildHero(heroAsync, isDark),
+                          ),
+                          _buildTrending(trendingAsync, isDark),
+                          _buildContinueListening(continueAsync, isDark),
+                          _buildPopularCreators(creatorsAsync, isDark),
+                          _buildLiveNow(liveAsync, isDark),
+                          _buildRecommended(recommendationsAsync, isDark),
+                          _buildNewEpisodes(newEpisodesAsync, isDark),
+                          _buildCategories(isDark),
+                        ],
+                      ),
                     ),
                   ),
-                ),
 
-                // ── Apple-style in-place search surface: morphs ──
-                // ── from the pill, floats the nav, never leaves ──
-                // ── the Home tab.                                 ──
-                Offstage(
-                  offstage: !_searchActive,
-                  child: TickerMode(
-                    enabled: _searchActive,
-                    child: SearchSurface(
-                      onBack: () => setState(() => _searchActive = false),
+                  // ── Apple-style in-place search surface: morphs ──
+                  // ── from the pill, floats the nav, never leaves ──
+                  // ── the Home tab.                                 ──
+                  Offstage(
+                    offstage: !_searchActive,
+                    child: TickerMode(
+                      enabled: _searchActive,
+                      child: SearchSurface(
+                        onBack: () => setState(() => _searchActive = false),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
         ),
       ),
     );
@@ -428,10 +458,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     final name = user?.displayName ?? 'Listener';
     final isCreator = user?.isCreator ?? false;
     final unread = ref.watch(unreadNotificationsProvider).value ?? 0;
-    final textPrimary =
-        AppColors.textPrimary;
-    final textSecondary =
-        AppColors.textSecondary;
+    final textPrimary = AppColors.textPrimary;
+    final textSecondary = AppColors.textSecondary;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -462,8 +490,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                             ? const SizedBox.shrink()
                             : Column(
                                 key: const ValueKey('identity'),
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Row(
@@ -472,17 +499,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                                       Text(
                                         greeting.label,
                                         style: TextStyle(
-                                          fontFamily:
-                                              AppTypography.fontFamily,
+                                          fontFamily: AppTypography.fontFamily,
                                           fontSize: AppTypography.meta,
                                           fontWeight: FontWeight.w600,
                                           letterSpacing: 0.3,
                                           color: textSecondary,
                                         ),
                                       ),
-                                      const SizedBox(
-                                        width: AppSpacing.xxs,
-                                      ),
+                                      const SizedBox(width: AppSpacing.xxs),
                                       PlatformIcon(
                                         icon: greeting.icon,
                                         size: 13,
@@ -502,8 +526,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                                           style: TextStyle(
                                             fontFamily:
                                                 AppTypography.fontFamily,
-                                            fontSize:
-                                                AppTypography.titleM,
+                                            fontSize: AppTypography.titleM,
                                             fontWeight: FontWeight.w800,
                                             letterSpacing: AppTypography
                                                 .trackingTightSmall,
@@ -512,9 +535,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                                         ),
                                       ),
                                       if (user?.isVerified ?? false) ...[
-                                        const SizedBox(
-                                          width: AppSpacing.xs,
-                                        ),
+                                        const SizedBox(width: AppSpacing.xs),
                                         const Icon(
                                           Icons.verified_rounded,
                                           color: AppColors.indigo,
@@ -529,8 +550,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                                     Text(
                                       '@${user.username}',
                                       style: TextStyle(
-                                        fontFamily:
-                                            AppTypography.fontFamily,
+                                        fontFamily: AppTypography.fontFamily,
                                         fontSize: AppTypography.caption,
                                         fontWeight: FontWeight.w500,
                                         color: textSecondary,
@@ -686,7 +706,10 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   // ── Continue listening (resume positions, realtime) ───────────────
 
-  Widget _buildContinueListening(AsyncValue<List<ContinueEntry>> async, bool isDark) {
+  Widget _buildContinueListening(
+    AsyncValue<List<ContinueEntry>> async,
+    bool isDark,
+  ) {
     return async.when(
       loading: () => Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.section),
@@ -835,8 +858,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       data: (podcasts) {
         if (podcasts.isEmpty) return const SizedBox.shrink();
-        final titleColor =
-            AppColors.textPrimary;
+        final titleColor = AppColors.textPrimary;
         return Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.section),
           child: Column(
@@ -1063,8 +1085,7 @@ class _TopBarButton extends StatelessWidget {
                   child: Icon(
                     icon,
                     size: AppIconSizes.nav,
-                    color:
-                        AppColors.textTertiary,
+                    color: AppColors.textTertiary,
                   ),
                 ),
                 if (showBadge)
@@ -1131,8 +1152,7 @@ class _ContinueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final episode = entry.episode;
     final podcast = entry.podcast;
-    final titleColor =
-        AppColors.textPrimary;
+    final titleColor = AppColors.textPrimary;
 
     return Semantics(
       label: 'Resume ${episode.title}',
@@ -1289,11 +1309,7 @@ class _LiveRoomCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Positioned(
-                    top: 10,
-                    left: 10,
-                    child: LiveBadge(),
-                  ),
+                  const Positioned(top: 10, left: 10, child: LiveBadge()),
                   Positioned(
                     bottom: 10,
                     left: AppSpacing.m,
@@ -1331,8 +1347,7 @@ class _LiveRoomCard extends StatelessWidget {
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.cardTitle,
                   fontWeight: FontWeight.w700,
-                  color:
-                      AppColors.textPrimary,
+                  color: AppColors.textPrimary,
                 ),
               ),
               Text(
@@ -1379,8 +1394,7 @@ class _CreatorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nameColor =
-        AppColors.textPrimary;
+    final nameColor = AppColors.textPrimary;
 
     return Semantics(
       label: 'View ${creator.name} profile',
@@ -1650,13 +1664,13 @@ class _HorizontalSkeleton extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.07)
         : Colors.black.withValues(alpha: 0.06);
     Widget card(double width, double height) => Container(
-          width: width,
-          height: height,
-          decoration: BoxDecoration(
-            color: block,
-            borderRadius: BorderRadius.circular(AppRadius.l),
-          ),
-        );
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: block,
+        borderRadius: BorderRadius.circular(AppRadius.l),
+      ),
+    );
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -1731,8 +1745,7 @@ class _SectionError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
       child: Column(
@@ -1790,8 +1803,7 @@ class _SectionEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
       child: Row(

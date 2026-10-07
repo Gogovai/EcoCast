@@ -97,7 +97,9 @@ abstract class PodcastRepository {
   Future<List<Podcast>> getPodcasts();
 
   /// All podcasts with age gating.
-  Future<List<Podcast>> getPodcastsWithAgeGate(AgeVerificationStatus viewerAgeStatus);
+  Future<List<Podcast>> getPodcastsWithAgeGate(
+    AgeVerificationStatus viewerAgeStatus,
+  );
 
   /// Published podcasts owned by [creatorUserId] (public creator profile).
   Future<List<Podcast>> getPodcastsForCreator(String creatorUserId);
@@ -112,7 +114,10 @@ abstract class PodcastRepository {
   Future<List<Podcast>> getPodcastsByCategory(String category);
 
   /// Podcasts matching a category with age gating.
-  Future<List<Podcast>> getPodcastsByCategoryWithAgeGate(String category, AgeVerificationStatus viewerAgeStatus);
+  Future<List<Podcast>> getPodcastsByCategoryWithAgeGate(
+    String category,
+    AgeVerificationStatus viewerAgeStatus,
+  );
 
   /// Trending / featured podcasts (paginated).
   Future<List<Podcast>> getTrendingPodcasts({int limit = 10, int offset = 0});
@@ -128,7 +133,9 @@ abstract class PodcastRepository {
   Future<List<HeroItem>> getHeroItems();
 
   /// Hero carousel items with age gating.
-  Future<List<HeroItem>> getHeroItemsWithAgeGate(AgeVerificationStatus viewerAgeStatus);
+  Future<List<HeroItem>> getHeroItemsWithAgeGate(
+    AgeVerificationStatus viewerAgeStatus,
+  );
 
   /// Browse categories.
   Future<List<HomeCategory>> getCategories();
@@ -153,7 +160,10 @@ abstract class PodcastRepository {
   Future<List<Podcast>> searchPodcasts(String query);
 
   /// Podcasts matching a free-text query with age gating.
-  Future<List<Podcast>> searchPodcastsWithAgeGate(String query, AgeVerificationStatus viewerAgeStatus);
+  Future<List<Podcast>> searchPodcastsWithAgeGate(
+    String query,
+    AgeVerificationStatus viewerAgeStatus,
+  );
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Discover (Sprint 3) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
@@ -382,14 +392,16 @@ abstract class PodcastRepository {
 /// engagement / history / download methods act on `auth.uid()`.
 class SupabasePodcastRepository implements PodcastRepository {
   SupabasePodcastRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
   String get _userId {
     final user = _client.auth.currentUser;
     if (user == null) {
-      throw StateError('PodcastRepository engagement methods require a signed-in user.');
+      throw StateError(
+        'PodcastRepository engagement methods require a signed-in user.',
+      );
     }
     return user.id;
   }
@@ -415,6 +427,8 @@ class SupabasePodcastRepository implements PodcastRepository {
     '"ScheduledFor"',
     '"PublishedAt"',
     '"Tags"',
+    '"IsExplicit"',
+    '"AgeRating"',
   ];
 
   static const List<String> _episodeColumns = [
@@ -543,6 +557,12 @@ class SupabasePodcastRepository implements PodcastRepository {
         episodes: (row['EpisodeCount'] as num?)?.toInt() ?? 0,
         description: row['Description'] as String? ?? '',
         creatorUsername: creator?['username'] as String? ?? '',
+        ageRating: AgeRating.values.firstWhere(
+          (rating) =>
+              rating.name == (row['AgeRating'] as String?)?.toLowerCase(),
+          orElse: () => AgeRating.general,
+        ),
+        isExplicit: row['IsExplicit'] as bool? ?? false,
       );
     }).toList();
   }
@@ -585,17 +605,17 @@ class SupabasePodcastRepository implements PodcastRepository {
   }
 
   Episode _episodeFromRow(Map<String, dynamic> row) => Episode(
-        id: (row['PublicId'] as num?)?.toInt(),
-        number: (row['EpisodeNumber'] as num?)?.toInt() ?? 0,
-        title: row['Title'] as String? ?? '',
-        duration: _formatMinutes(_intervalMinutes(row['Duration'])),
-        date: _formatDate(dbDateTime(row['PublishedAt'])),
-        plays: _formatCount((row['PlayCount'] as num?)?.toInt() ?? 0),
-        audioUrl: row['AudioUrl'] as String?,
-        durationSeconds: _intervalSeconds(row['Duration']),
-        isPremium: row['IsPremium'] as bool? ?? false,
-        description: row['Description'] as String?,
-      );
+    id: (row['PublicId'] as num?)?.toInt(),
+    number: (row['EpisodeNumber'] as num?)?.toInt() ?? 0,
+    title: row['Title'] as String? ?? '',
+    duration: _formatMinutes(_intervalMinutes(row['Duration'])),
+    date: _formatDate(dbDateTime(row['PublishedAt'])),
+    plays: _formatCount((row['PlayCount'] as num?)?.toInt() ?? 0),
+    audioUrl: row['AudioUrl'] as String?,
+    durationSeconds: _intervalSeconds(row['Duration']),
+    isPremium: row['IsPremium'] as bool? ?? false,
+    description: row['Description'] as String?,
+  );
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: read Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
@@ -603,8 +623,9 @@ class SupabasePodcastRepository implements PodcastRepository {
   Future<List<Podcast>> getPodcasts() => _fetchPodcasts();
 
   @override
-  Future<List<Podcast>> getPodcastsWithAgeGate(AgeVerificationStatus viewerAgeStatus) =>
-      _fetchPodcasts(viewerAgeStatus: viewerAgeStatus);
+  Future<List<Podcast>> getPodcastsWithAgeGate(
+    AgeVerificationStatus viewerAgeStatus,
+  ) => _fetchPodcasts(viewerAgeStatus: viewerAgeStatus);
 
   @override
   Future<List<Podcast>> getPodcastsForCreator(String creatorUserId) async {
@@ -638,14 +659,13 @@ class SupabasePodcastRepository implements PodcastRepository {
       _fetchPodcasts(category: category);
 
   @override
-  Future<List<Podcast>> getPodcastsByCategoryWithAgeGate(String category, AgeVerificationStatus viewerAgeStatus) =>
-      _fetchPodcasts(category: category, viewerAgeStatus: viewerAgeStatus);
+  Future<List<Podcast>> getPodcastsByCategoryWithAgeGate(
+    String category,
+    AgeVerificationStatus viewerAgeStatus,
+  ) => _fetchPodcasts(category: category, viewerAgeStatus: viewerAgeStatus);
 
   @override
-  Future<List<Podcast>> getTrendingPodcasts({
-    int limit = 10,
-    int offset = 0,
-  }) =>
+  Future<List<Podcast>> getTrendingPodcasts({int limit = 10, int offset = 0}) =>
       _fetchPodcasts(trending: true, limit: limit, offset: offset);
 
   @override
@@ -653,15 +673,24 @@ class SupabasePodcastRepository implements PodcastRepository {
     int limit = 10,
     int offset = 0,
     required AgeVerificationStatus viewerAgeStatus,
-  }) =>
-      _fetchPodcasts(trending: true, limit: limit, offset: offset, viewerAgeStatus: viewerAgeStatus);
+  }) => _fetchPodcasts(
+    trending: true,
+    limit: limit,
+    offset: offset,
+    viewerAgeStatus: viewerAgeStatus,
+  );
 
-@override
+  @override
   Future<List<HeroItem>> getHeroItems() async {
     final top = await _fetchPodcasts(trending: true, limit: 4);
     if (top.isEmpty) return const [];
     const badges = ['Trending', 'LIVE', 'Featured', 'LIVE'];
-    const badgeColors = [AppColors.indigo, AppColors.coral, AppColors.eco, AppColors.coral];
+    const badgeColors = [
+      AppColors.indigo,
+      AppColors.coral,
+      AppColors.eco,
+      AppColors.coral,
+    ];
     const gradients = [
       (AppColors.indigo, Color(0xFF140A3C)),
       (AppColors.eco, Color(0xFF1A1208)),
@@ -685,11 +714,22 @@ class SupabasePodcastRepository implements PodcastRepository {
   }
 
   @override
-  Future<List<HeroItem>> getHeroItemsWithAgeGate(AgeVerificationStatus viewerAgeStatus) async {
-    final top = await _fetchPodcasts(trending: true, limit: 4, viewerAgeStatus: viewerAgeStatus);
+  Future<List<HeroItem>> getHeroItemsWithAgeGate(
+    AgeVerificationStatus viewerAgeStatus,
+  ) async {
+    final top = await _fetchPodcasts(
+      trending: true,
+      limit: 4,
+      viewerAgeStatus: viewerAgeStatus,
+    );
     if (top.isEmpty) return const [];
     const badges = ['Trending', 'LIVE', 'Featured', 'LIVE'];
-    const badgeColors = [AppColors.indigo, AppColors.coral, AppColors.eco, AppColors.coral];
+    const badgeColors = [
+      AppColors.indigo,
+      AppColors.coral,
+      AppColors.eco,
+      AppColors.coral,
+    ];
     const gradients = [
       (AppColors.indigo, Color(0xFF140A3C)),
       (AppColors.eco, Color(0xFF1A1208)),
@@ -714,12 +754,36 @@ class SupabasePodcastRepository implements PodcastRepository {
 
   @override
   Future<List<HomeCategory>> getCategories() async => const [
-    HomeCategory(label: 'Technology', icon: AppIcon(Icons.laptop_mac_rounded), color: AppColors.indigo),
-    HomeCategory(label: 'Health', icon: AppIcon(Icons.self_improvement_rounded), color: AppColors.eco),
-    HomeCategory(label: 'Business', icon: AppIcon(Icons.show_chart_rounded), color: AppColors.amber),
-    HomeCategory(label: 'Comedy', icon: AppIcon(Icons.sentiment_very_satisfied_rounded), color: AppColors.coral),
-    HomeCategory(label: 'Science', icon: AppIcon(Icons.science_rounded), color: AppColors.purple),
-    HomeCategory(label: 'Finance', icon: AppIcon(Icons.attach_money_rounded), color: AppColors.emerald),
+    HomeCategory(
+      label: 'Technology',
+      icon: AppIcon(Icons.laptop_mac_rounded),
+      color: AppColors.indigo,
+    ),
+    HomeCategory(
+      label: 'Health',
+      icon: AppIcon(Icons.self_improvement_rounded),
+      color: AppColors.eco,
+    ),
+    HomeCategory(
+      label: 'Business',
+      icon: AppIcon(Icons.show_chart_rounded),
+      color: AppColors.amber,
+    ),
+    HomeCategory(
+      label: 'Comedy',
+      icon: AppIcon(Icons.sentiment_very_satisfied_rounded),
+      color: AppColors.coral,
+    ),
+    HomeCategory(
+      label: 'Science',
+      icon: AppIcon(Icons.science_rounded),
+      color: AppColors.purple,
+    ),
+    HomeCategory(
+      label: 'Finance',
+      icon: AppIcon(Icons.attach_money_rounded),
+      color: AppColors.emerald,
+    ),
   ];
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: home dashboard Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -784,19 +848,17 @@ class SupabasePodcastRepository implements PodcastRepository {
         .from('profiles')
         .select('id,display_name,username,avatar_url')
         .inFilter('id', ids);
-    final byId = {
-      for (final p in profileRows) p['id'] as String: p,
-    };
+    final byId = {for (final p in profileRows) p['id'] as String: p};
     return [
       for (final entry in sorted.take(12))
         if (byId.containsKey(entry.key))
           Creator(
             id: 0,
             name: byId[entry.key]!['display_name'] as String? ?? 'Creator',
-            handle:
-                '@${byId[entry.key]!['username'] as String? ?? 'creator'}',
-            avatar:
-                photoIdFromUrl(byId[entry.key]!['avatar_url'] as String? ?? ''),
+            handle: '@${byId[entry.key]!['username'] as String? ?? 'creator'}',
+            avatar: photoIdFromUrl(
+              byId[entry.key]!['avatar_url'] as String? ?? '',
+            ),
             followers: _formatCount(entry.value.$1),
             category: '',
             verified: false,
@@ -829,26 +891,32 @@ class SupabasePodcastRepository implements PodcastRepository {
       if (uid == null) return [];
       final rows = await _client
           .from('episodes')
-          .select('id,episode_number,title,duration,created_at,audio_url,duration_seconds')
+          .select(
+            'id,episode_number,title,duration,created_at,audio_url,duration_seconds',
+          )
           .inFilter('podcast_id', [
             await _client
                 .from('user_follows')
                 .select('following_id')
-                .eq('follower_id', uid)
+                .eq('follower_id', uid),
           ])
           .order('created_at', ascending: false)
           .limit(limit);
-      return rows.map((r) => Episode(
-        id: (r['id'] as num?)?.toInt(),
-        number: (r['episode_number'] as num?)?.toInt() ?? 0,
-        title: r['title'] as String? ?? '',
-        duration: r['duration'] as String? ?? '',
-        date: r['created_at'] as String? ?? '',
-        plays: '',
-        audioUrl: r['audio_url'] as String?,
-        durationSeconds: (r['duration_seconds'] as num?)?.toInt(),
-        description: null,
-      )).toList();
+      return rows
+          .map(
+            (r) => Episode(
+              id: (r['id'] as num?)?.toInt(),
+              number: (r['episode_number'] as num?)?.toInt() ?? 0,
+              title: r['title'] as String? ?? '',
+              duration: r['duration'] as String? ?? '',
+              date: r['created_at'] as String? ?? '',
+              plays: '',
+              audioUrl: r['audio_url'] as String?,
+              durationSeconds: (r['duration_seconds'] as num?)?.toInt(),
+              description: null,
+            ),
+          )
+          .toList();
     } catch (_) {
       return [];
     }
@@ -876,9 +944,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         .from('episodes')
         .select(_episodeColumns.join(','))
         .inFilter('Id', episodeIds);
-    final byUuid = {
-      for (final r in episodeRows) r['Id'] as String: r,
-    };
+    final byUuid = {for (final r in episodeRows) r['Id'] as String: r};
 
     // Resolve each episode's podcast in one batched query so the Home row
     // can resume playback directly.
@@ -907,14 +973,18 @@ class SupabasePodcastRepository implements PodcastRepository {
       if (episodeRow == null) continue;
       final episode = _episodeFromRow(episodeRow);
       if (episode.id == null) continue;
-      result.add(ContinueEntry(
-        episode: episode,
-        position:
-            Duration(seconds: (row['position_seconds'] as num?)?.toInt() ?? 0),
-        duration:
-            Duration(seconds: (row['duration_seconds'] as num?)?.toInt() ?? 0),
-        podcast: podcastsByPublicId[episode.id],
-      ));
+      result.add(
+        ContinueEntry(
+          episode: episode,
+          position: Duration(
+            seconds: (row['position_seconds'] as num?)?.toInt() ?? 0,
+          ),
+          duration: Duration(
+            seconds: (row['duration_seconds'] as num?)?.toInt() ?? 0,
+          ),
+          podcast: podcastsByPublicId[episode.id],
+        ),
+      );
     }
     return result;
   }
@@ -926,23 +996,25 @@ class SupabasePodcastRepository implements PodcastRepository {
       _fetchPodcasts(search: query);
 
   @override
-  Future<List<Podcast>> searchPodcastsWithAgeGate(String query, AgeVerificationStatus viewerAgeStatus) =>
-      _fetchPodcasts(search: query, viewerAgeStatus: viewerAgeStatus);
+  Future<List<Podcast>> searchPodcastsWithAgeGate(
+    String query,
+    AgeVerificationStatus viewerAgeStatus,
+  ) => _fetchPodcasts(search: query, viewerAgeStatus: viewerAgeStatus);
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: discover (Sprint 3) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
   /// Maps a creator search row (`discover_search` / `get_popular_creators`)
   /// onto the UI [Creator] model.
   Creator _creatorFromRow(Map<String, dynamic> row) => Creator(
-        id: 0,
-        name: row['full_name'] as String? ?? 'Creator',
-        handle: '@${row['username'] as String? ?? 'creator'}',
-        avatar: photoIdFromUrl(row['avatar_url'] as String? ?? ''),
-        followers: _formatCount((row['followers'] as num?)?.toInt() ?? 0),
-        category: '',
-        verified: row['is_verified'] as bool? ?? false,
-        podcasts: 0,
-      );
+    id: 0,
+    name: row['full_name'] as String? ?? 'Creator',
+    handle: '@${row['username'] as String? ?? 'creator'}',
+    avatar: photoIdFromUrl(row['avatar_url'] as String? ?? ''),
+    followers: _formatCount((row['followers'] as num?)?.toInt() ?? 0),
+    category: '',
+    verified: row['is_verified'] as bool? ?? false,
+    podcasts: 0,
+  );
 
   @override
   Future<DiscoverSearchResults> discoverSearch(
@@ -956,18 +1028,23 @@ class SupabasePodcastRepository implements PodcastRepository {
     int? hashtagOffset,
     int? categoryOffset,
   }) async {
-    final result = await _client.rpc('discover_search', params: {
-      'p_query': query,
-      'p_limit': limit,
-      'p_offset': offset,
-      'p_podcast_offset': podcastOffset,
-      'p_episode_offset': episodeOffset,
-      'p_creator_offset': creatorOffset,
-      'p_room_offset': roomOffset,
-      'p_hashtag_offset': hashtagOffset,
-      'p_category_offset': categoryOffset,
-    });
-    final map = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+    final result = await _client.rpc(
+      'discover_search',
+      params: {
+        'p_query': query,
+        'p_limit': limit,
+        'p_offset': offset,
+        'p_podcast_offset': podcastOffset,
+        'p_episode_offset': episodeOffset,
+        'p_creator_offset': creatorOffset,
+        'p_room_offset': roomOffset,
+        'p_hashtag_offset': hashtagOffset,
+        'p_category_offset': categoryOffset,
+      },
+    );
+    final map = result is Map
+        ? Map<String, dynamic>.from(result)
+        : <String, dynamic>{};
     if (map.isEmpty) return const DiscoverSearchResults();
 
     List<Map<String, dynamic>> list(String key) =>
@@ -977,17 +1054,14 @@ class SupabasePodcastRepository implements PodcastRepository {
 
     final podcasts = await _mapPodcastRows(list('podcasts'));
     final creators = list('creators').map(_creatorFromRow).toList();
-    final hashtags = list('hashtags')
-        .map(DiscoverHashtag.fromJson)
-        .toList();
-    final categories = list('categories')
-        .map(DiscoverCategory.fromJson)
-        .toList();
-    final episodes =
-        list('episodes').map(EpisodeHit.fromJson).toList();
-    final liveRooms = list('live_rooms')
-        .map(DiscoverLiveRoom.fromJson)
-        .toList();
+    final hashtags = list('hashtags').map(DiscoverHashtag.fromJson).toList();
+    final categories = list(
+      'categories',
+    ).map(DiscoverCategory.fromJson).toList();
+    final episodes = list('episodes').map(EpisodeHit.fromJson).toList();
+    final liveRooms = list(
+      'live_rooms',
+    ).map(DiscoverLiveRoom.fromJson).toList();
 
     return DiscoverSearchResults(
       podcasts: podcasts,
@@ -1004,16 +1078,23 @@ class SupabasePodcastRepository implements PodcastRepository {
     final result = await _client.rpc('get_categories_with_counts');
     if (result is! List) return const [];
     return result
-        .map((e) => DiscoverCategory.fromJson(Map<String, dynamic>.from(e as Map)))
+        .map(
+          (e) => DiscoverCategory.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
         .toList();
   }
 
   @override
   Future<List<DiscoverHashtag>> getTrendingHashtags({int limit = 10}) async {
-    final result = await _client.rpc('get_trending_hashtags', params: {'p_limit': limit});
+    final result = await _client.rpc(
+      'get_trending_hashtags',
+      params: {'p_limit': limit},
+    );
     if (result is! List) return const [];
     return result
-        .map((e) => DiscoverHashtag.fromJson(Map<String, dynamic>.from(e as Map)))
+        .map(
+          (e) => DiscoverHashtag.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
         .toList();
   }
 
@@ -1028,16 +1109,18 @@ class SupabasePodcastRepository implements PodcastRepository {
       final rows = ((map['podcasts'] as List?) ?? const [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
-      collections.add(FeaturedCollection(
-        slug: collection.slug,
-        title: collection.title,
-        description: collection.description,
-        accentHex: collection.accentHex,
-        coverUrl: collection.coverUrl,
-        collectionType: collection.collectionType,
-        category: collection.category,
-        podcasts: await _mapPodcastRows(rows),
-      ));
+      collections.add(
+        FeaturedCollection(
+          slug: collection.slug,
+          title: collection.title,
+          description: collection.description,
+          accentHex: collection.accentHex,
+          coverUrl: collection.coverUrl,
+          collectionType: collection.collectionType,
+          category: collection.category,
+          podcasts: await _mapPodcastRows(rows),
+        ),
+      );
     }
     return collections;
   }
@@ -1097,18 +1180,13 @@ class SupabasePodcastRepository implements PodcastRepository {
     final result = await _client.rpc('get_search_history');
     if (result is! List) return const [];
     return result
-        .map(
-          (e) => SearchHistoryEntry.fromJson(e as Map<String, dynamic>),
-        )
+        .map((e) => SearchHistoryEntry.fromJson(e as Map<String, dynamic>))
         .where((entry) => entry.query.isNotEmpty)
         .toList();
   }
 
   @override
-  Future<void> setSearchPinned(
-    String query, {
-    required bool pinned,
-  }) async {
+  Future<void> setSearchPinned(String query, {required bool pinned}) async {
     await _client.rpc(
       'set_search_pinned',
       params: {'p_query': query, 'p_pinned': pinned},
@@ -1135,9 +1213,13 @@ class SupabasePodcastRepository implements PodcastRepository {
 
   @override
   Future<TrendingResults> getTrending({int limit = 10}) async {
-    final result = await _client.rpc('get_trending', params: {'p_limit': limit});
-    final map =
-        result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+    final result = await _client.rpc(
+      'get_trending',
+      params: {'p_limit': limit},
+    );
+    final map = result is Map
+        ? Map<String, dynamic>.from(result)
+        : <String, dynamic>{};
     if (map.isEmpty) return const TrendingResults();
 
     List<Map<String, dynamic>> list(String key) =>
@@ -1151,10 +1233,12 @@ class SupabasePodcastRepository implements PodcastRepository {
       creators: list('creators').map(_creatorFromRow).toList(),
       hashtags: list('hashtags').map(DiscoverHashtag.fromJson).toList(),
       categories: list('categories')
-          .map((e) => DiscoverCategory.fromJson(<String, dynamic>{
-                ...e,
-                'podcast_count': e['plays_7d'],
-              }))
+          .map(
+            (e) => DiscoverCategory.fromJson(<String, dynamic>{
+              ...e,
+              'podcast_count': e['plays_7d'],
+            }),
+          )
           .toList(),
       liveRooms: list('live_rooms').map(DiscoverLiveRoom.fromJson).toList(),
     );
@@ -1181,7 +1265,9 @@ class SupabasePodcastRepository implements PodcastRepository {
     );
     if (result is! List) return const [];
     return result
-        .map((e) => TrendingSearch.fromJson(Map<String, dynamic>.from(e as Map)))
+        .map(
+          (e) => TrendingSearch.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
         .toList();
   }
 
@@ -1306,14 +1392,9 @@ class SupabasePodcastRepository implements PodcastRepository {
     final uid = _userId;
     // podcast_follows has a composite PK (no `id`); bookmarks/likes have `id`.
     final column = contentType == null ? 'podcast_id' : 'id';
-    var query = _client
-        .from(table)
-        .select(column)
-        .eq('user_id', uid);
+    var query = _client.from(table).select(column).eq('user_id', uid);
     if (contentType != null) {
-      query = query
-          .eq('content_type', contentType)
-          .eq('content_id', uuid);
+      query = query.eq('content_type', contentType).eq('content_id', uuid);
     } else {
       query = query.eq('podcast_id', uuid);
     }
@@ -1384,11 +1465,14 @@ class SupabasePodcastRepository implements PodcastRepository {
   }) async {
     final uuid = await _episodeUuidByPublicId(episodeId);
     if (uuid == null) return;
-    await _client.rpc('record_play', params: {
-      'p_episode_id': uuid,
-      'p_position_seconds': position?.inSeconds ?? 0,
-      'p_duration_seconds': duration?.inSeconds ?? 0,
-    });
+    await _client.rpc(
+      'record_play',
+      params: {
+        'p_episode_id': uuid,
+        'p_position_seconds': position?.inSeconds ?? 0,
+        'p_duration_seconds': duration?.inSeconds ?? 0,
+      },
+    );
   }
 
   @override
@@ -1407,20 +1491,17 @@ class SupabasePodcastRepository implements PodcastRepository {
     final podcastUuid = row?['PodcastId'] as String?;
     if (podcastUuid == null) return;
     final durationSeconds = duration?.inSeconds ?? 0;
-    await _client.from('listening_history').upsert(
-      {
-        'user_id': _userId,
-        'episode_id': episodeUuid,
-        'podcast_id': podcastUuid,
-        'position_seconds': position.inSeconds,
-        'duration_seconds': durationSeconds,
-        'progress': durationSeconds > 0
-            ? (position.inSeconds / durationSeconds).clamp(0.0, 1.0)
-            : 0,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      },
-      onConflict: 'user_id,episode_id',
-    );
+    await _client.from('listening_history').upsert({
+      'user_id': _userId,
+      'episode_id': episodeUuid,
+      'podcast_id': podcastUuid,
+      'position_seconds': position.inSeconds,
+      'duration_seconds': durationSeconds,
+      'progress': durationSeconds > 0
+          ? (position.inSeconds / durationSeconds).clamp(0.0, 1.0)
+          : 0,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'user_id,episode_id');
   }
 
   @override
@@ -1453,7 +1534,8 @@ class SupabasePodcastRepository implements PodcastRepository {
     final rows = await _client
         .from('listening_history')
         .select(
-            'episode_id,podcast_id,position_seconds,duration_seconds,updated_at')
+          'episode_id,podcast_id,position_seconds,duration_seconds,updated_at',
+        )
         .eq('user_id', uid)
         .order('updated_at', ascending: false)
         .limit(100);
@@ -1467,9 +1549,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         .from('episodes')
         .select(_episodeColumns.join(','))
         .inFilter('Id', episodeIds);
-    final byUuid = {
-      for (final r in episodeRows) r['Id'] as String: r,
-    };
+    final byUuid = {for (final r in episodeRows) r['Id'] as String: r};
 
     // Resolve podcasts in one batched query.
     final podcastUuids = rows
@@ -1497,15 +1577,19 @@ class SupabasePodcastRepository implements PodcastRepository {
       if (episodeRow == null) continue;
       final episode = _episodeFromRow(episodeRow);
       if (episode.id == null) continue;
-      result.add(LibraryHistoryEntry(
-        episode: episode,
-        podcast: podcastsByPublicId[episode.id],
-        position:
-            Duration(seconds: (row['position_seconds'] as num?)?.toInt() ?? 0),
-        duration:
-            Duration(seconds: (row['duration_seconds'] as num?)?.toInt() ?? 0),
-        playedAt: dbDateTime(row['updated_at']),
-      ));
+      result.add(
+        LibraryHistoryEntry(
+          episode: episode,
+          podcast: podcastsByPublicId[episode.id],
+          position: Duration(
+            seconds: (row['position_seconds'] as num?)?.toInt() ?? 0,
+          ),
+          duration: Duration(
+            seconds: (row['duration_seconds'] as num?)?.toInt() ?? 0,
+          ),
+          playedAt: dbDateTime(row['updated_at']),
+        ),
+      );
     }
     return result;
   }
@@ -1557,9 +1641,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         .from('episodes')
         .select(_episodeColumns.join(','))
         .inFilter('Id', episodeIds);
-    final byUuid = {
-      for (final r in episodeRows) r['Id'] as String: r,
-    };
+    final byUuid = {for (final r in episodeRows) r['Id'] as String: r};
 
     final podcastUuids = episodeRows
         .map((r) => r['PodcastId'] as String?)
@@ -1624,9 +1706,10 @@ class SupabasePodcastRepository implements PodcastRepository {
           .eq('user_id', uid)
           .eq('episode_id', uuid);
     } else {
-      await _client
-          .from('episode_downloads')
-          .insert({'user_id': uid, 'episode_id': uuid});
+      await _client.from('episode_downloads').insert({
+        'user_id': uid,
+        'episode_id': uuid,
+      });
     }
   }
 
@@ -1743,7 +1826,9 @@ class SupabasePodcastRepository implements PodcastRepository {
       comments: (map['comments'] as num?)?.toInt() ?? 0,
       downloads: (map['downloads'] as num?)?.toInt() ?? 0,
       bookmarks: (map['bookmarks'] as num?)?.toInt() ?? 0,
-      duration: Duration(seconds: (map['duration_seconds'] as num?)?.toInt() ?? 0),
+      duration: Duration(
+        seconds: (map['duration_seconds'] as num?)?.toInt() ?? 0,
+      ),
       // jsonb serializes timestamps as ISO-8601 strings.
       publishedAt: DateTime.tryParse(map['published_at'] as String? ?? ''),
       status: map['status'] as String?,
@@ -1837,8 +1922,18 @@ String _formatCount(int value) {
 String _formatDate(DateTime? date) {
   if (date == null) return '';
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${months[date.month - 1]} ${date.day}, ${date.year}';
 }
@@ -1851,7 +1946,9 @@ final podcastRepositoryProvider = Provider<PodcastRepository>((ref) {
     return SupabasePodcastRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    throw StateError('Supabase is not configured. Build with production credentials.');
+    throw StateError(
+      'Supabase is not configured. Build with production credentials.',
+    );
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

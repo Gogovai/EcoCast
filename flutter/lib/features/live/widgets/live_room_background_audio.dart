@@ -8,6 +8,7 @@ import '../live_host_data.dart';
 import '../live_host_provider.dart';
 
 /// Plays the host-selected background track on each connected room device.
+/// Supports background playback, volume control, and synchronization across devices.
 class LiveRoomBackgroundAudio extends ConsumerStatefulWidget {
   const LiveRoomBackgroundAudio({super.key});
 
@@ -44,6 +45,7 @@ class _LiveRoomBackgroundAudioState
   Future<void> _sync(LiveHostState? host) async {
     final version = ++_syncVersion;
     final url = host?.backgroundAudioUrl;
+
     if (url == null || url.isEmpty) {
       if (_loadedUrl != null) {
         await _player.stop();
@@ -64,7 +66,7 @@ class _LiveRoomBackgroundAudioState
       }
       if (!mounted || version != _syncVersion) return;
 
-      final volume = host!.backgroundAudioVolume.clamp(0.0, 1.0);
+      final volume = host!.backgroundAudioVolume.clamp(0.0, 1.0).toDouble();
       if (_appliedVolume != volume) {
         await _player.setVolume(volume);
         _appliedVolume = volume;

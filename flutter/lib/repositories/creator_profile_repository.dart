@@ -94,7 +94,7 @@ abstract class CreatorProfileRepository {
 /// `creator_profiles`. Pick-list sources stay on the mock constants.
 class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
   SupabaseCreatorProfileRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
@@ -109,82 +109,223 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
   /// Uploads image bytes to a public bucket under `<uid>/...` and returns its public URL.
   /// Byte-based uploads are used for every platform so browser builds never
   /// depend on `dart:io` or a local filesystem path.
-  Future<String> _uploadImage(Uint8List bytes, String extension, String bucket) async {
+  Future<String> _uploadImage(
+    Uint8List bytes,
+    String extension,
+    String bucket,
+  ) async {
     final uid = _userId;
     final ext = extension.trim().toLowerCase().replaceFirst('.', '');
-    final safeExt = <String>{'jpg', 'jpeg', 'png', 'webp'}.contains(ext) ? ext : 'jpg';
+    final safeExt = <String>{'jpg', 'jpeg', 'png', 'webp'}.contains(ext)
+        ? ext
+        : 'jpg';
     final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$safeExt';
-    await _client.storage.from(bucket).uploadBinary(
-      path,
-      bytes,
-      fileOptions: FileOptions(
-        contentType: safeExt == 'png'
-            ? 'image/png'
-            : safeExt == 'webp'
+    await _client.storage
+        .from(bucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: safeExt == 'png'
+                ? 'image/png'
+                : safeExt == 'webp'
                 ? 'image/webp'
                 : 'image/jpeg',
-        upsert: false,
-      ),
-    );
+            upsert: false,
+          ),
+        );
     return _client.storage.from(bucket).getPublicUrl(path);
   }
 
   // -- Platform lookup tables (inline) --
 
   static const _socialPlatforms = [
-    SocialPlatform(name: 'Instagram', handleHint: 'instagram', icon: Icons.photo_camera_rounded, color: AppColors.rose),
-    SocialPlatform(name: 'X (Twitter)', handleHint: 'x.com/', icon: Icons.alternate_email_rounded, color: AppColors.sky),
-    SocialPlatform(name: 'TikTok', handleHint: 'tiktok.com/@', icon: Icons.music_note_rounded, color: AppColors.coral),
-    SocialPlatform(name: 'YouTube', handleHint: 'youtube.com/@', icon: Icons.play_circle_rounded, color: AppColors.coralHot),
-    SocialPlatform(name: 'LinkedIn', handleHint: 'linkedin.com/in/', icon: Icons.work_rounded, color: AppColors.indigo),
-    SocialPlatform(name: 'Facebook', handleHint: 'facebook.com/', icon: Icons.facebook_rounded, color: AppColors.indigo),
-    SocialPlatform(name: 'Twitch', handleHint: 'twitch.tv/', icon: Icons.live_tv_rounded, color: AppColors.violet),
-    SocialPlatform(name: 'Threads', handleHint: 'threads.net/@', icon: Icons.forum_rounded, color: AppColors.eco),
+    SocialPlatform(
+      name: 'Instagram',
+      handleHint: 'instagram',
+      icon: Icons.photo_camera_rounded,
+      color: AppColors.rose,
+    ),
+    SocialPlatform(
+      name: 'X (Twitter)',
+      handleHint: 'x.com/',
+      icon: Icons.alternate_email_rounded,
+      color: AppColors.sky,
+    ),
+    SocialPlatform(
+      name: 'TikTok',
+      handleHint: 'tiktok.com/@',
+      icon: Icons.music_note_rounded,
+      color: AppColors.coral,
+    ),
+    SocialPlatform(
+      name: 'YouTube',
+      handleHint: 'youtube.com/@',
+      icon: Icons.play_circle_rounded,
+      color: AppColors.coralHot,
+    ),
+    SocialPlatform(
+      name: 'LinkedIn',
+      handleHint: 'linkedin.com/in/',
+      icon: Icons.work_rounded,
+      color: AppColors.indigo,
+    ),
+    SocialPlatform(
+      name: 'Facebook',
+      handleHint: 'facebook.com/',
+      icon: Icons.facebook_rounded,
+      color: AppColors.indigo,
+    ),
+    SocialPlatform(
+      name: 'Twitch',
+      handleHint: 'twitch.tv/',
+      icon: Icons.live_tv_rounded,
+      color: AppColors.violet,
+    ),
+    SocialPlatform(
+      name: 'Threads',
+      handleHint: 'threads.net/@',
+      icon: Icons.forum_rounded,
+      color: AppColors.eco,
+    ),
   ];
 
   static const _donationPlatforms = [
-    DonationPlatform(name: 'PayPal', urlHint: 'paypal.me/', icon: Icons.account_balance_wallet_rounded, color: AppColors.sky),
-    DonationPlatform(name: 'Ko-fi', urlHint: 'ko-fi.com/', icon: Icons.coffee_rounded, color: AppColors.amber),
-    DonationPlatform(name: 'Patreon', urlHint: 'patreon.com/', icon: Icons.favorite_rounded, color: AppColors.coral),
-    DonationPlatform(name: 'Buy Me a Coffee', urlHint: 'buymeacoffee.com/', icon: Icons.local_cafe_rounded, color: AppColors.orange),
-    DonationPlatform(name: 'Cash App', urlHint: 'cash.app/', icon: Icons.attach_money_rounded, color: AppColors.eco),
+    DonationPlatform(
+      name: 'PayPal',
+      urlHint: 'paypal.me/',
+      icon: Icons.account_balance_wallet_rounded,
+      color: AppColors.sky,
+    ),
+    DonationPlatform(
+      name: 'Ko-fi',
+      urlHint: 'ko-fi.com/',
+      icon: Icons.coffee_rounded,
+      color: AppColors.amber,
+    ),
+    DonationPlatform(
+      name: 'Patreon',
+      urlHint: 'patreon.com/',
+      icon: Icons.favorite_rounded,
+      color: AppColors.coral,
+    ),
+    DonationPlatform(
+      name: 'Buy Me a Coffee',
+      urlHint: 'buymeacoffee.com/',
+      icon: Icons.local_cafe_rounded,
+      color: AppColors.orange,
+    ),
+    DonationPlatform(
+      name: 'Cash App',
+      urlHint: 'cash.app/',
+      icon: Icons.attach_money_rounded,
+      color: AppColors.eco,
+    ),
   ];
 
   static const _podcastPlatforms = [
-    PodcastPlatform(name: 'Spotify', icon: Icons.graphic_eq_rounded, color: AppColors.eco),
-    PodcastPlatform(name: 'Apple Podcasts', icon: Icons.podcasts_rounded, color: AppColors.violet),
-    PodcastPlatform(name: 'Google Podcasts', icon: Icons.headphones_rounded, color: AppColors.sky),
-    PodcastPlatform(name: 'YouTube Music', icon: Icons.queue_music_rounded, color: AppColors.coralHot),
-    PodcastPlatform(name: 'Amazon Music', icon: Icons.music_video_rounded, color: AppColors.orange),
-    PodcastPlatform(name: 'Overcast', icon: Icons.radio_rounded, color: AppColors.indigo),
+    PodcastPlatform(
+      name: 'Spotify',
+      icon: Icons.graphic_eq_rounded,
+      color: AppColors.eco,
+    ),
+    PodcastPlatform(
+      name: 'Apple Podcasts',
+      icon: Icons.podcasts_rounded,
+      color: AppColors.violet,
+    ),
+    PodcastPlatform(
+      name: 'Google Podcasts',
+      icon: Icons.headphones_rounded,
+      color: AppColors.sky,
+    ),
+    PodcastPlatform(
+      name: 'YouTube Music',
+      icon: Icons.queue_music_rounded,
+      color: AppColors.coralHot,
+    ),
+    PodcastPlatform(
+      name: 'Amazon Music',
+      icon: Icons.music_video_rounded,
+      color: AppColors.orange,
+    ),
+    PodcastPlatform(
+      name: 'Overcast',
+      icon: Icons.radio_rounded,
+      color: AppColors.indigo,
+    ),
   ];
 
   static const _categories = [
-    'Podcast', 'Church', 'Education', 'Technology', 'Business', 'Comedy',
-    'Sports', 'Health', 'Music', 'News', 'Motivation', 'Photography',
-    'Lifestyle', 'Food', 'Gaming', 'Science', 'Finance',
+    'Podcast',
+    'Church',
+    'Education',
+    'Technology',
+    'Business',
+    'Comedy',
+    'Sports',
+    'Health',
+    'Music',
+    'News',
+    'Motivation',
+    'Photography',
+    'Lifestyle',
+    'Food',
+    'Gaming',
+    'Science',
+    'Finance',
   ];
 
   static const _languages = [
-    'English', 'Spanish', 'French', 'German', 'Portuguese', 'Italian',
-    'Russian', 'Hindi', 'Mandarin', 'Japanese', 'Korean', 'Arabic',
-    'Dutch', 'Swahili', 'Yoruba', 'Zulu', 'Filipino', 'Vietnamese',
-    'Thai', 'Indonesian',
+    'English',
+    'Spanish',
+    'French',
+    'German',
+    'Portuguese',
+    'Italian',
+    'Russian',
+    'Hindi',
+    'Mandarin',
+    'Japanese',
+    'Korean',
+    'Arabic',
+    'Dutch',
+    'Swahili',
+    'Yoruba',
+    'Zulu',
+    'Filipino',
+    'Vietnamese',
+    'Thai',
+    'Indonesian',
   ];
 
   static const _countries = [
-    'United States', 'United Kingdom', 'Canada', 'Nigeria', 'Ghana',
-    'Kenya', 'South Africa', 'India', 'Germany', 'France', 'Spain',
-    'Brazil', 'Mexico', 'Japan', 'South Korea', 'Australia',
-    'Philippines', 'Indonesia',
+    'United States',
+    'United Kingdom',
+    'Canada',
+    'Nigeria',
+    'Ghana',
+    'Kenya',
+    'South Africa',
+    'India',
+    'Germany',
+    'France',
+    'Spain',
+    'Brazil',
+    'Mexico',
+    'Japan',
+    'South Korea',
+    'Australia',
+    'Philippines',
+    'Indonesia',
   ];
   // â”€â”€ Serialization helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   static Map<String, dynamic> _socialLinkToJson(SocialLink link) => {
-        'platform': link.platform.name,
-        'handle': link.handle,
-        'url': link.url,
-      };
+    'platform': link.platform.name,
+    'handle': link.handle,
+    'url': link.url,
+  };
 
   static SocialLink _socialLinkFromJson(Map<String, dynamic> json) {
     final name = json['platform'] as String? ?? '';
@@ -200,10 +341,10 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
   }
 
   static Map<String, dynamic> _donationLinkToJson(DonationLink link) => {
-        'platform': link.platform.name,
-        'url': link.url,
-        'label': link.label,
-      };
+    'platform': link.platform.name,
+    'url': link.url,
+    'label': link.label,
+  };
 
   static DonationLink _donationLinkFromJson(Map<String, dynamic> json) {
     final name = json['platform'] as String? ?? '';
@@ -219,9 +360,9 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
   }
 
   static Map<String, dynamic> _podcastLinkToJson(PodcastLink link) => {
-        'platform': link.platform.name,
-        'url': link.url,
-      };
+    'platform': link.platform.name,
+    'url': link.url,
+  };
 
   static PodcastLink _podcastLinkFromJson(Map<String, dynamic> json) {
     final name = json['platform'] as String? ?? '';
@@ -229,19 +370,16 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
       (p) => p.name == name,
       orElse: () => _podcastPlatforms.first,
     );
-    return PodcastLink(
-      platform: platform,
-      url: json['url'] as String? ?? '',
-    );
+    return PodcastLink(platform: platform, url: json['url'] as String? ?? '');
   }
 
   static Map<String, dynamic> _followersToJson(FollowersSettings s) => {
-        'allowFollowers': s.allowFollowers,
-        'showFollowerCount': s.showFollowerCount,
-        'requireApproval': s.requireApproval,
-        'notifyOnFollow': s.notifyOnFollow,
-        'showFollowButton': s.showFollowButton,
-      };
+    'allowFollowers': s.allowFollowers,
+    'showFollowerCount': s.showFollowerCount,
+    'requireApproval': s.requireApproval,
+    'notifyOnFollow': s.notifyOnFollow,
+    'showFollowButton': s.showFollowButton,
+  };
 
   static FollowersSettings _followersFromJson(Map<String, dynamic>? json) =>
       FollowersSettings(
@@ -253,12 +391,12 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
       );
 
   static Map<String, dynamic> _visibilityToJson(VisibilitySettings s) => {
-        'showEmail': s.showEmail,
-        'showLocation': s.showLocation,
-        'showActivity': s.showActivity,
-        'showOnlineStatus': s.showOnlineStatus,
-        'showStats': s.showStats,
-      };
+    'showEmail': s.showEmail,
+    'showLocation': s.showLocation,
+    'showActivity': s.showActivity,
+    'showOnlineStatus': s.showOnlineStatus,
+    'showStats': s.showStats,
+  };
 
   static VisibilitySettings _visibilityFromJson(Map<String, dynamic>? json) =>
       VisibilitySettings(
@@ -272,8 +410,7 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
   List<Map<String, dynamic>> _toJsonList<T>(
     List<T> links,
     Map<String, dynamic> Function(T) toJson,
-  ) =>
-      links.map(toJson).toList();
+  ) => links.map(toJson).toList();
 
   // â”€â”€ Read â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
@@ -282,12 +419,16 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
     final userId = _userId;
     final profile = await _client
         .from('profiles')
-        .select('display_name,username,bio,avatar_url,cover_url,website,contact_email,country,created_at')
+        .select(
+          'display_name,username,bio,avatar_url,cover_url,website,contact_email,country,created_at',
+        )
         .eq('id', userId)
         .maybeSingle();
     final creator = await _client
         .from('creator_profiles')
-        .select('categories,languages,social_links,donation_links,podcast_links,followers_settings,visibility_settings')
+        .select(
+          'categories,languages,social_links,donation_links,podcast_links,followers_settings,visibility_settings',
+        )
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -312,8 +453,7 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
       website: profile?['website'] as String?,
       contactEmail: profile?['contact_email'] as String?,
       country: profile?['country'] as String? ?? '',
-      joined:
-          '${dbDateTime(profile?['created_at'])?.year ?? ''}',
+      joined: '${dbDateTime(profile?['created_at'])?.year ?? ''}',
       categories: categories,
       languages: languages,
       socialLinks: socialLinks,
@@ -351,8 +491,7 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
   Future<List<String>> getCountries() async => _countries;
 
   @override
-  Future<List<SocialPlatform>> getSocialPlatforms() async =>
-      _socialPlatforms;
+  Future<List<SocialPlatform>> getSocialPlatforms() async => _socialPlatforms;
 
   @override
   Future<List<DonationPlatform>> getDonationPlatforms() async =>
@@ -367,10 +506,7 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
   Future<CreatorProfileSettings> _applyProfile(
     Map<String, dynamic> patch,
   ) async {
-    await _client
-        .from('profiles')
-        .update(patch)
-        .eq('id', _userId);
+    await _client.from('profiles').update(patch).eq('id', _userId);
     return getSettings();
   }
 
@@ -390,10 +526,10 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
     required String username,
     required String bio,
   }) async {
-    await _client.from('users').update({
-      'full_name': displayName,
-      'username': username,
-    }).eq('id', _userId);
+    await _client
+        .from('users')
+        .update({'full_name': displayName, 'username': username})
+        .eq('id', _userId);
     return _applyProfile({
       'display_name': displayName,
       'username': username,
@@ -410,8 +546,10 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
       _uploadImage(bytes, extension, 'banners');
 
   @override
-  Future<CreatorProfileSettings> changeAvatar(String? url) =>
-      _applyProfile({'avatar_url': url});
+  Future<CreatorProfileSettings> changeAvatar(String? url) async {
+    await _client.from('users').update({'avatar_url': url}).eq('id', _userId);
+    return _applyProfile({'avatar_url': url});
+  }
 
   @override
   Future<CreatorProfileSettings> changeCover(String? url) =>
@@ -430,63 +568,52 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
       _applyProfile({'country': country});
 
   @override
-  Future<CreatorProfileSettings> updateCategories(
-    List<String> categories,
-  ) =>
+  Future<CreatorProfileSettings> updateCategories(List<String> categories) =>
       _applyCreator({'categories': categories});
 
   @override
-  Future<CreatorProfileSettings> updateLanguages(
-    List<String> languages,
-  ) =>
+  Future<CreatorProfileSettings> updateLanguages(List<String> languages) =>
       _applyCreator({'languages': languages});
 
   @override
-  Future<CreatorProfileSettings> updateSocialLinks(
-    List<SocialLink> links,
-  ) =>
-      _applyCreator({
-        'social_links': _toJsonList(links, _socialLinkToJson),
-      });
+  Future<CreatorProfileSettings> updateSocialLinks(List<SocialLink> links) =>
+      _applyCreator({'social_links': _toJsonList(links, _socialLinkToJson)});
 
   @override
   Future<CreatorProfileSettings> updateDonationLinks(
     List<DonationLink> links,
-  ) =>
-      _applyCreator({
-        'donation_links': _toJsonList(links, _donationLinkToJson),
-      });
+  ) => _applyCreator({
+    'donation_links': _toJsonList(links, _donationLinkToJson),
+  });
 
   @override
-  Future<CreatorProfileSettings> updatePodcastLinks(
-    List<PodcastLink> links,
-  ) =>
-      _applyCreator({
-        'podcast_links': _toJsonList(links, _podcastLinkToJson),
-      });
+  Future<CreatorProfileSettings> updatePodcastLinks(List<PodcastLink> links) =>
+      _applyCreator({'podcast_links': _toJsonList(links, _podcastLinkToJson)});
 
   @override
   Future<CreatorProfileSettings> updateFollowersSettings(
     FollowersSettings settings,
-  ) =>
-      _applyCreator({'followers_settings': _followersToJson(settings)});
+  ) => _applyCreator({'followers_settings': _followersToJson(settings)});
 
   @override
   Future<CreatorProfileSettings> updateVisibilitySettings(
     VisibilitySettings settings,
-  ) =>
-      _applyCreator({'visibility_settings': _visibilityToJson(settings)});
+  ) => _applyCreator({'visibility_settings': _visibilityToJson(settings)});
 }
 
 // â”€â”€ Riverpod provider â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-final creatorProfileRepositoryProvider = Provider<CreatorProfileRepository>((ref) {
+final creatorProfileRepositoryProvider = Provider<CreatorProfileRepository>((
+  ref,
+) {
   final client = SupabaseConfig.tryResolveClient();
   if (client != null) {
     return SupabaseCreatorProfileRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    throw StateError('Supabase is not configured. Build with production credentials.');
+    throw StateError(
+      'Supabase is not configured. Build with production credentials.',
+    );
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

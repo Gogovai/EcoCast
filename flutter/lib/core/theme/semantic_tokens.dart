@@ -8,10 +8,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'color_tokens.dart';
-import 'spacing_tokens.dart';
-import 'radius_tokens.dart';
-import 'typography_tokens.dart';
 import 'design_tokens.dart' show DesignTokens;
 
 /// Concrete color values for compile-time constants

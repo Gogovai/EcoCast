@@ -1,4 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
 import '../core/config/supabase_config.dart';
 
 /// Repository for DMCA notice management (admin-only operations)
@@ -46,16 +49,15 @@ class DmcaRepository {
     int limit = 50,
     int offset = 0,
   }) async {
-    var query = client.from('dmca_notices')
-        .select()
-        .order('received_at', ascending: false)
-        .range(offset, offset + limit - 1);
+    var query = client.from('dmca_notices').select();
 
     if (status != null) {
       query = query.eq('status', status.name);
     }
 
-    final response = await query;
+    final response = await query
+        .order('received_at', ascending: false)
+        .range(offset, offset + limit - 1);
     return (response as List).map((e) => DmcaNotice.fromJson(e)).toList();
   }
 

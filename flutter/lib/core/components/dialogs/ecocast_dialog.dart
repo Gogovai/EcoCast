@@ -27,10 +27,8 @@ class EcoCastDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTokens.components;
     final semantic = DesignTokens.semantic;
     final spacing = DesignTokens.spacing;
-    final radius = DesignTokens.radius;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final dialogTokens = _getDialogTokens(variant);
@@ -63,7 +61,7 @@ class EcoCastDialog extends StatelessWidget {
     final spacing = DesignTokens.spacing;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(spacing.xl, spacing.xl, spacing.xl, spacing.m),
+      padding: EdgeInsets.fromLTRB(spacing.xl, spacing.xl, spacing.xl, spacing.md),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
@@ -78,14 +76,14 @@ class EcoCastDialog extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Container(
-              padding: const EdgeInsets.all(spacing.s),
+              padding: EdgeInsets.all(spacing.xs),
               decoration: BoxDecoration(
                 color: DesignTokens.colors.primary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(DesignTokens.radius.l),
+                borderRadius: BorderRadius.circular(DesignTokens.radius.lg),
               ),
               child: Icon(icon, color: DesignTokens.colors.primaryLight, size: 24),
             ),
-            SizedBox(width: spacing.m),
+            SizedBox(width: spacing.md),
           ],
           if (title != null)
             Expanded(
@@ -109,12 +107,10 @@ class EcoCastDialog extends StatelessWidget {
   }
 
   Widget _buildActions(bool isDark) {
-    final semantic = DesignTokens.semantic;
     final spacing = DesignTokens.spacing;
-    final radius = DesignTokens.radius;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(spacing.xl, spacing.m, spacing.xl, spacing.xl),
+      padding: EdgeInsets.fromLTRB(spacing.xl, spacing.md, spacing.xl, spacing.xl),
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
@@ -129,7 +125,7 @@ class EcoCastDialog extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           for (var i = 0; i < actions.length; i++) ...[
-            if (i > 0) SizedBox(width: spacing.s),
+            if (i > 0) SizedBox(width: spacing.xs),
             actions[i],
           ],
         ],
@@ -137,32 +133,8 @@ class EcoCastDialog extends StatelessWidget {
     );
   }
 
-  _DialogVariantTokens _getDialogTokens(EcoCastDialogVariant variant) {
+  DialogTokens _getDialogTokens(EcoCastDialogVariant variant) {
     final tokens = DesignTokens.components;
     return tokens.dialogDefault; // All variants use same base for now
   }
-}
-
-class _DialogVariantTokens {
-  const _DialogVariantTokens({
-    required this.backgroundColor,
-    required this.borderRadius,
-    required this.padding,
-    required this.titleStyle,
-    required this.contentStyle,
-    required this.actionSpacing,
-    required this.actionAlignment,
-    required this.elevation,
-    required this.scrimColor,
-  });
-
-  final Color backgroundColor;
-  final double borderRadius;
-  final double padding;
-  final String titleStyle;
-  final String contentStyle;
-  final double actionSpacing;
-  final MainAxisAlignment actionAlignment;
-  final int elevation;
-  final Color scrimColor;
 }

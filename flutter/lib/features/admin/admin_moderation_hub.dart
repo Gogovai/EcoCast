@@ -7,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/detail_scaffold.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../repositories/moderation_repository.dart' as moderation;
 import 'admin_provider.dart';
 import 'dmca/dmca_admin_page.dart';
 import 'moderation/content_moderation_admin_page.dart';
@@ -37,7 +38,7 @@ class _AdminModerationHubState extends ConsumerState<AdminModerationHub>
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return DetailScaffold(
@@ -108,10 +109,10 @@ class _ContentReportsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final queueAsync = ref.watch(adminModerationQueueProvider);
+    final queueAsync = ref.watch(adminContentModerationQueueProvider);
 
     return RefreshIndicator(
-      onRefresh: () => ref.refresh(adminModerationQueueProvider.future),
+      onRefresh: () => ref.refresh(adminContentModerationQueueProvider.future),
       child: queueAsync.when(
         loading: () => _buildSkeleton(isDark),
         error: (_, _) => _buildError(isDark, ref),
@@ -163,7 +164,7 @@ class _ContentReportsTab extends ConsumerWidget {
           const SizedBox(height: AppSpacing.m),
           Center(
             child: FilledButton.icon(
-              onPressed: () => ref.invalidate(adminModerationQueueProvider),
+              onPressed: () => ref.invalidate(adminContentModerationQueueProvider),
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Retry'),
             ),
@@ -204,7 +205,7 @@ class _ContentReportsTab extends ConsumerWidget {
 
 class _ReportCard extends ConsumerWidget {
   const _ReportCard({required this.item, required this.isDark});
-  final ModerationItem item;
+  final moderation.ModerationItem item;
   final bool isDark;
 
   @override
@@ -310,18 +311,19 @@ class _ReportCard extends ConsumerWidget {
             ],
           ),
         ],
-      );
+      ),
+    );
   }
 
-  Future<void> _dismiss(WidgetRef ref, ModerationItem item) async {
+  Future<void> _dismiss(WidgetRef ref, moderation.ModerationItem item) async {
     try {
       await ref.read(moderationRepositoryProvider).decideItem(
         queueId: item.queueId,
-        decision: ModerationDecision.reject,
+        decision: moderation.ModerationDecision.reject,
         reason: 'Dismissed by admin',
         reviewedBy: 'admin',
       );
-      ref.invalidate(adminModerationQueueProvider);
+      ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context).showSnackBar(
@@ -331,15 +333,15 @@ class _ReportCard extends ConsumerWidget {
     }
   }
 
-  Future<void> _resolve(WidgetRef ref, ModerationItem item) async {
+  Future<void> _resolve(WidgetRef ref, moderation.ModerationItem item) async {
     try {
       await ref.read(moderationRepositoryProvider).decideItem(
         queueId: item.queueId,
-        decision: ModerationDecision.approve,
+        decision: moderation.ModerationDecision.approve,
         reason: 'Resolved by admin',
         reviewedBy: 'admin',
       );
-      ref.invalidate(adminModerationQueueProvider);
+      ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context).showSnackBar(
@@ -349,15 +351,15 @@ class _ReportCard extends ConsumerWidget {
     }
   }
 
-  Future<void> _escalate(WidgetRef ref, ModerationItem item) async {
+  Future<void> _escalate(WidgetRef ref, moderation.ModerationItem item) async {
     try {
       await ref.read(moderationRepositoryProvider).decideItem(
         queueId: item.queueId,
-        decision: ModerationDecision.requireChanges,
+        decision: moderation.ModerationDecision.requireChanges,
         reason: 'Escalated for review',
         reviewedBy: 'admin',
       );
-      ref.invalidate(adminModerationQueueProvider);
+      ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context).showSnackBar(
@@ -370,18 +372,18 @@ class _ReportCard extends ConsumerWidget {
 
 class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.status, required this.isDark});
-  final ModerationStatus status;
+  final moderation.ModerationStatus status;
   final bool isDark;
 
   @override
   Widget build(BuildContext context) {
     final (color, label) = switch (status) {
-      ModerationStatus.pending => (AppColors.warning, 'Pending'),
-      ModerationStatus.autoApproved => (AppColors.success, 'Auto-approved'),
-      ModerationStatus.underReview => (AppColors.info, 'Under Review'),
-      ModerationStatus.approved => (AppColors.success, 'Approved'),
-      ModerationStatus.rejected => (AppColors.coral, 'Rejected'),
-      ModerationStatus.requiresChanges => (AppColors.warning, 'Changes Required'),
+      moderation.ModerationStatus.pending => (AppColors.warning, 'Pending'),
+      moderation.ModerationStatus.autoApproved => (AppColors.success, 'Auto-approved'),
+      moderation.ModerationStatus.underReview => (AppColors.info, 'Under Review'),
+      moderation.ModerationStatus.approved => (AppColors.success, 'Approved'),
+      moderation.ModerationStatus.rejected => (AppColors.coral, 'Rejected'),
+      moderation.ModerationStatus.requiresChanges => (AppColors.warning, 'Changes Required'),
     };
 
     return Container(
@@ -612,6 +614,7 @@ class _LegalStatCard extends StatelessWidget {
             ),
           ),
         ],
-      );
-    }
+      ),
+    );
+  }
 }

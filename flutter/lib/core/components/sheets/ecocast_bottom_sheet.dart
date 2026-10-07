@@ -33,10 +33,8 @@ class EcoCastBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTokens.components;
     final semantic = DesignTokens.semantic;
     final spacing = DesignTokens.spacing;
-    final radius = DesignTokens.radius;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final sheetTokens = _getSheetTokens(variant);
@@ -63,7 +61,7 @@ class EcoCastBottomSheet extends StatelessWidget {
                 child: child,
               ),
             ),
-            SizedBox(height: MediaQuery.of(context).padding.bottom + spacing.l),
+            SizedBox(height: MediaQuery.of(context).padding.bottom + spacing.lg),
           ],
         ),
       ),
@@ -76,28 +74,27 @@ class EcoCastBottomSheet extends StatelessWidget {
     final radius = DesignTokens.radius;
 
     return Container(
-      margin: const EdgeInsets.only(top: spacing.s),
+      margin: EdgeInsets.only(top: spacing.xs),
       child: Container(
         width: 36,
         height: 4,
         decoration: BoxDecoration(
           color: semantic.textQuaternary.withValues(alpha: isDark ? 0.3 : 0.5),
-          borderRadius: BorderRadius.circular(radius.micro),
+          borderRadius: BorderRadius.circular(radius.hairline),
         ),
       ),
     );
   }
 
   Widget _buildHeader(bool isDark) {
-    final semantic = DesignTokens.semantic;
     final spacing = DesignTokens.spacing;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
         spacing.xl,
-        spacing.m,
+        spacing.md,
         spacing.xl,
-        spacing.m,
+        spacing.md,
       ),
       child: Row(
         children: [
@@ -130,7 +127,7 @@ class EcoCastBottomSheet extends StatelessWidget {
     );
   }
 
-  _SheetVariantTokens _getSheetTokens(EcoCastBottomSheetVariant variant) {
+  SheetTokens _getSheetTokens(EcoCastBottomSheetVariant variant) {
     final tokens = DesignTokens.components;
     switch (variant) {
       case EcoCastBottomSheetVariant.standard:
@@ -139,26 +136,4 @@ class EcoCastBottomSheet extends StatelessWidget {
         return tokens.modalSheet;
     }
   }
-}
-
-class _SheetVariantTokens {
-  const _SheetVariantTokens({
-    required this.borderRadiusTop,
-    required this.handleSize,
-    required this.handleColor,
-    required this.backgroundColor,
-    required this.scrimColor,
-    required this.dragHandleVisible,
-    required this.maxHeightRatio,
-    required this.elevation,
-  });
-
-  final double borderRadiusTop;
-  final Size handleSize;
-  final Color handleColor;
-  final Color backgroundColor;
-  final Color scrimColor;
-  final bool dragHandleVisible;
-  final double maxHeightRatio;
-  final int elevation;
 }

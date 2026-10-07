@@ -139,7 +139,10 @@ void main() {
         .connect(1, canPublish: true, user: _demoUser);
     final state = container.read(liveVoiceProvider);
     expect(state.status, LiveVoiceStatus.error);
-    expect(state.error, 'microphone_denied');
+    expect(
+      state.error,
+      'Microphone access failed. Please allow microphone access and try again.',
+    );
     expect(state.micPermanentlyDenied, isTrue);
     expect(state.micEnabled, isFalse);
   });

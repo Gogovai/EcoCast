@@ -10,6 +10,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import 'color_tokens.dart';
+
 class ElevationTokens {
   const ElevationTokens();
 
@@ -162,19 +164,19 @@ class ElevationTokens {
   // ════════════════════════════════════════════════════════════════════════════
   /// Use hairline border instead of shadow for flat cards
   Border get hairlineBorder => Border.all(
-        color: DesignTokens.colors.hairline,
+        color: const ColorTokens().hairline,
         width: 0.5,
       );
 
   /// Subtle border for elevated cards
   Border get subtleBorder => Border.all(
-        color: DesignTokens.colors.divider,
+        color: const ColorTokens().divider,
         width: 1,
       );
 
   /// Focus ring border
   Border get focusBorder => Border.all(
-        color: DesignTokens.colors.borderFocus,
+        color: const ColorTokens().borderFocus,
         width: 2,
       );
 }

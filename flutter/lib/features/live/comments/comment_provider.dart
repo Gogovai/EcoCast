@@ -28,10 +28,10 @@ class LiveCommentState {
 class LiveCommentNotifier extends Notifier<LiveCommentState> {
   StreamSubscription<LiveComment>? _subscription;
   int _roomId = 0;
+  int _lastRoomId = 0;
 
   /// Placeholder ids of optimistic sends that the server echo has not
-  /// confirmed yet. Cleared on room change / stop so a leftover placeholder
-  /// can never be matched by another room's stream.
+  /// confirmed yet. Cleared when switching rooms or disposing the provider.
   final Set<String> _pendingLocalIds = <String>{};
 
   @override
@@ -40,15 +40,37 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   void startListening(int roomId) {
     if (_roomId == roomId && _subscription != null) return;
     _subscription?.cancel();
+    final isResumingRoom = _lastRoomId == roomId;
+    final lastCommentTime = isResumingRoom
+        ? state.comments
+            .where((comment) => !comment.id.startsWith('local-'))
+            .map((comment) => comment.timestamp)
+            .fold<DateTime?>(
+              null,
+              (latest, timestamp) =>
+                  latest == null || timestamp.isAfter(latest)
+                      ? timestamp
+                      : latest,
+            )
+        : null;
     _roomId = roomId;
-    _pendingLocalIds.clear();
-    state = const LiveCommentState();
+    _lastRoomId = roomId;
+    if (!isResumingRoom) {
+      _pendingLocalIds.clear();
+      state = const LiveCommentState();
+    }
     final repo = ref.read(liveCommentRepositoryProvider);
-    _subscription = repo.commentStream(roomId).listen(_onComment);
+    _subscription = repo
+        .resumeCommentStream(roomId, after: lastCommentTime)
+        .listen(_onComment);
     _loadInitialState(roomId);
   }
 
-  void stopListening() { _subscription?.cancel(); _subscription = null; _roomId = 0; _pendingLocalIds.clear(); try { state = const LiveCommentState(); } catch (_) {} }
+  void stopListening() {
+    _subscription?.cancel();
+    _subscription = null;
+    _roomId = 0;
+  }
   void _disposeSubscription() { _subscription?.cancel(); _subscription = null; _pendingLocalIds.clear(); }
 
   Future<void> _loadInitialState(int roomId) async {

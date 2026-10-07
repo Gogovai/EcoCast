@@ -30,9 +30,7 @@ class EcoCastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTokens.components;
     final semantic = DesignTokens.semantic;
-    final radius = DesignTokens.radius;
     final elevation = DesignTokens.elevation;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -73,7 +71,7 @@ class EcoCastCard extends StatelessWidget {
     return Container(margin: margin, child: card);
   }
 
-  _CardVariantTokens _getCardTokens(EcoCastCardVariant variant) {
+  CardTokens _getCardTokens(EcoCastCardVariant variant) {
     final tokens = DesignTokens.components;
     switch (variant) {
       case EcoCastCardVariant.default_:
@@ -87,15 +85,15 @@ class EcoCastCard extends StatelessWidget {
     }
   }
 
-  Color _resolveBgColor(SemanticTokens semantic, _CardVariantTokens tokens, bool isDark) {
+  Color _resolveBgColor(SemanticTokens semantic, CardTokens tokens, bool isDark) {
     return tokens.backgroundColor;
   }
 
-  Color _resolveBorderColor(SemanticTokens semantic, _CardVariantTokens tokens, bool isDark) {
+  Color _resolveBorderColor(SemanticTokens semantic, CardTokens tokens, bool isDark) {
     return tokens.borderColor;
   }
 
-  List<BoxShadow> _resolveShadows(ElevationTokens elevation, _CardVariantTokens tokens, bool isDark) {
+  List<BoxShadow> _resolveShadows(ElevationTokens elevation, CardTokens tokens, bool isDark) {
     if (tokens.elevation == 0) return [];
     if (tokens.elevation == 1) return elevation.level1;
     if (tokens.elevation == 2) return elevation.level2;
@@ -155,12 +153,12 @@ class EcoCastMediaCard extends StatelessWidget {
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => Container(
                             color: isDark ? DesignTokens.colors.surfaceSubtle : Colors.grey[200],
-                            child: Icon(PhosphorIcons.image, color: semantic.textQuaternary, size: 40),
+                            child: Icon(PhosphorIcons.image(), color: semantic.textQuaternary, size: 40),
                           ),
                         )
                       : Container(
                           color: isDark ? DesignTokens.colors.surfaceSubtle : Colors.grey[200],
-                          child: Icon(PhosphorIcons.image, color: semantic.textQuaternary, size: 40),
+                          child: Icon(PhosphorIcons.image(), color: semantic.textQuaternary, size: 40),
                         ),
                   Container(
                     decoration: BoxDecoration(
@@ -173,14 +171,14 @@ class EcoCastMediaCard extends StatelessWidget {
                   ),
                   if (badge != null)
                     Positioned(
-                      top: DesignTokens.spacing.s,
-                      left: DesignTokens.spacing.s,
+                      top: DesignTokens.spacing.xs,
+                      left: DesignTokens.spacing.xs,
                       child: badge!,
                     ),
                   Positioned(
-                    bottom: DesignTokens.spacing.s,
-                    left: DesignTokens.spacing.s,
-                    right: DesignTokens.spacing.s,
+                    bottom: DesignTokens.spacing.xs,
+                    left: DesignTokens.spacing.xs,
+                    right: DesignTokens.spacing.xs,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
@@ -190,7 +188,7 @@ class EcoCastMediaCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: DesignTokens.typography.titleSmall.copyWith(
-                            color: semantic.onImagePrimary,
+                            color: semantic.textOnImagePrimary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -201,7 +199,7 @@ class EcoCastMediaCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: DesignTokens.typography.captionMedium.copyWith(
-                              color: semantic.onImageSecondary,
+                              color: semantic.textOnImageSecondary,
                             ),
                           ),
                         ],
@@ -216,28 +214,4 @@ class EcoCastMediaCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _CardVariantTokens {
-  const _CardVariantTokens({
-    required this.backgroundColor,
-    required this.borderColor,
-    required this.borderWidth,
-    required this.borderRadius,
-    required this.padding,
-    required this.elevation,
-    required this.hoverElevation,
-    required this.hoverColor,
-    required this.pressedColor,
-  });
-
-  final Color backgroundColor;
-  final Color borderColor;
-  final double borderWidth;
-  final double borderRadius;
-  final double padding;
-  final int elevation;
-  final int hoverElevation;
-  final Color hoverColor;
-  final Color pressedColor;
 }

@@ -8,12 +8,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'color_tokens.dart';
-import 'spacing_tokens.dart';
-import 'radius_tokens.dart';
-import 'elevation_tokens.dart';
-import 'motion_tokens.dart';
-import 'typography_tokens.dart';
 import 'semantic_tokens.dart' show ColorTokensValues;
 
 class ComponentTokens {
@@ -39,6 +33,7 @@ class ComponentTokens {
         pressedColor: ColorTokensValues.primaryDark,
         disabledColor: ColorTokensValues.disabled,
         disabledTextColor: ColorTokensValues.disabledText,
+        borderWidth: 0,
         elevation: 0,
         hoverElevation: 0,
         shadowColor: Colors.transparent,
@@ -65,6 +60,8 @@ class ComponentTokens {
         disabledBorderColor: ColorTokensValues.border,
         borderWidth: 1.5,
         elevation: 0,
+        hoverElevation: 0,
+        shadowColor: Colors.transparent,
       );
 
   /// Tertiary/Ghost Button — Subtle actions
@@ -84,7 +81,10 @@ class ComponentTokens {
         pressedColor: ColorTokensValues.surfacePressed,
         disabledColor: Colors.transparent,
         disabledTextColor: ColorTokensValues.disabledText,
+        borderWidth: 0,
         elevation: 0,
+        hoverElevation: 0,
+        shadowColor: Colors.transparent,
       );
 
   /// Destructive Button — Delete, remove actions
@@ -104,7 +104,10 @@ class ComponentTokens {
         pressedColor: ColorTokensValues.errorDark,
         disabledColor: ColorTokensValues.disabled,
         disabledTextColor: ColorTokensValues.disabledText,
+        borderWidth: 0,
         elevation: 0,
+        hoverElevation: 0,
+        shadowColor: Colors.transparent,
       );
 
   /// Icon Button — Compact icon-only actions
@@ -127,7 +130,10 @@ class ComponentTokens {
         iconSize: 24,
         iconSizeCompact: 20,
         iconSizeMini: 18,
+        borderWidth: 0,
         elevation: 0,
+        hoverElevation: 0,
+        shadowColor: Colors.transparent,
       );
 
   /// FAB — Primary floating action
@@ -147,7 +153,9 @@ class ComponentTokens {
         pressedColor: ColorTokensValues.primaryDark,
         disabledColor: ColorTokensValues.disabled,
         disabledTextColor: ColorTokensValues.disabledText,
+        borderWidth: 0,
         elevation: 2,
+        hoverElevation: 3,
         shadowColor: Color(0x4D000000),
       );
 
@@ -473,7 +481,7 @@ class ComponentTokens {
         thumbRadius: 12,
         thumbColor: ColorTokensValues.primary,
         thumbShadowColor: Color(0x33000000),
-        overlayColor: ColorTokensValues.primary.withValues(alpha: 0.12),
+        overlayColor: Color(0x1F006B3F),
         valueIndicatorStyle: 'captionMedium',
       );
 

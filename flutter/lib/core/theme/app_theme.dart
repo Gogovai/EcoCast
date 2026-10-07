@@ -35,8 +35,6 @@ abstract final class AppTheme {
     final semantic = DesignTokens.semantic;
     final spacing = DesignTokens.spacing;
     final radius = DesignTokens.radius;
-    final elevation = DesignTokens.elevation;
-    final motion = DesignTokens.motion;
 
     final controlShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius.button),
@@ -97,7 +95,7 @@ abstract final class AppTheme {
       // ── List Tiles ────────────────────────────────────────────────────────
       listTileTheme: ListTileThemeData(
         minVerticalPadding: spacing.stackGap,
-        contentPadding: EdgeInsets.symmetric(horizontal: spacing.spaceComponent),
+        contentPadding: EdgeInsets.symmetric(horizontal: spacing.componentPadding),
         iconColor: semantic.textTertiary,
         textColor: semantic.textPrimary,
         titleTextStyle: semantic.bodyLarge.copyWith(fontWeight: FontWeight.w600),
@@ -151,7 +149,7 @@ abstract final class AppTheme {
           fontWeight: FontWeight.w600,
         ),
         contentPadding: EdgeInsets.symmetric(
-          horizontal: spacing.spaceComponent,
+          horizontal: spacing.componentPadding,
           vertical: spacing.sm,
         ),
         border: OutlineInputBorder(
@@ -320,7 +318,7 @@ abstract final class AppTheme {
 
       // ── Bottom Navigation ─────────────────────────────────────────────────
       navigationBarTheme: NavigationBarThemeData(
-        height: spacing.bottomNavHeight.toInt(),
+        height: spacing.bottomNavHeight,
         backgroundColor: semantic.navBackground,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -478,7 +476,7 @@ abstract final class AppTheme {
         ),
         trackColor: const WidgetStatePropertyAll(Colors.transparent),
         thickness: const WidgetStatePropertyAll(6),
-        radius: const Radius.circular(radius.circle),
+        radius: Radius.circular(radius.circle),
         interactive: true,
       ),
 
@@ -511,7 +509,9 @@ abstract final class AppTheme {
         unselectedLabelColor: semantic.textTertiary,
         indicatorSize: TabBarIndicatorSize.label,
         indicatorColor: colors.primary,
-        indicatorWeight: 3,
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(color: colors.primary, width: 3),
+        ),
         dividerColor: Colors.transparent,
         overlayColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.pressed)) {

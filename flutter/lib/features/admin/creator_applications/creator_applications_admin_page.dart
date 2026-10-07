@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/detail_scaffold.dart';
 import '../../../../core/widgets/skeleton.dart';
+import '../admin_provider.dart' show adminCreatorApplicationsProvider;
 import '../../../repositories/creator_application_repository.dart';
 
 /// Creator Applications admin page
@@ -14,16 +15,20 @@ class CreatorApplicationsAdminPage extends ConsumerStatefulWidget {
   const CreatorApplicationsAdminPage({super.key});
 
   @override
-  ConsumerState<CreatorApplicationsAdminPage> createState() => _CreatorApplicationsAdminPageState();
+  ConsumerState<CreatorApplicationsAdminPage> createState() =>
+      _CreatorApplicationsAdminPageState();
 }
 
-class _CreatorApplicationsAdminPageState extends ConsumerState<CreatorApplicationsAdminPage> {
+class _CreatorApplicationsAdminPageState
+    extends ConsumerState<CreatorApplicationsAdminPage> {
   ApplicationStatus? _statusFilter;
-  VerificationStatus? _verificationFilter;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final applicationsFuture = ref.watch(
+      adminCreatorApplicationsProvider.future,
+    );
 
     return DetailScaffold(
       title: 'Creator Applications',
@@ -60,10 +65,7 @@ class _CreatorApplicationsAdminPageState extends ConsumerState<CreatorApplicatio
           // Applications list
           Expanded(
             child: FutureBuilder<List<CreatorApplication>>(
-              future: ref.read(creatorApplicationRepositoryProvider).listApplications(
-                status: _statusFilter,
-                limit: 100,
-              ),
+              future: applicationsFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return _buildSkeleton(isDark);
@@ -72,7 +74,12 @@ class _CreatorApplicationsAdminPageState extends ConsumerState<CreatorApplicatio
                   return _buildError(isDark, ref);
                 }
 
-                final applications = snapshot.data ?? [];
+                final applications = (snapshot.data ?? [])
+                    .where(
+                      (app) =>
+                          _statusFilter == null || app.status == _statusFilter,
+                    )
+                    .toList();
                 if (applications.isEmpty) {
                   return _buildEmpty(isDark, 'No creator applications');
                 }
@@ -86,7 +93,9 @@ class _CreatorApplicationsAdminPageState extends ConsumerState<CreatorApplicatio
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.titleS,
                         fontWeight: FontWeight.w800,
-                        color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                        color: isDark
+                            ? AppColors.darkTextPrimary
+                            : AppColors.lightTextPrimary,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.m),
@@ -98,62 +107,66 @@ class _CreatorApplicationsAdminPageState extends ConsumerState<CreatorApplicatio
             ),
           ),
         ],
-      );
-    }
+      ),
+    );
   }
 
   Widget _buildSkeleton(bool isDark) => ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          const SizedBox(height: 80), // Filter row space
-          for (var i = 0; i < 3; i++)
-            const Padding(
-              padding: EdgeInsets.only(bottom: AppSpacing.m),
-              child: SkeletonBlock(height: 220, radius: AppRadius.group),
-            ),
-        ],
-      );
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    physics: const AlwaysScrollableScrollPhysics(),
+    children: [
+      const SizedBox(height: 80), // Filter row space
+      for (var i = 0; i < 3; i++)
+        const Padding(
+          padding: EdgeInsets.only(bottom: AppSpacing.m),
+          child: SkeletonBlock(height: 220, radius: AppRadius.group),
+        ),
+    ],
+  );
 
   Widget _buildError(bool isDark, WidgetRef ref) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          const SizedBox(height: AppSpacing.xl),
-          Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.ecoLight),
-          const SizedBox(height: AppSpacing.m),
-          Center(
-            child: Text(
-              'Could not load applications',
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
-            ),
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    children: [
+      const SizedBox(height: AppSpacing.xl),
+      Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.ecoLight),
+      const SizedBox(height: AppSpacing.m),
+      Center(
+        child: Text(
+          'Could not load applications',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
           ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 
   Widget _buildEmpty(bool isDark, String message) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          const SizedBox(height: AppSpacing.xl),
-          Icon(Icons.person_add_rounded, size: 40, color: AppColors.ecoLight),
-          const SizedBox(height: AppSpacing.m),
-          Center(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
-            ),
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    children: [
+      const SizedBox(height: AppSpacing.xl),
+      Icon(Icons.person_add_rounded, size: 40, color: AppColors.ecoLight),
+      const SizedBox(height: AppSpacing.m),
+      Center(
+        child: Text(
+          message,
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
           ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 
   String _formatAppStatus(ApplicationStatus status) {
     return switch (status) {
@@ -168,7 +181,11 @@ class _CreatorApplicationsAdminPageState extends ConsumerState<CreatorApplicatio
 }
 
 class _StatusFilterChip extends StatelessWidget {
-  const _StatusFilterChip({required this.label, required this.selected, required this.onTap});
+  const _StatusFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -188,16 +205,28 @@ class _StatusFilterChip extends StatelessWidget {
       ),
       selected: selected,
       onSelected: (_) => onTap(),
-      backgroundColor: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+      backgroundColor: isDark
+          ? Colors.white.withValues(alpha: 0.05)
+          : AppColors.lightSurface,
       selectedColor: AppColors.eco.withValues(alpha: 0.15),
       checkmarkColor: AppColors.ecoLight,
       labelStyle: TextStyle(
-        color: selected ? AppColors.ecoLight : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+        color: selected
+            ? AppColors.ecoLight
+            : (isDark
+                  ? AppColors.darkTextSecondary
+                  : AppColors.lightTextSecondary),
       ),
       side: BorderSide(
-        color: selected ? AppColors.ecoLight : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05)),
+        color: selected
+            ? AppColors.ecoLight
+            : (isDark
+                  ? Colors.white.withValues(alpha: 0.1)
+                  : Colors.black.withValues(alpha: 0.05)),
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.badge)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.badge),
+      ),
     );
   }
 }
@@ -216,7 +245,9 @@ class _ApplicationCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.m),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -233,7 +264,9 @@ class _ApplicationCard extends ConsumerWidget {
                 radius: 22,
                 backgroundColor: AppColors.eco.withValues(alpha: 0.15),
                 child: Text(
-                  app.displayName.isNotEmpty ? app.displayName[0].toUpperCase() : '?',
+                  app.displayName.isNotEmpty
+                      ? app.displayName[0].toUpperCase()
+                      : '?',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.body,
@@ -293,14 +326,21 @@ class _ApplicationCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.m),
-              Icon(Icons.verified_rounded, size: 14, color: app.creatorAgreementAccepted ? AppColors.success : muted),
+              Icon(
+                Icons.verified_rounded,
+                size: 14,
+                color: app.creatorAgreementAccepted ? AppColors.success : muted,
+              ),
               const SizedBox(width: AppSpacing.xxs),
               Text(
                 'Agreements: ${_acceptedCount(app)}/3',
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.meta,
-                  color: app.creatorAgreementAccepted && app.tosAccepted && app.privacyPolicyAccepted
+                  color:
+                      app.creatorAgreementAccepted &&
+                          app.tosAccepted &&
+                          app.privacyPolicyAccepted
                       ? AppColors.success
                       : muted,
                 ),
@@ -310,13 +350,14 @@ class _ApplicationCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.s),
           _ApplicationActions(app: app),
         ],
-      );
+      ),
+    );
   }
 
   int _acceptedCount(CreatorApplication app) {
     return (app.creatorAgreementAccepted ? 1 : 0) +
-           (app.tosAccepted ? 1 : 0) +
-           (app.privacyPolicyAccepted ? 1 : 0);
+        (app.tosAccepted ? 1 : 0) +
+        (app.privacyPolicyAccepted ? 1 : 0);
   }
 }
 
@@ -332,11 +373,17 @@ class _AppStatusChip extends StatelessWidget {
       ApplicationStatus.underReview => (AppColors.warning, 'Under Review'),
       ApplicationStatus.approved => (AppColors.success, 'Approved'),
       ApplicationStatus.rejected => (AppColors.coral, 'Rejected'),
-      ApplicationStatus.requiresChanges => (AppColors.warning, 'Changes Required'),
+      ApplicationStatus.requiresChanges => (
+        AppColors.warning,
+        'Changes Required',
+      ),
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppRadius.badge),
@@ -370,7 +417,10 @@ class _VerificationStatusChip extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppRadius.badge),
@@ -380,7 +430,9 @@ class _VerificationStatusChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            status == VerificationStatus.approved ? Icons.verified_rounded : Icons.badge_rounded,
+            status == VerificationStatus.approved
+                ? Icons.verified_rounded
+                : Icons.badge_rounded,
             size: 10,
             color: color,
           ),
@@ -406,14 +458,15 @@ class _ApplicationActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final canApprove = app.status == ApplicationStatus.submitted ||
-                       app.status == ApplicationStatus.underReview;
-    final canReject = app.status == ApplicationStatus.submitted ||
-                      app.status == ApplicationStatus.underReview;
-    final canRequireChanges = app.status == ApplicationStatus.submitted ||
-                              app.status == ApplicationStatus.underReview;
+    final canApprove =
+        app.status == ApplicationStatus.submitted ||
+        app.status == ApplicationStatus.underReview;
+    final canReject =
+        app.status == ApplicationStatus.submitted ||
+        app.status == ApplicationStatus.underReview;
+    final canRequireChanges =
+        app.status == ApplicationStatus.submitted ||
+        app.status == ApplicationStatus.underReview;
 
     return Wrap(
       spacing: AppSpacing.s,
@@ -465,17 +518,19 @@ class _ApplicationActions extends ConsumerWidget {
 
   Future<void> _approve(WidgetRef ref, CreatorApplication app) async {
     try {
-      await ref.read(creatorApplicationRepositoryProvider).reviewApplication(
-        applicationId: app.applicationId,
-        status: ApplicationStatus.approved,
-        reviewedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(creatorApplicationRepositoryProvider)
+          .reviewApplication(
+            applicationId: app.applicationId,
+            status: ApplicationStatus.approved,
+            reviewedBy: 'admin',
+          );
+      ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -485,18 +540,20 @@ class _ApplicationActions extends ConsumerWidget {
     if (reason == null || reason.isEmpty) return;
 
     try {
-      await ref.read(creatorApplicationRepositoryProvider).reviewApplication(
-        applicationId: app.applicationId,
-        status: ApplicationStatus.rejected,
-        rejectionReason: reason,
-        reviewedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(creatorApplicationRepositoryProvider)
+          .reviewApplication(
+            applicationId: app.applicationId,
+            status: ApplicationStatus.rejected,
+            rejectionReason: reason,
+            reviewedBy: 'admin',
+          );
+      ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -506,35 +563,39 @@ class _ApplicationActions extends ConsumerWidget {
     if (reason == null || reason.isEmpty) return;
 
     try {
-      await ref.read(creatorApplicationRepositoryProvider).reviewApplication(
-        applicationId: app.applicationId,
-        status: ApplicationStatus.requiresChanges,
-        rejectionReason: reason,
-        reviewedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(creatorApplicationRepositoryProvider)
+          .reviewApplication(
+            applicationId: app.applicationId,
+            status: ApplicationStatus.requiresChanges,
+            rejectionReason: reason,
+            reviewedBy: 'admin',
+          );
+      ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
 
   Future<void> _verifyApprove(WidgetRef ref, CreatorApplication app) async {
     try {
-      await ref.read(creatorApplicationRepositoryProvider).updateVerificationStatus(
-        applicationId: app.applicationId,
-        status: VerificationStatus.approved,
-        reviewedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(creatorApplicationRepositoryProvider)
+          .updateVerificationStatus(
+            applicationId: app.applicationId,
+            status: VerificationStatus.approved,
+            reviewedBy: 'admin',
+          );
+      ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -544,23 +605,28 @@ class _ApplicationActions extends ConsumerWidget {
     if (reason == null || reason.isEmpty) return;
 
     try {
-      await ref.read(creatorApplicationRepositoryProvider).updateVerificationStatus(
-        applicationId: app.applicationId,
-        status: VerificationStatus.rejected,
-        notes: reason,
-        reviewedBy: 'admin',
-      );
-      ref.invalidate(adminModerationQueueProvider);
+      await ref
+          .read(creatorApplicationRepositoryProvider)
+          .updateVerificationStatus(
+            applicationId: app.applicationId,
+            status: VerificationStatus.rejected,
+            notes: reason,
+            reviewedBy: 'admin',
+          );
+      ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          ref.context,
+        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
 
-  Future<void> _viewDetails(BuildContext context, CreatorApplication app) async {
+  Future<void> _viewDetails(
+    BuildContext context,
+    CreatorApplication app,
+  ) async {
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -578,13 +644,17 @@ class _ApplicationActions extends ConsumerWidget {
         content: TextField(
           controller: controller,
           maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: 'Enter reason...',
-          ),
+          decoration: const InputDecoration(hintText: 'Enter reason...'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Submit')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Submit'),
+          ),
         ],
       ),
     );
@@ -617,15 +687,26 @@ class _ApplicationDetailSheet extends StatelessWidget {
           children: [
             Center(
               child: Container(
-                width: 36, height: 4,
+                width: 36,
+                height: 4,
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.25) : Colors.black.withValues(alpha: 0.15),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.25)
+                      : Colors.black.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: AppSpacing.l),
-            Text('Application Details', style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+            Text(
+              'Application Details',
+              style: TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: AppSpacing.l),
             _DetailRow('Application ID', app.applicationId),
             _DetailRow('User ID', app.userId),
@@ -636,17 +717,35 @@ class _ApplicationDetailSheet extends StatelessWidget {
             _DetailRow('Website', app.websiteUrl ?? '—'),
             _DetailRow('Status', app.displayStatus),
             _DetailRow('Verification', app.verificationStatus.name),
-            if (app.verificationDocumentUrl != null) _DetailRow('Verification Doc', app.verificationDocumentUrl!),
-            _DetailRow('Creator Agreement', app.creatorAgreementAccepted ? 'Accepted v${app.creatorAgreementVersion}' : 'Not Accepted'),
-            _DetailRow('Terms of Service', app.tosAccepted ? 'Accepted v${app.tosVersion}' : 'Not Accepted'),
-            _DetailRow('Privacy Policy', app.privacyPolicyAccepted ? 'Accepted v${app.privacyPolicyVersion}' : 'Not Accepted'),
-            if (app.rejectionReason != null) _DetailRow('Rejection Reason', app.rejectionReason!),
+            if (app.verificationDocumentUrl != null)
+              _DetailRow('Verification Doc', app.verificationDocumentUrl!),
+            _DetailRow(
+              'Creator Agreement',
+              app.creatorAgreementAccepted
+                  ? 'Accepted v${app.creatorAgreementVersion}'
+                  : 'Not Accepted',
+            ),
+            _DetailRow(
+              'Terms of Service',
+              app.tosAccepted ? 'Accepted v${app.tosVersion}' : 'Not Accepted',
+            ),
+            _DetailRow(
+              'Privacy Policy',
+              app.privacyPolicyAccepted
+                  ? 'Accepted v${app.privacyPolicyVersion}'
+                  : 'Not Accepted',
+            ),
+            if (app.rejectionReason != null)
+              _DetailRow('Rejection Reason', app.rejectionReason!),
             _DetailRow('Created', app.createdAt.toString()),
             _DetailRow('Updated', app.updatedAt.toString()),
             const SizedBox(height: AppSpacing.xl),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
             ),
           ],
         ),
@@ -676,7 +775,9 @@ class _DetailRow extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.textTertiary : AppColors.textSecondary,
+                color: isDark
+                    ? AppColors.textTertiary
+                    : AppColors.textSecondary,
               ),
             ),
           ),

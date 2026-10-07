@@ -20,4 +20,6 @@ abstract final class AppRadius {
   static const double navCapsule = 20;
   static const double tile = 12;
   static const double circle = 999; // avatars, play FABs
+  static const double badge = xs;
+  static const double input = sm;
 }

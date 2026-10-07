@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/supabase_config.dart';
 
 /// Repository for royalty reporting (SoundExchange, ASCAP, BMI, SESAC)
@@ -56,15 +57,14 @@ class RoyaltyRepository {
     int limit = 50,
     int offset = 0,
   }) async {
-    var query = client.from('royalty_reports')
-        .select()
-        .order('period_start', ascending: false)
-        .range(offset, offset + limit - 1);
+    var query = client.from('royalty_reports').select();
 
     if (type != null) query = query.eq('report_type', type.name);
     if (status != null) query = query.eq('status', status.name);
 
-    final response = await query;
+    final response = await query
+        .order('period_start', ascending: false)
+        .range(offset, offset + limit - 1);
     return (response as List).map((e) => RoyaltyReport.fromJson(e)).toList();
   }
 

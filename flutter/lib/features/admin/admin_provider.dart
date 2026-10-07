@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/supabase_config.dart';
 import '../../repositories/admin_repository.dart';
+import '../../repositories/content_report_repository.dart';
 import '../../repositories/creator_application_repository.dart';
 import '../../repositories/dmca_repository.dart';
 import '../../repositories/legal_repository.dart';
-import '../../repositories/moderation_repository.dart';
+import '../../repositories/moderation_repository.dart' as moderation;
+import '../../repositories/royalty_repository.dart';
 import 'admin_data.dart';
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
@@ -29,9 +32,9 @@ final creatorApplicationRepositoryProvider = Provider<CreatorApplicationReposito
   throw StateError('Supabase not configured');
 });
 
-final moderationRepositoryProvider = Provider<ModerationRepository>((ref) {
+final moderationRepositoryProvider = Provider<moderation.ModerationRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
-  if (client != null) return ModerationRepository(client);
+  if (client != null) return moderation.ModerationRepository(client);
   throw StateError('Supabase not configured');
 });
 
@@ -121,7 +124,7 @@ final adminContentReportsProvider = FutureProvider<List<ContentReport>>((ref) as
 });
 
 /// Content moderation queue.
-final adminContentModerationQueueProvider = FutureProvider<List<ModerationItem>>((ref) async {
+final adminContentModerationQueueProvider = FutureProvider<List<moderation.ModerationItem>>((ref) async {
   return ref.watch(moderationRepositoryProvider).listQueue(limit: 100);
 });
 
