@@ -20,8 +20,20 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
   ScripturePassage? _activePassage;
   List<ScripturePassage> _suggested = [];
   bool _searching = false;
+  bool _loadingSuggestions = false;
+  bool _showAllSuggested = false;
+  bool _navigatingVerse = false;
+  String? _searchError;
+  String? _suggestionsError;
+  int _suggestionsRequest = 0;
 
   static final _versions = BibleVersion.all.map((v) => v.abbreviation).toList();
+  static const _suggestedReferences = [
+    'Isaiah 41:10',
+    'Romans 15:13',
+    'Psalm 23:1',
+    'John 3:16',
+  ];
 
   @override
   void initState() {
@@ -37,56 +49,155 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
   }
 
   Future<void> _loadSuggested() async {
-    // Use fallback suggested verses (no getRecentVerses API available)
-    if (mounted) {
-      setState(() => _suggested = [
-        ScripturePassage(
-          version: _selectedVersion,
-          book: 'Isaiah',
-          chapter: 41,
-          verseStart: 10,
-          verseEnd: 10,
-          verses: [
-            BibleVerse(
-              version: _selectedVersion,
-              book: 'Isaiah',
-              chapter: 41,
-              verse: 10,
-              text: 'Do not fear, for I am with you; do not be dismayed, for I am your God.',
+    final limit = _showAllSuggested ? _suggestedReferences.length : 2;
+    final request = ++_suggestionsRequest;
+    final version = _selectedVersion;
+    setState(() {
+      _loadingSuggestions = true;
+      _suggestionsError = null;
+    });
+
+    try {
+      final repo = ref.read(bibleRepositoryProvider);
+      final passages = await Future.wait(
+        _suggestedReferences
+            .take(limit)
+            .map(
+              (reference) => repo.searchReference(
+                version: version,
+                reference: reference,
+              ),
             ),
-          ],
-        ),
-        ScripturePassage(
-          version: _selectedVersion,
-          book: 'Romans',
-          chapter: 15,
-          verseStart: 13,
-          verseEnd: 13,
-          verses: [
-            BibleVerse(
-              version: _selectedVersion,
-              book: 'Romans',
-              chapter: 15,
-              verse: 13,
-              text: 'May the God of hope fill you with all joy and peace as you trust in him.',
-            ),
-          ],
-        ),
-      ]);
+      );
+      if (!mounted || request != _suggestionsRequest) return;
+      final loaded = passages.whereType<ScripturePassage>().toList();
+      setState(() {
+        _suggested = loaded;
+        _loadingSuggestions = false;
+        if (loaded.isEmpty) {
+          _suggestionsError =
+              'Suggested verses could not be loaded. Check your connection and try again.';
+        }
+      });
+    } catch (error) {
+      debugPrint('[bible_shield] suggested verses failed: $error');
+      if (!mounted || request != _suggestionsRequest) return;
+      setState(() {
+        _loadingSuggestions = false;
+        _suggestionsError =
+            'Suggested verses could not be loaded. Check your connection and try again.';
+      });
     }
   }
 
   Future<void> _search(String query) async {
     if (query.trim().isEmpty) return;
-    setState(() => _searching = true);
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
     final repo = ref.read(bibleRepositoryProvider);
     try {
       final result = await repo.searchReference(version: _selectedVersion, reference: query.trim());
-      if (mounted && result != null) {
-        setState(() => _suggested = [result, ..._suggested.where((s) => s.reference != result.reference)]);
+      if (mounted) {
+        if (result == null) {
+          setState(() {
+            _searchError =
+                'Could not find that passage. Check the reference or your connection, then retry.';
+          });
+        } else {
+          setState(() {
+            _suggested = [
+              result,
+              ..._suggested.where((s) => s.reference != result.reference),
+            ];
+          });
+        }
       }
-    } catch (_) {}
-    if (mounted) setState(() => _searching = false);
+    } catch (error) {
+      debugPrint('[bible_shield] reference search failed: $error');
+      if (mounted) {
+        setState(() {
+          _searchError =
+              'Bible lookup failed. Check your connection and try again.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  Future<void> _browseVersions() async {
+    final version = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: CR.card,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(CR.sp4, CR.sp5, CR.sp4, CR.sp2),
+              child: Text('Choose a translation', style: CR.h2),
+            ),
+            RadioGroup<String>(
+              groupValue: _selectedVersion,
+              onChanged: (value) => Navigator.pop(sheetContext, value),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ...BibleVersion.all.map(
+                    (item) => RadioListTile<String>(
+                      value: item.abbreviation,
+                      activeColor: CR.primary,
+                      title: Text(item.name, style: CR.body),
+                      subtitle: Text(item.abbreviation, style: CR.caption),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: CR.sp2),
+          ],
+        ),
+      ),
+    );
+    if (version == null || version == _selectedVersion || !mounted) return;
+    setState(() {
+      _selectedVersion = version;
+      _showAllSuggested = false;
+      _suggested = [];
+    });
+    await _loadSuggested();
+  }
+
+  Future<void> _toggleSuggested() async {
+    final showAll = !_showAllSuggested;
+    setState(() => _showAllSuggested = showAll);
+    await _loadSuggested();
+  }
+
+  Future<void> _showHelp() {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: CR.card,
+        title: const Text('Bible Verse Shield', style: CR.h2),
+        content: const Text(
+          'Search for a Bible reference, choose a translation, then select a verse '
+          'to display it to everyone in the live room. Use the previous and next '
+          'controls to move through the passage.',
+          style: CR.body,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _putOnScreen(ScripturePassage passage) {
@@ -118,7 +229,11 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
               ),
               child: Row(
                 children: [
-                  _CircleBtn(icon: Icons.arrow_back, onTap: () => Navigator.pop(context)),
+                  _CircleBtn(
+                    icon: Icons.arrow_back,
+                    tooltip: 'Back',
+                    onTap: () => Navigator.pop(context),
+                  ),
                   Expanded(
                     child: Column(
                       children: [
@@ -133,7 +248,11 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                       ],
                     ),
                   ),
-                  _CircleBtn(icon: Icons.help_outline, onTap: () {}),
+                  _CircleBtn(
+                    icon: Icons.help_outline,
+                    tooltip: 'Bible Verse Shield help',
+                    onTap: _showHelp,
+                  ),
                 ],
               ),
             ),
@@ -147,8 +266,8 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                     // Active verse card
                     _ActiveVerseCard(
                       passage: active,
-                      onPrev: () => _navVerse(-1),
-                      onNext: () => _navVerse(1),
+                      onPrev: _navigatingVerse ? null : () => _navVerse(-1),
+                      onNext: _navigatingVerse ? null : () => _navVerse(1),
                     ),
                     const SizedBox(height: CR.sp6),
                     // Search
@@ -170,7 +289,7 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                               controller: _searchController,
                               style: CR.body,
                               decoration: const InputDecoration(
-                                hintText: 'Try grace, hope, John 3:16…',
+                                hintText: 'Search by reference (e.g. John 3:16)',
                                 hintStyle: TextStyle(
                                   fontFamily: CR.font,
                                   fontSize: 14,
@@ -183,15 +302,20 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                               onSubmitted: _search,
                             ),
                           ),
-                          if (_searching)
-                            const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: CR.primaryText),
-                            ),
                         ],
                       ),
                     ),
+                    if (_searching)
+                      const Padding(
+                        padding: EdgeInsets.only(top: CR.sp2),
+                        child: Text('Searching Bible…', style: CR.caption),
+                      ),
+                    if (_searchError != null)
+                      _InlineFeedback(
+                        message: _searchError!,
+                        actionLabel: 'Retry',
+                        onAction: () => _search(_searchController.text),
+                      ),
                     const SizedBox(height: CR.sp5),
                     // Translation
                     Row(
@@ -199,7 +323,7 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                       children: [
                         const Text('Translation', style: CR.h2),
                         TextButton(
-                          onPressed: () {},
+                          onPressed: _browseVersions,
                           child: const Text('Browse versions', style: TextStyle(
                             fontFamily: CR.font,
                             fontSize: 14,
@@ -220,6 +344,7 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                             if (!isActive) {
                               setState(() {
                                 _selectedVersion = v;
+                                _showAllSuggested = false;
                                 _suggested = [];
                               });
                               _loadSuggested();
@@ -251,17 +376,33 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                       children: [
                         const Text('Suggested for this room', style: CR.h2),
                         TextButton(
-                          onPressed: () {},
-                          child: const Text('See all', style: TextStyle(
-                            fontFamily: CR.font,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: CR.primaryText,
-                          )),
+                          onPressed: _toggleSuggested,
+                          child: Text(
+                            _showAllSuggested ? 'Show fewer' : 'See all',
+                            style: const TextStyle(
+                              fontFamily: CR.font,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: CR.primaryText,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: CR.sp3),
+                    if (_loadingSuggestions)
+                      const _SuggestedVerseSkeleton()
+                    else if (_suggestionsError != null)
+                      _InlineFeedback(
+                        message: _suggestionsError!,
+                        actionLabel: 'Retry',
+                        onAction: _loadSuggested,
+                      )
+                    else if (_suggested.isEmpty)
+                      const Text(
+                        'No suggested verses are available right now.',
+                        style: CR.caption,
+                      ),
                     ..._suggested.asMap().entries.map((e) {
                       final i = e.key;
                       final verse = e.value;
@@ -321,36 +462,55 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
     );
   }
 
-  void _navVerse(int direction) {
+  Future<void> _navVerse(int direction) async {
+    if (_navigatingVerse) return;
     final current = ref.read(scriptureBroadcastProvider) ?? _activePassage;
     if (current == null) return;
     final repo = ref.read(bibleRepositoryProvider);
-    final future = direction < 0
-        ? repo.previousVerse(
-            version: current.version,
-            book: current.book,
-            chapter: current.chapter,
-            verse: current.verseStart,
-          )
-        : repo.nextVerse(
-            version: current.version,
-            book: current.book,
-            chapter: current.chapter,
-            verse: current.verseStart,
-          );
-    future.then((v) {
-      if (v != null && mounted) {
+    setState(() => _navigatingVerse = true);
+    try {
+      final verse = direction < 0
+          ? await repo.previousVerse(
+              version: current.version,
+              book: current.book,
+              chapter: current.chapter,
+              verse: current.verseStart,
+            )
+          : await repo.nextVerse(
+              version: current.version,
+              book: current.book,
+              chapter: current.chapter,
+              verse: current.verseStart,
+            );
+      if (!mounted) return;
+      if (verse == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No further verse was found.')),
+        );
+      } else {
         final passage = ScripturePassage(
           version: current.version,
-          book: current.book,
-          chapter: current.chapter,
-          verseStart: v.verse,
-          verseEnd: v.verse,
-          verses: [v],
+          book: verse.book,
+          chapter: verse.chapter,
+          verseStart: verse.verse,
+          verseEnd: verse.verse,
+          verses: [verse],
         );
+        ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
         setState(() => _activePassage = passage);
       }
-    });
+    } catch (error) {
+      debugPrint('[bible_shield] verse navigation failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not load that verse. Check your connection and try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _navigatingVerse = false);
+    }
   }
 }
 
@@ -364,8 +524,8 @@ class _ActiveVerseCard extends StatelessWidget {
   });
 
   final ScripturePassage? passage;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
+  final VoidCallback? onPrev;
+  final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
@@ -454,16 +614,21 @@ class _ActiveVerseCard extends StatelessWidget {
                 Expanded(
                   child: GestureDetector(
                     onTap: onPrev,
-                    child: Container(
-                      height: 44,
-                      decoration: CR.secondaryDec(),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.arrow_left, size: 16, color: CR.cardForeground),
-                          SizedBox(width: 4),
-                          Text('Previous', style: CR.bodyBold),
-                        ],
+                    child: Semantics(
+                      button: true,
+                      enabled: onPrev != null,
+                      label: 'Previous verse',
+                      child: Container(
+                        height: 44,
+                        decoration: CR.secondaryDec(),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.arrow_left, size: 16, color: CR.cardForeground),
+                            SizedBox(width: 4),
+                            Text('Previous', style: CR.bodyBold),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -472,16 +637,21 @@ class _ActiveVerseCard extends StatelessWidget {
                 Expanded(
                   child: GestureDetector(
                     onTap: onNext,
-                    child: Container(
-                      height: 44,
-                      decoration: CR.secondaryDec(),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('Next', style: CR.bodyBold),
-                          SizedBox(width: 4),
-                          Icon(Icons.arrow_right, size: 16, color: CR.cardForeground),
-                        ],
+                    child: Semantics(
+                      button: true,
+                      enabled: onNext != null,
+                      label: 'Next verse',
+                      child: Container(
+                        height: 44,
+                        decoration: CR.secondaryDec(),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text('Next', style: CR.bodyBold),
+                            SizedBox(width: 4),
+                            Icon(Icons.arrow_right, size: 16, color: CR.cardForeground),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -577,23 +747,108 @@ class _SuggestedVerseCard extends StatelessWidget {
   }
 }
 
+class _InlineFeedback extends StatelessWidget {
+  const _InlineFeedback({
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: CR.sp2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const Icon(Icons.info_outline, size: 18, color: CR.primaryText),
+          const SizedBox(width: CR.sp2),
+          Expanded(
+            child: Text(
+              message,
+              style: CR.caption,
+              semanticsLabel: message,
+            ),
+          ),
+          TextButton(onPressed: onAction, child: Text(actionLabel)),
+        ],
+      ),
+    );
+  }
+}
+
+class _SuggestedVerseSkeleton extends StatelessWidget {
+  const _SuggestedVerseSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: CR.secondary,
+        borderRadius: BorderRadius.circular(CR.radiusPill),
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(CR.sp4),
+      decoration: CR.cardDec(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          bar(112, 14),
+          const SizedBox(height: CR.sp3),
+          bar(double.infinity, 16),
+          const SizedBox(height: CR.sp2),
+          bar(220, 16),
+          const SizedBox(height: CR.sp4),
+          Container(
+            height: 44,
+            decoration: BoxDecoration(
+              color: CR.secondary,
+              borderRadius: BorderRadius.circular(CR.radiusButton),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ─── Circle Button ──────────────────────────────────────────
 
 class _CircleBtn extends StatelessWidget {
-  const _CircleBtn({required this.icon, required this.onTap});
+  const _CircleBtn({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
 
   final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: CR.circleDec(bg: CR.card, borderColor: CR.border),
-        child: Icon(icon, size: 20, color: CR.cardForeground),
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: CR.circleDec(bg: CR.card, borderColor: CR.border),
+            child: Icon(icon, size: 20, color: CR.cardForeground),
+          ),
+        ),
       ),
     );
   }

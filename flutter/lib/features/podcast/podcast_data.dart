@@ -16,6 +16,7 @@ class Episode {
     this.durationSeconds,
     this.description,
     this.isPremium = false,
+    this.artworkUrl,
   });
 
   /// App-facing public id (DB `PublicId`). Null for mock episodes.
@@ -39,6 +40,9 @@ class Episode {
   /// Premium (subscriber-only) episode — DB `IsPremium`. Hidden behind the
   /// paywall for non-subscribers; excluded from the public RSS feed.
   final bool isPremium;
+
+  /// Episode-specific artwork (DB `ThumbnailUrl`), when present.
+  final String? artworkUrl;
 }
 
 /// Episode statistics from the `get_episode_stats` RPC.

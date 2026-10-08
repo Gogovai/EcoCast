@@ -58,7 +58,11 @@ abstract class LiveHostRepository {
   Future<LiveHostState> setGreetingMessage(int roomId, String message);
 
   /// Uploads a new room backdrop image and patches the room's cover URL.
-  Future<LiveHostState> setRoomCover(int roomId, Uint8List imageBytes, String extension);
+  Future<LiveHostState> setRoomCover(
+    int roomId,
+    Uint8List imageBytes,
+    String extension,
+  );
   Future<LiveHostState> removeRoomCover(int roomId);
   Future<LiveHostState> setBackgroundAudio(
     int roomId, {
@@ -225,8 +229,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       backgroundAudioUrl: room['BackgroundAudioUrl'] as String?,
       backgroundAudioVolume:
           (room['BackgroundAudioVolume'] as num?)?.toDouble() ?? 0.35,
-      backgroundAudioPlaying:
-          room['BackgroundAudioPlaying'] as bool? ?? false,
+      backgroundAudioPlaying: room['BackgroundAudioPlaying'] as bool? ?? false,
     );
   }
 
@@ -268,7 +271,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       // Defensive: never let a mangled extension corrupt the storage key
       // (older builds uploaded keys like `uid/1789.app/<uuid>`).
       const allowedExt = ['jpg', 'jpeg', 'png', 'webp'];
-      if (!allowedExt.contains(ext) || ext.contains('/') || ext.contains('\\')) {
+      if (!allowedExt.contains(ext) ||
+          ext.contains('/') ||
+          ext.contains('\\')) {
         ext = 'jpg';
       }
       final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
@@ -319,9 +324,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       title: title,
       host: Creator(
         id: 0,
-        name: user.userMetadata?['full_name'] as String? ?? user.email ?? 'Host',
+        name:
+            user.userMetadata?['full_name'] as String? ?? user.email ?? 'Host',
         handle: '@host',
-        avatar: photoIdFromUrl(user.userMetadata?['avatar_url'] as String? ?? ''),
+        avatar: photoIdFromUrl(
+          user.userMetadata?['avatar_url'] as String? ?? '',
+        ),
         followers: '',
         category: category,
         verified: false,
@@ -510,12 +518,17 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (!controller.hasListener || controller.isClosed) return;
     final userId = record['user_id'] as String?;
     if (userId == null) return;
-    // `profiles` is public-read; `users` (which holds `role`) is owner-only,
-    // so the creator flag degrades to false for cross-user requests.
+    // Creator status and verification are exposed on public creator profiles;
+    // the private `users.role` column is not needed here.
     final profile = await _client
         .from('profiles')
         .select('display_name,avatar_url')
         .eq('id', userId)
+        .maybeSingle();
+    final creatorProfile = await _client
+        .from('creator_profiles')
+        .select('user_id,is_verified')
+        .eq('user_id', userId)
         .maybeSingle();
     controller.add(
       SpeakerRequest(
@@ -524,8 +537,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         name: profile?['display_name'] as String? ?? 'Listener',
         avatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
         timestamp: dbDateTime(record['created_at']) ?? DateTime.now(),
-        isVerified: false,
-        isCreator: false,
+        isVerified: creatorProfile?['is_verified'] as bool? ?? false,
+        isCreator: creatorProfile != null,
       ),
     );
   }
@@ -558,6 +571,13 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         .select('id,display_name,avatar_url')
         .inFilter('id', userIds);
     final byId = {for (final u in profileRows) u['id'] as String: u};
+    final creatorRows = await _client
+        .from('creator_profiles')
+        .select('user_id,is_verified')
+        .inFilter('user_id', userIds);
+    final creatorById = {
+      for (final creator in creatorRows) creator['user_id'] as String: creator,
+    };
 
     // Follower ids of the host (followers-only gate display).
     final followers = <String>{};
@@ -575,6 +595,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       final uid = row['UserId'] as String;
       final role = row['Role'] as String? ?? 'listener';
       final user = byId[uid];
+      final creator = creatorById[uid];
       return AudienceMember(
         id: uid,
         name: user?['display_name'] as String? ?? 'Listener',
@@ -583,9 +604,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         onStage: role == 'host' || role == 'co_host' || role == 'speaker',
         muted: row['IsMuted'] as bool? ?? false,
         following: followers.contains(uid),
-        isVerified: false,
-        // `role` lives on the owner-only `users` table Ã¢â‚¬â€ degrades to false.
-        isCreator: false,
+        isVerified: creator?['is_verified'] as bool? ?? false,
+        isCreator: creator != null,
         joinedAt: dbDateTime(row['JoinedAt']),
       );
     }).toList();
@@ -846,20 +866,31 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       _patchRoom(roomId, {'StageRequestsEnabled': enabled});
 
   @override
-  Future<LiveHostState> setRoomCover(int roomId, Uint8List imageBytes, String extension) async {
+  Future<LiveHostState> setRoomCover(
+    int roomId,
+    Uint8List imageBytes,
+    String extension,
+  ) async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Sign in to update the room backdrop.');
     var ext = extension.toLowerCase();
     const allowedExt = ['jpg', 'jpeg', 'png', 'webp'];
     if (!allowedExt.contains(ext)) ext = 'jpg';
-    final path = '${user.id}/room-cover-${DateTime.now().millisecondsSinceEpoch}.$ext';
-    await _client.storage.from('covers').uploadBinary(
-      path,
-      imageBytes,
-      fileOptions: FileOptions(
-        contentType: ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg',
-      ),
-    );
+    final path =
+        '${user.id}/room-cover-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await _client.storage
+        .from('covers')
+        .uploadBinary(
+          path,
+          imageBytes,
+          fileOptions: FileOptions(
+            contentType: ext == 'png'
+                ? 'image/png'
+                : ext == 'webp'
+                ? 'image/webp'
+                : 'image/jpeg',
+          ),
+        );
     final url = _client.storage.from('covers').getPublicUrl(path);
     return _patchRoom(roomId, {'CoverImageUrl': url});
   }
@@ -875,7 +906,11 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     required double volume,
     required bool isPlaying,
   }) {
-    if (url != null && Uri.tryParse(url)?.scheme != 'https') {
+    final uri = url == null ? null : Uri.tryParse(url);
+    final isLocalHttp =
+        uri?.scheme == 'http' &&
+        const {'localhost', '127.0.0.1', '::1'}.contains(uri?.host);
+    if (url != null && uri?.scheme != 'https' && !isLocalHttp) {
       throw ArgumentError.value(url, 'url', 'Must be an HTTPS audio URL.');
     }
     if (!volume.isFinite || volume < 0 || volume > 1) {
@@ -936,7 +971,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           .maybeSingle();
       final role = member?['Role'] as String?;
       if (role == 'host' || role == 'co_host' || role == 'speaker') {
-        controller.add(LiveStageStatus(StageStatus.speaker, isMuted: member?['IsMuted'] as bool? ?? false));
+        controller.add(
+          LiveStageStatus(
+            StageStatus.speaker,
+            isMuted: member?['IsMuted'] as bool? ?? false,
+          ),
+        );
         return;
       }
       final pending = await _client
@@ -1042,7 +1082,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     controller.onCancel = () {
       _client.removeChannel(channel);
     };
-  }  @override
+  }
+
+  @override
   Future<LiveHostState> muteAudienceMember(int roomId, String userId) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
@@ -1070,7 +1112,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   }
 
   @override
-  Future<LiveHostState> forceMuteAudienceMember(int roomId, String userId) async {
+  Future<LiveHostState> forceMuteAudienceMember(
+    int roomId,
+    String userId,
+  ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
     final res = await _client.rpc(
@@ -1078,7 +1123,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_muted': true},
     );
     if (res is Map && res['ok'] == true) return _fetchHostState(roomId, uuid);
-    return _patchMember(roomId, userId, {'IsMuted': true, 'IsForceMuted': true});
+    return _patchMember(roomId, userId, {
+      'IsMuted': true,
+      'IsForceMuted': true,
+    });
   }
 
   @override
@@ -1148,7 +1196,9 @@ final liveHostRepositoryProvider = Provider<LiveHostRepository>((ref) {
     return SupabaseLiveHostRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    throw StateError('Supabase is not configured. Build with production credentials.');
+    throw StateError(
+      'Supabase is not configured. Build with production credentials.',
+    );
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

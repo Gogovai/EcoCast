@@ -118,6 +118,12 @@ class EpisodeHit {
     required this.plays,
     required this.podcastId,
     required this.podcastTitle,
+    this.artworkUrl,
+    this.audioUrl,
+    this.description,
+    this.creatorName = '',
+    this.creatorAvatar = '',
+    this.creatorUsername = '',
   });
 
   final int episodeId;
@@ -127,6 +133,12 @@ class EpisodeHit {
   final int plays;
   final int podcastId;
   final String podcastTitle;
+  final String? artworkUrl;
+  final String? audioUrl;
+  final String? description;
+  final String creatorName;
+  final String creatorAvatar;
+  final String creatorUsername;
 
   Map<String, dynamic> toJson() => {
         'episode_id': episodeId,
@@ -136,16 +148,35 @@ class EpisodeHit {
         'plays': plays,
         'podcast_id': podcastId,
         'podcast_title': podcastTitle,
+        'artwork_url': artworkUrl,
+        'audio_url': audioUrl,
+        'description': description,
+        'creator_name': creatorName,
+        'creator_avatar': creatorAvatar,
+        'creator_username': creatorUsername,
       };
 
   factory EpisodeHit.fromJson(Map<String, dynamic> json) => EpisodeHit(
-        episodeId: (json['PublicId'] as num?)?.toInt() ?? 0,
-        title: json['Title'] as String? ?? '',
-        durationSeconds: _intervalSeconds(json['Duration']),
-        publishedAt: _parseDate(json['PublishedAt']),
-        plays: (json['PlayCount'] as num?)?.toInt() ?? 0,
-        podcastId: (json['podcast_public_id'] as num?)?.toInt() ?? 0,
-        podcastTitle: json['podcast_title'] as String? ?? '',
+        episodeId: ((json['PublicId'] ?? json['episode_id']) as num?)?.toInt() ??
+            0,
+        title: json['Title'] as String? ?? json['title'] as String? ?? '',
+        durationSeconds: json['Duration'] != null
+            ? _intervalSeconds(json['Duration'])
+            : (json['duration_seconds'] as num?)?.toInt() ?? 0,
+        publishedAt: _parseDate(json['PublishedAt'] ?? json['published_at']),
+        plays: ((json['PlayCount'] ?? json['plays']) as num?)?.toInt() ?? 0,
+        podcastId: ((json['podcast_public_id'] ?? json['podcast_id']) as num?)
+                ?.toInt() ??
+            0,
+        podcastTitle: json['podcast_title'] as String? ?? 'Standalone episode',
+        artworkUrl: json['artwork_url'] as String? ??
+            json['ThumbnailUrl'] as String?,
+        audioUrl: json['audio_url'] as String? ?? json['AudioUrl'] as String?,
+        description: json['Description'] as String? ??
+            json['description'] as String?,
+        creatorName: json['creator_name'] as String? ?? '',
+        creatorAvatar: json['creator_avatar'] as String? ?? '',
+        creatorUsername: json['creator_username'] as String? ?? '',
       );
 
   static int _intervalSeconds(Object? value) {

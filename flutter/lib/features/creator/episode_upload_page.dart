@@ -146,9 +146,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
 
                             // Podcast target
                             _buildSectionLabel(
-                              'Podcast',
+                              'Publishing destination',
                               Icons.podcasts_rounded,
-                              true,
+                              false,
                               textPrimary,
                             ),
                             const SizedBox(height: AppSpacing.s),
@@ -773,79 +773,121 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
     Color textSecondary,
   ) {
     final selected = state.selectedPodcast;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.l),
-        onTap: state.myPodcasts.isEmpty
-            ? null
-            : () => _showPodcastSheet(context, isDark, state),
-        child: Ink(
-          decoration: BoxDecoration(
-            color: (isDark ? Colors.white : Colors.black).withValues(
-              alpha: 0.05,
+    final notifier = ref.read(episodeUploadProvider.notifier);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment<bool>(
+              value: false,
+              icon: Icon(Icons.podcasts_rounded),
+              label: Text('In a podcast'),
             ),
-            borderRadius: BorderRadius.circular(AppRadius.l),
-            border: Border.all(
-              color: (isDark ? Colors.white : Colors.black).withValues(
-                alpha: 0.1,
-              ),
+            ButtonSegment<bool>(
+              value: true,
+              icon: Icon(Icons.graphic_eq_rounded),
+              label: Text('Standalone'),
+            ),
+          ],
+          selected: {state.isStandaloneEpisode},
+          onSelectionChanged: (selection) {
+            if (selection.single) {
+              notifier.selectStandaloneEpisode();
+            } else if (state.myPodcasts.isNotEmpty) {
+              notifier.selectPodcast(
+                state.selectedPodcastId ?? state.myPodcasts.first.id,
+              );
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    state.podcastsLoaded
+                        ? 'You can publish this episode standalone, or create a podcast in Creator Studio.'
+                        : 'Your podcasts are still loading.',
+                  ),
+                ),
+              );
+            }
+          },
+        ),
+        if (state.isStandaloneEpisode) ...[
+          const SizedBox(height: AppSpacing.s),
+          Text(
+            'This episode will be published independently and can be discovered without a podcast.',
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.meta,
+              color: textSecondary,
             ),
           ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.m,
-            vertical: AppSpacing.m,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
+        ] else if (selected != null) ...[
+          const SizedBox(height: AppSpacing.s),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.l),
+              onTap: () => _showPodcastSheet(context, isDark, state),
+              child: Ink(
                 decoration: BoxDecoration(
-                  color: AppColors.eco.withValues(alpha: 0x15 / 255),
-                  borderRadius: BorderRadius.circular(AppRadius.s),
+                  color: (isDark ? Colors.white : Colors.black)
+                      .withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(AppRadius.l),
+                  border: Border.all(
+                    color: (isDark ? Colors.white : Colors.black)
+                        .withValues(alpha: 0.1),
+                  ),
                 ),
-                child: const Icon(
-                  Icons.podcasts_rounded,
-                  size: 18,
-                  color: AppColors.eco,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.m,
+                  vertical: AppSpacing.m,
                 ),
-              ),
-              const SizedBox(width: AppSpacing.m),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Text(
-                      selected?.title ?? 'Loading your podcasts…',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.body,
-                        fontWeight: FontWeight.w700,
-                        color: textPrimary,
+                    const Icon(
+                      Icons.podcasts_rounded,
+                      size: 20,
+                      color: AppColors.eco,
+                    ),
+                    const SizedBox(width: AppSpacing.m),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            selected.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: AppTypography.body,
+                              fontWeight: FontWeight.w700,
+                              color: textPrimary,
+                            ),
+                          ),
+                          Text(
+                            '${state.myPodcasts.length} ${state.myPodcasts.length == 1 ? 'show' : 'shows'} · tap to change',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: AppTypography.meta,
+                              color: textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      state.myPodcasts.isEmpty
-                          ? 'You need a podcast to publish episodes'
-                          : '${state.myPodcasts.length} ${state.myPodcasts.length == 1 ? 'show' : 'shows'} · tap to change',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.meta,
-                        color: textSecondary,
-                      ),
-                    ),
+                    Icon(Icons.chevron_right_rounded, color: textSecondary),
                   ],
                 ),
               ),
-              if (state.myPodcasts.isNotEmpty)
-                Icon(Icons.chevron_right_rounded, color: textSecondary),
-            ],
+            ),
           ),
-        ),
-      ),
+        ] else if (!state.podcastsLoaded) ...[
+          const SizedBox(height: AppSpacing.s),
+          const LinearProgressIndicator(),
+        ],
+      ],
     );
   }
 
@@ -1547,6 +1589,7 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
     Color textSecondary,
   ) {
     final isPremium = state.draft.isPremium;
+    final premiumEnabled = !state.isStandaloneEpisode;
     return FadeTransition(
       opacity: _fadeIn,
       child: SlideTransition(
@@ -1558,10 +1601,12 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
               ),
             ),
         child: GestureDetector(
-          onTap: () {
+          onTap: premiumEnabled
+              ? () {
             ref.read(episodeUploadProvider.notifier).updatePremium(!isPremium);
             HapticFeedback.selectionClick();
-          },
+          }
+              : null,
           child: AnimatedContainer(
             duration: AppAnimations.press,
             padding: const EdgeInsets.all(AppSpacing.m),
@@ -1616,7 +1661,9 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                         ),
                       ),
                       Text(
-                        isPremium
+                        !premiumEnabled
+                            ? 'Premium access requires a podcast subscription'
+                            : isPremium
                             ? 'Subscribers only -- locked for free listeners'
                             : 'Earn from this episode -- subscribers only',
                         style: TextStyle(
@@ -1632,10 +1679,10 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                   value: isPremium,
                   activeTrackColor: AppColors.gold,
                   activeThumbColor: Colors.black,
-                  onChanged: (v) {
+                  onChanged: premiumEnabled ? (v) {
                     ref.read(episodeUploadProvider.notifier).updatePremium(v);
                     HapticFeedback.selectionClick();
-                  },
+                  } : null,
                 ),
               ],
             ),

@@ -14,6 +14,8 @@ class EpisodeUploadState {
     this.trendingTags = const [],
     this.myPodcasts = const [],
     this.selectedPodcastId,
+    this.isStandaloneEpisode = false,
+    this.podcastsLoaded = false,
     this.publishResult,
     this.tagInput = '',
     this.chapterTitleInput = '',
@@ -25,6 +27,8 @@ class EpisodeUploadState {
   final List<String> trendingTags;
   final List<PodcastChoice> myPodcasts;
   final String? selectedPodcastId;
+  final bool isStandaloneEpisode;
+  final bool podcastsLoaded;
   final EpisodePublishResult? publishResult;
   final String tagInput;
   final String chapterTitleInput;
@@ -47,10 +51,8 @@ class EpisodeUploadState {
       e['description'] = 'Description is required';
     if (draft.description.trim().length > 5000)
       e['description'] = 'Description must be 5000 characters or less';
-    if (myPodcasts.isEmpty)
-      e['podcast'] = 'Create a podcast before adding an episode';
-    if (selectedPodcastId == null && myPodcasts.isNotEmpty)
-      e['podcast'] = 'Select a podcast';
+    if (!isStandaloneEpisode && selectedPodcastId == null)
+      e['podcast'] = 'Select a podcast or publish this as a standalone episode';
     if (!draft.hasAudio)
       e['audio'] = 'Select a non-empty audio file before publishing';
     if (draft.visibility == EpisodeVisibility.scheduled &&
@@ -69,6 +71,9 @@ class EpisodeUploadState {
     List<String>? trendingTags,
     List<PodcastChoice>? myPodcasts,
     String? selectedPodcastId,
+    bool clearSelectedPodcast = false,
+    bool? isStandaloneEpisode,
+    bool? podcastsLoaded,
     EpisodePublishResult? publishResult,
     String? tagInput,
     String? chapterTitleInput,
@@ -79,7 +84,11 @@ class EpisodeUploadState {
       progress: progress ?? this.progress,
       trendingTags: trendingTags ?? this.trendingTags,
       myPodcasts: myPodcasts ?? this.myPodcasts,
-      selectedPodcastId: selectedPodcastId ?? this.selectedPodcastId,
+      selectedPodcastId: clearSelectedPodcast
+          ? null
+          : selectedPodcastId ?? this.selectedPodcastId,
+      isStandaloneEpisode: isStandaloneEpisode ?? this.isStandaloneEpisode,
+      podcastsLoaded: podcastsLoaded ?? this.podcastsLoaded,
       publishResult: publishResult ?? this.publishResult,
       tagInput: tagInput ?? this.tagInput,
       chapterTitleInput: chapterTitleInput ?? this.chapterTitleInput,
@@ -88,10 +97,8 @@ class EpisodeUploadState {
   }
 
   PodcastChoice? get selectedPodcast {
-    if (myPodcasts.isEmpty) return null;
-    if (selectedPodcastId == null) return myPodcasts.first;
-    return myPodcasts.where((p) => p.id == selectedPodcastId).firstOrNull ??
-        myPodcasts.first;
+    if (isStandaloneEpisode || selectedPodcastId == null) return null;
+    return myPodcasts.where((p) => p.id == selectedPodcastId).firstOrNull;
   }
 }
 
@@ -127,26 +134,42 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     try {
       final podcasts = await _repo.getMyPodcasts();
       if (!ref.mounted) return;
-      final selected =
-          state.selectedPodcastId ??
-          (podcasts.isEmpty ? null : podcasts.first.id);
+      final standalone = podcasts.isEmpty || state.isStandaloneEpisode;
+      final selected = standalone
+          ? null
+          : state.selectedPodcastId ?? podcasts.first.id;
       state = state.copyWith(
         myPodcasts: podcasts,
+        podcastsLoaded: true,
+        isStandaloneEpisode: standalone,
+        clearSelectedPodcast: standalone,
         selectedPodcastId: selected,
-        draft: selected == null || state.draft.podcastId != null
-            ? state.draft
+        draft: standalone
+            ? state.draft.copyWith(clearPodcast: true)
             : state.draft.copyWith(podcastId: selected),
       );
     } catch (error) {
-      if (ref.mounted)
+      if (ref.mounted) {
+        state = state.copyWith(podcastsLoaded: true);
         _setError(_friendlyError(error, 'Could not load your podcasts.'));
+      }
     }
   }
 
   void selectPodcast(String id) {
     state = state.copyWith(
       selectedPodcastId: id,
+      isStandaloneEpisode: false,
       draft: state.draft.copyWith(podcastId: id),
+      progress: null,
+    );
+  }
+
+  void selectStandaloneEpisode() {
+    state = state.copyWith(
+      clearSelectedPodcast: true,
+      isStandaloneEpisode: true,
+      draft: state.draft.copyWith(clearPodcast: true, isPremium: false),
       progress: null,
     );
   }

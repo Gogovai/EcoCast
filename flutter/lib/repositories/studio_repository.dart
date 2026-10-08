@@ -203,11 +203,10 @@ class SupabaseStudioRepository implements StudioRepository {
   @override
   Future<List<StudioEpisode>> getLatestEpisodes() async {
     final podcasts = await _myPodcasts();
-    if (podcasts.isEmpty) return const [];
     final rows = await _client
         .from('episodes')
-        .select('"Id","PublicId","Title","PlayCount","Duration","PublishedAt","Status"')
-        .inFilter('PodcastId', podcasts.keys.toList())
+        .select('"Id","PublicId","PodcastId","Title","PlayCount","Duration","PublishedAt","Status"')
+        .eq('CreatorId', _userId)
         .order('"PublishedAt"', ascending: false)
         .limit(8);
     return rows.map((row) {
@@ -215,7 +214,7 @@ class SupabaseStudioRepository implements StudioRepository {
       return StudioEpisode(
         id: (row['PublicId'] as num).toInt(),
         title: row['Title'] as String? ?? '',
-        podcast: podcast?['Title'] as String? ?? '',
+        podcast: podcast?['Title'] as String? ?? 'Standalone episode',
         plays: (row['PlayCount'] as num?)?.toInt() ?? 0,
         duration: _minutesLabel(row['Duration']),
         publishedAt: _date(row['PublishedAt']) ?? DateTime.now(),
@@ -400,12 +399,10 @@ class SupabaseStudioRepository implements StudioRepository {
   }
 
   Future<int> _publishedEpisodeCount() async {
-    final podcasts = await _myPodcasts();
-    if (podcasts.isEmpty) return 0;
     final rows = await _client
         .from('episodes')
         .select('"Id"')
-        .inFilter('PodcastId', podcasts.keys.toList())
+        .eq('CreatorId', _userId)
         .eq('IsPublished', true);
     return rows.length;
   }
@@ -493,11 +490,10 @@ class SupabaseStudioRepository implements StudioRepository {
 
   Future<List<StudioEpisode>> _episodesByStatus(String status) async {
     final podcasts = await _myPodcasts();
-    if (podcasts.isEmpty) return const [];
     final rows = await _client
         .from('episodes')
-        .select('"Id","PublicId","Title","PlayCount","Duration","PublishedAt","Status"')
-        .inFilter('PodcastId', podcasts.keys.toList())
+        .select('"Id","PublicId","PodcastId","Title","PlayCount","Duration","PublishedAt","Status"')
+        .eq('CreatorId', _userId)
         .eq('Status', status)
         .order('"UpdatedAt"', ascending: false)
         .limit(20);
@@ -506,7 +502,7 @@ class SupabaseStudioRepository implements StudioRepository {
       return StudioEpisode(
         id: (row['PublicId'] as num).toInt(),
         title: row['Title'] as String? ?? '',
-        podcast: podcast?['Title'] as String? ?? '',
+        podcast: podcast?['Title'] as String? ?? 'Standalone episode',
         plays: (row['PlayCount'] as num?)?.toInt() ?? 0,
         duration: _minutesLabel(row['Duration']),
         publishedAt: _date(row['PublishedAt']) ?? DateTime.now(),
@@ -525,13 +521,11 @@ class SupabaseStudioRepository implements StudioRepository {
 
   @override
   Future<bool> deleteEpisode(int publicId) async {
-    final podcasts = await _myPodcasts();
-    if (podcasts.isEmpty) return false;
     final rows = await _client
         .from('episodes')
         .delete()
         .eq('PublicId', publicId)
-        .inFilter('PodcastId', podcasts.keys.toList())
+        .eq('CreatorId', _userId)
         .select('"PublicId"');
     return rows.isNotEmpty;
   }

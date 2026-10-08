@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../data/ecocast.dart' show artworkUrl;
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -222,9 +224,10 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
   // ── Cover art ──────────────────────────────────────────────────────
 
   Widget _buildCoverArt() {
-    final coverUrl =
-        'https://images.unsplash.com/photo-${widget.podcast.cover}'
-        '?w=400&h=400&fit=crop&auto=format';
+    final coverUrl = artworkUrl(
+      widget.episode.artworkUrl ?? widget.podcast.cover,
+      width: 400,
+    );
     return Center(
       child: Container(
         width: 200,

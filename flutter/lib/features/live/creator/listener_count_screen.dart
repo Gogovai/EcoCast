@@ -20,9 +20,12 @@ class ListenerCountScreen extends ConsumerStatefulWidget {
       _ListenerCountScreenState();
 }
 
+enum _ListenerFilter { all, verified, creators }
+
 class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
   final _searchController = TextEditingController();
   String _query = '';
+  _ListenerFilter _listenerFilter = _ListenerFilter.all;
 
   @override
   void dispose() {
@@ -42,14 +45,14 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
     final listeners = audience.where(
       (member) => !member.onStage && member.role != 'host',
     );
-    final filteredListeners = _query.isEmpty
-        ? listeners.toList()
-        : listeners
-              .where(
-                (member) =>
-                    member.name.toLowerCase().contains(_query.toLowerCase()),
-              )
-              .toList();
+    final filteredListeners = listeners
+        .where(_matchesFilter)
+        .where(
+          (member) =>
+              _query.isEmpty ||
+              member.name.toLowerCase().contains(_query.toLowerCase()),
+        )
+        .toList();
 
     return Scaffold(
       backgroundColor: CR.background,
@@ -247,21 +250,48 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                             ],
                           ),
                         ),
-                        Container(
-                          height: 44,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: CR.secondaryDec(),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.filter_list,
-                                size: 16,
-                                color: CR.cardForeground,
+                        Tooltip(
+                          message: _filterDescription,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: Ink(
+                              decoration: CR.secondaryDec(),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(
+                                  CR.radiusButton,
+                                ),
+                                onTap: _showFilterOptions,
+                                child: Semantics(
+                                  button: true,
+                                  label: _filterDescription,
+                                  child: Container(
+                                    height: 44,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.filter_list,
+                                          size: 16,
+                                          color:
+                                              _listenerFilter ==
+                                                  _ListenerFilter.all
+                                              ? CR.cardForeground
+                                              : CR.primaryText,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        const Text(
+                                          'Filter',
+                                          style: CR.bodyBold,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
-                              SizedBox(width: 4),
-                              Text('Filter', style: CR.bodyBold),
-                            ],
+                            ),
                           ),
                         ),
                       ],
@@ -355,6 +385,92 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
         ),
         backgroundColor: error == null ? CR.primary : null,
       ),
+    );
+  }
+
+  bool _matchesFilter(AudienceMember member) {
+    return switch (_listenerFilter) {
+      _ListenerFilter.all => true,
+      _ListenerFilter.verified => member.isVerified,
+      _ListenerFilter.creators => member.isCreator,
+    };
+  }
+
+  String get _filterDescription => switch (_listenerFilter) {
+    _ListenerFilter.all => 'Filter listeners. Showing all listeners.',
+    _ListenerFilter.verified => 'Filter listeners. Showing verified listeners.',
+    _ListenerFilter.creators => 'Filter listeners. Showing creators.',
+  };
+
+  Future<void> _showFilterOptions() async {
+    final filter = await showModalBottomSheet<_ListenerFilter>(
+      context: context,
+      backgroundColor: CR.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(CR.radiusCard),
+        ),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                CR.sp4,
+                CR.sp5,
+                CR.sp4,
+                CR.sp2,
+              ),
+              child: Text('Filter listeners', style: CR.h2),
+            ),
+            RadioGroup<_ListenerFilter>(
+              groupValue: _listenerFilter,
+              onChanged: (selected) {
+                if (selected != null) Navigator.pop(sheetContext, selected);
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _filterOption(
+                    value: _ListenerFilter.all,
+                    title: 'All listeners',
+                    subtitle: 'Show everyone listening in the room',
+                  ),
+                  _filterOption(
+                    value: _ListenerFilter.verified,
+                    title: 'Verified listeners',
+                    subtitle: 'Show listeners with verified profiles',
+                  ),
+                  _filterOption(
+                    value: _ListenerFilter.creators,
+                    title: 'Creators',
+                    subtitle: 'Show creator-program members',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: CR.sp2),
+          ],
+        ),
+      ),
+    );
+    if (filter != null && mounted) {
+      setState(() => _listenerFilter = filter);
+    }
+  }
+
+  Widget _filterOption({
+    required _ListenerFilter value,
+    required String title,
+    required String subtitle,
+  }) {
+    return RadioListTile<_ListenerFilter>(
+      value: value,
+      activeColor: CR.primary,
+      title: Text(title, style: CR.body),
+      subtitle: Text(subtitle, style: CR.caption),
     );
   }
 

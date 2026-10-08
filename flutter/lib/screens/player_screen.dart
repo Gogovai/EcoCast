@@ -55,7 +55,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final title = episode?.title ?? 'Nothing playing';
     final podcastName = podcast?.title ?? '';
     final creator = podcast?.creator ?? 'EcoCast';
-    final artwork = artworkUrl(podcast?.cover ?? '', width: 496);
+    final artwork = artworkUrl(
+      episode?.artworkUrl ?? podcast?.cover ?? '',
+      width: 496,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,

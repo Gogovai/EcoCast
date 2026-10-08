@@ -10,6 +10,7 @@ import '../data/ecocast.dart';
 import '../features/discover/discover_models.dart';
 import '../features/home/home_data.dart';
 import '../features/live/live_room_screen.dart' show LiveRoomRouteArgs;
+import '../features/podcast/podcast_data.dart';
 import '../repositories/podcast_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
@@ -49,6 +50,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   int _tabIndex = 0;
   DiscoverSearchResults _results = const DiscoverSearchResults();
   bool _loading = false;
+  String? _searchError;
   Timer? _debounce;
   bool _recorded = false;
 
@@ -88,11 +90,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         setState(() {
           _results = const DiscoverSearchResults();
           _loading = false;
+          _searchError = null;
         });
       }
       return;
     }
-    if (mounted) setState(() => _loading = true);
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _searchError = null;
+      });
+    }
     try {
       final results = await ref
           .read(podcastRepositoryProvider)
@@ -110,9 +118,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           await ref.read(podcastRepositoryProvider).addSearchHistory(query);
         } catch (_) {}
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('[discover_search] search failed: $error\n$stackTrace');
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _searchError =
+            'Search is temporarily unavailable. Check your connection and try again.';
+      });
     }
   }
 
@@ -142,6 +155,66 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       AppRoutes.liveRoom,
       extra: LiveRoomRouteArgs(room: room.toLiveRoom()),
     );
+  }
+
+  Future<void> _playEpisodeHit(EpisodeHit hit) async {
+    try {
+      final repository = ref.read(podcastRepositoryProvider);
+      Episode? episode;
+      if (hit.audioUrl != null && hit.audioUrl!.isNotEmpty) {
+        episode = Episode(
+          id: hit.episodeId,
+          number: 0,
+          title: hit.title,
+          duration: _EpisodeResults._fmtDuration(hit.durationSeconds),
+          date: '',
+          plays: hit.plays.toString(),
+          audioUrl: hit.audioUrl,
+          durationSeconds: hit.durationSeconds,
+          description: hit.description,
+          artworkUrl: hit.artworkUrl,
+        );
+      } else if (hit.podcastId > 0) {
+        final episodes = await repository.getEpisodes(hit.podcastId);
+        episode =
+            episodes.where((item) => item.id == hit.episodeId).firstOrNull;
+      }
+
+      if (!mounted) return;
+      if (episode == null || episode.audioUrl == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This episode is not available to play.'),
+          ),
+        );
+        return;
+      }
+
+      final podcast = Podcast(
+        id: hit.podcastId,
+        title: hit.podcastId == 0 ? 'Standalone episode' : hit.podcastTitle,
+        creator: hit.creatorName.isEmpty ? 'Creator' : hit.creatorName,
+        creatorAvatar: hit.creatorAvatar,
+        cover: hit.artworkUrl ?? episode.artworkUrl ?? '',
+        duration: episode.duration,
+        category: 'Episode',
+        plays: hit.plays.toString(),
+        isLive: false,
+        episodes: 1,
+        description: hit.description ?? '',
+        creatorUsername: hit.creatorUsername,
+      );
+      ref.read(playerProvider.notifier).start(podcast, episode);
+      context.push(AppRoutes.player);
+    } catch (error, stackTrace) {
+      debugPrint('[discover_search] could not open episode: $error\n$stackTrace');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open this episode. Try again.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -291,40 +364,74 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             SkeletonListRow(),
                           ],
                         )
-                      : _results.isEmpty && _searchController.text.isEmpty
-                          ? _PreSearchPanel(
-                              onQueryTap: (query) {
-                                _searchController.text = query;
-                                _recorded = false;
-                                _search();
-                              },
-                            )
-                          : ListView(
-                              padding: const EdgeInsets.fromLTRB(
-                                  20, 24, 20, 150,
+                      : _searchError != null
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.search_off_rounded,
+                                      size: 32,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      _searchError!,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    TextButton.icon(
+                                      onPressed: _search,
+                                      icon: const Icon(Icons.refresh_rounded),
+                                      label: const Text('Try again'),
+                                    ),
+                                  ],
                                 ),
-                              children: [
-                                if (_showPodcasts)
-                                  _PodcastResults(
-                                    podcasts: _results.podcasts,
-                                    onPodcastTap: _openPodcast,
+                              ),
+                            )
+                          : _results.isEmpty && _searchController.text.isEmpty
+                              ? _PreSearchPanel(
+                                  onQueryTap: (query) {
+                                    _searchController.text = query;
+                                    _recorded = false;
+                                    _search();
+                                  },
+                                )
+                              : ListView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    24,
+                                    20,
+                                    150,
                                   ),
-                                if (_showCreators)
-                                  _CreatorResults(
-                                    creators: _results.creators,
-                                    onCreatorTap: _openCreator,
-                                  ),
-                                if (_showRooms)
-                                  _LiveRoomResults(
-                                    rooms: _results.liveRooms,
-                                    onJoin: _openRoom,
-                                  ),
-                                if (_showEpisodes)
-                                  _EpisodeResults(
-                                    episodes: _results.episodes,
-                                  ),
-                              ],
-                            ),
+                                  children: [
+                                    if (_showPodcasts)
+                                      _PodcastResults(
+                                        podcasts: _results.podcasts,
+                                        onPodcastTap: _openPodcast,
+                                      ),
+                                    if (_showCreators)
+                                      _CreatorResults(
+                                        creators: _results.creators,
+                                        onCreatorTap: _openCreator,
+                                      ),
+                                    if (_showRooms)
+                                      _LiveRoomResults(
+                                        rooms: _results.liveRooms,
+                                        onJoin: _openRoom,
+                                      ),
+                                    if (_showEpisodes)
+                                      _EpisodeResults(
+                                        episodes: _results.episodes,
+                                        onEpisodeTap: _playEpisodeHit,
+                                      ),
+                                  ],
+                                ),
                 ),
               ],
             ),
@@ -618,9 +725,13 @@ class _PodcastResult extends StatelessWidget {
 }
 
 class _EpisodeResults extends StatelessWidget {
-  const _EpisodeResults({required this.episodes});
+  const _EpisodeResults({
+    required this.episodes,
+    required this.onEpisodeTap,
+  });
 
   final List<EpisodeHit> episodes;
+  final ValueChanged<EpisodeHit> onEpisodeTap;
 
   @override
   Widget build(BuildContext context) {
@@ -638,59 +749,80 @@ class _EpisodeResults extends StatelessWidget {
           )
         else
           for (final e in episodes) ...[
-            GlassPanel(
-              radius: 16,
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: AppColors.border.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.play_arrow_rounded,
-                      size: 22,
-                      color: AppColors.evergreenBright,
-                    ),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => onEpisodeTap(e),
+                child: GlassPanel(
+                  radius: 16,
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.network(
+                          artworkUrl(e.artworkUrl ?? '', width: 128),
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            width: 64,
+                            height: 64,
+                            color: AppColors.border.withValues(alpha: 0.6),
+                            child: const Icon(
+                              Icons.graphic_eq_rounded,
+                              size: 22,
+                              color: AppColors.evergreenBright,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              e.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${e.podcastId == 0 ? (e.creatorName.isEmpty ? 'Standalone episode' : e.creatorName) : e.podcastTitle} · ${_fmtDuration(e.durationSeconds)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              e.plays > 0 ? '${e.plays} plays' : 'New',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.play_circle_outline_rounded,
+                        color: AppColors.evergreenBright,
+                        size: 24,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          e.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${e.podcastTitle} • ${_fmtDuration(e.durationSeconds)}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          e.plays > 0 ? '${e.plays} plays' : 'New',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: AppColors.textTertiary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
             const SizedBox(height: 12),

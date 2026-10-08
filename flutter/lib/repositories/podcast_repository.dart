@@ -435,6 +435,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     '"Id"',
     '"PublicId"',
     '"PodcastId"',
+    '"CreatorId"',
     '"Title"',
     '"Description"',
     '"EpisodeNumber"',
@@ -615,6 +616,21 @@ class SupabasePodcastRepository implements PodcastRepository {
     durationSeconds: _intervalSeconds(row['Duration']),
     isPremium: row['IsPremium'] as bool? ?? false,
     description: row['Description'] as String?,
+    artworkUrl: row['ThumbnailUrl'] as String?,
+  );
+
+  Podcast _standalonePodcast(Episode episode) => Podcast(
+    id: 0,
+    title: 'Standalone episode',
+    creator: 'Creator',
+    creatorAvatar: '',
+    cover: episode.artworkUrl ?? '',
+    duration: episode.duration,
+    category: 'Episode',
+    plays: episode.plays,
+    isLive: false,
+    episodes: 1,
+    description: episode.description ?? '',
   );
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Interface: read Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -953,7 +969,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         .whereType<String>()
         .toSet()
         .toList();
-    final podcastsByPublicId = <int, Podcast>{};
+    final podcastsByUuid = <String, Podcast>{};
     if (podcastUuids.isNotEmpty) {
       final podcastRows = await _client
           .from('podcasts')
@@ -961,8 +977,7 @@ class SupabasePodcastRepository implements PodcastRepository {
           .inFilter('Id', podcastUuids);
       final mapped = await _mapPodcastRows(podcastRows);
       for (var i = 0; i < podcastRows.length && i < mapped.length; i++) {
-        podcastsByPublicId[(podcastRows[i]['PublicId'] as num).toInt()] =
-            mapped[i];
+        podcastsByUuid[podcastRows[i]['Id'] as String] = mapped[i];
       }
     }
 
@@ -973,6 +988,7 @@ class SupabasePodcastRepository implements PodcastRepository {
       if (episodeRow == null) continue;
       final episode = _episodeFromRow(episodeRow);
       if (episode.id == null) continue;
+      final podcastUuid = episodeRow['PodcastId'] as String?;
       result.add(
         ContinueEntry(
           episode: episode,
@@ -982,7 +998,9 @@ class SupabasePodcastRepository implements PodcastRepository {
           duration: Duration(
             seconds: (row['duration_seconds'] as num?)?.toInt() ?? 0,
           ),
-          podcast: podcastsByPublicId[episode.id],
+          podcast: podcastUuid == null
+              ? _standalonePodcast(episode)
+              : podcastsByUuid[podcastUuid],
         ),
       );
     }
@@ -1059,6 +1077,21 @@ class SupabasePodcastRepository implements PodcastRepository {
       'categories',
     ).map(DiscoverCategory.fromJson).toList();
     final episodes = list('episodes').map(EpisodeHit.fromJson).toList();
+    final standaloneResult = await _client.rpc(
+      'get_standalone_episodes',
+      params: {
+        'p_query': query,
+        'p_limit': limit,
+        'p_offset': episodeOffset ?? offset,
+      },
+    );
+    if (standaloneResult is List) {
+      episodes.addAll(
+        standaloneResult
+            .whereType<Map>()
+            .map((row) => EpisodeHit.fromJson(Map<String, dynamic>.from(row))),
+      );
+    }
     final liveRooms = list(
       'live_rooms',
     ).map(DiscoverLiveRoom.fromJson).toList();
@@ -1227,9 +1260,22 @@ class SupabasePodcastRepository implements PodcastRepository {
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
 
+    final episodes = list('episodes').map(EpisodeHit.fromJson).toList();
+    final standaloneResult = await _client.rpc(
+      'get_standalone_episodes',
+      params: {'p_query': null, 'p_limit': limit, 'p_offset': 0},
+    );
+    if (standaloneResult is List) {
+      episodes.addAll(
+        standaloneResult
+            .whereType<Map>()
+            .map((row) => EpisodeHit.fromJson(Map<String, dynamic>.from(row))),
+      );
+    }
+
     return TrendingResults(
       podcasts: await _mapPodcastRows(list('podcasts')),
-      episodes: list('episodes').map(EpisodeHit.fromJson).toList(),
+      episodes: episodes,
       creators: list('creators').map(_creatorFromRow).toList(),
       hashtags: list('hashtags').map(DiscoverHashtag.fromJson).toList(),
       categories: list('categories')
@@ -1489,7 +1535,6 @@ class SupabasePodcastRepository implements PodcastRepository {
         .eq('"Id"', episodeUuid)
         .maybeSingle();
     final podcastUuid = row?['PodcastId'] as String?;
-    if (podcastUuid == null) return;
     final durationSeconds = duration?.inSeconds ?? 0;
     await _client.from('listening_history').upsert({
       'user_id': _userId,
@@ -1552,12 +1597,12 @@ class SupabasePodcastRepository implements PodcastRepository {
     final byUuid = {for (final r in episodeRows) r['Id'] as String: r};
 
     // Resolve podcasts in one batched query.
-    final podcastUuids = rows
-        .map((r) => r['podcast_id'] as String?)
+    final podcastUuids = episodeRows
+        .map((r) => r['PodcastId'] as String?)
         .whereType<String>()
         .toSet()
         .toList();
-    final podcastsByPublicId = <int, Podcast>{};
+    final podcastsByUuid = <String, Podcast>{};
     if (podcastUuids.isNotEmpty) {
       final podcastRows = await _client
           .from('podcasts')
@@ -1565,8 +1610,7 @@ class SupabasePodcastRepository implements PodcastRepository {
           .inFilter('Id', podcastUuids);
       final mapped = await _mapPodcastRows(podcastRows);
       for (var i = 0; i < podcastRows.length && i < mapped.length; i++) {
-        podcastsByPublicId[(podcastRows[i]['PublicId'] as num).toInt()] =
-            mapped[i];
+        podcastsByUuid[podcastRows[i]['Id'] as String] = mapped[i];
       }
     }
 
@@ -1577,10 +1621,13 @@ class SupabasePodcastRepository implements PodcastRepository {
       if (episodeRow == null) continue;
       final episode = _episodeFromRow(episodeRow);
       if (episode.id == null) continue;
+      final podcastUuid = episodeRow['PodcastId'] as String?;
       result.add(
         LibraryHistoryEntry(
           episode: episode,
-          podcast: podcastsByPublicId[episode.id],
+          podcast: podcastUuid == null
+              ? _standalonePodcast(episode)
+              : podcastsByUuid[podcastUuid],
           position: Duration(
             seconds: (row['position_seconds'] as num?)?.toInt() ?? 0,
           ),
@@ -1667,7 +1714,10 @@ class SupabasePodcastRepository implements PodcastRepository {
       if (episodeRow == null) continue;
       final episode = _episodeFromRow(episodeRow);
       if (episode.id == null) continue;
-      final podcast = podcastsByUuid[episodeRow['PodcastId'] as String?];
+      final podcastUuid = episodeRow['PodcastId'] as String?;
+      final podcast = podcastUuid == null
+          ? _standalonePodcast(episode)
+          : podcastsByUuid[podcastUuid];
       if (podcast == null) continue;
       result.add(LibraryDownload(podcast: podcast, episode: episode));
     }

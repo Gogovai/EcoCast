@@ -860,10 +860,15 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final startIndex = streamable.indexWhere((e) => e.id == episode.id);
       if (startIndex < 0) return;
 
-      final coverUrl = podcast.cover.isEmpty
-          ? null
-          : 'https://images.unsplash.com/photo-${podcast.cover}'
-              '?w=496&h=496&fit=crop&auto=format';
+      String? coverUrlFor(Episode item) {
+        final cover = item.artworkUrl ?? podcast.cover;
+        if (cover.isEmpty) return null;
+        if (cover.startsWith('http://') || cover.startsWith('https://')) {
+          return cover;
+        }
+        return 'https://images.unsplash.com/photo-$cover'
+            '?w=496&h=496&fit=crop&auto=format';
+      }
 
       await handler.playSequence(
         [
@@ -871,8 +876,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
             engine.mediaItemFor(
               audioUrl: e.audioUrl!,
               title: e.title,
-              artist: podcast.title,
-              coverUrl: coverUrl,
+              artist: podcast.id == 0 ? podcast.creator : podcast.title,
+              coverUrl: coverUrlFor(e),
               episodeId: e.id,
               durationSeconds: e.durationSeconds,
             ),

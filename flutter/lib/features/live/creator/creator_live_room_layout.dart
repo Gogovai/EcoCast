@@ -50,6 +50,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   Duration _elapsed = Duration.zero;
   bool _commentExpanded = false;
   bool _commentFocused = false;
+  LiveComment? _replyTo;
   DateTime? _recordingStartedAt;
 
   @override
@@ -110,6 +111,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
 
     return Scaffold(
       backgroundColor: CR.background,
+      resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
           LiveRoomBackgroundAudio(key: ValueKey(room.id)),
@@ -125,97 +127,114 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                 constraints: const BoxConstraints(maxWidth: 900),
                 child: Column(
                   children: [
-                // Header
-                _HostHeader(
-                  room: displayedRoom,
-                  hostName: room.host.name,
-                  hostAvatar: room.host.avatar,
-                  requestsCount: requests.length,
-                  hearts: hearts,
-                  onInboxTap: () =>
-                      _navigate(context, const CallInRequestsScreen()),
-                  onShareTap: () => _shareRoom(context),
-                  onSettingsTap: () => _openSettings(context),
-                ),
-                // Live status row
-                _LiveStatusRow(
-                  listeners: listeners,
-                  elapsed: _formatDuration(_elapsed),
-                  onListenersTap: () =>
-                      _navigate(context, ListenerCountScreen(room: room)),
-                  onTopFansTap: () => _openTopFans(context),
-                ),
-                // Static stage section (not scrollable)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp3, CR.sp3, 0),
-                  child: _StageGridCard(
-                    hostName: room.host.name.split(' ').first,
-                    hostAvatar: room.host.avatar,
-                    speakers: stageSpeakers,
-                    onCallInTap: () =>
-                        _navigate(context, const CallInRequestsScreen()),
-                  ),
-                ),
-                // Static Bible verse card (only when scripture is displayed)
-                if (scripture != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      CR.sp3,
-                      CR.sp2,
-                      CR.sp3,
-                      0,
+                    // Header
+                    _HostHeader(
+                      room: displayedRoom,
+                      hostName: room.host.name,
+                      hostAvatar: room.host.avatar,
+                      requestsCount: requests.length,
+                      hearts: hearts,
+                      onInboxTap: () =>
+                          _navigate(context, const CallInRequestsScreen()),
+                      onShareTap: () => _shareRoom(context),
+                      onSettingsTap: () => _openSettings(context),
                     ),
-                    child: _BibleVerseCard(
-                      passage: scripture,
-                      onPrevious: () => _prevVerse(),
-                      onNext: () => _nextVerse(),
-                      onClose: () =>
-                          ref.read(scriptureBroadcastProvider.notifier).clear(),
+                    // Live status row
+                    _LiveStatusRow(
+                      listeners: listeners,
+                      elapsed: _formatDuration(_elapsed),
+                      onListenersTap: () =>
+                          _navigate(context, ListenerCountScreen(room: room)),
+                      onTopFansTap: () => _openTopFans(context),
                     ),
-                  ),
-                // Scrollable chat section only
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      CR.sp3,
-                      CR.sp2,
-                      CR.sp3,
-                      0,
+                    // Static stage section (not scrollable)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        CR.sp3,
+                        CR.sp3,
+                        CR.sp3,
+                        0,
+                      ),
+                      child: _StageGridCard(
+                        hostName: room.host.name.split(' ').first,
+                        hostAvatar: room.host.avatar,
+                        speakers: stageSpeakers,
+                        onCallInTap: () =>
+                            _navigate(context, const CallInRequestsScreen()),
+                      ),
                     ),
-                    child: _ChatSection(roomId: room.id, isHost: true),
-                  ),
-                ),
-                // Full-width comment bar when typing (mockup style)
-                if (_commentFocused || _commentExpanded)
-                  _CommentBar(
-                    roomId: room.id,
-                    isHost: true,
-                    onFocusChanged: (focused) {
-                      setState(() => _commentFocused = focused);
-                      if (!focused && !_commentExpanded) {
-                        // Keep expanded state if user tapped Comment button
-                      }
-                    },
-                    onClose: () => setState(() {
-                      _commentExpanded = false;
-                      _commentFocused = false;
-                    }),
-                  )
-                // Footer dock (hidden when comment input is expanded/focused)
-                else
-                  _FooterDock(
-                    isMicEnabled: isMicEnabled,
-                    isRecording: host?.isRecording ?? false,
-                    recordingStartedAt: _recordingStartedAt,
-                    onCommentTap: () => setState(() => _commentExpanded = true),
-                    onMicTap: () => _toggleMic(),
-                    onBibleTap: () => _navigate(
-                      context,
-                      BibleVerseShieldScreen(roomId: room.id),
+                    // Static Bible verse card (only when scripture is displayed)
+                    if (scripture != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          CR.sp3,
+                          CR.sp2,
+                          CR.sp3,
+                          0,
+                        ),
+                        child: _BibleVerseCard(
+                          passage: scripture,
+                          onPrevious: () => _prevVerse(),
+                          onNext: () => _nextVerse(),
+                          onClose: () => ref
+                              .read(scriptureBroadcastProvider.notifier)
+                              .clear(),
+                        ),
+                      ),
+                    // Scrollable chat section only
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          CR.sp3,
+                          CR.sp2,
+                          CR.sp3,
+                          0,
+                        ),
+                        child: _ChatSection(
+                          roomId: room.id,
+                          isHost: true,
+                          onReply: (comment) => setState(() {
+                            _replyTo = comment;
+                            _commentExpanded = true;
+                          }),
+                        ),
+                      ),
                     ),
-                    onRecordTap: () => _toggleRecord(),
-                    onEndTap: () => _endRoom(context),
-                  ),
+                    // Full-width comment bar when typing (mockup style)
+                    if (_commentFocused || _commentExpanded)
+                      _CommentBar(
+                        roomId: room.id,
+                        isHost: true,
+                        replyToComment: _replyTo,
+                        onCancelReply: () => setState(() => _replyTo = null),
+                        onFocusChanged: (focused) {
+                          setState(() => _commentFocused = focused);
+                          if (!focused && !_commentExpanded) {
+                            // Keep expanded state if user tapped Comment button
+                          }
+                        },
+                        onClose: () => setState(() {
+                          _commentExpanded = false;
+                          _commentFocused = false;
+                          _replyTo = null;
+                        }),
+                      )
+                    // Footer dock (hidden when comment input is expanded/focused)
+                    else
+                      _FooterDock(
+                        isMicEnabled: isMicEnabled,
+                        isRecording: host?.isRecording ?? false,
+                        recordingStartedAt: _recordingStartedAt,
+                        onCommentTap: () =>
+                            setState(() => _commentExpanded = true),
+                        onMicTap: () => _toggleMic(),
+                        onBibleTap: () => _navigate(
+                          context,
+                          BibleVerseShieldScreen(roomId: room.id),
+                        ),
+                        onRecordTap: () => _toggleRecord(),
+                        onEndTap: () => _endRoom(context),
+                      ),
                   ],
                 ),
               ),
@@ -1015,10 +1034,15 @@ class _BibleVerseCard extends StatelessWidget {
 // ─── Chat Section ───────────────────────────────────────────
 
 class _ChatSection extends ConsumerWidget {
-  const _ChatSection({required this.roomId, required this.isHost});
+  const _ChatSection({
+    required this.roomId,
+    required this.isHost,
+    required this.onReply,
+  });
 
   final int roomId;
   final bool isHost;
+  final ValueChanged<LiveComment> onReply;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1068,6 +1092,7 @@ class _ChatSection extends ConsumerWidget {
             maxVisible: 0,
             commentLifetime: Duration.zero,
             bottomOffset: 8,
+            onReplyToComment: onReply,
           ),
         ),
       ],
@@ -1081,12 +1106,16 @@ class _CommentBar extends ConsumerWidget {
   const _CommentBar({
     required this.roomId,
     required this.isHost,
+    required this.replyToComment,
+    required this.onCancelReply,
     required this.onFocusChanged,
     required this.onClose,
   });
 
   final int roomId;
   final bool isHost;
+  final LiveComment? replyToComment;
+  final VoidCallback onCancelReply;
   final ValueChanged<bool> onFocusChanged;
   final VoidCallback onClose;
 
@@ -1115,6 +1144,8 @@ class _CommentBar extends ConsumerWidget {
               currentUserRole: isHost
                   ? CommentAuthorRole.host
                   : CommentAuthorRole.viewer,
+              replyToComment: replyToComment,
+              onCancelReply: onCancelReply,
               roomJoined: true,
               showVoiceControl: false,
               onFocusChanged: onFocusChanged,

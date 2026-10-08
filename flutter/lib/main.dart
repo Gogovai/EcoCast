@@ -25,24 +25,14 @@ Future<void> main() async {
     SemanticsBinding.instance.ensureSemantics();
   }
 
-  // Initialize Firebase before anything else that depends on it.
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
-  // Crashlytics setup + Hive + Supabase — all independent after Firebase.
-  if (!kDebugMode) {
-    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-    PlatformDispatcher.instance.onError = (error, stack) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-      return true;
-    };
-  }
-
-  debugPrint('EcoCast environment: ${SupabaseConfig.env.label} '
-      '(${SupabaseConfig.isConfigured ? 'Supabase configured' : 'demo mode'})');
+  debugPrint(
+    'EcoCast environment: ${SupabaseConfig.env.label} '
+    '(${SupabaseConfig.isConfigured ? 'Supabase configured' : 'demo mode'})',
+  );
   final configWarning = SupabaseConfig.configWarning;
   if (configWarning != null) debugPrint('EcoCast config: $configWarning');
 
-  // Hive + Supabase init in parallel — both are independent.
+  // Keep optional Firebase web SDK loading from delaying the first frame.
   await Future.wait([
     Hive.initFlutter(),
     if (SupabaseConfig.isConfigured)
@@ -65,22 +55,43 @@ Future<void> main() async {
   assert(darkTheme.brightness == Brightness.dark);
 
   final container = ProviderContainer();
-  runApp(UncontrolledProviderScope(
-    container: container,
-    child: const EcocastApp(),
-  ));
+  runApp(
+    UncontrolledProviderScope(container: container, child: const EcocastApp()),
+  );
 
-  // Post-launch background tasks (non-critical).
-  _backgroundInit(container);
+  unawaited(_initializeFirebaseServices(container));
+  unawaited(_backgroundInit(container));
 }
 
-/// Non-critical background init after the first frame.
-Future<void> _backgroundInit(ProviderContainer container) async {
-  // Log app open — fire-and-forget.
-  if (!kDebugMode) {
-    unawaited(FirebaseAnalytics.instance.logAppOpen());
-  }
+Future<void> _initializeFirebaseServices(ProviderContainer container) async {
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    ).timeout(const Duration(seconds: 15));
 
+    if (!kDebugMode) {
+      FlutterError.onError =
+          FirebaseCrashlytics.instance.recordFlutterFatalError;
+      PlatformDispatcher.instance.onError = (error, stack) {
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+        return true;
+      };
+      try {
+        await FirebaseAnalytics.instance.logAppOpen();
+      } catch (error, stackTrace) {
+        debugPrint(
+          'Firebase Analytics failed to log app open: $error\n$stackTrace',
+        );
+      }
+    }
+
+    await container.read(fcmServiceProvider).start();
+  } catch (error, stackTrace) {
+    debugPrint('Firebase services initialization failed: $error\n$stackTrace');
+  }
+}
+
+Future<void> _backgroundInit(ProviderContainer container) async {
   // Offline cache — open all Hive boxes in parallel.
   try {
     await container.read(offlineSyncCoordinatorProvider).start();
@@ -88,13 +99,8 @@ Future<void> _backgroundInit(ProviderContainer container) async {
     debugPrint('Offline sync init error: $e');
   }
 
-  // FCM — fire-and-forget.
-  unawaited(container.read(fcmServiceProvider).start());
-
   // Heal stale profile rows — e.g. Google accounts whose profiles.avatar_url
   // predates the OAuth picture sync (stage/header avatars fell back to the
   // generic person icon). Avatar-only and failure-tolerant.
-  unawaited(
-    SupabaseAuthenticationRepository.backfillAvatarFromMetadata(),
-  );
+  unawaited(SupabaseAuthenticationRepository.backfillAvatarFromMetadata());
 }

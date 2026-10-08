@@ -155,6 +155,7 @@ class EpisodeDraft {
   EpisodeDraft copyWith({
     String? id,
     String? podcastId,
+    bool clearPodcast = false,
     String? title,
     int? episodeNumber,
     int? season,
@@ -176,7 +177,7 @@ class EpisodeDraft {
   }) {
     return EpisodeDraft(
       id: id ?? this.id,
-      podcastId: podcastId ?? this.podcastId,
+      podcastId: clearPodcast ? null : podcastId ?? this.podcastId,
       title: title ?? this.title,
       episodeNumber: episodeNumber ?? this.episodeNumber,
       season: season ?? this.season,
@@ -231,5 +232,4 @@ class EpisodePublishResult {
   final String title;
   final DateTime publishedAt;
 }
-
 

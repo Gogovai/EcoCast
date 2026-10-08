@@ -91,10 +91,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     }
   }
 
-  /// Resolves the draft's podcast reference to a DB podcast uuid. The UI
-  /// never sets `draft.podcastId` (no UI changes), so we fall back to the
-  /// signed-in creator's most recent podcast when absent.
-  Future<String> _resolvePodcastUuid(String? podcastId) async {
+  /// Resolves a selected podcast to its DB uuid. A null reference denotes an
+  /// independent episode and is deliberately not replaced with another show.
+  Future<String?> _resolvePodcastUuid(String? podcastId) async {
     if (podcastId != null && podcastId.trim().isNotEmpty) {
       // Try uuid first, then app-facing PublicId.
       final byUuid = await _client
@@ -112,18 +111,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
             .maybeSingle();
         if (byPublic != null) return byPublic['Id'] as String;
       }
+      throw StateError('The selected podcast could not be found.');
     }
-    final first = await _client
-        .from('podcasts')
-        .select('"Id"')
-        .eq('CreatorId', _userId)
-        .order('CreatedAt', ascending: false)
-        .limit(1)
-        .maybeSingle();
-    if (first == null) {
-      throw StateError('Create a podcast before publishing episodes.');
-    }
-    return first['Id'] as String;
+    return null;
   }
 
   /// Uploads bytes to a storage bucket under the creator's folder and
@@ -169,7 +159,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
   Map<String, dynamic> _toRow(
     EpisodeDraft d, {
-    required String podcastUuid,
+    required String? podcastUuid,
     String? audioUrl,
     String? thumbnailUrl,
     required String status,
@@ -178,6 +168,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     final now = DateTime.now().toUtc();
     return {
       'PodcastId': podcastUuid,
+      'CreatorId': _userId,
       'Title': d.title.trim(),
       'Description': d.description.trim(),
       // Sane defaults so drafts publish without NOT NULL failures; real
