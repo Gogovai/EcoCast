@@ -25,6 +25,7 @@ import '../../core/widgets/platform_icon.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/shell_scope.dart';
 import '../../core/widgets/surface_card.dart';
+import '../../data/ecocast.dart' show playEpisodeAndOpen;
 import '../../repositories/podcast_repository.dart';
 import '../discover/discover_launch.dart';
 import '../live/live_data.dart';
@@ -34,7 +35,6 @@ import '../../screens/main_shell.dart';
 import '../search/search_overlay.dart' show SearchSurface;
 import 'home_data.dart';
 import 'home_models.dart';
-import '../podcast/podcast_data.dart' show Episode;
 import 'home_provider.dart';
 import 'widgets/hero_carousel.dart';
 import 'widgets/podcast_card.dart';
@@ -886,12 +886,22 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   // ── New Episodes (vertical list, Podbean-style) ───────────────────
 
-  Widget _buildNewEpisodes(AsyncValue<List<Episode>> async, bool isDark) {
+  Widget _buildNewEpisodes(
+    AsyncValue<List<NewEpisodeEntry>> async,
+    bool isDark,
+  ) {
     return async.when(
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
-      data: (episodes) {
-        if (episodes.isEmpty) return const SizedBox.shrink();
+      error: (_, _) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.section),
+        child: _SectionError(
+          message: 'Could not load new episodes',
+          onRetry: () => ref.invalidate(newEpisodesProvider),
+          isDark: isDark,
+        ),
+      ),
+      data: (entries) {
+        if (entries.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.section),
           child: Column(
@@ -902,11 +912,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-                itemCount: episodes.length,
+                itemCount: entries.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 2),
                 itemBuilder: (context, index) {
-                  final episode = episodes[index];
-                  return _NewEpisodeTile(episode: episode);
+                  return _NewEpisodeTile(entry: entries[index]);
                 },
               ),
             ],
@@ -1455,90 +1464,86 @@ class _CreatorCard extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════
 // Browse-category tile
 // ═══════════════════════════════════════════════════════════════════
-/// Podbean-style new episode tile: 56×56 cover + title + podcast name + time ago.
-class _NewEpisodeTile extends StatelessWidget {
-  const _NewEpisodeTile({required this.episode});
+/// Compact new episode row with real artwork and direct playback.
+class _NewEpisodeTile extends ConsumerWidget {
+  const _NewEpisodeTile({required this.entry});
 
-  final Episode episode;
+  final NewEpisodeEntry entry;
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        // Navigate to episode detail or play
-      },
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            // 56×56 cover placeholder
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(AppRadius.s),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final episode = entry.episode;
+    final podcast = entry.podcast;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => playEpisodeAndOpen(context, ref, podcast, episode),
+        borderRadius: BorderRadius.circular(AppRadius.s),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Cover(
+                photoId: episode.artworkUrl?.isNotEmpty == true
+                    ? episode.artworkUrl!
+                    : podcast.cover,
+                size: 56,
+                radius: AppRadius.s,
               ),
-              child: const Icon(
-                Icons.podcasts_rounded,
-                size: 28,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            // Title + episode number + time
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    episode.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.body,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+              const SizedBox(width: 12),
+              // Title + episode number + time
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      episode.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.body,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Episode ${episode.number}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.micro,
-                      color: AppColors.textSecondary,
+                    const SizedBox(height: 2),
+                    Text(
+                      podcast.id == 0 ? podcast.creator : podcast.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.micro,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    episode.date,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.micro,
-                      color: AppColors.textTertiary,
+                    const SizedBox(height: 2),
+                    Text(
+                      episode.date,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.micro,
+                        color: AppColors.textTertiary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            // Duration
-            Text(
-              episode.duration,
-              style: const TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.micro,
-                color: AppColors.textSecondary,
+              const SizedBox(width: 8),
+              // Duration
+              Text(
+                episode.duration,
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.micro,
+                  color: AppColors.textSecondary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

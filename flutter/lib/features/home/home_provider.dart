@@ -17,7 +17,6 @@ import '../../repositories/notification_repository.dart';
 import '../../repositories/offline_cache_repository.dart';
 import '../../repositories/podcast_repository.dart';
 import '../discover/discover_data.dart' show discoverCategories;
-import '../podcast/podcast_data.dart';
 import 'home_cache.dart';
 import 'home_data.dart';
 import 'home_models.dart';
@@ -461,13 +460,9 @@ final recommendationsProvider = FutureProvider<List<Podcast>>((ref) async {
 
 // ── New Episodes (latest from followed podcasts) ────────────────────
 
-final newEpisodesProvider = FutureProvider<List<Episode>>((ref) async {
+final newEpisodesProvider = FutureProvider<List<NewEpisodeEntry>>((ref) async {
   final repo = ref.watch(podcastRepositoryProvider);
-  try {
-    return await repo.getNewEpisodes(limit: 10);
-  } catch (_) {
-    return const [];
-  }
+  return repo.getNewEpisodes(limit: 10);
 });
 
 // ── Recently Played (distinct episodes from history) ────────────────

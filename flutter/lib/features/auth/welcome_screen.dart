@@ -27,9 +27,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       await ref.read(authUserProvider.notifier).signInWithGoogle();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Google sign-in failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Google sign-in failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _googleLoading = false);
@@ -41,57 +41,61 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     return Scaffold(
       backgroundColor: AuthT.bg,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Logo tile
-              const Center(child: BrandLogo(size: 56)),
-              const SizedBox(height: 40),
-              // Eyebrow
-              const Text('WELCOME TO ECOCAST', textAlign: TextAlign.center, style: AuthT.eyebrow),
-              const SizedBox(height: 12),
-              // Headline
-              const Text(
-                'Listen closer. Join the conversation.',
-                textAlign: TextAlign.center,
-                style: AuthT.headline,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Center(child: BrandLogo(size: 56)),
+                      const SizedBox(height: 40),
+                      const Text(
+                        'WELCOME TO ECOCAST',
+                        textAlign: TextAlign.center,
+                        style: AuthT.eyebrow,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Listen closer. Join the conversation.',
+                        textAlign: TextAlign.center,
+                        style: AuthT.headline,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Find stories that move you, follow trusted creators, and step into live audio rooms.',
+                        textAlign: TextAlign.center,
+                        style: AuthT.subtitle,
+                      ),
+                      const Spacer(),
+                      _PrimaryButton(
+                        label: 'Create account',
+                        onPressed: () => context.push(AppRoutes.register),
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      _SecondaryButton(
+                        label: 'Log in',
+                        onPressed: () => context.push(AppRoutes.login),
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      _GoogleButton(
+                        loading: _googleLoading,
+                        onPressed: _signInWithGoogle,
+                      ),
+                      const SizedBox(height: AppSpacing.l),
+                      const Text(
+                        "By continuing, you agree to EcoCast's Terms and Privacy Policy.",
+                        textAlign: TextAlign.center,
+                        style: AuthT.caption,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
-              // Body
-              const Text(
-                'Find stories that move you, follow trusted creators, and step into live audio rooms.',
-                textAlign: TextAlign.center,
-                style: AuthT.subtitle,
-              ),
-              // Spacer pushes CTAs to bottom
-              const Spacer(),
-              // Create account button
-              _PrimaryButton(
-                label: 'Create account',
-                onPressed: () => context.push(AppRoutes.register),
-              ),
-              const SizedBox(height: AppSpacing.m),
-              // Log in button
-              _SecondaryButton(
-                label: 'Log in',
-                onPressed: () => context.push(AppRoutes.login),
-              ),
-              const SizedBox(height: AppSpacing.m),
-              // Google button
-              _GoogleButton(
-                loading: _googleLoading,
-                onPressed: _signInWithGoogle,
-              ),
-              const SizedBox(height: AppSpacing.l),
-              // Legal
-              const Text(
-                "By continuing, you agree to EcoCast's Terms and Privacy Policy.",
-                textAlign: TextAlign.center,
-                style: AuthT.caption,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -135,9 +139,7 @@ class _SecondaryButton extends StatelessWidget {
       child: Container(
         height: 48,
         decoration: AuthT.secondaryBtnDec(),
-        child: Center(
-          child: Text(label, style: AuthT.bodyBold),
-        ),
+        child: Center(child: Text(label, style: AuthT.bodyBold)),
       ),
     );
   }

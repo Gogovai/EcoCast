@@ -45,19 +45,22 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     _OnboardingSlide(
       icon: Icons.headphones_rounded,
       title: 'A world of podcasts',
-      body: 'Stream millions of episodes, follow the shows you love and '
+      body:
+          'Stream millions of episodes, follow the shows you love and '
           'pick up right where you left off.',
     ),
     _OnboardingSlide(
       icon: Icons.podcasts_rounded,
       title: 'Go live with your listeners',
-      body: 'Host live audio rooms, invite callers on stage and talk to your '
+      body:
+          'Host live audio rooms, invite callers on stage and talk to your '
           'audience in real time.',
     ),
     _OnboardingSlide(
       icon: Icons.card_giftcard_rounded,
       title: 'Support the creators',
-      body: 'Send gifts, join fan clubs and help the creators you love keep '
+      body:
+          'Send gifts, join fan clubs and help the creators you love keep '
           'creating.',
     ),
   ];
@@ -188,48 +191,68 @@ class _SlideView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (slide.icon == Icons.headphones_rounded)
-            const BrandLogo(size: 96)
-          else
-            Container(
-              width: 112,
-              height: 112,
-              decoration: BoxDecoration(
-                color: AppColors.evergreenSoft,
-                borderRadius: BorderRadius.circular(32),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 320;
+        final artworkSize = compact ? 64.0 : 112.0;
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (slide.icon == Icons.headphones_rounded)
+                    BrandLogo(size: compact ? 64 : 96)
+                  else
+                    Container(
+                      width: artworkSize,
+                      height: artworkSize,
+                      decoration: BoxDecoration(
+                        color: AppColors.evergreenSoft,
+                        borderRadius: BorderRadius.circular(compact ? 20 : 32),
+                      ),
+                      child: Icon(
+                        slide.icon,
+                        size: compact ? 32 : 52,
+                        color: AppColors.amber,
+                      ),
+                    ),
+                  SizedBox(height: compact ? AppSpacing.s : AppSpacing.xxl),
+                  Text(
+                    slide.title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: compact
+                          ? AppTypography.titleM
+                          : AppTypography.headlineM,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: AppTypography.trackingTightSmall,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  SizedBox(height: compact ? AppSpacing.xs : AppSpacing.m),
+                  Text(
+                    slide.body,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: compact
+                          ? AppTypography.caption
+                          : AppTypography.bodyL,
+                      height: compact ? 1.35 : 1.6,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
-              child: Icon(slide.icon, size: 52, color: AppColors.amber),
-            ),
-          const SizedBox(height: AppSpacing.xxl),
-          Text(
-            slide.title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.headlineM,
-              fontWeight: FontWeight.w800,
-              letterSpacing: AppTypography.trackingTightSmall,
-              color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: AppSpacing.m),
-          Text(
-            slide.body,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.bodyL,
-              height: 1.6,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

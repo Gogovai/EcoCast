@@ -51,6 +51,14 @@ class ContinueEntry {
   }
 }
 
+/// A new episode and the show or creator it belongs to.
+class NewEpisodeEntry {
+  const NewEpisodeEntry({required this.episode, required this.podcast});
+
+  final Episode episode;
+  final Podcast podcast;
+}
+
 /// A single listening-history row with everything the Library needs to
 /// render and resume: the episode, its podcast, the saved position and the
 /// last-played time.
@@ -152,7 +160,7 @@ abstract class PodcastRepository {
   Future<List<Podcast>> getRecommendedPodcasts();
 
   /// Latest episodes from followed podcasts (for "New Episodes" home section).
-  Future<List<Episode>> getNewEpisodes({int limit = 10});
+  Future<List<NewEpisodeEntry>> getNewEpisodes({int limit = 10});
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Search Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
@@ -901,41 +909,121 @@ class SupabasePodcastRepository implements PodcastRepository {
   }
 
   @override
-  Future<List<Episode>> getNewEpisodes({int limit = 10}) async {
-    try {
-      final uid = _client.auth.currentUser?.id;
-      if (uid == null) return [];
-      final rows = await _client
-          .from('episodes')
-          .select(
-            'id,episode_number,title,duration,created_at,audio_url,duration_seconds',
-          )
-          .inFilter('podcast_id', [
-            await _client
-                .from('user_follows')
-                .select('following_id')
-                .eq('follower_id', uid),
-          ])
-          .order('created_at', ascending: false)
-          .limit(limit);
-      return rows
-          .map(
-            (r) => Episode(
-              id: (r['id'] as num?)?.toInt(),
-              number: (r['episode_number'] as num?)?.toInt() ?? 0,
-              title: r['title'] as String? ?? '',
-              duration: r['duration'] as String? ?? '',
-              date: r['created_at'] as String? ?? '',
-              plays: '',
-              audioUrl: r['audio_url'] as String?,
-              durationSeconds: (r['duration_seconds'] as num?)?.toInt(),
-              description: null,
-            ),
-          )
+  Future<List<NewEpisodeEntry>> getNewEpisodes({int limit = 10}) async {
+    if (limit <= 0) return const [];
+
+    final entries = <({Map<String, dynamic> row, Podcast podcast})>[];
+    final uid = _client.auth.currentUser?.id;
+    if (uid != null) {
+      final followRows = await _client
+          .from('podcast_follows')
+          .select('podcast_id')
+          .eq('user_id', uid);
+      final followedPodcastUuids = followRows
+          .map((row) => row['podcast_id'] as String?)
+          .whereType<String>()
+          .toSet()
           .toList();
-    } catch (_) {
-      return [];
+
+      if (followedPodcastUuids.isNotEmpty) {
+        final podcastRows = await _client
+            .from('podcasts')
+            .select(_podcastColumns.join(','))
+            .inFilter('Id', followedPodcastUuids)
+            .eq('Status', 'published')
+            .eq('IsPublic', true);
+        final podcasts = await _mapPodcastRows(podcastRows);
+        final podcastsByUuid = <String, Podcast>{
+          for (var i = 0; i < podcastRows.length && i < podcasts.length; i++)
+            podcastRows[i]['Id'] as String: podcasts[i],
+        };
+        final podcastUuids = podcastsByUuid.keys.toList();
+        if (podcastUuids.isNotEmpty) {
+          final episodeRows = await _client
+              .from('episodes')
+              .select(_episodeColumns.join(','))
+              .inFilter('PodcastId', podcastUuids)
+              .eq('IsPublished', true)
+              .eq('Status', 'published')
+              .eq('IsPremium', false)
+              .not('AudioUrl', 'is', null)
+              .order('PublishedAt', ascending: false)
+              .limit(limit);
+          for (final row in episodeRows) {
+            final podcast = podcastsByUuid[row['PodcastId'] as String];
+            if (podcast != null) entries.add((row: row, podcast: podcast));
+          }
+        }
+      }
     }
+
+    final standaloneRows = await _client
+        .from('episodes')
+        .select(_episodeColumns.join(','))
+        .isFilter('PodcastId', null)
+        .eq('IsPublished', true)
+        .eq('Status', 'published')
+        .eq('IsPremium', false)
+        .not('AudioUrl', 'is', null)
+        .order('PublishedAt', ascending: false)
+        .limit(limit);
+    final creatorIds = standaloneRows
+        .map((row) => row['CreatorId'] as String?)
+        .whereType<String>()
+        .toSet()
+        .toList();
+    final creators = <String, Map<String, dynamic>>{};
+    if (creatorIds.isNotEmpty) {
+      final creatorRows = await _client
+          .from('profiles')
+          .select('id,display_name,username,avatar_url')
+          .inFilter('id', creatorIds);
+      for (final row in creatorRows) {
+        creators[row['id'] as String] = row;
+      }
+    }
+
+    for (final row in standaloneRows) {
+      final episode = _episodeFromRow(row);
+      final creator = creators[row['CreatorId'] as String? ?? ''];
+      entries.add((
+        row: row,
+        podcast: Podcast(
+          id: 0,
+          title: 'Standalone episode',
+          creator: creator?['display_name'] as String? ?? 'EcoCast Creator',
+          creatorAvatar: photoIdFromUrl(
+            creator?['avatar_url'] as String? ?? '',
+          ),
+          cover: episode.artworkUrl ?? '',
+          duration: episode.duration,
+          category: 'Episode',
+          plays: episode.plays,
+          isLive: false,
+          episodes: 1,
+          description: episode.description ?? '',
+          creatorUsername: creator?['username'] as String? ?? '',
+        ),
+      ));
+    }
+
+    DateTime publishedAt(Map<String, dynamic> row) {
+      final value = row['PublishedAt'];
+      if (value is DateTime) return value;
+      return DateTime.tryParse(value as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+    }
+
+    entries.sort((a, b) => publishedAt(b.row).compareTo(publishedAt(a.row)));
+    return entries
+        .take(limit)
+        .map(
+          (entry) => NewEpisodeEntry(
+            episode: _episodeFromRow(entry.row),
+            podcast: entry.podcast,
+          ),
+        )
+        .toList();
   }
 
   @override
@@ -1087,9 +1175,9 @@ class SupabasePodcastRepository implements PodcastRepository {
     );
     if (standaloneResult is List) {
       episodes.addAll(
-        standaloneResult
-            .whereType<Map>()
-            .map((row) => EpisodeHit.fromJson(Map<String, dynamic>.from(row))),
+        standaloneResult.whereType<Map>().map(
+          (row) => EpisodeHit.fromJson(Map<String, dynamic>.from(row)),
+        ),
       );
     }
     final liveRooms = list(
@@ -1267,9 +1355,9 @@ class SupabasePodcastRepository implements PodcastRepository {
     );
     if (standaloneResult is List) {
       episodes.addAll(
-        standaloneResult
-            .whereType<Map>()
-            .map((row) => EpisodeHit.fromJson(Map<String, dynamic>.from(row))),
+        standaloneResult.whereType<Map>().map(
+          (row) => EpisodeHit.fromJson(Map<String, dynamic>.from(row)),
+        ),
       );
     }
 

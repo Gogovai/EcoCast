@@ -145,7 +145,6 @@ class _PhosphorIconBuilder {
 
   final int codePoint;
 
-  // IconData must be created dynamically because the font family depends on style.
   IconData call([PhosphorIconsStyle style = PhosphorIconsStyle.regular]) =>
       IconData(
         // ignore: non_const_argument_for_const_parameter
