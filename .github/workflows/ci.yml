@@ -30,9 +30,9 @@ jobs:
       - name: Test
         run: flutter test
       - name: Build web JavaScript
-        run: flutter build web --release
+        run: flutter build web --release --no-tree-shake-icons
       - name: Build web WebAssembly
-        run: flutter build web --release --wasm
+        run: flutter build web --release --wasm --no-tree-shake-icons
       - name: Build Android APK
         run: flutter build apk --debug
 
