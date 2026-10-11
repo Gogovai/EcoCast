@@ -572,43 +572,53 @@ class _EmptyState extends StatelessWidget {
 // ─── Shared widgets ─────────────────────────────────────────
 
 class _CircleBtn extends StatelessWidget {
-  const _CircleBtn({required this.icon, this.badge = 0, required this.onTap});
+  const _CircleBtn({
+    required this.icon,
+    this.badge = 0,
+    required this.onTap,
+  }) : tooltip = null;
 
   final IconData icon;
   final int badge;
   final VoidCallback onTap;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: CR.circleDec(bg: CR.card, borderColor: CR.border),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Icon(icon, size: 20, color: CR.cardForeground),
-            if (badge > 0)
-              Positioned(
-                top: -4,
-                right: -4,
-                child: Container(
-                  width: 20,
-                  height: 20,
-                  decoration: const BoxDecoration(
-                    color: CR.primary,
-                    shape: BoxShape.circle,
+    final button = Semantics(
+      button: true,
+      label: tooltip ?? (badge > 0 ? 'Open request inbox' : 'Go back'),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: CR.circleDec(bg: CR.card, borderColor: CR.border),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(icon, size: 20, color: CR.cardForeground),
+              if (badge > 0)
+                Positioned(
+                  top: -4,
+                  right: -4,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: const BoxDecoration(
+                      color: CR.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text('$badge', style: CR.labelPrimary),
                   ),
-                  alignment: Alignment.center,
-                  child: Text('$badge', style: CR.labelPrimary),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }
 

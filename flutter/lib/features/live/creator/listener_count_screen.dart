@@ -607,13 +607,17 @@ class _CircleBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: CR.circleDec(bg: CR.secondary, borderColor: CR.border),
-        child: Icon(icon, size: 20, color: CR.cardForeground),
+    return Semantics(
+      button: true,
+      label: 'Go back',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: CR.circleDec(bg: CR.secondary, borderColor: CR.border),
+          child: Icon(icon, size: 20, color: CR.cardForeground),
+        ),
       ),
     );
   }

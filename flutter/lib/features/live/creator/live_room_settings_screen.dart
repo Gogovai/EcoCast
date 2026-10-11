@@ -431,7 +431,8 @@ class _LiveRoomSettingsScreenState
         setState(() {
           _settingsInitialized = true;
           _callInsEnabled = currentHost.stageRequestsEnabled;
-          final greeting = currentHost.greetingMessage ==
+          final greeting =
+              currentHost.greetingMessage ==
                   'Welcome to the room — settle in and share what you notice.'
               ? ''
               : currentHost.greetingMessage;
@@ -2026,17 +2027,21 @@ class _CircleBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1C),
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF3A3A3D)),
+    return Semantics(
+      button: true,
+      label: 'Go back',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A1A1C),
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFF3A3A3D)),
+          ),
+          child: Icon(icon, size: size, color: Colors.white),
         ),
-        child: Icon(icon, size: size, color: Colors.white),
       ),
     );
   }
