@@ -32,6 +32,7 @@ class DecodePacketTests(unittest.TestCase):
             "url": None,
             "volume": 0.35,
             "requested_by": "host-user-id",
+            "room_name": "live-room-uuid",
             "issued_at": int(time.time()),
             "command_id": "test-command-1",
         }
@@ -93,6 +94,7 @@ class DecodePacketTests(unittest.TestCase):
         command = {
             "type": "ecocast.background_audio",
             "action": "pause",
+            "room_name": "live-room-uuid",
             "issued_at": int(time.time()) - 120,
             "command_id": "stale-command",
         }
