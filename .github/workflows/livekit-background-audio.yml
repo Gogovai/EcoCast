@@ -1,0 +1,29 @@
+name: LiveKit background audio service
+
+on:
+  pull_request:
+    paths:
+      - "services/livekit-background-audio/**"
+      - ".github/workflows/livekit-background-audio.yml"
+  push:
+    branches: [master, main]
+    paths:
+      - "services/livekit-background-audio/**"
+      - ".github/workflows/livekit-background-audio.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/livekit-background-audio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/livekit-background-audio/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v test_app.py
+      - run: docker build -t ecocast-livekit-background-audio .
