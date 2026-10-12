@@ -26,7 +26,7 @@ class LiveRoomRouteArgs { const LiveRoomRouteArgs({required this.room, this.isHo
 class LiveRoomDeepLinkArgs { const LiveRoomDeepLinkArgs({required this.roomId, this.isHost=false}); final int roomId; final bool isHost; }
 class LiveRoomScreen extends ConsumerStatefulWidget { const LiveRoomScreen({super.key,this.room,this.isHost=false,this.roomId}); final LiveRoom? room; final bool isHost; final int? roomId; @override ConsumerState<LiveRoomScreen> createState()=>_LiveRoomScreenState(); }
 class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
-  LiveRoom? _resolvedRoom; bool _resolving=true; bool _failed=false; bool _joined=false; bool _roomEnded=false; bool _effectiveIsHost=false; Timer? _heartbeat; Timer? _sessionWarningTimer; Timer? _sessionEndTimer; bool _sessionWarningShown=false;
+  LiveRoom? _resolvedRoom; bool _resolving=true; bool _failed=false; bool _joined=false; bool _roomEnded=false; bool _effectiveIsHost=false; String _failureMessage='Could not connect to the live room.'; Timer? _heartbeat; Timer? _sessionWarningTimer; Timer? _sessionEndTimer; bool _sessionWarningShown=false;
   late final LiveVoiceNotifier _voice; late final LiveRepository _repo;
   LiveRoom? get _room=>widget.room??_resolvedRoom;
   @override void initState(){super.initState();_effectiveIsHost=widget.isHost;_voice=ref.read(liveVoiceProvider.notifier);_repo=ref.read(liveRepositoryProvider);WidgetsBinding.instance.addPostFrameCallback((_)=>_resolveAndEnter());}
@@ -36,7 +36,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       if(room==null&&widget.roomId!=null) room=await _repo.getLiveRoom(widget.roomId!);
       room??=await _repo.getActiveHostedRoom();
       final liveRoom=room;
-      if(liveRoom==null||liveRoom.id==0){if(mounted)setState((){_failed=true;_resolving=false;});return;}
+      if(liveRoom==null||liveRoom.id==0){if(mounted)setState((){_failed=true;_resolving=false;_failureMessage='This live room is unavailable or has ended.';});return;}
       // Never trust a route argument to grant creator controls. Resolve the
       // actual owner from the persisted room record for every entry path.
       final user = ref.read(currentUserProvider);
@@ -94,7 +94,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     await _resolveAndEnter();
   }
 
-  Future<void> _connectVoice(LiveRoom room) async { final user=ref.read(currentUserProvider);if(user==null)return;try{await _voice.connect(room.id,canPublish:_effectiveIsHost,user:user);}catch(e){debugPrint('[live_room] voice connection failed: $e');if(mounted)_toast('Could not connect the live audio session.');} }
+  Future<void> _connectVoice(LiveRoom room) async { final user=ref.read(currentUserProvider);if(user==null){if(mounted)setState((){_failed=true;_resolving=false;_joined=false;_failureMessage='Sign in to join this live room.';});return;}try{await _voice.connect(room.id,canPublish:_effectiveIsHost,user:user);final voiceState=ref.read(liveVoiceProvider);if(voiceState.status==LiveVoiceStatus.error)throw StateError(voiceState.error??'Live audio connection failed');}catch(e){debugPrint('[live_room] voice connection failed: $e');if(mounted)setState((){_failed=true;_resolving=false;_joined=false;_failureMessage='Could not connect to live audio. Check your connection and microphone permissions, then retry.';});} }
   void _startSessionTimers() {
     _sessionWarningTimer?.cancel();
     _sessionEndTimer?.cancel();
