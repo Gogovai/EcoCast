@@ -34,7 +34,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     try {
       var room=widget.room;
       if(room==null&&widget.roomId!=null) room=await _repo.getLiveRoom(widget.roomId!);
-      room??=await _repo.getActiveHostedRoom();
+      // Only resolve the current user's hosted room when no room was requested.
+      // A stale/invalid deep link must never silently open a different room.
+      if (room == null && widget.roomId == null) {
+        room = await _repo.getActiveHostedRoom();
+      }
       final liveRoom=room;
       if(liveRoom==null||liveRoom.id==0){if(mounted)setState((){_failed=true;_resolving=false;_failureMessage='This live room is unavailable or has ended.';});return;}
       // Never trust a route argument to grant creator controls. Resolve the
