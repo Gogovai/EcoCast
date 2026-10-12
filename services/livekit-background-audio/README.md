@@ -1,104 +1,112 @@
 # EcoCast LiveKit background-audio publisher
 
-The Flutter `just_audio` widget only plays sound on the device running it. It
-does not publish that sound into a LiveKit room. This worker joins the room as
-a separate LiveKit Agent and publishes the selected music as a LiveKit audio
-track, so remote listeners can hear it alongside the host and stage speakers.
+The Flutter client's local music player is not room audio. This worker joins
+the same LiveKit room as a dedicated participant and publishes the selected
+track, allowing remote listeners and the room-composite Egress recording to
+hear it alongside the host and invited speakers.
 
-## Deploy
+## Background audio worker
 
-## Deploy to LiveKit Cloud
+The agent name must be exactly `ecocast-background-audio`, matching the
+dispatch name in `agent.py`. Deploy it into the same LiveKit project used by
+EcoCast's Edge Functions.
 
-The agent must be deployed into the **same LiveKit Cloud project** used by
-EcoCast's `livekit-token` Edge Function. From this directory on a machine
-where the LiveKit CLI is installed and authenticated:
+The worker requires these **server-side** environment variables:
+
+- `LIVEKIT_URL`
+- `LIVEKIT_API_KEY`
+- `LIVEKIT_API_SECRET`
+
+The worker accepts only HMAC-signed control envelopes from EcoCast's
+`livekit-background-audio` Edge Function. It verifies the signature, issue
+time, command ID, room name, and owner identity; accepts audio URLs only from
+the project's public `audio` bucket; rejects redirects; and caps downloads
+at 25 MB. The worker and Edge Function must use the same LiveKit API secret.
+Do not place secrets in Flutter configuration, commit them to Git, or paste
+them into chat.
+
+### Deploying the worker
+
+The repository workflow `.github/workflows/deploy-livekit-background-audio.yml`
+supports manual `create`, `deploy`, and `status` operations. The first
+`create` operation registers the agent and generates `livekit.toml`; the
+workflow opens a PR to persist that generated configuration. Merge that
+configuration PR before subsequent deploy/status operations. The create
+workflow also waits for the agent to become ready.
+
+For a manual LiveKit Cloud deployment, use the LiveKit CLI from this directory:
 
 ```sh
 lk cloud auth
 lk agent create .
 ```
 
-The first create registers the agent and writes `livekit.toml`; subsequent
-code updates use `lk agent deploy .`. Confirm the registered agent name is
-`ecocast-background-audio` (the dispatch name in `agent.py`). If the project
-requires manual environment secrets, configure the same LiveKit URL/API key/API
-secret used by EcoCast, without committing them.
+For later updates:
 
-For a non-LiveKit-Cloud server, run the container as a persistent worker and
-set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` in the
-container's secret environment.
+```sh
+lk agent deploy .
+```
 
-Deploy this directory as a persistent LiveKit Agents worker (LiveKit Cloud
-Agents or a long-running container). The agent must be registered under the
-exact name `ecocast-background-audio`.
+The worker image is defined by `Dockerfile`. It installs FFmpeg and the Python
+dependencies, then starts the LiveKit agent. The automated worker workflow
+runs Python unit tests, compiles the Python source, and builds the container.
 
-Required worker environment variables:
+## Supabase Edge Function configuration
 
-- `LIVEKIT_URL`: WebSocket LiveKit URL for the Agents worker (typically `wss://...`).
+The `livekit-background-audio` function requires:
+
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `LIVEKIT_URL`
 - `LIVEKIT_API_KEY`
 - `LIVEKIT_API_SECRET`
 
-The Edge Function `livekit-background-audio` also needs the existing
-`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
-`LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` secrets. Set
-`LIVEKIT_BACKGROUND_AUDIO_AGENT_NAME=ecocast-background-audio` if using a
-non-default worker name. Never commit credentials.
+Deploy this function **only after** the matching signed-command worker is
+deployed and healthy. The currently deployed function version must not be
+replaced independently of the worker: an old worker cannot process the signed
+command envelope.
 
-Deploy the Edge Function with:
+## Mixed-room recording with LiveKit Egress
 
-```sh
-supabase functions deploy livekit-background-audio
-supabase secrets set LIVEKIT_URL=... LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=...
-```
+The `livekit-room-recording` Edge Function starts an audio-only
+room-composite Egress recording and writes an MP3 file to Supabase Storage.
+That server-side recording is intended to mix host audio, invited speakers,
+and the background-audio participant into one recording. The client waits for
+the object to appear in the `audio` bucket and then calls
+`finalize-live-recording` to create the episode.
 
-The worker needs outbound access to the LiveKit server and HTTPS access to the
-host-selected audio URL. Supported formats are the common formats decoded by
-LiveKit Agents' FFmpeg/PyAV audio source. Use public HTTPS URLs accessible to
-the worker; authenticated app-only URLs will not work unless the worker is
-given a server-side signed URL.
-
-## Mixed room recording (LiveKit Egress)
-
-EcoCast now has a `livekit-room-recording` Supabase Edge Function. The host
-record button starts audio-only room-composite Egress, which mixes every
-subscribed LiveKit participant track (including the background-audio agent)
-into a single OGG file. Stopping the recording waits for the file to appear in
-the existing Supabase Storage `audio` bucket and then the app sends that path
-to `finalize-live-recording` to create the episode. If Egress is not
-configured, the Flutter UI explicitly falls back to the older local-microphone
-recording and warns that guest audio/music may be missing.
-
-Configure these **server-side Supabase Edge Function secrets** before using
-mixed recording:
+Configure these **server-side Supabase Edge Function secrets** before
+starting a mixed recording:
 
 - `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`
-- `LIVEKIT_EGRESS_S3_ACCESS_KEY`, `LIVEKIT_EGRESS_S3_SECRET`
-- `LIVEKIT_EGRESS_S3_ENDPOINT`: the S3 endpoint from Supabase Storage settings
-  (prefer the direct storage hostname, e.g. `https://<project-ref>.storage.supabase.co/storage/v1/s3`)
-- `LIVEKIT_EGRESS_S3_REGION`: the exact region shown in Supabase Storage S3 settings
+- `LIVEKIT_EGRESS_S3_ACCESS_KEY`
+- `LIVEKIT_EGRESS_S3_SECRET`
+- `LIVEKIT_EGRESS_S3_ENDPOINT`: the S3-compatible endpoint from Supabase
+  Storage settings (typically the project's direct storage hostname ending
+  in `/storage/v1/s3`)
+- `LIVEKIT_EGRESS_S3_REGION`: the exact region shown in Supabase Storage S3
+  settings
 - `LIVEKIT_EGRESS_S3_BUCKET`: optional; defaults to `audio`
 
-Create S3 access credentials in the Supabase project's Storage S3 settings.
-They provide server-side Storage access and must never be placed in Flutter
-configuration, committed to Git, or pasted into chat. Ensure the `audio`
-bucket exists and is public if episodes continue to use public Storage URLs.
-Then deploy/update the function:
+Create the S3 access credentials in Supabase Storage settings. They provide
+server-side storage access and must never be added to Flutter configuration or
+committed to Git. The `audio` bucket must exist and be public if published
+episodes use public Storage URLs.
 
-```sh
-supabase functions deploy livekit-room-recording
-```
+The recording function is already deployed, but a successful deployment does
+not prove that Egress credentials, endpoint, bucket permissions, or upload
+finalization are configured correctly. A real start/stop/upload/finalize test
+is still required. In release builds, EcoCast must not silently substitute a
+host-microphone-only recording when mixed Egress fails.
 
-LiveKit Cloud Egress is required for this flow. The Edge Function is deployed,
-but recording cannot start until the Egress Storage secrets above are configured
-and a real live-room start/stop cycle is tested.
+## Verification and known limitation
 
-## Behavior and recording
+The worker unit tests cover data-packet parsing, signed-command verification,
+stale command rejection, and audio URL validation. GitHub Actions must pass
+before the branch can be considered CI-verified.
 
-The publisher uses a separate audio track rather than replacing/mutating the
-host microphone. Pause and volume/source changes are sent as reliable room
-data messages. The existing client-side recording implementation is not a
-room mix: on web it captures the creator's local audio track, and on native it
-records the device microphone. To make saved recordings contain host speech,
-guest speech, and music together, configure LiveKit Egress composite audio
-recording or a server-side mixed-track recording pipeline separately. This
-worker intentionally does not claim to fix that recording limitation.
+Native per-speaker volume control is not implemented in the current Flutter
+LiveKit SDK integration; the UI hides that control on native platforms. Do not
+advertise it as supported until a proper gain implementation is available and
+tested.
