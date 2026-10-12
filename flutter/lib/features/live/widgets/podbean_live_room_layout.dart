@@ -324,6 +324,9 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   }
 
   void _watchHostRequests(List<SpeakerRequest> requests) {
+    // Speaker-request notifications contain a host-only action. Never expose
+    // the creator control panel to listeners through a snackbar deep action.
+    if (!widget.isHost) return;
     if (!_requestsInitialized) {
       _knownRequestIds.addAll(requests.map((r) => r.id));
       _requestsInitialized = true;
