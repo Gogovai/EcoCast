@@ -626,7 +626,7 @@ class LiveRoomCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: width < 220 ? 15 : 17,
-                          fontWeight: FontWeight.w750,
+                          fontWeight: FontWeight.w700,
                           height: 1.25,
                           color: AppColors.textPrimary,
                         ),
