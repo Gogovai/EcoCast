@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../live_host_data.dart';
 import '../live_host_provider.dart';
 
-/// Plays the host-selected background track on each connected room device.
-/// Supports background playback, volume control, and synchronization across devices.
+/// Synchronizes the host's background-audio controls with the server-side
+/// LiveKit publisher. Music is published as a real room track, not played only
+/// on the host's device. LiveKit delivers that track to subscribed listeners.
 class LiveRoomBackgroundAudio extends ConsumerStatefulWidget {
   const LiveRoomBackgroundAudio({super.key});
 
@@ -19,100 +20,85 @@ class LiveRoomBackgroundAudio extends ConsumerStatefulWidget {
 
 class _LiveRoomBackgroundAudioState
     extends ConsumerState<LiveRoomBackgroundAudio> {
-  final AudioPlayer _player = AudioPlayer();
-  StreamSubscription<PlayerException>? _errorSubscription;
-  String? _loadedUrl;
-  double? _appliedVolume;
-  bool? _appliedPlaying;
+  String? _lastUrl;
+  double? _lastVolume;
+  bool? _lastPlaying;
+  bool _hasSentInitialCommand = false;
+  bool _requestInFlight = false;
   int _syncVersion = 0;
 
   @override
   void initState() {
     super.initState();
-    _errorSubscription = _player.errorStream.listen(_reportPlaybackError);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_sync(ref.read(liveHostProvider).host));
     });
   }
 
-  @override
-  void dispose() {
-    _errorSubscription?.cancel();
-    _player.dispose();
-    super.dispose();
-  }
-
   Future<void> _sync(LiveHostState? host) async {
-    final version = ++_syncVersion;
-    final url = host?.backgroundAudioUrl;
+    if (host == null) return;
 
-    if (url == null || url.isEmpty) {
-      if (_loadedUrl != null) {
-        await _player.stop();
-        _loadedUrl = null;
-        _appliedPlaying = false;
-      }
+    final url = host.backgroundAudioUrl;
+    final volume = host.backgroundAudioVolume.clamp(0.0, 1.0).toDouble();
+    final playing = host.backgroundAudioPlaying && url != null && url.isNotEmpty;
+
+    if (_hasSentInitialCommand &&
+        _lastUrl == url &&
+        _lastVolume == volume &&
+        _lastPlaying == playing) {
       return;
     }
 
+    final version = ++_syncVersion;
+    _lastUrl = url;
+    _lastVolume = volume;
+    _lastPlaying = playing;
+    _hasSentInitialCommand = true;
+
+    // Avoid overlapping requests when a host changes the volume slider quickly.
+    while (_requestInFlight) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (!mounted || version != _syncVersion) return;
+    }
+    _requestInFlight = true;
     try {
-      if (_loadedUrl != url) {
-        await _player.setUrl(url);
-        if (!mounted || version != _syncVersion) return;
-        _loadedUrl = url;
-        _appliedVolume = null;
-        _appliedPlaying = null;
-        await _player.setLoopMode(LoopMode.one);
-      }
+      final response = await Supabase.instance.client.functions.invoke(
+        'livekit-background-audio',
+        body: {
+          'room_id': ref.read(liveHostProvider).host == null
+              ? null
+              : _roomIdFromProvider(),
+          'url': url,
+          'volume': volume,
+          'playing': playing,
+        },
+      );
       if (!mounted || version != _syncVersion) return;
-
-      final volume = host!.backgroundAudioVolume.clamp(0.0, 1.0).toDouble();
-      if (_appliedVolume != volume) {
-        await _player.setVolume(volume);
-        _appliedVolume = volume;
+      if (response.status < 200 || response.status >= 300) {
+        throw StateError('Background audio publisher returned ${response.status}');
       }
-      if (!mounted || version != _syncVersion) return;
-
-      if (host.backgroundAudioPlaying && _appliedPlaying != true) {
-        _appliedPlaying = true;
-        unawaited(
-          _player.play().catchError((Object error) {
-            if (error is! PlayerInterruptedException) {
-              _reportPlaybackError(error);
-            }
-          }),
+    } catch (error) {
+      debugPrint('LiveKit background audio update failed: $error');
+      if (mounted && version == _syncVersion) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Room music could not be published. Check the audio service and retry.',
+            ),
+          ),
         );
-      } else if (!host.backgroundAudioPlaying && _appliedPlaying != false) {
-        await _player.pause();
-        _appliedPlaying = false;
       }
-    } catch (error, stackTrace) {
-      debugPrint('Live-room background audio failed: $error\n$stackTrace');
-      if (!mounted || version != _syncVersion) return;
-      _appliedPlaying = false;
-      _showPlaybackError();
+    } finally {
+      _requestInFlight = false;
     }
   }
 
-  void _reportPlaybackError(Object error) {
-    debugPrint('Live-room background audio playback failed: $error');
-    if (mounted) {
-      _appliedPlaying = false;
-      _showPlaybackError();
-    }
-  }
-
-  void _showPlaybackError() {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        content: const Text('Room audio could not start on this device.'),
-        action: SnackBarAction(
-          label: 'Retry',
-          onPressed: () => unawaited(_sync(ref.read(liveHostProvider).host)),
-        ),
-      ),
-    );
+  String _roomIdFromProvider() {
+    // The host repository uses the active room ID; the widget's key is set by
+    // CreatorLiveRoomLayout, which supplies the actual ID through the key.
+    final key = widget.key;
+    if (key is ValueKey<String>) return key.value;
+    return '';
   }
 
   @override
