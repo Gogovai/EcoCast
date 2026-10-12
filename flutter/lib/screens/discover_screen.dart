@@ -502,11 +502,30 @@ class _LiveRoomsGrid extends ConsumerWidget {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
+            if (constraints.maxWidth < 600) {
+              return SizedBox(
+                height: 250,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  itemCount: rooms.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final room = rooms[index];
+                    return LiveRoomCard(
+                      room: room,
+                      width: 150,
+                      onTap: () => _openLiveRoomFromDiscover(context, room),
+                    );
+                  },
+                ),
+              );
+            }
             final columns = constraints.maxWidth >= 1100
                 ? 4
                 : constraints.maxWidth >= 720
-                ? 3
-                : 2;
+                    ? 3
+                    : 2;
             final gap = 14.0;
             final width =
                 (constraints.maxWidth - gap * (columns - 1)) / columns;
@@ -517,29 +536,7 @@ class _LiveRoomsGrid extends ConsumerWidget {
                 return LiveRoomCard(
                   room: room,
                   width: width,
-                  onTap: () => context.push(
-                    AppRoutes.liveRoom,
-                    extra: LiveRoomRouteArgs(
-                      room: LiveRoom(
-                        id: room.id,
-                        title: room.title,
-                        host: Creator(
-                          id: 0,
-                          name: room.hostName,
-                          handle: '@host',
-                          avatar: room.hostAvatar,
-                          followers: '${room.listeners}',
-                          category: room.category,
-                          verified: false,
-                          podcasts: 0,
-                        ),
-                        category: room.category,
-                        listeners: '${room.listeners}',
-                        pinnedMessage: '',
-                        coverUrl: room.coverUrl,
-                      ),
-                    ),
-                  ),
+                  onTap: () => _openLiveRoomFromDiscover(context, room),
                 );
               }).toList(),
             );
@@ -549,6 +546,32 @@ class _LiveRoomsGrid extends ConsumerWidget {
       ],
     );
   }
+}
+
+void _openLiveRoomFromDiscover(BuildContext context, HomeLiveRoom room) {
+  context.push(
+    AppRoutes.liveRoom,
+    extra: LiveRoomRouteArgs(
+      room: LiveRoom(
+        id: room.id,
+        title: room.title,
+        host: Creator(
+          id: 0,
+          name: room.hostName,
+          handle: '@host',
+          avatar: room.hostAvatar,
+          followers: '${room.listeners}',
+          category: room.category,
+          verified: false,
+          podcasts: 0,
+        ),
+        category: room.category,
+        listeners: '${room.listeners}',
+        pinnedMessage: '',
+        coverUrl: room.coverUrl,
+      ),
+    ),
+  );
 }
 
 class _PodcastsGrid extends StatelessWidget {
@@ -564,33 +587,58 @@ class _PodcastsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isTrending = title.toLowerCase().contains('trending');
     return Column(
       children: [
         DiscoverySectionHeader(title: title, onSeeAll: onSeeAll),
         LayoutBuilder(
           builder: (context, constraints) {
+            if (constraints.maxWidth < 600) {
+              return SizedBox(
+                height: 232,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final podcast = items[index];
+                    return PodcastCard(
+                      podcast: podcast,
+                      width: 150,
+                      trending: isTrending,
+                      rank: isTrending ? index + 1 : null,
+                      onTap: () => context.push(
+                        AppRoutes.podcast.replaceFirst(':id', '${podcast.id}'),
+                      ),
+                    );
+                  },
+                ),
+              );
+            }
             final columns = constraints.maxWidth >= 1100
                 ? 5
                 : constraints.maxWidth >= 720
-                ? 4
-                : 2;
+                    ? 4
+                    : 2;
             final gap = 14.0;
             final width =
                 (constraints.maxWidth - gap * (columns - 1)) / columns;
             return DiscoveryGrid(
               spacing: gap,
               runSpacing: 18,
-              children: items
-                  .map(
-                    (p) => PodcastCard(
-                      podcast: p,
-                      width: width,
-                      onTap: () => context.push(
-                        AppRoutes.podcast.replaceFirst(':id', '${p.id}'),
-                      ),
-                    ),
-                  )
-                  .toList(),
+              children: items.asMap().entries.map((entry) {
+                final podcast = entry.value;
+                return PodcastCard(
+                  podcast: podcast,
+                  width: width,
+                  trending: isTrending,
+                  rank: isTrending ? entry.key + 1 : null,
+                  onTap: () => context.push(
+                    AppRoutes.podcast.replaceFirst(':id', '${podcast.id}'),
+                  ),
+                );
+              }).toList(),
             );
           },
         ),
