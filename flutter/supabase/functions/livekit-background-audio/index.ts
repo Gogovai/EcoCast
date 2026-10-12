@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
   }
 
   const { data: room, error: roomError } = await admin
-    .from('live_audio_rooms').select('"HostCreatorId"').eq('"Id"', roomId).maybeSingle();
+    .from('live_audio_rooms').select('"HostCreatorId","Status"').eq('"Id"', roomId).maybeSingle();
   if (roomError || !room) return respond(404, { error: 'Room not found' });
   let authorized = room['HostCreatorId'] === auth.user.id;
   if (!authorized) {
@@ -62,6 +62,9 @@ Deno.serve(async (req) => {
     authorized = member?.['Role'] === 'co_host';
   }
   if (!authorized) return respond(403, { error: 'Only the host or co-host can control room audio' });
+  if (playing && room['Status'] !== 'live') {
+    return respond(409, { error: 'Background audio can only be started in a live room' });
+  }
 
   try {
     const upstream = await fetch(`${publisherUrl}/rooms/${encodeURIComponent(roomId)}/background-audio`, {
