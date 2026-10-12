@@ -23,13 +23,14 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 - Prevent invalid room deep links from silently falling back to a different active hosted room.
 - Roll back optimistic room music state if the server rejects publication.
 - Hide native per-speaker volume sliders because native per-track gain is not implemented; the UI states the limitation rather than pretending the slider works.
+- Add the missing `live_room_members."IsForceMuted"` column (migration `20261012173749_add_live_room_force_mute.sql`) required by the existing host-state query and force-mute controls.
 - Add unit tests for agent packet parsing, signatures, and audio URL validation.
 - Persist generated LiveKit agent configuration during first-time creation and wait for readiness.
 
 ## Verification evidence
 
 - GitHub Actions runs continue to fail before any job steps execute. Recent job snapshots report steps as null; therefore Flutter analysis/tests/builds, Edge Function checks, and worker tests are not verified by CI. The latest CI run is [38285074123](https://github.com/Gogovai/EcoCast/actions/runs/38284523260), and the background-agent workflow is [38285074144](https://github.com/Gogovai/EcoCast/actions/runs/38284523252); both fail before steps are created.
-- Successfully deployed Supabase Edge Function versions: `finalize-live-recording` v9, `livekit-room-recording` v5, `livekit-token` v19, and `livekit-sync-participant-role` v1. Deployment success confirms the code was accepted by the Edge Functions platform, but authenticated end-to-end behavior is not yet verified.
+- Successfully deployed Supabase Edge Function versions: `finalize-live-recording` v9, `livekit-room-recording` v5, `livekit-token` v21, and `livekit-sync-participant-role` v3. The `IsForceMuted` schema migration was applied and verified in the live database. Deployment success confirms the code was accepted by the Edge Functions platform, but authenticated end-to-end behavior is not yet verified.
 - The updated `livekit-background-audio` Edge Function has intentionally not been deployed yet: the currently running LiveKit agent must first be updated to verify signed command envelopes, or the old agent and new function would be incompatible. No `livekit.toml` is present in the repository yet, so the first-time LiveKit Cloud agent creation workflow must run successfully and generate its config before deployment can complete.
 - Workflow retry requests were accepted, but subsequent runs again failed before steps. This is a runner/workflow execution blocker, not a passing test result.
 - Supabase previously reported livekit-background-audio and livekit-room-recording active at version 3. This does not prove the new branch code is deployed.
