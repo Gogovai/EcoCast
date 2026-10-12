@@ -18,6 +18,7 @@
 // ============================================================================
 
 import { AccessToken } from 'npm:livekit-server-sdk@2.10.1';
+import { TrackSource } from 'npm:@livekit/protocol';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const livekitUrl = Deno.env.get('LIVEKIT_URL') ?? '';
@@ -154,6 +155,8 @@ Deno.serve(async (req) => {
     canPublish,
     canSubscribe: true,
     canPublishData: canPublish,
+    // EcoCast rooms are audio-only; never grant camera or screen publishing.
+    canPublishSources: canPublish ? [TrackSource.MICROPHONE] : [],
   });
 
   const token = await at.toJwt();
