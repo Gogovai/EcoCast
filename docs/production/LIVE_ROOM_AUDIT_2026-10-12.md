@@ -35,7 +35,7 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 ### Critical
 
 1. Restore functioning CI execution and obtain green results for Flutter analyze/tests, web and native builds, Edge Function checks, and Python worker tests/container build.
-2. Deploy the reviewed worker and required Edge Function versions using the configured production secrets; verify worker registration and healthy logs. Do not paste secrets into issues or chat.
+2. Deploy in compatibility order: deploy and verify the LiveKit background-audio worker first, then deploy its matching signed-command Edge Function. Deploy the participant-permission sync and microphone-only token changes before rolling out the client. Verify worker registration and healthy logs. Do not paste secrets into issues or chat.
 3. Verify Egress storage credentials, endpoint, bucket, permissions, start/stop lifecycle, object upload, retry behavior, and episode finalization.
 4. Run a real two-device creator/listener test on separate networks. Verify host and guest audio, background music, mute/unmute, stage approval/demotion, reconnects, and playback of the final mixed recording.
 5. Test room ending, interrupted recording finalization, duplicate end taps, and recovery after network loss against real Supabase data.
