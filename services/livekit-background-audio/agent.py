@@ -98,8 +98,7 @@ async def _download_audio(url: str) -> str:
     fd, path = tempfile.mkstemp(prefix="ecocast-background-", suffix=suffix)
     total = 0
     try:
-        # Wrap the descriptor immediately so every failure path closes it,
-        # including HTTP errors before the response body is written.
+        # Open the descriptor before any network I/O so every error path closes it.
         with os.fdopen(fd, "wb") as output:
             async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
                 async with client.stream("GET", url) as response:
@@ -110,8 +109,13 @@ async def _download_audio(url: str) -> str:
                     if content_type and content_type not in ALLOWED_CONTENT_TYPES:
                         raise ValueError("The selected file is not a supported audio type.")
                     declared_length = response.headers.get("content-length")
-                    if declared_length and int(declared_length) > MAX_TRACK_BYTES:
-                        raise ValueError("Background audio exceeds the 25 MB limit.")
+                    if declared_length:
+                        try:
+                            declared_size = int(declared_length)
+                        except ValueError as error:
+                            raise ValueError("Invalid audio content length.") from error
+                        if declared_size > MAX_TRACK_BYTES:
+                            raise ValueError("Background audio exceeds the 25 MB limit.")
                     async for chunk in response.aiter_bytes():
                         total += len(chunk)
                         if total > MAX_TRACK_BYTES:
@@ -126,8 +130,6 @@ async def _download_audio(url: str) -> str:
         except OSError:
             pass
         raise
-
-
 @server.rtc_session(agent_name="ecocast-background-audio")
 async def entrypoint(ctx: JobContext) -> None:
     try:
@@ -154,59 +156,15 @@ async def entrypoint(ctx: JobContext) -> None:
 
     initial_path = await _download_audio(initial_url)
     current_path = initial_path
-    player: BackgroundAudioPlayer | None = None
-    playback: Any = None
-    playback_task: asyncio.Task[None] | None = None
-
-    async def apply_command(packet: Any, *_: Any) -> None:
-        nonlocal playback, playback_task, current_path
-        command = _decode_signed_command(packet, control_secret)
-        if not command or command.get("requested_by") != owner_id:
-            return
-        action = command.get("action")
-        if action == "pause":
-            if playback is not None:
-                playback.stop()
-            logger.info("Background audio paused")
-            return
-        if action != "play":
-            return
-        url = command.get("url")
-        try:
-            volume = float(command.get("volume", 0.35))
-            if not 0.0 <= volume <= 1.0:
-                return
-            new_path = await _download_audio(url)
-        except Exception:
-            logger.exception("Could not load requested background audio")
-            return
-        if playback is not None:
-            playback.stop()
-        if playback_task is not None:
-            playback_task.cancel()
-            await asyncio.gather(playback_task, return_exceptions=True)
-        if player is None:
-            try:
-                os.unlink(new_path)
-            except OSError:
-                pass
-            return
-        playback = player.play(AudioConfig(new_path, volume=volume), loop=True)
-        playback_task = asyncio.create_task(_wait_for_playback(playback))
-        old_path = current_path
-        current_path = new_path
-        if old_path != new_path:
-            try:
-                os.unlink(old_path)
-            except OSError:
-                pass
-        logger.info("Background audio updated")
-
+    player = None
+    playback = None
+    playback_task = None
     try:
         await ctx.connect()
         await ctx.room.local_participant.set_metadata(
             json.dumps({"ecocast_role": "background_audio_publisher"})
         )
+
         player = BackgroundAudioPlayer()
         await player.start(room=ctx.room)
         playback = player.play(
@@ -214,6 +172,42 @@ async def entrypoint(ctx: JobContext) -> None:
             loop=True,
         )
         playback_task = asyncio.create_task(_wait_for_playback(playback))
+
+        async def apply_command(packet: Any, *_: Any) -> None:
+            nonlocal playback, playback_task, current_path
+            command = _decode_signed_command(packet, control_secret)
+            if not command or command.get("requested_by") != owner_id:
+                return
+            action = command.get("action")
+            if action == "pause":
+                playback.stop()
+                logger.info("Background audio paused")
+                return
+            if action != "play":
+                return
+            url = command.get("url")
+            try:
+                volume = float(command.get("volume", 0.35))
+                if not 0.0 <= volume <= 1.0:
+                    return
+                new_path = await _download_audio(url)
+            except Exception:
+                logger.exception("Could not load requested background audio")
+                return
+            playback.stop()
+            playback_task.cancel()
+            await asyncio.gather(playback_task, return_exceptions=True)
+            playback = player.play(AudioConfig(new_path, volume=volume), loop=True)
+            playback_task = asyncio.create_task(_wait_for_playback(playback))
+            old_path = current_path
+            current_path = new_path
+            if old_path != new_path:
+                try:
+                    os.unlink(old_path)
+                except OSError:
+                    pass
+            logger.info("Background audio updated")
+
         ctx.room.on("data_received", apply_command)
         await ctx.wait_for_disconnect()
     finally:
@@ -224,11 +218,11 @@ async def entrypoint(ctx: JobContext) -> None:
             await asyncio.gather(playback_task, return_exceptions=True)
         if player is not None:
             await player.aclose()
-        try:
-            os.unlink(current_path)
-        except OSError:
-            pass
-
+        for temporary_path in {initial_path, current_path}:
+            try:
+                os.unlink(temporary_path)
+            except OSError:
+                pass
 
 async def _wait_for_playback(handle: Any) -> None:
     try:
