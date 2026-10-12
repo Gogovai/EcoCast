@@ -122,18 +122,6 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Verify the object exists in the expected bucket before publishing a URL.
-    const { data: storedObject, error: storageError } = await serviceClient.storage
-      .from("audio")
-      .list(user.id, { search: storage_path.slice(user.id.length + 1), limit: 100 });
-    const requestedName = storage_path.slice(user.id.length + 1);
-    if (storageError || !storedObject?.some((item) => item.name === requestedName && Number(item.metadata?.size ?? 0) > 0)) {
-      return new Response(
-        JSON.stringify({ ok: false, error: "Recording file was not found in the audio bucket" }),
-        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
     // ── Idempotency guard ──────────────────────────────────────────────
     // A retried end-live (network blip, double tap) must never create a
     // duplicate episode. If this room already produced one, return it.
@@ -157,6 +145,50 @@ Deno.serve(async (req: Request) => {
         );
       }
       // The referenced episode was deleted — fall through and recreate.
+    }
+
+    // Recovery guard: metadata can fail to persist after the episode insert.
+    // The storage URL is deterministic, so find an already-created episode
+    // before attempting another insert for the same recording.
+    const { data: episodeByAudioUrl } = await serviceClient
+      .from("episodes")
+      .select('"PublicId", "AudioUrl"')
+      .eq('"Guid"', serviceClient.storage.from("audio").getPublicUrl(storage_path).data.publicUrl)
+      .maybeSingle();
+    if (episodeByAudioUrl) {
+      await serviceClient
+        .from("live_audio_rooms")
+        .update({
+          '"RecordingMetadata"': {
+            ...existingMeta,
+            storage_path,
+            audio_url: episodeByAudioUrl["AudioUrl"],
+            episode_public_id: episodeByAudioUrl["PublicId"],
+            finalized_at: new Date().toISOString(),
+          },
+        })
+        .eq('"PublicId"', room_id);
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          idempotent: true,
+          episode_public_id: episodeByAudioUrl["PublicId"],
+          audio_url: episodeByAudioUrl["AudioUrl"],
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Verify the object exists in the expected bucket before publishing a URL.
+    const { data: storedObject, error: storageError } = await serviceClient.storage
+      .from("audio")
+      .list(user.id, { search: storage_path.slice(user.id.length + 1), limit: 100 });
+    const requestedName = storage_path.slice(user.id.length + 1);
+    if (storageError || !storedObject?.some((item) => item.name === requestedName && Number(item.metadata?.size ?? 0) > 0)) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Recording file was not found in the audio bucket" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     // Get public URL for the already-uploaded file.
