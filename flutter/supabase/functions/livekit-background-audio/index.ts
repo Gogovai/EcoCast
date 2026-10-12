@@ -119,7 +119,9 @@ Deno.serve(async (req: Request) => {
       // Do not broadcast the signed command to listeners: a listener could
       // capture and replay a valid host command. Deliver it only to the
       // background-audio publisher participant.
-      await rooms.sendData(roomName, packet, DataPacket_Kind.RELIABLE, [publisher.identity]);
+      await rooms.sendData(roomName, packet, DataPacket_Kind.RELIABLE, {
+        destinationIdentities: [publisher.identity],
+      });
     } else {
       // Refresh a pending dispatch with the newest URL/volume, and cancel it
       // when the host pauses before the agent has finished joining.
