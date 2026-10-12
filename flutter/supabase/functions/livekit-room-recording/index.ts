@@ -89,12 +89,12 @@ Deno.serve(async (req: Request) => {
       if (egressId && storagePath && metadata.egress_active === true) {
         return reply(200, { ok: true, already_recording: true });
       }
-      const path = `${user.id}/live_${roomPublicId}_${Date.now()}.ogg`;
+      const path = `${user.id}/live_${roomPublicId}_${Date.now()}.mp3`;
       const result = await egressRequest("StartRoomCompositeEgress", {
         roomName,
         audioOnly: true,
         fileOutputs: [{
-          fileType: "OGG",
+          fileType: "MP3",
           filepath: path,
           s3: {
             accessKey: s3AccessKey,
@@ -170,7 +170,12 @@ Deno.serve(async (req: Request) => {
       // fileExists() makes the next stop request idempotent.
       throw new Error("Audio was uploaded, but recording metadata could not be finalized.");
     }
-    return reply(200, { ok: true, storage_path: storagePath, mime_type: "audio/ogg" });
+    const mimeType = storagePath.toLowerCase().endsWith(".mp3")
+      ? "audio/mpeg"
+      : storagePath.toLowerCase().endsWith(".ogg")
+      ? "audio/ogg"
+      : "application/octet-stream";
+    return reply(200, { ok: true, storage_path: storagePath, mime_type: mimeType });
   } catch (error) {
     console.error("[livekit-room-recording]", error);
     return reply(500, { error: error instanceof Error ? error.message : "Server recording request failed." });
