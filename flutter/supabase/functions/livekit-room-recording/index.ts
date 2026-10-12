@@ -157,11 +157,12 @@ Deno.serve(async (req: Request) => {
     if (!uploaded) {
       return reply(504, { error: "LiveKit stopped the recording but the audio file has not appeared in Storage yet. Retry End Recording; the recording metadata was retained." });
     }
+    const stoppedAt = new Date().toISOString();
     const { error: stoppedMetadataError } = await admin.from("live_audio_rooms").update({
       "RecordingMetadata": {
         ...metadata,
         egress_active: false,
-        egress_stopped_at: new Date().toISOString(),
+        egress_stopped_at: stoppedAt,
         egress_storage_path: storagePath,
       },
     }).eq('"PublicId"', roomPublicId);
@@ -175,7 +176,19 @@ Deno.serve(async (req: Request) => {
       : storagePath.toLowerCase().endsWith(".ogg")
       ? "audio/ogg"
       : "application/octet-stream";
-    return reply(200, { ok: true, storage_path: storagePath, mime_type: mimeType });
+    const startedAtMs = typeof metadata.egress_started_at === "string"
+      ? new Date(metadata.egress_started_at).getTime()
+      : Number.NaN;
+    const stoppedAtMs = new Date(stoppedAt).getTime();
+    const durationSeconds = Number.isFinite(startedAtMs) && stoppedAtMs >= startedAtMs
+      ? Math.round((stoppedAtMs - startedAtMs) / 1000)
+      : 0;
+    return reply(200, {
+      ok: true,
+      storage_path: storagePath,
+      mime_type: mimeType,
+      duration_seconds: durationSeconds,
+    });
   } catch (error) {
     console.error("[livekit-room-recording]", error);
     return reply(500, { error: error instanceof Error ? error.message : "Server recording request failed." });
