@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
 
     const admin = createClient(url, service, { auth: { persistSession: false } });
     const { data: room, error } = await admin.from("live_audio_rooms")
-      .select('"Id","HostCreatorId","Status"').eq('"PublicId"', roomId).maybeSingle();
+      .select('"Id","HostCreatorId","Status"').eq('PublicId', roomId).maybeSingle();
     if (error || !room) return reply(404, { error: "Live room not found." });
     if (room["HostCreatorId"] !== user.id) return reply(403, { error: "Only the host can control room audio." });
     if (room["Status"] !== "live") return reply(409, { error: "Room is not live." });
