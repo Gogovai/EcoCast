@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/animations/app_animations.dart' show AppAnimations;
@@ -453,6 +454,7 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
                     }
                   },
             onVolumeChanged: speaker.isHost
+                || !kIsWeb
                 ? null
                 : (v) {
                     setState(() => _volumes[speaker.id] = v);

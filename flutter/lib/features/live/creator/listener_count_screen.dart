@@ -214,6 +214,7 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                             child: TextField(
                               controller: _searchController,
                               style: CR.body,
+                              textInputAction: TextInputAction.search,
                               onChanged: (v) => setState(() => _query = v),
                               decoration: const InputDecoration(
                                 hintText: 'Search listeners',
@@ -230,6 +231,25 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                               ),
                             ),
                           ),
+                          if (_query.isNotEmpty)
+                            CRPressable(
+                              onTap: () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
+                              semanticLabel: 'Clear search',
+                              tooltip: 'Clear search',
+                              color: Colors.transparent,
+                              borderColor: null,
+                              minWidth: 32,
+                              minHeight: 32,
+                              borderRadius: 16,
+                              child: const Icon(
+                                Icons.close,
+                                size: 16,
+                                color: CR.mutedForeground,
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -250,49 +270,16 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                             ],
                           ),
                         ),
-                        Tooltip(
-                          message: _filterDescription,
-                          child: Material(
-                            color: Colors.transparent,
-                            child: Ink(
-                              decoration: CR.secondaryDec(),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  CR.radiusButton,
-                                ),
-                                onTap: _showFilterOptions,
-                                child: Semantics(
-                                  button: true,
-                                  label: _filterDescription,
-                                  child: Container(
-                                    height: 44,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.filter_list,
-                                          size: 16,
-                                          color:
-                                              _listenerFilter ==
-                                                  _ListenerFilter.all
-                                              ? CR.cardForeground
-                                              : CR.primaryText,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        const Text(
-                                          'Filter',
-                                          style: CR.bodyBold,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                        CRButton(
+                          label: 'Filter',
+                          icon: Icons.filter_list,
+                          variant:
+                              _listenerFilter == _ListenerFilter.all
+                              ? CRButtonVariant.secondary
+                              : CRButtonVariant.primary,
+                          tooltip: _filterDescription,
+                          semanticLabel: _filterDescription,
+                          onPressed: _showFilterOptions,
                         ),
                       ],
                     ),
@@ -314,6 +301,8 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                             name: member.name,
                             avatar: member.avatar,
                             meta: _metaFor(member),
+                            badge: _badgeFor(member),
+                            busy: hostState.busy,
                             onInvite: hostState.busy
                                 ? null
                                 : () => _invite(ref, member),
@@ -336,8 +325,15 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                 color: CR.background,
                 border: Border(top: BorderSide(color: CR.border)),
               ),
-              child: GestureDetector(
-                onTap: () {
+              child: CRButton(
+                label:
+                    '${requests.length} call-in request${requests.length == 1 ? '' : 's'} waiting',
+                icon: Icons.arrow_forward,
+                variant: CRButtonVariant.secondary,
+                expand: true,
+                semanticLabel:
+                    'Open ${requests.length} call-in request${requests.length == 1 ? '' : 's'}',
+                onPressed: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -345,25 +341,6 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                     ),
                   );
                 },
-                child: Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: CR.sp4),
-                  decoration: CR.secondaryDec(),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '${requests.length} call-in request${requests.length == 1 ? '' : 's'} waiting',
-                        style: CR.bodyBold,
-                      ),
-                      const Icon(
-                        Icons.arrow_right,
-                        size: 20,
-                        color: CR.primaryText,
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ),
           ],
@@ -481,6 +458,14 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
     return minutes < 1 ? 'Listening now' : 'Listening for $minutes min';
   }
 
+  /// Surfaces the same "Top fan"-style chip the frame uses, driven by the
+  /// member's real flags so the badge never lies about who is in the room.
+  String? _badgeFor(AudienceMember member) {
+    if (member.isCreator) return 'Creator';
+    if (member.isVerified) return 'Verified';
+    return null;
+  }
+
   String _formatCount(int n) {
     if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
     if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}k';
@@ -496,12 +481,16 @@ class _ListenerCard extends StatelessWidget {
     required this.avatar,
     required this.meta,
     required this.onInvite,
+    this.badge,
+    this.busy = false,
   });
 
   final String name;
   final String avatar;
   final String meta;
   final VoidCallback? onInvite;
+  final String? badge;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -528,13 +517,28 @@ class _ListenerCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Expanded(
+                        Flexible(
                           child: Text(
                             name,
                             style: CR.bodyBold,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (badge != null) ...[
+                          const SizedBox(width: CR.sp2),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: CR.secondary,
+                              borderRadius: BorderRadius.circular(CR.radiusPill),
+                              border: Border.all(color: CR.border),
+                            ),
+                            child: Text(badge!, style: CR.captionBold),
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -545,26 +549,14 @@ class _ListenerCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: CR.sp4),
-          SizedBox(
-            height: 44,
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onInvite,
-              icon: const Icon(Icons.mic_none_rounded, size: 18),
-              label: const Text('Invite to stage'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: CR.primaryText,
-                side: const BorderSide(color: CR.primary),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(CR.radiusButton),
-                ),
-                textStyle: const TextStyle(
-                  fontFamily: CR.font,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+          CRButton(
+            label: 'Invite to stage',
+            icon: Icons.mic_none_rounded,
+            variant: CRButtonVariant.dangerOutline,
+            expand: true,
+            busy: busy,
+            onPressed: onInvite,
+            semanticLabel: 'Invite $name to the stage',
           ),
         ],
       ),
@@ -607,18 +599,11 @@ class _CircleBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Go back',
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: CR.circleDec(bg: CR.secondary, borderColor: CR.border),
-          child: Icon(icon, size: 20, color: CR.cardForeground),
-        ),
-      ),
+    return CRCircleButton(
+      icon: icon,
+      onPressed: onTap,
+      semanticLabel: 'Back to live room',
+      tooltip: 'Back to live room',
     );
   }
 }

@@ -13,6 +13,7 @@ import '../../repositories/live_repository.dart';
 import '_live_audio_volume_native.dart'
     if (dart.library.js) '_live_audio_volume_web.dart'
     as audio_volume;
+import 'live_background_audio_publisher.dart';
 import 'live_data.dart';
 
 const _microphonePermissionError =
@@ -220,6 +221,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// mic is never force-unpublished-and-republished by the health check.
   bool _userMicEnabled = true;
 
+  /// Background audio publisher for publishing music to the LiveKit room.
+  BackgroundAudioPublisher? _bgAudioPublisher;
+
   @override
   LiveVoiceState build() {
     ref.onDispose(() {
@@ -232,6 +236,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       _deviceSub = null;
       _micHealthTimer?.cancel();
       _micHealthTimer = null;
+      _bgAudioPublisher?.dispose();
+      _bgAudioPublisher = null;
       final room = _room;
       _room = null;
       if (room != null) {
@@ -239,6 +245,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         room.dispose();
       }
     });
+    _bgAudioPublisher = ref.read(backgroundAudioPublisherProvider);
     return const LiveVoiceState();
   }
 
@@ -667,6 +674,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
       room.dispose();
     }
+    // Stop background audio on disconnect
+    await _bgAudioPublisher?.stopPlaying();
     _roomId = 0;
     _userMicEnabled = true;
     // Only write state when there was something to tear down — this keeps
@@ -681,13 +690,78 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     }
   }
 
+  /// Attempts to publish background audio to the LiveKit room.
+  /// The installed Flutter SDK currently has no supported custom audio-source
+  /// API, so this returns false until a compatible mixer is implemented.
+  Future<bool> startBackgroundAudio({
+    required String url,
+    double volume = 1.0,
+    bool loop = true,
+  }) async {
+    final room = _room;
+    if (room == null) {
+      debugPrint('[bg_audio] Cannot start background audio: not connected to room');
+      return false;
+    }
+    final publisher = _bgAudioPublisher;
+    if (publisher == null) {
+      debugPrint('[bg_audio] No background audio publisher available');
+      return false;
+    }
+    return publisher.startPlaying(url, volume: volume, loop: loop);
+  }
+
+  /// Stops background audio playback.
+  Future<void> stopBackgroundAudio() async {
+    final publisher = _bgAudioPublisher;
+    if (publisher != null) {
+      await publisher.stopPlaying();
+    }
+  }
+
+  /// Sets the background audio playback volume (0.0–1.0).
+  Future<void> setBackgroundAudioVolume(double volume) async {
+    final publisher = _bgAudioPublisher;
+    if (publisher != null) {
+      await publisher.setVolume(volume);
+    }
+  }
+
+  /// Pauses background audio playback.
+  Future<void> pauseBackgroundAudio() async {
+    final publisher = _bgAudioPublisher;
+    if (publisher != null) {
+      await publisher.pause();
+    }
+  }
+
+  /// Resumes background audio playback.
+  Future<void> resumeBackgroundAudio() async {
+    final publisher = _bgAudioPublisher;
+    if (publisher != null) {
+      await publisher.resume();
+    }
+  }
+
+  /// Whether background audio is currently playing.
+  bool get isBackgroundAudioPublishing => _bgAudioPublisher?.isPlaying ?? false;
+
+  /// Current background audio volume.
+  double get backgroundAudioVolume => _bgAudioPublisher?.volume ?? 1.0;
+
+  /// Whether background audio is paused.
+  bool get isBackgroundAudioPaused => _bgAudioPublisher?.isPaused ?? false;
+
+  /// Stream of background audio publishing state changes.
+  Stream<BackgroundAudioState> get backgroundAudioStateStream =>
+      _bgAudioPublisher?.stateStream ?? const Stream<BackgroundAudioState>.empty();
+
   /// Sets the playback volume (0.0–1.0) for a remote speaker's audio track.
   /// Called by the host to independently control each speaker's volume.
   ///
   /// On web this sets the HTML `<audio>` element's volume property via the
-  /// SDK-managed audio layer. On native platforms it is stored but the native
-  /// audio engine does not expose per-track volume — the slider still reflects
-  /// the host's intended level.
+  /// SDK-managed audio layer. Native callers should use mute controls because
+  /// the LiveKit/native public API does not expose per-track volume control.
   void setSpeakerVolume(String identity, double volume) {
     final room = _room;
     if (room == null) return;
@@ -1010,3 +1084,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 final liveVoiceProvider = NotifierProvider<LiveVoiceNotifier, LiveVoiceState>(
   LiveVoiceNotifier.new,
 );
+
+/// Stream provider for background audio publishing state.
+/// Allows UI to react to real-time publishing state changes.
+final backgroundAudioStateProvider = StreamProvider<BackgroundAudioState>((ref) {
+  final notifier = ref.watch(liveVoiceProvider.notifier);
+  return notifier.backgroundAudioStateStream;
+});

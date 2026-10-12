@@ -10,7 +10,16 @@ import '../live_host_provider.dart';
 /// Plays the host-selected background track on each connected room device.
 /// Supports background playback, volume control, and synchronization across devices.
 class LiveRoomBackgroundAudio extends ConsumerStatefulWidget {
-  const LiveRoomBackgroundAudio({super.key});
+  const LiveRoomBackgroundAudio({
+    super.key,
+    required this.enabled,
+  });
+
+  /// Background audio is currently a creator-local preview. Until a
+  /// server-side mixer or published secondary LiveKit track is available,
+  /// listeners must not play the creator's URL locally and imply that it is
+  /// part of the live transport.
+  final bool enabled;
 
   @override
   ConsumerState<LiveRoomBackgroundAudio> createState() =>
@@ -31,7 +40,9 @@ class _LiveRoomBackgroundAudioState
     super.initState();
     _errorSubscription = _player.errorStream.listen(_reportPlaybackError);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_sync(ref.read(liveHostProvider).host));
+      if (mounted && widget.enabled) {
+        unawaited(_sync(ref.read(liveHostProvider).host));
+      }
     });
   }
 
@@ -44,6 +55,14 @@ class _LiveRoomBackgroundAudioState
 
   Future<void> _sync(LiveHostState? host) async {
     final version = ++_syncVersion;
+    if (!widget.enabled) {
+      if (_loadedUrl != null) {
+        await _player.stop();
+        _loadedUrl = null;
+        _appliedPlaying = false;
+      }
+      return;
+    }
     final url = host?.backgroundAudioUrl;
 
     if (url == null || url.isEmpty) {
@@ -118,7 +137,9 @@ class _LiveRoomBackgroundAudioState
   @override
   Widget build(BuildContext context) {
     ref.listen(liveHostProvider, (previous, next) {
-      if (previous?.host != next.host) unawaited(_sync(next.host));
+      if (widget.enabled && previous?.host != next.host) {
+        unawaited(_sync(next.host));
+      }
     });
     return const SizedBox.shrink();
   }

@@ -80,7 +80,7 @@ class NotificationRouter {
         if (id != null) router.go('/podcast/$id');
       case 'live_started':
         final roomId = data['roomId'] as String?;
-        if (roomId != null) router.go('/live-room', extra: roomId);
+        if (roomId != null) router.go('/live-room/$roomId');
       case 'gift_received':
         router.go('/wallet');
       case 'follow':

@@ -477,6 +477,7 @@ class _LiveRoomSettingsScreenState
                               children: [
                                 _CircleBtn(
                                   icon: Icons.arrow_back,
+                                  semanticLabel: 'Back to live room',
                                   onTap: () => Navigator.pop(context),
                                 ),
                                 const SizedBox(width: CR.sp3),
@@ -605,6 +606,7 @@ class _LiveRoomSettingsScreenState
                                   _CircleBtn(
                                     icon: Icons.edit,
                                     size: 18,
+                                    semanticLabel: 'Edit room details',
                                     onTap: () => _editRoomDetails(
                                       host?.title ?? room.title,
                                       host?.category ?? room.category,
@@ -719,6 +721,8 @@ class _LiveRoomSettingsScreenState
                                                 backdropUrl.isNotEmpty)
                                               _SmallButton(
                                                 label: 'Remove',
+                                                semanticLabel:
+                                                    'Remove room backdrop',
                                                 onTap:
                                                     hostState.busy ||
                                                         _uploadingBackdrop
@@ -1168,6 +1172,7 @@ class _LiveRoomSettingsScreenState
                                       ),
                                       _ToggleSwitch(
                                         value: _greetingEnabled,
+                                        semanticLabel: 'Send greeting on join',
                                         onChanged: (v) => setState(
                                           () => _greetingEnabled = v,
                                         ),
@@ -1428,6 +1433,7 @@ class _LiveRoomSettingsScreenState
                                         ),
                                         _ToggleSwitch(
                                           value: _callInsEnabled,
+                                          semanticLabel: 'Allow listener call-ins',
                                           onChanged: (v) => setState(
                                             () => _callInsEnabled = v,
                                           ),
@@ -1947,36 +1953,22 @@ class _SpeakerCard extends StatelessWidget {
 // ─── Toggle Switch ─────────────────────────────────────────
 
 class _ToggleSwitch extends StatelessWidget {
-  const _ToggleSwitch({required this.value, required this.onChanged});
+  const _ToggleSwitch({
+    required this.value,
+    required this.onChanged,
+    this.semanticLabel,
+  });
 
   final bool value;
   final ValueChanged<bool> onChanged;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => onChanged(!value),
-      child: Container(
-        width: 48,
-        height: 28,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: value ? CR.primary : CR.secondary,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: AnimatedAlign(
-          duration: const Duration(milliseconds: 150),
-          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
-            width: 20,
-            height: 20,
-            decoration: const BoxDecoration(
-              color: CR.background,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ),
-      ),
+    return CRToggle(
+      value: value,
+      onChanged: onChanged,
+      semanticLabel: semanticLabel,
     );
   }
 }
@@ -1984,32 +1976,34 @@ class _ToggleSwitch extends StatelessWidget {
 // ─── Small Button ──────────────────────────────────────────
 
 class _SmallButton extends StatelessWidget {
-  const _SmallButton({required this.label, required this.onTap});
+  const _SmallButton({
+    required this.label,
+    required this.onTap,
+    this.semanticLabel,
+  });
 
   final String label;
   final VoidCallback? onTap;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return CRPressable(
       onTap: onTap,
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(CR.radiusButton),
-          border: Border.all(color: const Color(0xFF3A3A3D)),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontFamily: CR.font,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
+      enabled: onTap != null,
+      semanticLabel: semanticLabel ?? label,
+      borderRadius: CR.radiusButton,
+      color: Colors.transparent,
+      borderColor: const Color(0xFF3A3A3D),
+      minHeight: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontFamily: CR.font,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
         ),
       ),
     );
@@ -2019,30 +2013,30 @@ class _SmallButton extends StatelessWidget {
 // ─── Circle Button ─────────────────────────────────────────
 
 class _CircleBtn extends StatelessWidget {
-  const _CircleBtn({required this.icon, this.size = 20, required this.onTap});
+  const _CircleBtn({
+    required this.icon,
+    this.size = 20,
+    required this.onTap,
+    this.semanticLabel = 'Back to live room',
+  });
 
   final IconData icon;
   final double size;
   final VoidCallback onTap;
+  final String semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Go back',
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A1A1C),
-            shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFF3A3A3D)),
-          ),
-          child: Icon(icon, size: size, color: Colors.white),
-        ),
-      ),
+    return CRPressable(
+      onTap: onTap,
+      semanticLabel: semanticLabel,
+      tooltip: semanticLabel,
+      borderRadius: 22,
+      color: const Color(0xFF1A1A1C),
+      borderColor: const Color(0xFF3A3A3D),
+      minWidth: 44,
+      minHeight: 44,
+      child: Icon(icon, size: size, color: Colors.white),
     );
   }
 }

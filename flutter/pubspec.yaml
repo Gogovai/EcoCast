@@ -55,6 +55,7 @@ dependencies:
 
   # State persistence
   shared_preferences: ^2.3.0
+  meta: ^1.15.0
 
   # Network connectivity monitoring (drives offline sync)
   connectivity_plus: ^7.3.1

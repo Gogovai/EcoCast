@@ -322,14 +322,10 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('Translation', style: CR.h2),
-                        TextButton(
+                        CRButton(
+                          label: 'Browse versions',
+                          variant: CRButtonVariant.ghost,
                           onPressed: _browseVersions,
-                          child: const Text('Browse versions', style: TextStyle(
-                            fontFamily: CR.font,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: CR.primaryText,
-                          )),
                         ),
                       ],
                     ),
@@ -339,33 +335,23 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                       runSpacing: CR.sp2,
                       children: _versions.map((v) {
                         final isActive = v == _selectedVersion;
-                        return GestureDetector(
-                          onTap: () {
-                            if (!isActive) {
-                              setState(() {
-                                _selectedVersion = v;
-                                _showAllSuggested = false;
-                                _suggested = [];
-                              });
-                              _loadSuggested();
-                            }
+                        return CRButton(
+                          label: v,
+                          variant: isActive
+                              ? CRButtonVariant.primary
+                              : CRButtonVariant.secondary,
+                          onPressed: () {
+                            if (isActive) return;
+                            setState(() {
+                              _selectedVersion = v;
+                              _showAllSuggested = false;
+                              _suggested = [];
+                            });
+                            _loadSuggested();
                           },
-                          child: Container(
-                            height: 44,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: isActive ? CR.primaryDec() : CR.secondaryDec(),
-                            child: Center(
-                              child: Text(
-                                v,
-                                style: TextStyle(
-                                  fontFamily: CR.font,
-                                  fontSize: 14,
-                                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                                  color: isActive ? CR.primaryForeground : CR.cardForeground,
-                                ),
-                              ),
-                            ),
-                          ),
+                          semanticLabel: isActive
+                              ? '$v translation, selected'
+                              : 'Use the $v translation',
                         );
                       }).toList(),
                     ),
@@ -375,17 +361,10 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('Suggested for this room', style: CR.h2),
-                        TextButton(
+                        CRButton(
+                          label: _showAllSuggested ? 'Show fewer' : 'See all',
+                          variant: CRButtonVariant.ghost,
                           onPressed: _toggleSuggested,
-                          child: Text(
-                            _showAllSuggested ? 'Show fewer' : 'See all',
-                            style: const TextStyle(
-                              fontFamily: CR.font,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: CR.primaryText,
-                            ),
-                          ),
                         ),
                       ],
                     ),
@@ -427,33 +406,24 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                 color: CR.background,
                 border: Border(top: BorderSide(color: CR.border)),
               ),
-              child: GestureDetector(
-                onTap: () {
-                  if (active != null) {
-                    _putOnScreen(active);
-                    Navigator.pop(context);
-                  }
-                },
-                child: Container(
-                  height: 48,
-                  decoration: CR.primaryDec(),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.cast, size: 18, color: CR.primaryForeground),
-                      const SizedBox(width: CR.sp2),
-                      Text(
-                        active != null ? 'Display ${active.reference} in room' : 'Select a verse to display',
-                        style: const TextStyle(
-                          fontFamily: CR.font,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: CR.primaryForeground,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              child: CRButton(
+                label: active != null
+                    ? 'Display ${active.reference} in room'
+                    : 'Select a verse to display',
+                icon: Icons.cast,
+                variant: CRButtonVariant.primary,
+                expand: true,
+                height: 48,
+                fontSize: 14,
+                onPressed: active == null
+                    ? null
+                    : () {
+                        _putOnScreen(active);
+                        Navigator.pop(context);
+                      },
+                semanticLabel: active != null
+                    ? 'Display ${active.reference} in the live room'
+                    : 'Select a verse to display',
               ),
             ),
           ],
@@ -612,48 +582,25 @@ class _ActiveVerseCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: GestureDetector(
-                    onTap: onPrev,
-                    child: Semantics(
-                      button: true,
-                      enabled: onPrev != null,
-                      label: 'Previous verse',
-                      child: Container(
-                        height: 44,
-                        decoration: CR.secondaryDec(),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.arrow_left, size: 16, color: CR.cardForeground),
-                            SizedBox(width: 4),
-                            Text('Previous', style: CR.bodyBold),
-                          ],
-                        ),
-                      ),
-                    ),
+                  child: CRButton(
+                    label: 'Previous',
+                    icon: Icons.arrow_left,
+                    variant: CRButtonVariant.secondary,
+                    expand: true,
+                    onPressed: onPrev,
+                    semanticLabel: 'Previous memory verse',
                   ),
                 ),
                 const SizedBox(width: CR.sp2),
                 Expanded(
-                  child: GestureDetector(
-                    onTap: onNext,
-                    child: Semantics(
-                      button: true,
-                      enabled: onNext != null,
-                      label: 'Next verse',
-                      child: Container(
-                        height: 44,
-                        decoration: CR.secondaryDec(),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text('Next', style: CR.bodyBold),
-                            SizedBox(width: 4),
-                            Icon(Icons.arrow_right, size: 16, color: CR.cardForeground),
-                          ],
-                        ),
-                      ),
-                    ),
+                  child: CRButton(
+                    label: 'Next',
+                    icon: Icons.arrow_right,
+                    iconTrailing: true,
+                    variant: CRButtonVariant.secondary,
+                    expand: true,
+                    onPressed: onNext,
+                    semanticLabel: 'Next memory verse',
                   ),
                 ),
               ],
@@ -722,24 +669,16 @@ class _SuggestedVerseCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: CR.sp4),
-          GestureDetector(
-            onTap: onSelect,
-            child: Container(
-              height: 44,
-              width: double.infinity,
-              decoration: isActive ? CR.primaryDec() : CR.secondaryDec(),
-              child: Center(
-                child: Text(
-                  isActive ? 'On screen' : 'Select verse',
-                  style: TextStyle(
-                    fontFamily: CR.font,
-                    fontSize: 14,
-                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                    color: isActive ? CR.primaryForeground : CR.cardForeground,
-                  ),
-                ),
-              ),
-            ),
+          CRButton(
+            label: isActive ? 'On screen' : 'Select verse',
+            variant: isActive
+                ? CRButtonVariant.primary
+                : CRButtonVariant.secondary,
+            expand: true,
+            onPressed: onSelect,
+            semanticLabel: isActive
+                ? '${passage.reference} is on screen'
+                : 'Select ${passage.reference}',
           ),
         ],
       ),
@@ -774,7 +713,11 @@ class _InlineFeedback extends StatelessWidget {
               semanticsLabel: message,
             ),
           ),
-          TextButton(onPressed: onAction, child: Text(actionLabel)),
+          CRButton(
+            label: actionLabel,
+            variant: CRButtonVariant.ghost,
+            onPressed: onAction,
+          ),
         ],
       ),
     );
@@ -835,21 +778,11 @@ class _CircleBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        label: tooltip,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: CR.circleDec(bg: CR.card, borderColor: CR.border),
-            child: Icon(icon, size: 20, color: CR.cardForeground),
-          ),
-        ),
-      ),
+    return CRCircleButton(
+      icon: icon,
+      onPressed: onTap,
+      semanticLabel: tooltip,
+      tooltip: tooltip,
     );
   }
 }

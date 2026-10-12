@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../repositories/reaction_repository.dart';
@@ -7,10 +8,7 @@ import 'live_reaction.dart';
 
 /// Reaction state for the currently featured / joined live room.
 class LiveReactionState {
-  const LiveReactionState({
-    this.counts = const {},
-    this.pending = const [],
-  });
+  const LiveReactionState({this.counts = const {}, this.pending = const []});
 
   /// Session reaction count per type (drives the tray badges).
   final Map<ReactionType, int> counts;
@@ -94,7 +92,31 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
   /// stream — no optimistic UI state to desync).
   void send(ReactionType type) {
     if (_roomId == 0) return;
-    ref.read(reactionRepositoryProvider).sendReaction(_roomId, type);
+    final reaction = LiveReaction(
+      id: DateTime.now().microsecondsSinceEpoch,
+      type: type,
+      timestamp: DateTime.now(),
+    );
+    final counts = Map<ReactionType, int>.from(state.counts);
+    counts[type] = (counts[type] ?? 0) + 1;
+    state = state.copyWith(
+      counts: counts,
+      pending: [...state.pending, reaction],
+    );
+
+    ref.read(reactionRepositoryProvider).sendReaction(_roomId, type).catchError(
+      (Object error, StackTrace stack) {
+        debugPrint('[live_reaction] send failed: $error\n$stack');
+        final updatedCounts = Map<ReactionType, int>.from(state.counts);
+        final current = updatedCounts[type] ?? 0;
+        if (current <= 1) {
+          updatedCounts.remove(type);
+        } else {
+          updatedCounts[type] = current - 1;
+        }
+        state = state.copyWith(counts: updatedCounts);
+      },
+    );
   }
 }
 

@@ -60,6 +60,8 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
                         children: [
                           _CircleBtn(
                             icon: Icons.arrow_back,
+                            semanticLabel: 'Back to live room',
+                            tooltip: 'Back to live room',
                             onTap: () => Navigator.pop(context),
                           ),
                           const SizedBox(width: CR.sp3),
@@ -81,6 +83,8 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
                           ),
                           _CircleBtn(
                             icon: Icons.inbox,
+                            semanticLabel: 'Call-in requests',
+                            tooltip: 'Call-in requests',
                             badge: allRequests.length,
                             onTap: () => _showInbox(
                               allRequests..sort(
@@ -172,7 +176,10 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
                               _newestFirst ? 'Newest first' : 'Oldest first',
                               style: CR.h2Fg,
                             ),
-                            _FilterButton(onTap: _showSortOptions),
+                            _FilterButton(
+                              active: !_newestFirst || _verifiedOnly,
+                              onTap: _showSortOptions,
+                            ),
                           ],
                         ),
                         const SizedBox(height: CR.sp4),
@@ -194,6 +201,7 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
                               child: _RequestCard(
                                 request: req,
                                 isActive: i == 0,
+                                busy: hostState.busy,
                                 onApprove: hostState.busy
                                     ? null
                                     : () => _approve(req),
@@ -242,22 +250,38 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
 
   Future<void> _approve(SpeakerRequest req) async {
     await ref.read(liveHostProvider.notifier).approveSpeakerRequest(req.id);
-    _showActionResult('Could not approve ${req.name}');
+    _showActionResult(req, 'approve');
   }
 
   Future<void> _reject(SpeakerRequest req) async {
     await ref.read(liveHostProvider.notifier).rejectSpeakerRequest(req.id);
-    _showActionResult('Could not reject ${req.name}');
+    _showActionResult(req, 'reject');
   }
 
-  void _showActionResult(String failureMessage) {
+  /// Confirms the outcome either way — silent success reads as a dead button.
+  void _showActionResult(SpeakerRequest req, String action) {
     if (!mounted) return;
     final error = ref.read(liveHostProvider).error;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     if (error != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('$failureMessage: $error')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Could not $action ${req.name}: $error'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
     }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          action == 'approve'
+              ? '${req.name} will join the next open seat.'
+              : 'Dismissed the request from ${req.name}.',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   String _requestAge(DateTime timestamp) {
@@ -390,12 +414,14 @@ class _RequestCard extends StatelessWidget {
     required this.isActive,
     required this.onApprove,
     required this.onReject,
+    this.busy = false,
   });
 
   final SpeakerRequest request;
   final bool isActive;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -471,8 +497,8 @@ class _RequestCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: CR.sp1),
-                const Text(
-                  'Listener · requested to join the conversation.',
+                Text(
+                  _requestSummary(request),
                   style: CR.caption,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -481,46 +507,28 @@ class _RequestCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: GestureDetector(
-                        onTap: onApprove,
-                        child: Container(
-                          height: 44,
-                          decoration: CR.primaryDec(),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.check,
-                                size: 16,
-                                color: CR.primaryForeground,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Approve',
-                                style: TextStyle(
-                                  fontFamily: CR.font,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: CR.primaryForeground,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      child: CRButton(
+                        label: 'Approve',
+                        icon: Icons.check,
+                        expand: true,
+                        busy: busy,
+                        onPressed: onApprove,
+                        semanticLabel:
+                            'Approve ${request.name} to join the stage',
                       ),
                     ),
                     const SizedBox(width: CR.sp2),
-                    GestureDetector(
+                    CRPressable(
                       onTap: onReject,
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: CR.secondaryDec(),
-                        child: const Icon(
-                          Icons.close,
-                          size: 18,
-                          color: CR.cardForeground,
-                        ),
+                      enabled: onReject != null,
+                      semanticLabel: 'Reject ${request.name}',
+                      tooltip: 'Reject ${request.name}',
+                      color: CR.secondary,
+                      borderColor: CR.border,
+                      child: const Icon(
+                        Icons.close,
+                        size: 18,
+                        color: CR.cardForeground,
                       ),
                     ),
                   ],
@@ -539,6 +547,17 @@ class _RequestCard extends StatelessWidget {
     if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
     if (diff.inHours < 24) return '${diff.inHours}h ago';
     return '${diff.inDays}d ago';
+  }
+
+  /// Mirrors the frame's "Field recordist · wants to share a tidepool update"
+  /// meta line, derived from the real request flags instead of a static string.
+  static String _requestSummary(SpeakerRequest request) {
+    final who = request.isCreator
+        ? 'Creator'
+        : request.isVerified
+        ? 'Verified listener'
+        : 'Listener';
+    return '$who · requested to join the conversation.';
   }
 }
 
@@ -571,79 +590,50 @@ class _EmptyState extends StatelessWidget {
 
 // ─── Shared widgets ─────────────────────────────────────────
 
+/// Header affordance — back / inbox. Delegates to [CRCircleButton] so the
+/// ripple, haptics, tooltip and badge live in one place.
 class _CircleBtn extends StatelessWidget {
   const _CircleBtn({
     required this.icon,
-    this.badge = 0,
+    required this.semanticLabel,
     required this.onTap,
-  }) : tooltip = null;
+    this.tooltip,
+    this.badge = 0,
+  });
 
   final IconData icon;
-  final int badge;
+  final String semanticLabel;
   final VoidCallback onTap;
   final String? tooltip;
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
-    final button = Semantics(
-      button: true,
-      label: tooltip ?? (badge > 0 ? 'Open request inbox' : 'Go back'),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: CR.circleDec(bg: CR.card, borderColor: CR.border),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(icon, size: 20, color: CR.cardForeground),
-              if (badge > 0)
-                Positioned(
-                  top: -4,
-                  right: -4,
-                  child: Container(
-                    width: 20,
-                    height: 20,
-                    decoration: const BoxDecoration(
-                      color: CR.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text('$badge', style: CR.labelPrimary),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
+    return CRCircleButton(
+      icon: icon,
+      onPressed: onTap,
+      semanticLabel: semanticLabel,
+      tooltip: tooltip,
+      badge: badge,
     );
-    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }
 
 class _FilterButton extends StatelessWidget {
-  const _FilterButton({required this.onTap});
+  const _FilterButton({required this.onTap, this.active = false});
 
   final VoidCallback onTap;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: CR.secondaryDec(),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.filter_list, size: 16, color: CR.cardForeground),
-            SizedBox(width: 4),
-            Text('Filter', style: CR.bodyBold),
-          ],
-        ),
-      ),
+    return CRButton(
+      label: 'Filter',
+      icon: Icons.filter_list,
+      variant: active ? CRButtonVariant.primary : CRButtonVariant.secondary,
+      onPressed: onTap,
+      semanticLabel:
+          'Filter requests. Currently ${active ? 'filtered' : 'showing all'}.',
     );
   }
 }

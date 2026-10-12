@@ -1,0 +1,257 @@
+// ═══════════════════════════════════════════════════════════════════
+// Regression: a listener must see the live room even when the ownership
+// lookup fails.
+//
+// `_resolveAndEnter` used to `await repo.hostUserId(roomId)` *before*
+// rendering. Any error there (RLS denial, offline, transient server error)
+// fell through to the outer catch and blanked the room into a bare
+// "Go Back" screen — the listener live-room "not rendering" defect.
+//
+// The lookup now runs off the render path and a failure keeps the safe
+// listener default, so the room (header, stage, chat composer) still paints.
+// ═══════════════════════════════════════════════════════════════════
+import 'dart:async';
+
+import 'package:ecocast/core/services/app_user.dart';
+import 'package:ecocast/features/home/home_data.dart';
+import 'package:ecocast/features/live/comments/comment_repository.dart';
+import 'package:ecocast/features/live/live_data.dart';
+import 'package:ecocast/features/live/live_host_data.dart';
+import 'package:ecocast/features/live/live_reaction.dart';
+import 'package:ecocast/features/live/live_room_screen.dart';
+import 'package:ecocast/repositories/authentication_repository.dart';
+import 'package:ecocast/repositories/gift_repository.dart';
+import 'package:ecocast/repositories/live_host_repository.dart';
+import 'package:ecocast/repositories/live_repository.dart';
+import 'package:ecocast/repositories/reaction_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'test_helpers.dart';
+
+/// Live repository double. [ownerError] reproduces the failing ownership
+/// lookup (RLS denial); [ownerId] lets a test assert the "not the owner" path.
+class _FakeLiveRepository implements LiveRepository {
+  _FakeLiveRepository({this.ownerError = true, this.ownerId});
+  final bool ownerError;
+  final String? ownerId;
+
+  @override
+  Future<String?> hostUserId(int roomId) async {
+    if (ownerError) {
+      throw StateError('permission denied for table live_audio_rooms');
+    }
+    return ownerId;
+  }
+
+  @override
+  Future<void> joinRoom(int roomId) async {}
+
+  @override
+  Future<void> leaveRoom(int roomId) async {}
+
+  @override
+  Future<String?> roomUuid(int publicId) async => null;
+
+  @override
+  Future<LiveRoom> getLiveRoom(int id) async =>
+      throw StateError('Live room $id not found.');
+
+  @override
+  Future<LiveRoom?> getActiveHostedRoom() async => null;
+
+  @override
+  Stream<LiveRoomStats> liveStatsStream(int roomId) =>
+      const Stream<LiveRoomStats>.empty();
+
+  @override
+  Stream<LiveViewerEvent> liveViewerEvents(int roomId) =>
+      const Stream<LiveViewerEvent>.empty();
+
+  @override
+  Stream<String?> roomStatusStream(int roomId) =>
+      const Stream<String?>.empty();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      super.noSuchMethod(invocation);
+}
+
+/// Host repository double: the room screen only needs the realtime streams
+/// to open; every write path fails loud if a test ever reaches it.
+class _StubLiveHostRepository implements LiveHostRepository {
+  @override
+  Stream<LiveHostState> hostStateStream(int roomId) =>
+      const Stream<LiveHostState>.empty();
+
+  @override
+  Stream<SpeakerRequest> speakerRequestStream(int roomId) =>
+      const Stream<SpeakerRequest>.empty();
+
+  @override
+  Stream<LiveStageStatus> stageStatusStream(int roomId) =>
+      const Stream<LiveStageStatus>.empty();
+
+  @override
+  Future<List<AudienceMember>> getAudience(int roomId) async => const [];
+
+  @override
+  Future<void> cancelRequestToSpeak(int roomId) async {}
+
+  @override
+  Future<LiveRoomAnalytics> getAnalytics(int roomId) async =>
+      const LiveRoomAnalytics(
+        peakListeners: 0,
+        totalListeners: 0,
+        chatMessages: 0,
+        reactions: 0,
+        averageListenSeconds: 0,
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      super.noSuchMethod(invocation);
+}
+
+/// The room header and stage read the room gift totals stream; with no client
+/// configured the real provider throws, so the room would surface a provider
+/// error rather than rendering. Stub the stream instead.
+class _StubGiftRepository implements GiftRepository {
+  @override
+  Stream<List<GiftEvent>> giftStream(int roomId) =>
+      const Stream<List<GiftEvent>>.empty();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      super.noSuchMethod(invocation);
+}
+
+class _StubReactionRepository implements ReactionRepository {
+  @override
+  List<ReactionType> getReactionTypes() => const [];
+
+  @override
+  Stream<List<LiveReaction>> reactionStream(int roomId) =>
+      const Stream<List<LiveReaction>>.empty();
+
+  @override
+  Future<void> sendReaction(int roomId, ReactionType type) async {}
+}
+
+LiveRoom _room() => LiveRoom(
+  id: 4242,
+  title: 'Sunset Bible Study',
+  host: Creator(
+    id: 0,
+    name: 'Aya Nakamura',
+    handle: '@aya',
+    avatar: '',
+    followers: '',
+    category: 'Faith',
+    verified: true,
+    podcasts: 3,
+  ),
+  category: 'Faith',
+  listeners: '12',
+  pinnedMessage: '',
+);
+
+Future<void> _pumpRoom(
+  WidgetTester tester, {
+  required LiveRepository repo,
+  int? roomId,
+}) async {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+
+  final comments = MockLiveCommentRepository();
+  final container = ProviderContainer(
+    overrides: [
+      liveRepositoryProvider.overrideWithValue(repo),
+      liveHostRepositoryProvider.overrideWithValue(_StubLiveHostRepository()),
+      liveCommentRepositoryProvider.overrideWithValue(comments),
+      reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
+      giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
+      currentUserProvider.overrideWithValue(
+        const AppUser(
+          id: 'user-1',
+          email: 'listener@ecocast.app',
+          fullName: 'Listener One',
+        ),
+      ),
+    ],
+  );
+  addTearDown(() {
+    comments.dispose();
+    container.dispose();
+  });
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        home: roomId == null
+            ? LiveRoomScreen(room: _room())
+            : LiveRoomScreen(roomId: roomId),
+      ),
+    ),
+  );
+  // Let post-frame entry + realtime wiring settle.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+}
+
+/// Unmounts the room and flushes the autoDispose teardown timers so the test
+/// ends without pending timers.
+Future<void> _unmount(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump(const Duration(milliseconds: 60));
+}
+
+void main() {
+  testWidgets('listener room renders when the ownership lookup throws', (
+    tester,
+  ) async {
+    await _pumpRoom(tester, repo: _FakeLiveRepository(ownerError: true));
+
+    // The defect: this error state used to replace the whole room.
+    expect(find.text('This live room is unavailable'), findsNothing);
+    // The room itself is on screen.
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(find.text('Live chat'), findsOneWidget);
+    expect(find.text('Say something...'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('listener room renders when the viewer is not the owner', (
+    tester,
+  ) async {
+    await _pumpRoom(
+      tester,
+      repo: _FakeLiveRepository(ownerError: false, ownerId: 'someone-else'),
+    );
+
+    expect(find.text('This live room is unavailable'), findsNothing);
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('an unresolvable deep link shows an actionable error state', (
+    tester,
+  ) async {
+    // roomId route: getLiveRoom throws -> nothing to render.
+    await _pumpRoom(tester, repo: _FakeLiveRepository(), roomId: 999);
+
+    expect(find.text('This live room is unavailable'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+}

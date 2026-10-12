@@ -77,24 +77,21 @@ class _Bubble {
   final double scale;
 }
 
-class _FloatingReactionsLayerState
-    extends ConsumerState<FloatingReactionsLayer>
+class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   final List<_Bubble> _bubbles = [];
   final math.Random _rng = math.Random();
   bool _initialized = false;
-  int _watermark = 0;
+  final Set<int> _seenReactionIds = <int>{};
 
   @override
   void initState() {
     super.initState();
     // The controller's only job is to repaint every frame; bubble math uses
     // wall-clock age, so the repeating cycle never corrupts positions.
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.lifetime,
-    )..repeat();
+    _controller = AnimationController(vsync: this, duration: widget.lifetime)
+      ..repeat();
   }
 
   @override
@@ -111,30 +108,35 @@ class _FloatingReactionsLayerState
       // First sync: mark everything seen without spawning stale bubbles
       // (e.g. when the layer remounts with leftovers in the queue).
       _initialized = true;
-      for (final r in pending) {
-        if (r.id > _watermark) _watermark = r.id;
-      }
+      _seenReactionIds.addAll(pending.map((r) => r.id));
       return;
     }
     for (final r in pending) {
-      if (r.id <= _watermark) continue;
-      _watermark = r.id;
+      if (!_seenReactionIds.add(r.id)) continue;
       _spawn(r.type);
+    }
+    if (_seenReactionIds.length > 200) {
+      _seenReactionIds.removeAll(
+        _seenReactionIds.take(_seenReactionIds.length - 100),
+      );
     }
   }
 
   void _spawn(ReactionType type) {
-    _bubbles.add(_Bubble(
-      type: type,
-      spawnAt: DateTime.now(),
-      x: 0.14 + _rng.nextDouble() * 0.72,
-      phase: _rng.nextDouble() * math.pi * 2,
-      freq: 0.8 + _rng.nextDouble() * 1.2,
-      amp: 8 + _rng.nextDouble() * 20,
-      size: widget.minSize +
-          _rng.nextDouble() * (widget.maxSize - widget.minSize),
-      scale: 0.75 + _rng.nextDouble() * 0.55,
-    ));
+    _bubbles.add(
+      _Bubble(
+        type: type,
+        spawnAt: DateTime.now(),
+        x: 0.14 + _rng.nextDouble() * 0.72,
+        phase: _rng.nextDouble() * math.pi * 2,
+        freq: 0.8 + _rng.nextDouble() * 1.2,
+        amp: 8 + _rng.nextDouble() * 20,
+        size:
+            widget.minSize +
+            _rng.nextDouble() * (widget.maxSize - widget.minSize),
+        scale: 0.75 + _rng.nextDouble() * 0.55,
+      ),
+    );
     if (_bubbles.length > widget.maxBubbles) {
       _bubbles.removeAt(0);
     }
@@ -174,9 +176,7 @@ class _FloatingReactionsLayerState
 
   void _pruneExpired() {
     final now = DateTime.now();
-    _bubbles.removeWhere(
-      (b) => now.difference(b.spawnAt) >= widget.lifetime,
-    );
+    _bubbles.removeWhere((b) => now.difference(b.spawnAt) >= widget.lifetime);
   }
 
   double _age(_Bubble b) {

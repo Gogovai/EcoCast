@@ -37,16 +37,45 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       room??=await _repo.getActiveHostedRoom();
       final liveRoom=room;
       if(liveRoom==null||liveRoom.id==0){if(mounted)setState((){_failed=true;_resolving=false;});return;}
-      if(!_effectiveIsHost){final user=ref.read(currentUserProvider);final ownerId=await _repo.hostUserId(liveRoom.id);_effectiveIsHost=user?.id!=null&&ownerId==user?.id;}
+      // Ownership is resolved off the render path: a slow or failing lookup
+      // must never leave a listener staring at a blank room. Previously this
+      // query was awaited before the first frame and any error blanked it.
+      if(!_effectiveIsHost){_resolveOwnershipInBackground(liveRoom.id);}
       if(!mounted)return;
       // Render the real room immediately. Joining membership and LiveKit are
       // transport work and must not block the visual room from appearing.
       setState((){_resolvedRoom=liveRoom;_joined=true;_resolving=false;});
       ref.read(liveCommentProvider.notifier).startListening(liveRoom.id);ref.read(liveReactionProvider.notifier).startListening(liveRoom.id);ref.read(liveHostProvider.notifier).startListening(liveRoom.id);ref.read(liveRoomTelemetryProvider.notifier).startListening(liveRoom.id);
-      if(_effectiveIsHost){await _repo.heartbeatRoom(liveRoom.id);_heartbeat=Timer.periodic(const Duration(seconds:30),(_){if(mounted&&!_roomEnded)_repo.heartbeatRoom(liveRoom.id).catchError((_){});});_startSessionTimers();}else{try{await Future.wait([ref.read(liveHostRepositoryProvider).cancelRequestToSpeak(liveRoom.id),_repo.joinRoom(liveRoom.id)]);}catch(e){debugPrint('[live_room] membership join failed: $e');if(mounted)_toast('Could not join the live room. Please try again.');}}
+      if(_effectiveIsHost){_startHostSession(liveRoom.id);}else{try{await Future.wait([ref.read(liveHostRepositoryProvider).cancelRequestToSpeak(liveRoom.id),_repo.joinRoom(liveRoom.id)]);}catch(e){debugPrint('[live_room] membership join failed: $e');if(mounted)_toast('Could not join the live room. Please try again.');}}
       if(!mounted)return;
       await _connectVoice(liveRoom);
     }catch(e){debugPrint('[live_room] entry failed: $e');if(mounted)setState((){_failed=true;_resolving=false;});}
+  }
+  /// Re-runs room entry after a failed resolve (the error state's Retry).
+  void _retry(){if(!mounted)return;setState((){_failed=false;_resolving=true;});_resolveAndEnter();}
+  /// Resolves whether the signed-in user hosts [roomId] **without blocking
+  /// the room from rendering**. A failed or denied lookup leaves the safe
+  /// listener default in place; a positive match promotes host mode in situ.
+  void _resolveOwnershipInBackground(int roomId) {
+    final user=ref.read(currentUserProvider);
+    if(user?.id==null)return;
+    unawaited(() async {
+      try {
+        final ownerId=await _repo.hostUserId(roomId);
+        if(!mounted||ownerId==null||ownerId!=user!.id||_effectiveIsHost)return;
+        setState(()=>_effectiveIsHost=true);
+        _startHostSession(roomId);
+      } catch(e) {
+        debugPrint('[live_room] ownership lookup failed (staying a listener): $e');
+      }
+    }());
+  }
+  /// Starts the host heartbeat + session timers once (idempotent).
+  void _startHostSession(int roomId) {
+    if(_heartbeat!=null)return;
+    _repo.heartbeatRoom(roomId).catchError((_){});
+    _heartbeat=Timer.periodic(const Duration(seconds:30),(_){if(mounted&&!_roomEnded)_repo.heartbeatRoom(roomId).catchError((_){});});
+    _startSessionTimers();
   }
   Future<void> _connectVoice(LiveRoom room) async { final user=ref.read(currentUserProvider);if(user==null)return;try{await _voice.connect(room.id,canPublish:_effectiveIsHost,user:user);}catch(e){debugPrint('[live_room] voice connection failed: $e');if(mounted)_toast('Could not connect the live audio session.');} }
   void _startSessionTimers() {
@@ -94,7 +123,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       if(episodeId!=null&&episodeId>0){await context.push('/live-recording/$episodeId');}else{_toast('Recording saved. Open Creator Studio to finish its metadata.');}
     }catch(e){debugPrint('[live_room] recording finalization failed: $e');if(mounted)_toast('Recording could not be finalized. Please try again from Creator Studio.');}
   }
-  @override Widget build(BuildContext context){final room=_room;if(_failed)return Scaffold(backgroundColor:AppColors.background,body:Center(child:FilledButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('Go Back'))));if(_resolving||room==null||!_joined)return const Scaffold(backgroundColor:AppColors.background,body:Center(child:CircularProgressIndicator(color:Color(0xFFE63946),strokeWidth:2.5)));
+  @override Widget build(BuildContext context){final room=_room;if(_failed)return Scaffold(backgroundColor:AppColors.background,body:SafeArea(child:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.podcasts_rounded,size:44,color:Colors.white24),const SizedBox(height:16),const Text('This live room is unavailable',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w700)),const SizedBox(height:6),const Text('It may have ended, or it could not be loaded right now.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white60,fontSize:13)),const SizedBox(height:20),FilledButton(onPressed:_retry,child:const Text('Try again')),const SizedBox(height:4),TextButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('Go back',style:TextStyle(color:Colors.white70)))])))));if(_resolving||room==null||!_joined)return const Scaffold(backgroundColor:AppColors.background,body:Center(child:CircularProgressIndicator(color:Color(0xFFE63946),strokeWidth:2.5)));
     // Auto-close when host ends room
     if(!_effectiveIsHost){
       ref.listen<AsyncValue<String?>>(liveRoomStatusProvider(room.id),(prev,next){

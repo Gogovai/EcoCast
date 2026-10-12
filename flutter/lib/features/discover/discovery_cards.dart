@@ -455,18 +455,20 @@ class PodcastCard extends StatelessWidget {
   }
 }
 
-/// Live room card with listener count and live indicator
+/// Live room card with listener count and live indicator — grid style for responsive layout
 class LiveRoomCard extends StatelessWidget {
   const LiveRoomCard({
     super.key,
     required this.room,
     this.onTap,
-    this.width = 270,
+    this.width = 180,
+    this.compact = false,
   });
 
   final HomeLiveRoom room;
   final VoidCallback? onTap;
   final double width;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -481,86 +483,162 @@ class LiveRoomCard extends StatelessWidget {
           child: SizedBox(
             width: width,
             child: Container(
-              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(AppRadius.l),
                 border: Border.all(color: AppColors.border),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceSubtle,
-                      shape: BoxShape.circle,
-                    ),
-                    child: room.hostAvatar.isEmpty
-                        ? const EcoCastIcon(EcoCastIconType.profile, size: 24)
-                        : AppNetworkImage(
-                            url: avatarUrl(room.hostAvatar, width: 120),
+                  // Cover image with status badge
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(AppRadius.l),
+                          topRight: Radius.circular(AppRadius.l),
+                        ),
+                        child: AspectRatio(
+                          aspectRatio: 1,
+                          child: room.coverUrl?.isNotEmpty == true
+                              ? AppNetworkImage(
+                                  url: artworkUrl(room.coverUrl!, width: 400),
+                                  fit: BoxFit.cover,
+                                )
+                              : ColoredBox(
+                                  color: AppColors.surfaceSubtle,
+                                  child: Center(
+                                    child: EcoCastIcon(
+                                      EcoCastIconType.live,
+                                      size: 40,
+                                      color: AppColors.evergreen,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      // LIVE badge
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
                           ),
+                          decoration: BoxDecoration(
+                            color: AppColors.red,
+                            borderRadius: BorderRadius.circular(AppRadius.s),
+                          ),
+                          child: const Text(
+                            'LIVE',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Category badge
+                      Positioned(
+                        bottom: 10,
+                        left: 10,
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 140),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.72),
+                            borderRadius: BorderRadius.circular(AppRadius.s),
+                          ),
+                          child: Text(
+                            room.category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
+                  // Content
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      13,
+                      compact ? 8 : 12,
+                      13,
+                      compact ? 8 : 12,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Row(
-                          children: [
-                            const LiveDot(),
-                            const SizedBox(width: 6),
-                            Text(
-                              'LIVE',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.red,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 5),
                         Text(
                           room.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: compact ? 13 : AppTypography.cardTitle,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                             height: 1.25,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        SizedBox(height: compact ? 3 : 5),
                         Row(
                           children: [
-                            Text(
-                              room.hostName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textTertiary,
+                            Expanded(
+                              child: Text(
+                                room.hostName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: compact ? 11 : AppTypography.caption,
+                                  color: AppColors.textTertiary,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Icon(
+                            Icon(
                               Icons.people_outline_rounded,
-                              size: 11,
+                              size: compact ? 11 : 13,
                               color: AppColors.textTertiary,
                             ),
                             const SizedBox(width: 3),
                             Text(
                               _formatListeners(room.listeners),
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: compact ? 10 : AppTypography.micro,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textTertiary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: compact ? 6 : 10),
+                        // Join action
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: compact ? 13 : 15,
+                              color: AppColors.evergreenBright,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Join room',
+                              style: TextStyle(
+                                fontSize: compact ? 11 : AppTypography.caption,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.evergreenBright,
                               ),
                             ),
                           ],

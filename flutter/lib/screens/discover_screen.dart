@@ -65,7 +65,11 @@ class DiscoverScreen extends ConsumerWidget {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                 sliver: SliverToBoxAdapter(
-                  child: _Header(user: user, unread: unread),
+                  child: _Header(
+                    user: user,
+                    unread: unread,
+                    categories: categories,
+                  ),
                 ),
               ),
               if (hero.isNotEmpty)
@@ -142,9 +146,14 @@ class DiscoverScreen extends ConsumerWidget {
 }
 
 class _Header extends ConsumerWidget {
-  const _Header({required this.user, required this.unread});
+  const _Header({
+    required this.user,
+    required this.unread,
+    required this.categories,
+  });
   final HomeUserInfo? user;
   final int unread;
+  final List<DiscoverCategory> categories;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final avatar = user?.avatarUrl.trim() ?? '';
@@ -154,21 +163,60 @@ class _Header extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                'DISCOVER',
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  color: AppColors.textPrimary,
-                ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.evergreenSoft,
+                      borderRadius: BorderRadius.circular(AppRadius.m),
+                    ),
+                    child: const EcoCastIcon(
+                      EcoCastIconType.discover,
+                      size: 19,
+                      color: AppColors.evergreenBright,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'EcoCast',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        'Discover',
+                        style: TextStyle(
+                          fontSize: AppTypography.micro,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Community',
+              onPressed: () => context.push(AppRoutes.community),
+              icon: Icon(
+                Icons.chat_bubble_outline_rounded,
+                size: 21,
+                color: AppColors.textSecondary,
               ),
             ),
             Stack(
               clipBehavior: Clip.none,
               children: [
                 IconButton(
+                  tooltip: 'Notifications',
                   onPressed: () => context.push(AppRoutes.notifications),
                   icon: EcoCastIcon(
                     EcoCastIconType.notification,
@@ -261,26 +309,25 @@ class _Header extends ConsumerWidget {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              const _Chip(label: 'All', selected: true),
-              const SizedBox(width: 8),
-              _Chip(label: 'Live', onTap: () => context.push(AppRoutes.live)),
-              const SizedBox(width: 8),
-              _Chip(
-                label: 'Audiobooks',
-                onTap: () => context.push(AppRoutes.audiobooks),
+              const _Chip(
+                label: 'All',
+                selected: true,
+                icon: Icons.public_rounded,
               ),
               const SizedBox(width: 8),
               _Chip(
-                label: 'Creators',
-                onTap: () =>
-                    context.push('${AppRoutes.discover}?filter=creators'),
+                label: 'Live',
+                icon: Icons.graphic_eq_rounded,
+                onTap: () => context.push(AppRoutes.live),
               ),
-              const SizedBox(width: 8),
-              _Chip(
-                label: 'Trending',
-                onTap: () =>
-                    context.push('${AppRoutes.discover}?filter=trending'),
-              ),
+              for (final category in categories.take(8)) ...[
+                const SizedBox(width: 8),
+                _Chip(
+                  label: category.name,
+                  onTap: () =>
+                      context.push(AppRoutes.search, extra: category.name),
+                ),
+              ],
             ],
           ),
         ),
@@ -290,10 +337,16 @@ class _Header extends ConsumerWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, this.selected = false, this.onTap});
+  const _Chip({
+    required this.label,
+    this.selected = false,
+    this.onTap,
+    this.icon,
+  });
   final String label;
   final bool selected;
   final VoidCallback? onTap;
+  final IconData? icon;
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.transparent,
@@ -309,13 +362,26 @@ class _Chip extends StatelessWidget {
             color: selected ? Colors.transparent : AppColors.border,
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: selected ? Colors.white : AppColors.textSecondary,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 14,
+                color: selected ? Colors.white : AppColors.textSecondary,
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : AppColors.textSecondary,
+              ),
+            ),
+          ],
         ),
       ),
     ),
@@ -430,40 +496,54 @@ class _LiveRoomsGrid extends ConsumerWidget {
     return Column(
       children: [
         DiscoverySectionHeader(
-          title: 'Live now',
+          title: 'Live Now · ${rooms.length}',
           leading: const LiveDot(),
           onSeeAll: () => ref.read(mainShellTabProvider.notifier).switchTo(1),
         ),
-        DiscoveryGrid(
-          spacing: 12,
-          runSpacing: 12,
-          children: rooms.map((room) {
-            final liveRoom = LiveRoom(
-              id: room.id,
-              title: room.title,
-              host: Creator(
-                id: 0,
-                name: room.hostName,
-                handle: '@host',
-                avatar: room.hostAvatar,
-                followers: '${room.listeners}',
-                category: room.category,
-                verified: false,
-                podcasts: 0,
-              ),
-              category: room.category,
-              listeners: '${room.listeners}',
-              pinnedMessage: '',
-              coverUrl: room.coverUrl,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 1100
+                ? 4
+                : constraints.maxWidth >= 720
+                ? 3
+                : 2;
+            final gap = 14.0;
+            final width =
+                (constraints.maxWidth - gap * (columns - 1)) / columns;
+            return DiscoveryGrid(
+              spacing: gap,
+              runSpacing: 18,
+              children: rooms.map((room) {
+                return LiveRoomCard(
+                  room: room,
+                  width: width,
+                  onTap: () => context.push(
+                    AppRoutes.liveRoom,
+                    extra: LiveRoomRouteArgs(
+                      room: LiveRoom(
+                        id: room.id,
+                        title: room.title,
+                        host: Creator(
+                          id: 0,
+                          name: room.hostName,
+                          handle: '@host',
+                          avatar: room.hostAvatar,
+                          followers: '${room.listeners}',
+                          category: room.category,
+                          verified: false,
+                          podcasts: 0,
+                        ),
+                        category: room.category,
+                        listeners: '${room.listeners}',
+                        pinnedMessage: '',
+                        coverUrl: room.coverUrl,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
             );
-            return LiveRoomCard(
-              room: room,
-              onTap: () => context.push(
-                AppRoutes.liveRoom,
-                extra: LiveRoomRouteArgs(room: liveRoom),
-              ),
-            );
-          }).toList(),
+          },
         ),
         const SizedBox(height: 28),
       ],
@@ -487,17 +567,32 @@ class _PodcastsGrid extends StatelessWidget {
     return Column(
       children: [
         DiscoverySectionHeader(title: title, onSeeAll: onSeeAll),
-        DiscoveryGrid(
-          children: items
-              .map(
-                (p) => PodcastCard(
-                  podcast: p,
-                  onTap: () => context.push(
-                    AppRoutes.podcast.replaceFirst(':id', '${p.id}'),
-                  ),
-                ),
-              )
-              .toList(),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 1100
+                ? 5
+                : constraints.maxWidth >= 720
+                ? 4
+                : 2;
+            final gap = 14.0;
+            final width =
+                (constraints.maxWidth - gap * (columns - 1)) / columns;
+            return DiscoveryGrid(
+              spacing: gap,
+              runSpacing: 18,
+              children: items
+                  .map(
+                    (p) => PodcastCard(
+                      podcast: p,
+                      width: width,
+                      onTap: () => context.push(
+                        AppRoutes.podcast.replaceFirst(':id', '${p.id}'),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            );
+          },
         ),
         const SizedBox(height: 28),
       ],

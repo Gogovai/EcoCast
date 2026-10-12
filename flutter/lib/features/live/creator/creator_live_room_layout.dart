@@ -114,7 +114,10 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          LiveRoomBackgroundAudio(key: ValueKey(room.id)),
+          LiveRoomBackgroundAudio(
+            key: ValueKey(room.id),
+            enabled: true,
+          ),
           // Backdrop
           _RoomBackdrop(
             coverUrl: host == null ? room.coverUrl : host.coverImageUrl,
@@ -592,15 +595,24 @@ class _HostHeader extends StatelessWidget {
               // Icon row
               Row(
                 children: [
-                  _CircleIconButton(icon: Icons.settings, onTap: onSettingsTap),
+                  _CircleIconButton(
+                    icon: Icons.settings,
+                    semanticLabel: 'Live room settings',
+                    onTap: onSettingsTap,
+                  ),
                   const SizedBox(width: CR.sp1),
                   _CircleIconButton(
                     icon: Icons.inbox,
+                    semanticLabel: 'Call-in requests',
                     badge: requestsCount,
                     onTap: onInboxTap,
                   ),
                   const SizedBox(width: CR.sp1),
-                  _CircleIconButton(icon: Icons.share, onTap: onShareTap),
+                  _CircleIconButton(
+                    icon: Icons.share,
+                    semanticLabel: 'Share live room',
+                    onTap: onShareTap,
+                  ),
                 ],
               ),
               const SizedBox(height: CR.sp1),
@@ -645,6 +657,7 @@ class _LiveStatusRow extends StatelessWidget {
         children: [
           // Top Fans pill
           _PillButton(
+            semanticLabel: 'Top fans',
             onPressed: onTopFansTap,
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -669,6 +682,7 @@ class _LiveStatusRow extends StatelessWidget {
           const SizedBox(width: CR.sp1),
           // Listener count pill
           _PillButton(
+            semanticLabel: 'Listeners in the room',
             onPressed: onListenersTap,
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1271,50 +1285,32 @@ class _FooterDock extends StatelessWidget {
 class _CircleIconButton extends StatelessWidget {
   const _CircleIconButton({
     required this.icon,
-    this.badge = 0,
+    required this.semanticLabel,
     required this.onTap,
+    this.badge = 0,
   });
 
   final IconData icon;
+  final String semanticLabel;
   final int badge;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: CR.circleDec(bg: CR.card, borderColor: CR.border),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Icon(icon, size: 15, color: CR.cardForeground),
-            if (badge > 0)
-              Positioned(
-                top: -3,
-                right: -3,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  decoration: const BoxDecoration(
-                    color: CR.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '$badge',
-                    style: const TextStyle(
-                      fontFamily: CR.font,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      color: CR.primaryForeground,
-                    ),
-                  ),
-                ),
-              ),
-          ],
+    // Keeps the compact 32pt visual while the tap target is padded out to the
+    // 44pt minimum — small icon buttons are the classic mis-tap.
+    return SizedBox(
+      width: 36,
+      height: 36,
+      child: Center(
+        child: CRCircleButton(
+          icon: icon,
+          size: 32,
+          iconSize: 15,
+          semanticLabel: semanticLabel,
+          tooltip: semanticLabel,
+          badge: badge,
+          onPressed: onTap,
         ),
       ),
     );
@@ -1362,24 +1358,27 @@ class _StatPill extends StatelessWidget {
 }
 
 class _PillButton extends StatelessWidget {
-  const _PillButton({required this.child, required this.onPressed});
+  const _PillButton({
+    required this.child,
+    required this.onPressed,
+    this.semanticLabel,
+  });
 
   final Widget child;
   final VoidCallback onPressed;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return CRPressable(
       onTap: onPressed,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: CR.card,
-          borderRadius: BorderRadius.circular(CR.radiusPill),
-          border: Border.all(color: CR.border),
-        ),
-        child: child,
-      ),
+      semanticLabel: semanticLabel,
+      borderRadius: CR.radiusPill,
+      color: CR.card,
+      borderColor: CR.border,
+      minHeight: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: child,
     );
   }
 }
@@ -1399,26 +1398,13 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 44,
-        decoration: CR.secondaryDec(),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (!iconAfter) ...[
-              Icon(icon, size: 16, color: CR.cardForeground),
-              const SizedBox(width: 4),
-            ],
-            Text(label, style: CR.bodyBold),
-            if (iconAfter) ...[
-              const SizedBox(width: 4),
-              Icon(icon, size: 16, color: CR.cardForeground),
-            ],
-          ],
-        ),
-      ),
+    return CRButton(
+      label: label,
+      icon: icon,
+      iconTrailing: iconAfter,
+      variant: CRButtonVariant.secondary,
+      expand: true,
+      onPressed: onTap,
     );
   }
 }
@@ -1448,20 +1434,19 @@ class _DockButton extends StatelessWidget {
         : CR.cardForeground;
     final ic = iconColor ?? (isActive ? CR.primaryForeground : CR.primaryText);
 
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        height: 44,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(CR.radiusButton),
-          border: (isDestructive || isActive)
-              ? null
-              : Border.all(color: CR.border),
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: CRPressable(
+        onTap: onTap,
+        semanticLabel: label,
+        tooltip: label,
+        borderRadius: CR.radiusButton,
+        color: bg,
+        borderColor: (isDestructive || isActive) ? null : CR.border,
+        minHeight: 44,
+        expand: true,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: 15, color: ic),

@@ -24,6 +24,7 @@ import '../room_gift_totals_provider.dart';
 import 'live_room_background_audio.dart';
 import 'creator_live_control_panel.dart';
 import 'floating_reactions_layer.dart';
+import '../creator/design_tokens.dart';
 
 // ── Design tokens from the UI reference ────────────────────────────────────
 class _Live {
@@ -56,8 +57,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   LiveComment? _replyTo;
   bool _chatVisible = true;
   bool _showStats = false;
-  bool _showGreeting =
-      false; // Default to hidden, only show if host sets a message and user hasn't dismissed
+  bool _showGreeting = false; // Default to hidden, only show if host sets a message and user hasn't dismissed
   bool _greetingDismissed = false;
   bool _hasRefreshedCover = false;
   final Set<String> _knownRequestIds = <String>{};
@@ -199,7 +199,10 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     });
     final hostState = ref.watch(liveHostProvider);
     final telemetry = ref.watch(liveRoomTelemetryProvider);
-    final stats = telemetry.stats;
+    // Telemetry is enhancement data, not a prerequisite for rendering the
+    // room. Realtime/RLS failures and web builds can legitimately leave it
+    // unavailable while the room, chat, and controls are still usable.
+    final stats = telemetry.stats ?? fallbackRoomStats(widget.room);
     final stage = ref.watch(liveStageStatusProvider(widget.room.id)).value;
     final voice = ref.watch(liveVoiceProvider);
     final currentCoverUrl = hostState.host == null
@@ -213,13 +216,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
       _watchHostRequests(hostState.requests);
     else
       _watchListenerInvites();
-    if (stats == null)
-      return const Scaffold(
-        backgroundColor: _Live.bg,
-        body: Center(
-          child: CircularProgressIndicator(strokeWidth: 2, color: _Live.red),
-        ),
-      );
     final voiceSpeaking = voice.speaking;
     final speakers = [
       for (final s in stats.speakers)
@@ -237,7 +233,10 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         bottom: false,
         child: Stack(
           children: [
-            LiveRoomBackgroundAudio(key: ValueKey(widget.room.id)),
+            LiveRoomBackgroundAudio(
+              key: ValueKey(widget.room.id),
+              enabled: widget.isHost,
+            ),
             Positioned.fill(child: _RoomBackdrop(coverUrl: currentCoverUrl)),
             Positioned.fill(child: Container(color: Colors.black54)),
             Positioned.fill(
@@ -770,7 +769,11 @@ class _Header extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
       child: Row(
         children: [
-          _CircleButton(icon: Icons.arrow_back, onTap: onExit),
+          _CircleButton(
+            icon: Icons.arrow_back,
+            semanticLabel: 'Back to live rooms',
+            onTap: onExit,
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Container(
@@ -834,7 +837,11 @@ class _Header extends ConsumerWidget {
             text: formatCompact(giftCount),
           ),
           const SizedBox(width: 4),
-          _CircleButton(icon: Icons.logout_rounded, onTap: onExit),
+          _CircleButton(
+            icon: Icons.logout_rounded,
+            semanticLabel: 'Leave room',
+            onTap: onExit,
+          ),
         ],
       ),
     );
@@ -888,7 +895,7 @@ class _LiveStageHeader extends StatelessWidget {
               const Text('LIVE STAGE', style: _T.liveStageLabel),
               const SizedBox(height: 2),
               Text(
-                '${stats.speakers.isNotEmpty ? '10' : '0'} voices in conversation',
+                '${stats.speakers.length} ${stats.speakers.length == 1 ? 'voice' : 'voices'} in conversation',
                 style: _T.liveStageHeading,
               ),
             ],
@@ -1172,8 +1179,17 @@ class _ChatSectionState extends State<_ChatSection> {
         child: Row(
           children: [
             const Expanded(child: Text('Live chat', style: _T.chatHeading)),
-            GestureDetector(
+            CRPressable(
               onTap: () => setState(() => _expanded = !_expanded),
+              semanticLabel: _expanded
+                  ? 'Collapse the live chat'
+                  : 'Expand the live chat',
+              color: Colors.transparent,
+              borderColor: null,
+              borderRadius: 8,
+              minWidth: 44,
+              minHeight: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Text(
                 _expanded ? 'Show fewer' : 'Show more',
                 style: _T.seeAll,
@@ -1363,12 +1379,14 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   if (isPending)
                     _CircleActionButton(
                       icon: Icons.close,
+                      semanticLabel: 'Cancel your request to speak',
                       onTap: widget.onLeaveStage,
                       active: true,
                     )
                   else if (!isOnStage)
                     _CircleActionButton(
                       icon: Icons.mic,
+                      semanticLabel: 'Request to speak',
                       onTap: widget.onRequestStage,
                     )
                   else
@@ -1376,6 +1394,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                 else
                   _CircleActionButton(
                     icon: Icons.tune,
+                    semanticLabel: 'Live controls',
                     onTap: () =>
                         showCreatorLiveControlPanel(context, room: widget.room),
                   ),
@@ -1393,25 +1412,31 @@ class _CircleActionButton extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.active = false,
+    this.semanticLabel,
   });
   final IconData icon;
   final VoidCallback onTap;
   final bool active;
+  final String? semanticLabel;
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    child: Container(
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(
+  Widget build(BuildContext context) => SizedBox(
+    width: 44,
+    height: 44,
+    child: Center(
+      child: CRPressable(
+        onTap: onTap,
+        semanticLabel: semanticLabel,
+        tooltip: semanticLabel,
+        borderRadius: 17,
         color: _Live.surface,
-        shape: BoxShape.circle,
-        border: Border.all(color: _Live.border),
-      ),
-      child: Icon(
-        icon,
-        size: 16,
-        color: active ? _Live.red : _Live.textPrimary,
+        borderColor: _Live.border,
+        minWidth: 34,
+        minHeight: 34,
+        child: Icon(
+          icon,
+          size: 16,
+          color: active ? _Live.red : _Live.textPrimary,
+        ),
       ),
     ),
   );
@@ -1419,21 +1444,30 @@ class _CircleActionButton extends StatelessWidget {
 
 // ── Shared small widgets ───────────────────────────────────────────────────
 class _CircleButton extends StatelessWidget {
-  const _CircleButton({required this.icon, required this.onTap});
+  const _CircleButton({
+    required this.icon,
+    required this.onTap,
+    this.semanticLabel,
+  });
   final IconData icon;
   final VoidCallback onTap;
+  final String? semanticLabel;
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    child: Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
+  Widget build(BuildContext context) => SizedBox(
+    width: 44,
+    height: 44,
+    child: Center(
+      child: CRPressable(
+        onTap: onTap,
+        semanticLabel: semanticLabel,
+        tooltip: semanticLabel,
+        borderRadius: 16,
         color: _Live.surface,
-        shape: BoxShape.circle,
-        border: Border.all(color: _Live.border),
+        borderColor: _Live.border,
+        minWidth: 32,
+        minHeight: 32,
+        child: Icon(icon, size: 16, color: _Live.textPrimary),
       ),
-      child: Icon(icon, size: 16, color: _Live.textPrimary),
     ),
   );
 }

@@ -1,15 +1,19 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_config.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_colors.dart'
+    if (dart.library.js) '../../../core/theme/app_colors.dart';
 import '../creator/design_tokens.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
-import '../live_host_provider.dart';
+import '../live_host_provider.dart'
+    if (dart.library.js) '../live_host_provider.dart';
+import '../live_voice_service.dart';
 import 'solid_panel.dart';
 
 /// Opens the background music control sheet for a live room host.
@@ -26,7 +30,8 @@ class BackgroundMusicSheet extends ConsumerStatefulWidget {
   const BackgroundMusicSheet({super.key});
 
   @override
-  ConsumerState<BackgroundMusicSheet> createState() => _BackgroundMusicSheetState();
+  ConsumerState<BackgroundMusicSheet> createState() =>
+      _BackgroundMusicSheetState();
 }
 
 class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
@@ -77,7 +82,9 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
       final extension = _extensionOf(file.name);
       final path =
           '$userId/bg-music/${DateTime.now().millisecondsSinceEpoch}.$extension';
-      await client.storage.from('audio').uploadBinary(
+      await client.storage
+          .from('audio')
+          .uploadBinary(
             path,
             bytes,
             fileOptions: FileOptions(contentType: _contentTypeFor(extension)),
@@ -109,13 +116,13 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   }
 
   static String _contentTypeFor(String extension) => switch (extension) {
-        'mp3' => 'audio/mpeg',
-        'wav' => 'audio/wav',
-        'm4a' => 'audio/mp4',
-        'aac' => 'audio/aac',
-        'ogg' => 'audio/ogg',
-        _ => 'audio/mpeg',
-      };
+    'mp3' => 'audio/mpeg',
+    'wav' => 'audio/wav',
+    'm4a' => 'audio/mp4',
+    'aac' => 'audio/aac',
+    'ogg' => 'audio/ogg',
+    _ => 'audio/mpeg',
+  };
 
   String _friendlyError(Object error) {
     final message = error.toString().replaceFirst('Bad state: ', '');
@@ -138,23 +145,36 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     required double volume,
     required bool isPlaying,
   }) async {
-    await ref.read(liveHostProvider.notifier).setBackgroundAudio(
-          url: url,
-          volume: volume,
-          isPlaying: isPlaying,
-        );
+    // Update the database for persistence and cross-device sync
+    await ref
+        .read(liveHostProvider.notifier)
+        .setBackgroundAudio(url: url, volume: volume, isPlaying: isPlaying);
     final error = ref.read(liveHostProvider).error;
     if (error != null) throw StateError(error);
+
+    // The current LiveKit Flutter SDK cannot publish arbitrary file audio.
+    final voiceNotifier = ref.read(liveVoiceProvider.notifier);
+    if (url != null && url.isNotEmpty && isPlaying) {
+      await voiceNotifier.startBackgroundAudio(url: url, volume: volume);
+    } else {
+      await voiceNotifier.stopBackgroundAudio();
+    }
   }
 
   Future<void> _togglePlayback() async {
     final host = ref.read(liveHostProvider).host;
     final url = host?.backgroundAudioUrl;
-    if (url == null || url.isEmpty) return;
+    if (host == null || url == null || url.isEmpty) return;
     try {
+      final voiceNotifier = ref.read(liveVoiceProvider.notifier);
+      if (host.backgroundAudioPlaying) {
+        await voiceNotifier.pauseBackgroundAudio();
+      } else {
+        await voiceNotifier.resumeBackgroundAudio();
+      }
       await _setRoomAudio(
         url: url,
-        volume: host!.backgroundAudioVolume,
+        volume: host.backgroundAudioVolume,
         isPlaying: !host.backgroundAudioPlaying,
       );
     } catch (error) {
@@ -165,6 +185,8 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   Future<void> _stopRoomAudio() async {
     final host = ref.read(liveHostProvider).host;
     try {
+      final voiceNotifier = ref.read(liveVoiceProvider.notifier);
+      await voiceNotifier.stopBackgroundAudio();
       await _setRoomAudio(
         url: null,
         volume: host?.backgroundAudioVolume ?? _volume ?? 0.35,
@@ -181,6 +203,8 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     final url = host?.backgroundAudioUrl;
     if (url == null || url.isEmpty) return;
     try {
+      final voiceNotifier = ref.read(liveVoiceProvider.notifier);
+      await voiceNotifier.setBackgroundAudioVolume(volume);
       await _setRoomAudio(
         url: url,
         volume: volume,
@@ -194,10 +218,14 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   @override
   Widget build(BuildContext context) {
     final host = ref.watch(liveHostProvider).host;
+    final bgAudioAsync = ref.watch(backgroundAudioStateProvider);
     final currentTrack = host?.backgroundAudioUrl;
     final isPlaying = host?.backgroundAudioPlaying ?? false;
-    final volume = _volume ?? host?.backgroundAudioVolume ?? 0.35;
+    final bgState = bgAudioAsync.value;
+    final volume =
+        bgState?.volume ?? _volume ?? host?.backgroundAudioVolume ?? 0.35;
     final trackName = _customTrackName ?? _trackName(currentTrack);
+    final isLocalPlaying = bgState?.isPlaying ?? false;
     return DraggableScrollableSheet(
       initialChildSize: 0.55,
       minChildSize: 0.3,
@@ -263,10 +291,14 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                     ),
                     if (currentTrack?.isNotEmpty == true) ...[
                       IconButton(
-                        tooltip: isPlaying ? 'Pause room music' : 'Resume room music',
+                        tooltip: isPlaying
+                            ? 'Pause room music'
+                            : 'Resume room music',
                         onPressed: _togglePlayback,
                         icon: Icon(
-                          isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
                           color: AppColors.onImage,
                         ),
                       ),
@@ -293,8 +325,8 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                           volume == 0
                               ? Icons.volume_off_rounded
                               : (volume < 0.5
-                                  ? Icons.volume_down_rounded
-                                  : Icons.volume_up_rounded),
+                                    ? Icons.volume_down_rounded
+                                    : Icons.volume_up_rounded),
                           size: 18,
                           color: AppColors.onImageSecondary,
                         ),
@@ -329,7 +361,9 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                         thumbColor: CR.primary,
                         overlayColor: CR.primary.withValues(alpha: 0.12),
                         trackHeight: 4,
-                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 7,
+                        ),
                       ),
                       child: Slider(
                         value: volume,
@@ -349,6 +383,32 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                         color: AppColors.onImageTertiary,
                       ),
                     ),
+                    if (!isLocalPlaying &&
+                        currentTrack?.isNotEmpty == true &&
+                        isPlaying)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline_rounded,
+                              size: 12,
+                              color: AppColors.amber,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Text(
+                                'Publishing to listeners: ${kIsWeb ? "active" : "not supported on this platform"}',
+                                style: TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontSize: AppTypography.micro,
+                                  color: AppColors.amber,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.m),
@@ -357,11 +417,16 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                 GestureDetector(
                   onTap: _isUploading ? null : _uploadTrack,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.m),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.m,
+                      vertical: AppSpacing.m,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(AppRadius.m),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.1),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -414,13 +479,16 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                             ],
                           ),
                         ),
-                        Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.onImageTertiary),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: AppColors.onImageTertiary,
+                        ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.l),
-
               ],
             ),
           ),
