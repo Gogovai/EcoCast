@@ -146,6 +146,7 @@ async def entrypoint(ctx: JobContext) -> None:
         return
     initial_url = metadata.get("url")
     owner_id = metadata.get("owner_id")
+    room_name = metadata.get("room_id")
     control_secret = os.environ.get("LIVEKIT_API_SECRET", "")
     try:
         initial_volume = float(metadata.get("volume", 0.35))
@@ -156,6 +157,9 @@ async def entrypoint(ctx: JobContext) -> None:
         return
     if not isinstance(owner_id, str) or not owner_id:
         logger.error("Refusing background audio dispatch without a room owner")
+        return
+    if not isinstance(room_name, str) or not room_name:
+        logger.error("Refusing background audio dispatch without a room name")
         return
     if not control_secret:
         logger.error("LIVEKIT_API_SECRET is unavailable; refusing unsigned room controls")
@@ -185,7 +189,11 @@ async def entrypoint(ctx: JobContext) -> None:
         async def apply_command(packet: Any, *_: Any) -> None:
             nonlocal playback, playback_task, current_path
             command = _decode_signed_command(packet, control_secret)
-            if not command or command.get("requested_by") != owner_id:
+            if (
+                not command
+                or command.get("requested_by") != owner_id
+                or command.get("room_name") != room_name
+            ):
                 return
             command_id = command["command_id"]
             if command_id in seen_command_ids:
