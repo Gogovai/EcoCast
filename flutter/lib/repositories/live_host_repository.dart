@@ -905,7 +905,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     required String? url,
     required double volume,
     required bool isPlaying,
-  }) {
+  }) async {
     final uri = url == null ? null : Uri.tryParse(url);
     final isLocalHttp =
         uri?.scheme == 'http' &&
@@ -916,11 +916,27 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (!volume.isFinite || volume < 0 || volume > 1) {
       throw RangeError.range(volume, 0, 1, 'volume');
     }
-    return _patchRoom(roomId, {
+
+    final shouldPlay = isPlaying && url != null;
+    final updated = await _patchRoom(roomId, {
       'BackgroundAudioUrl': url,
       'BackgroundAudioVolume': volume,
-      'BackgroundAudioPlaying': isPlaying && url != null,
+      'BackgroundAudioPlaying': shouldPlay,
     });
+
+    // just_audio playback on a Flutter device is local-only. Ask the trusted
+    // server to publish the selected track to LiveKit so every listener hears
+    // it. Keep the database write first so Realtime stays the source of truth.
+    await _client.functions.invoke(
+      'livekit-background-audio',
+      body: {
+        'room_id': roomId,
+        'url': url,
+        'volume': volume,
+        'is_playing': shouldPlay,
+      },
+    );
+    return updated;
   }
 
   /// Stream of the current user's stage state, rebuilt from their membership
