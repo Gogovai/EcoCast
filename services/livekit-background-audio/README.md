@@ -57,6 +57,41 @@ LiveKit Agents' FFmpeg/PyAV audio source. Use public HTTPS URLs accessible to
 the worker; authenticated app-only URLs will not work unless the worker is
 given a server-side signed URL.
 
+## Mixed room recording (LiveKit Egress)
+
+EcoCast now has a `livekit-room-recording` Supabase Edge Function. The host
+record button starts audio-only room-composite Egress, which mixes every
+subscribed LiveKit participant track (including the background-audio agent)
+into a single OGG file. Stopping the recording waits for the file to appear in
+the existing Supabase Storage `audio` bucket and then the app sends that path
+to `finalize-live-recording` to create the episode. If Egress is not
+configured, the Flutter UI explicitly falls back to the older local-microphone
+recording and warns that guest audio/music may be missing.
+
+Configure these **server-side Supabase Edge Function secrets** before using
+mixed recording:
+
+- `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`
+- `LIVEKIT_EGRESS_S3_ACCESS_KEY`, `LIVEKIT_EGRESS_S3_SECRET`
+- `LIVEKIT_EGRESS_S3_ENDPOINT`: the S3 endpoint from Supabase Storage settings
+  (prefer the direct storage hostname, e.g. `https://<project-ref>.storage.supabase.co/storage/v1/s3`)
+- `LIVEKIT_EGRESS_S3_REGION`: the exact region shown in Supabase Storage S3 settings
+- `LIVEKIT_EGRESS_S3_BUCKET`: optional; defaults to `audio`
+
+Create S3 access credentials in the Supabase project's Storage S3 settings.
+They provide server-side Storage access and must never be placed in Flutter
+configuration, committed to Git, or pasted into chat. Ensure the `audio`
+bucket exists and is public if episodes continue to use public Storage URLs.
+Then deploy/update the function:
+
+```sh
+supabase functions deploy livekit-room-recording
+```
+
+LiveKit Cloud Egress is required for this flow. The Edge Function is deployed,
+but recording cannot start until the Egress Storage secrets above are configured
+and a real live-room start/stop cycle is tested.
+
 ## Behavior and recording
 
 The publisher uses a separate audio track rather than replacing/mutating the
