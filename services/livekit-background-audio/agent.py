@@ -18,12 +18,15 @@ server = AgentServer()
 
 
 def _decode_packet(packet: Any) -> dict[str, Any] | None:
-    raw = getattr(packet, "data", None)
-    if raw is None:
-        return None
+    # LiveKit's Room "data_received" event passes the payload bytes as the
+    # first argument (followed by participant, kind, and topic), not a
+    # DataPacket object with a .data attribute.
+    raw = getattr(packet, "data", packet)
     try:
         if isinstance(raw, bytes):
             raw = raw.decode("utf-8")
+        if not isinstance(raw, str):
+            return None
         value = json.loads(raw)
         return value if isinstance(value, dict) else None
     except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
