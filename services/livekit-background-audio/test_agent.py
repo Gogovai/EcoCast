@@ -62,17 +62,27 @@ class DecodePacketTests(unittest.TestCase):
         self.assertFalse(_is_allowed_audio_url("https://example.com/song.mp3"))
         self.assertFalse(
             _is_allowed_audio_url(
+                "https://rxhtbajuimtfnjbqhfji.supabase.co:8443/storage/v1/object/public/audio/song.mp3"
+            )
+        )
+        self.assertFalse(
+            _is_allowed_audio_url(
+                "https://user@rxhtbajuimtfnjbqhfji.supabase.co/storage/v1/object/public/audio/song.mp3"
+            )
+        )
+        self.assertFalse(
+            _is_allowed_audio_url(
                 "https://attacker.supabase.co/storage/v1/object/public/audio/song.mp3"
             )
         )
         self.assertFalse(
             _is_allowed_audio_url(
-                "https://project.supabase.co/storage/v1/object/public/covers/image.png"
+                "https://rxhtbajuimtfnjbqhfji.supabase.co/storage/v1/object/public/covers/image.png"
             )
         )
         self.assertFalse(
             _is_allowed_audio_url(
-                "https://project.supabase.co/storage/v1/object/public/audio/../private.mp3"
+                "https://rxhtbajuimtfnjbqhfji.supabase.co/storage/v1/object/public/audio/../private.mp3"
             )
         )
 
