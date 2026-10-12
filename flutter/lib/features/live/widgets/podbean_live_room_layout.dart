@@ -149,8 +149,15 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     LiveStageStatus? stage,
     LiveVoiceState voice,
     bool isHost,
+    List<LiveSpeaker> roomSpeakers,
   ) {
-    final shouldPublish = isHost || stage?.status == StageStatus.speaker;
+    final userId = ref.read(currentUserProvider)?.id;
+    final myStageRows = roomSpeakers.where((speaker) => speaker.id == userId);
+    final mutedOnStage = myStageRows.any(
+      (speaker) => speaker.isMuted || speaker.isForceMuted,
+    );
+    final shouldPublish =
+        isHost || (stage?.status == StageStatus.speaker && !mutedOnStage);
     final notifier = ref.read(liveVoiceProvider.notifier);
     final user = ref.read(currentUserProvider);
 
@@ -170,7 +177,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     // active after the host demotes them.
     if (voice.canPublish &&
         stage != null &&
-        stage.status != StageStatus.speaker &&
+        !shouldPublish &&
         !_voiceRoleChangePending) {
       if (user == null) return;
       _voiceRoleChangePending = true;
@@ -231,7 +238,12 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     final displayedRoom = hostState.host?.title.isNotEmpty == true
         ? widget.room.copyWith(title: hostState.host!.title)
         : widget.room;
-    _ensureVoiceMatchesStage(stage, voice, widget.isHost);
+    _ensureVoiceMatchesStage(
+      stage,
+      voice,
+      widget.isHost,
+      hostState.host?.stage ?? const <LiveSpeaker>[],
+    );
     if (widget.isHost)
       _watchHostRequests(hostState.requests);
     else
