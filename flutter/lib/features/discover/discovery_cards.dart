@@ -13,11 +13,11 @@ import '../../features/podcast/podcast_data.dart' show Episode;
 
 /// Base card dimensions for discovery grid
 class DiscoveryCardDimensions {
-  static const double cardWidth = 156;
-  static const double coverSize = 156;
-  static const double metadataHeight = 68;
-  static const double totalHeight = coverSize + metadataHeight + 8;
-  static const double radius = 12;
+  static const double cardWidth = 150;
+  static const double coverSize = 150;
+  static const double metadataHeight = 96;
+  static const double totalHeight = coverSize + metadataHeight;
+  static const double radius = 14;
 }
 
 /// A square discovery card with cover art and metadata — matches Spotify/Apple Podcasts style
