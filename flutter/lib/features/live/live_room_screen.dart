@@ -45,7 +45,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       if(!mounted)return;
       // Render the real room immediately. Joining membership and LiveKit are
       // transport work and must not block the visual room from appearing.
-      setState((){_resolvedRoom=liveRoom;_joined=false;_membershipJoined=false;_resolving=false;});
+      setState((){_resolvedRoom=liveRoom;_joined=false;_resolving=false;});
       if (_effectiveIsHost) {
         await _repo.heartbeatRoom(liveRoom.id);
         _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -66,6 +66,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
               _failed = true;
               _resolving = false;
               _joined = false;
+              _failureMessage = 'You could not join this live room. Check your access and connection, then retry.';
             });
           }
           return;
@@ -96,7 +97,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       _failed = false;
       _resolving = true;
       _joined = false;
-      _membershipJoined = false;
       _resolvedRoom = null;
     });
     await _resolveAndEnter();
