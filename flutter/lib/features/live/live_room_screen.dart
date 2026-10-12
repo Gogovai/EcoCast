@@ -47,11 +47,53 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       // transport work and must not block the visual room from appearing.
       setState((){_resolvedRoom=liveRoom;_joined=true;_resolving=false;});
       ref.read(liveCommentProvider.notifier).startListening(liveRoom.id);ref.read(liveReactionProvider.notifier).startListening(liveRoom.id);ref.read(liveHostProvider.notifier).startListening(liveRoom.id);ref.read(liveRoomTelemetryProvider.notifier).startListening(liveRoom.id);
-      if(_effectiveIsHost){await _repo.heartbeatRoom(liveRoom.id);_heartbeat=Timer.periodic(const Duration(seconds:30),(_){if(mounted&&!_roomEnded)_repo.heartbeatRoom(liveRoom.id).catchError((_){});});_startSessionTimers();}else{try{await Future.wait([ref.read(liveHostRepositoryProvider).cancelRequestToSpeak(liveRoom.id),_repo.joinRoom(liveRoom.id)]);}catch(e){debugPrint('[live_room] membership join failed: $e');if(mounted)_toast('Could not join the live room. Please try again.');}}
-      if(!mounted)return;
+      if (_effectiveIsHost) {
+        await _repo.heartbeatRoom(liveRoom.id);
+        _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
+          if (mounted && !_roomEnded) {
+            _repo.heartbeatRoom(liveRoom.id).catchError((_) {});
+          }
+        });
+        _startSessionTimers();
+      } else {
+        try {
+          // Membership is a prerequisite for listener transport. Do not let a
+          // failed join continue into a seemingly connected but unauthorized room.
+          await _repo.joinRoom(liveRoom.id);
+        } catch (error) {
+          debugPrint('[live_room] membership join failed: $error');
+          if (mounted) {
+            setState(() {
+              _failed = true;
+              _resolving = false;
+              _joined = false;
+            });
+          }
+          return;
+        }
+        // Clearing a stale raise-hand request is best-effort and must not block
+        // a valid room membership.
+        try {
+          await ref.read(liveHostRepositoryProvider).cancelRequestToSpeak(liveRoom.id);
+        } catch (error) {
+          debugPrint('[live_room] stale stage request cleanup failed: $error');
+        }
+      }
+      if (!mounted) return;
       await _connectVoice(liveRoom);
     }catch(e){debugPrint('[live_room] entry failed: $e');if(mounted)setState((){_failed=true;_resolving=false;});}
   }
+  Future<void> _retryEntry() async {
+    if (!mounted) return;
+    setState(() {
+      _failed = false;
+      _resolving = true;
+      _joined = false;
+      _resolvedRoom = null;
+    });
+    await _resolveAndEnter();
+  }
+
   Future<void> _connectVoice(LiveRoom room) async { final user=ref.read(currentUserProvider);if(user==null)return;try{await _voice.connect(room.id,canPublish:_effectiveIsHost,user:user);}catch(e){debugPrint('[live_room] voice connection failed: $e');if(mounted)_toast('Could not connect the live audio session.');} }
   void _startSessionTimers() {
     _sessionWarningTimer?.cancel();
@@ -297,7 +339,54 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     }
   }
 
-  @override Widget build(BuildContext context){final room=_room;if(_failed)return Scaffold(backgroundColor:AppColors.background,body:Center(child:FilledButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('Go Back'))));if(_resolving||room==null||!_joined)return const Scaffold(backgroundColor:AppColors.background,body:Center(child:CircularProgressIndicator(color:Color(0xFFE63946),strokeWidth:2.5)));
+  @override
+  Widget build(BuildContext context) {
+    final room = _room;
+    if (_failed) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.wifi_off_rounded, size: 42, color: Colors.white54),
+                const SizedBox(height: 12),
+                const Text(
+                  'Could not join this live room',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Check your connection and try again. You will not be connected until room access succeeds.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: _retryEntry,
+                  child: const Text('Retry'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Go Back'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (_resolving || room == null || !_joined) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFFE63946), strokeWidth: 2.5),
+        ),
+      );
+    }
     // Auto-close when host ends room
     if(!_effectiveIsHost){
       ref.listen<AsyncValue<String?>>(liveRoomStatusProvider(room.id),(prev,next){
