@@ -16,7 +16,7 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 - Correct session extension scheduling and invoke the room-ending flow at the two-hour limit.
 - Authenticate background-audio control packets with HMAC, bind them to the correct room, reject stale/replayed commands, restrict audio downloads to the EcoCast Supabase project's public audio bucket, cap downloads at 25 MB, reject redirects, and decode a local file.
 - Restrict LiveKit tokens to microphone publishing and synchronize stage promotions/demotions with server-side participant permissions so demotion revokes publishing rights and unpublishes tracks.
-- Scope recording-finalizer idempotency to the exact uploaded storage path, so a second recording in the same room is not incorrectly treated as a retry of the first. Keep the creator's stop control active if finalization fails so they can retry without starting a second recording.
+- Scope recording-finalizer idempotency to the exact uploaded storage path, so a second recording in the same room is not incorrectly treated as a retry of the first. Add a partial unique index on non-null `episodes.Guid` and recover concurrent unique-key conflicts by returning the already-created episode. Keep the creator's stop control active if finalization fails so they can retry without starting a second recording.
 - Correct PostgREST mutation keys and filters in recording finalization, and supply all required non-null podcast/episode fields discovered from the live schema.
 - Require active room membership at LiveKit token mint time; a direct authenticated function call can no longer obtain a listener token without joining the room first. The token endpoint also rejects locked-room entry and active room bans.
 - Route signed background-audio commands to the LiveKit participant identity (not its session SID), and preserve the server Egress MIME type and duration on recording finalization.
@@ -30,7 +30,7 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 ## Verification evidence
 
 - GitHub Actions runs continue to fail before any job steps execute. Recent job snapshots report steps as null; therefore Flutter analysis/tests/builds, Edge Function checks, and worker tests are not verified by CI. The latest CI run is [38285074123](https://github.com/Gogovai/EcoCast/actions/runs/38284523260), and the background-agent workflow is [38285074144](https://github.com/Gogovai/EcoCast/actions/runs/38284523252); both fail before steps are created.
-- Successfully deployed Supabase Edge Function versions: `finalize-live-recording` v9, `livekit-room-recording` v6, `livekit-token` v22, and `livekit-sync-participant-role` v5. The `IsForceMuted` schema migration was applied and verified in the live database. Deployment success confirms the code was accepted by the Edge Functions platform, but authenticated end-to-end behavior is not yet verified.
+- Successfully deployed Supabase Edge Function versions: `finalize-live-recording` v9, `livekit-room-recording` v6, `livekit-token` v22, and `livekit-sync-participant-role` v5. The `IsForceMuted` migration and `UX_episodes_Guid_not_null` unique index were applied and verified in the live database. Deployment success confirms the code was accepted by the Edge Functions platform, but authenticated end-to-end behavior is not yet verified.
 - The updated `livekit-background-audio` Edge Function has intentionally not been deployed yet: the currently running LiveKit agent must first be updated to verify signed command envelopes, or the old agent and new function would be incompatible. No `livekit.toml` is present in the repository yet, so the first-time LiveKit Cloud agent creation workflow must run successfully and generate its config before deployment can complete.
 - Workflow retry requests were accepted, but subsequent runs again failed before steps. This is a runner/workflow execution blocker, not a passing test result.
 - Supabase previously reported livekit-background-audio and livekit-room-recording active at version 3. This does not prove the new branch code is deployed.
@@ -45,7 +45,7 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 2. Deploy and verify the LiveKit background-audio worker first, then deploy its matching signed-command Edge Function. The token and participant-permission functions are deployed; verify their authenticated behavior before rolling out the client. Verify worker registration and healthy logs. Do not paste secrets into issues or chat.
 3. Verify Egress storage credentials, endpoint, bucket, permissions, start/stop lifecycle, object upload, retry behavior, and episode finalization.
 4. Run a real two-device creator/listener test on separate networks. Verify host and guest audio, background music, mute/unmute, stage approval/demotion, reconnects, and playback of the final mixed recording.
-5. Test room ending, interrupted recording finalization, duplicate end taps, and recovery after network loss against real Supabase data.
+5. Test room ending, interrupted recording finalization, duplicate end taps, and recovery after network loss against real Supabase data. The database now rejects duplicate non-null episode GUIDs; the client/server retry path still needs to be exercised end to end.
 
 ### Known limitation
 
