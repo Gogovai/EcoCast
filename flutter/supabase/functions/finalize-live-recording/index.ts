@@ -67,6 +67,7 @@ Deno.serve(async (req: Request) => {
       typeof storage_path !== "string" ||
       storage_path.length > 512 ||
       storage_path.startsWith("/") ||
+      storage_path.split("/").length !== 2 ||
       storage_path.split("/").some((part: string) => !part || part === "." || part === "..")
     ) {
       return new Response(
