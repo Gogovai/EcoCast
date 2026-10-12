@@ -150,27 +150,38 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     bool isHost,
   ) {
     final shouldPublish = isHost || stage?.status == StageStatus.speaker;
+    final notifier = ref.read(liveVoiceProvider.notifier);
+    final user = ref.read(currentUserProvider);
+
     if (shouldPublish) {
-      if (!voice.canPublish) {
-        final user = ref.read(currentUserProvider);
+      if (!voice.canPublish || !voice.isConnected) {
         if (user == null) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          ref
-              .read(liveVoiceProvider.notifier)
-              .connect(widget.room.id, canPublish: true, user: user);
+          notifier.connect(widget.room.id, canPublish: true, user: user);
         });
       }
       return;
     }
+
+    // Revoking stage access must revoke the LiveKit publish grant too. Merely
+    // hiding the microphone button leaves an approved speaker's published mic
+    // active after the host demotes them.
+    if (voice.canPublish) {
+      if (user == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await notifier.setMicrophoneEnabled(false);
+        await notifier.connect(widget.room.id, canPublish: false, user: user);
+      });
+      return;
+    }
+
     if (!voice.isConnected && voice.status == LiveVoiceStatus.idle) {
-      final user = ref.read(currentUserProvider);
       if (user == null) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        ref
-            .read(liveVoiceProvider.notifier)
-            .connect(widget.room.id, canPublish: false, user: user);
+        notifier.connect(widget.room.id, canPublish: false, user: user);
       });
     }
   }
