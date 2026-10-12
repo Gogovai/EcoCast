@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
     const { data: room, error: roomError } = await serviceClient
       .from("live_audio_rooms")
       .select('"Id", "HostCreatorId", "Title", "Description", "CoverImageUrl", "Category", "StartedAt", "EndedAt", "RecordingMetadata"')
-      .eq('"PublicId"', room_id)
+      .eq('PublicId', room_id)
       .single();
 
     if (roomError || !room) {
@@ -163,7 +163,7 @@ Deno.serve(async (req: Request) => {
       const { data: existingEpisode } = await serviceClient
         .from("episodes")
         .select('"PublicId", "AudioUrl"')
-        .eq('"PublicId"', Number(existingEpisodeId))
+        .eq('PublicId', Number(existingEpisodeId))
         .maybeSingle();
       if (existingEpisode) {
         return new Response(
@@ -185,13 +185,13 @@ Deno.serve(async (req: Request) => {
     const { data: episodeByAudioUrl } = await serviceClient
       .from("episodes")
       .select('"PublicId", "AudioUrl"')
-      .eq('"Guid"', serviceClient.storage.from("audio").getPublicUrl(storage_path).data.publicUrl)
+      .eq('Guid', serviceClient.storage.from("audio").getPublicUrl(storage_path).data.publicUrl)
       .maybeSingle();
     if (episodeByAudioUrl) {
       await serviceClient
         .from("live_audio_rooms")
         .update({
-          '"RecordingMetadata"': {
+          RecordingMetadata: {
             ...existingMeta,
             storage_path,
             audio_url: episodeByAudioUrl["AudioUrl"],
@@ -199,7 +199,7 @@ Deno.serve(async (req: Request) => {
             finalized_at: new Date().toISOString(),
           },
         })
-        .eq('"PublicId"', room_id);
+        .eq('PublicId', room_id);
       return new Response(
         JSON.stringify({
           ok: true,
@@ -263,8 +263,8 @@ Deno.serve(async (req: Request) => {
     const { data: existingPodcast } = await serviceClient
       .from("podcasts")
       .select('"Id"')
-      .eq('"CreatorId"', user.id)
-      .order('"CreatedAt"', { ascending: false })
+      .eq('CreatorId', user.id)
+      .order('CreatedAt', { ascending: false })
       .limit(1)
       .maybeSingle();
 
@@ -275,12 +275,19 @@ Deno.serve(async (req: Request) => {
       const { data: newPodcast, error: podcastError } = await serviceClient
         .from("podcasts")
         .insert({
-          '"CreatorId"': user.id,
-          '"Title"': room["Title"] || "Live Recordings",
-          '"Description"': "Recordings from live sessions",
-          '"CoverImageUrl"': room["CoverImageUrl"],
-          '"Status"': "published",
-          '"IsPublic"': true,
+          CreatorId: user.id,
+          Title: room["Title"] || "Live Recordings",
+          Description: "Recordings from live sessions",
+          Category: room["Category"] || "Other",
+          Language: "en",
+          CoverImageUrl: room["CoverImageUrl"],
+          IsPublic: true,
+          IsVerified: false,
+          FollowersCount: 0,
+          EpisodeCount: 0,
+          TotalPlays: 0,
+          CreatedAt: new Date().toISOString(),
+          Status: "published",
         })
         .select('"Id"')
         .single();
@@ -340,16 +347,18 @@ Deno.serve(async (req: Request) => {
     const { data: episode, error: episodeError } = await serviceClient
       .from("episodes")
       .insert({
-        '"PodcastId"': podcastId,
-        '"Title"': room["Title"] || "Live Recording",
-        '"Description"': room["Description"] || "Recorded from a live session",
-        '"AudioUrl"': audioUrl,
-        '"Duration"': durationIso,
-        '"ThumbnailUrl"': room["CoverImageUrl"],
-        '"IsPublished"': true,
-        '"Status"': "published",
-        '"PublishedAt"': nowIso,
-        '"Guid"': audioUrl,
+        PodcastId: podcastId,
+        Title: room["Title"] || "Live Recording",
+        Description: room["Description"] || "Recorded from a live session",
+        AudioUrl: audioUrl,
+        Duration: durationIso,
+        ThumbnailUrl: room["CoverImageUrl"],
+        IsPublished: true,
+        Status: "published",
+        PlayCount: 0,
+        CreatedAt: nowIso,
+        PublishedAt: nowIso,
+        Guid: audioUrl,
       })
       .select('"PublicId"')
       .single();
@@ -367,7 +376,7 @@ Deno.serve(async (req: Request) => {
     const { error: recordingMetadataError } = await serviceClient
       .from("live_audio_rooms")
       .update({
-        '"RecordingMetadata"': {
+        RecordingMetadata: {
           ...existingMeta,
           storage_path: normalizedStoragePath,
           audio_url: audioUrl,
@@ -378,7 +387,7 @@ Deno.serve(async (req: Request) => {
           markers: Array.isArray(markers) ? markers : [],
         },
       })
-      .eq('"PublicId"', room_id);
+      .eq('PublicId', room_id);
 
     if (recordingMetadataError) {
       console.error("[finalize-live] Episode created but recording metadata update failed:", recordingMetadataError);
