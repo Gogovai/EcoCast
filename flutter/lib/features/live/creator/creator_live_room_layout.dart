@@ -114,7 +114,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          LiveRoomBackgroundAudio(key: ValueKey(room.id)),
+          LiveRoomBackgroundAudio(key: ValueKey(room.id), roomId: room.id),
           // Backdrop
           _RoomBackdrop(
             coverUrl: host == null ? room.coverUrl : host.coverImageUrl,
