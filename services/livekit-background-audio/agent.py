@@ -188,8 +188,17 @@ async def entrypoint(ctx: JobContext) -> None:
         playback_task = asyncio.create_task(_wait_for_playback(playback))
 
         seen_command_ids: set[str] = set()
+        command_lock = asyncio.Lock()
 
         async def apply_command(packet: Any, *_: Any) -> None:
+            nonlocal playback, playback_task, current_path
+            # LiveKit may deliver several room-data callbacks concurrently.
+            # Serialize state transitions so two play commands cannot race
+            # while replacing the active track or deleting temporary files.
+            async with command_lock:
+                await _apply_command_serial(packet)
+
+        async def _apply_command_serial(packet: Any) -> None:
             nonlocal playback, playback_task, current_path
             command = _decode_signed_command(packet, control_secret)
             if (
