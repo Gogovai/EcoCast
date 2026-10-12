@@ -78,7 +78,6 @@ class RoomMusicSession {
   private playing = false;
   private volume: number;
   private positionSeconds = 0;
-  private playbackStartedAt = 0;
   private currentUrl: string;
   private connected = false;
 
@@ -128,7 +127,6 @@ class RoomMusicSession {
     if (this.playing !== config.playing) {
       this.playing = config.playing;
       if (!this.playing) this.stopDecoder();
-      else this.playbackStartedAt = Date.now();
     }
   }
 
@@ -183,7 +181,7 @@ class RoomMusicSession {
         "s16le",
         "pipe:1",
       ],
-      { stdio: ["ignore", "pipe", "pipe"] },
+      { stdio: ["pipe", "pipe", "pipe"] },
     );
     this.child = child;
     child.stderr.on("data", (chunk: Buffer) => {
@@ -212,6 +210,9 @@ class RoomMusicSession {
           );
           this.positionSeconds += FRAME_SAMPLES / SAMPLE_RATE;
         }
+      }
+      if (this.playing && !this.stopped && child.exitCode !== null && child.exitCode !== 0) {
+        throw new Error(`ffmpeg exited with code ${child.exitCode}`);
       }
     } finally {
       if (!child.killed) child.kill("SIGTERM");
