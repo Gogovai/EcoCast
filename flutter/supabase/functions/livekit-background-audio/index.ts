@@ -54,9 +54,27 @@ Deno.serve(async (req: Request) => {
     const serverUrl = lkUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
     const rooms = new RoomServiceClient(serverUrl, lkKey, lkSecret);
     const dispatches = new AgentDispatchClient(serverUrl, lkKey, lkSecret);
-    const packet = new TextEncoder().encode(JSON.stringify({
+    const command = {
       type: "ecocast.background_audio", action: playing ? "play" : "pause",
-      url: trackUrl, volume, requested_by: user.id,
+      url: trackUrl || null, volume, requested_by: user.id,
+    };
+    // Room data packets can be published by any participant with data rights.
+    // Sign the exact payload with the LiveKit API secret so only this trusted
+    // Edge Function can control the background-audio agent.
+    const payload = JSON.stringify(command);
+    const signingKey = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(lkSecret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const signatureBytes = new Uint8Array(
+      await crypto.subtle.sign("HMAC", signingKey, new TextEncoder().encode(payload)),
+    );
+    const signature = Array.from(signatureBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const packet = new TextEncoder().encode(JSON.stringify({
+      type: "ecocast.background_audio_command", payload, signature,
     }));
     const participants = await rooms.listParticipants(roomName);
     const publisher = participants.find((participant) => {
