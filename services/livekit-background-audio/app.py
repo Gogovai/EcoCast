@@ -190,11 +190,14 @@ class RoomAudioWorker:
             with suppress(Exception):
                 await asyncio.wait_for(decoder.wait(), timeout=2)
         room, self.room = self.room, None
-        self.source = None
+        source, self.source = self.source, None
         self.track = None
         if room:
             with suppress(Exception):
                 await room.disconnect()
+        if source:
+            with suppress(Exception):
+                await source.aclose()
 
 
 @app.get("/health")
