@@ -24,6 +24,7 @@ logger = logging.getLogger("ecocast-background-audio")
 server = AgentServer()
 
 MAX_TRACK_BYTES = 25 * 1024 * 1024
+ALLOWED_SUPABASE_HOST = "rxhtbajuimtfnjbqhfji.supabase.co"
 ALLOWED_EXTENSIONS = {".mp3", ".wav", ".m4a", ".aac", ".ogg"}
 ALLOWED_CONTENT_TYPES = {
     "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/mp4",
@@ -77,12 +78,12 @@ def _is_allowed_audio_url(value: Any) -> bool:
         path = unquote(parsed.path)
         return (
             parsed.scheme == "https"
-            and hostname.endswith(".supabase.co")
+            and hostname == ALLOWED_SUPABASE_HOST
             and parsed.username is None
             and parsed.password is None
             and parsed.port in (None, 443)
             and path.startswith("/storage/v1/object/public/audio/")
-            and not any(part == ".." for part in path.split("/"))
+            and not any(part in {".", ".."} for part in path.split("/"))
             and Path(path).suffix.lower() in ALLOWED_EXTENSIONS
         )
     except ValueError:
@@ -97,18 +98,20 @@ async def _download_audio(url: str) -> str:
     fd, path = tempfile.mkstemp(prefix="ecocast-background-", suffix=suffix)
     total = 0
     try:
-        async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
-            async with client.stream("GET", url) as response:
-                if 300 <= response.status_code < 400:
-                    raise ValueError("Audio storage redirects are not allowed.")
-                response.raise_for_status()
-                content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-                if content_type and content_type not in ALLOWED_CONTENT_TYPES:
-                    raise ValueError("The selected file is not a supported audio type.")
-                declared_length = response.headers.get("content-length")
-                if declared_length and int(declared_length) > MAX_TRACK_BYTES:
-                    raise ValueError("Background audio exceeds the 25 MB limit.")
-                with os.fdopen(fd, "wb") as output:
+        # Wrap the descriptor immediately so every failure path closes it,
+        # including HTTP errors before the response body is written.
+        with os.fdopen(fd, "wb") as output:
+            async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
+                async with client.stream("GET", url) as response:
+                    if 300 <= response.status_code < 400:
+                        raise ValueError("Audio storage redirects are not allowed.")
+                    response.raise_for_status()
+                    content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                    if content_type and content_type not in ALLOWED_CONTENT_TYPES:
+                        raise ValueError("The selected file is not a supported audio type.")
+                    declared_length = response.headers.get("content-length")
+                    if declared_length and int(declared_length) > MAX_TRACK_BYTES:
+                        raise ValueError("Background audio exceeds the 25 MB limit.")
                     async for chunk in response.aiter_bytes():
                         total += len(chunk)
                         if total > MAX_TRACK_BYTES:
@@ -151,15 +154,9 @@ async def entrypoint(ctx: JobContext) -> None:
 
     initial_path = await _download_audio(initial_url)
     current_path = initial_path
-    await ctx.connect()
-    await ctx.room.local_participant.set_metadata(
-        json.dumps({"ecocast_role": "background_audio_publisher"})
-    )
-
-    player = BackgroundAudioPlayer()
-    await player.start(room=ctx.room)
-    playback = player.play(AudioConfig(initial_path, volume=max(0.0, min(1.0, initial_volume))), loop=True)
-    playback_task = asyncio.create_task(_wait_for_playback(playback))
+    player: BackgroundAudioPlayer | None = None
+    playback: Any = None
+    playback_task: asyncio.Task[None] | None = None
 
     async def apply_command(packet: Any, *_: Any) -> None:
         nonlocal playback, playback_task, current_path
@@ -168,7 +165,8 @@ async def entrypoint(ctx: JobContext) -> None:
             return
         action = command.get("action")
         if action == "pause":
-            playback.stop()
+            if playback is not None:
+                playback.stop()
             logger.info("Background audio paused")
             return
         if action != "play":
@@ -182,8 +180,17 @@ async def entrypoint(ctx: JobContext) -> None:
         except Exception:
             logger.exception("Could not load requested background audio")
             return
-        playback.stop()
-        playback_task.cancel()
+        if playback is not None:
+            playback.stop()
+        if playback_task is not None:
+            playback_task.cancel()
+            await asyncio.gather(playback_task, return_exceptions=True)
+        if player is None:
+            try:
+                os.unlink(new_path)
+            except OSError:
+                pass
+            return
         playback = player.play(AudioConfig(new_path, volume=volume), loop=True)
         playback_task = asyncio.create_task(_wait_for_playback(playback))
         old_path = current_path
@@ -195,13 +202,28 @@ async def entrypoint(ctx: JobContext) -> None:
                 pass
         logger.info("Background audio updated")
 
-    ctx.room.on("data_received", apply_command)
     try:
+        await ctx.connect()
+        await ctx.room.local_participant.set_metadata(
+            json.dumps({"ecocast_role": "background_audio_publisher"})
+        )
+        player = BackgroundAudioPlayer()
+        await player.start(room=ctx.room)
+        playback = player.play(
+            AudioConfig(initial_path, volume=max(0.0, min(1.0, initial_volume))),
+            loop=True,
+        )
+        playback_task = asyncio.create_task(_wait_for_playback(playback))
+        ctx.room.on("data_received", apply_command)
         await ctx.wait_for_disconnect()
     finally:
-        playback.stop()
-        playback_task.cancel()
-        await player.aclose()
+        if playback is not None:
+            playback.stop()
+        if playback_task is not None:
+            playback_task.cancel()
+            await asyncio.gather(playback_task, return_exceptions=True)
+        if player is not None:
+            await player.aclose()
         try:
             os.unlink(current_path)
         except OSError:
