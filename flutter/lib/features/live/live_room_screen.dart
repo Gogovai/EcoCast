@@ -47,6 +47,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       // transport work and must not block the visual room from appearing.
       setState((){_resolvedRoom=liveRoom;_joined=false;_resolving=false;});
       if (_effectiveIsHost) {
+        _heartbeat?.cancel();
         await _repo.heartbeatRoom(liveRoom.id);
         _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
           if (mounted && !_roomEnded) {
@@ -89,9 +90,18 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       ref.read(liveHostProvider.notifier).startListening(liveRoom.id);
       ref.read(liveRoomTelemetryProvider.notifier).startListening(liveRoom.id);
       await _connectVoice(liveRoom);
-    }catch(e){debugPrint('[live_room] entry failed: $e');if(mounted)setState((){_failed=true;_resolving=false;});}
+    }catch(e){debugPrint('[live_room] entry failed: $e');if(mounted)setState((){_failed=true;_resolving=false;_joined=false;_failureMessage=e.toString().replaceFirst('Bad state: ', '');});}
   }
   Future<void> _retryEntry() async {
+    if (!mounted || _resolving) return;
+    final previousRoomId = _room?.id;
+    if (_membershipJoined && previousRoomId != null && previousRoomId != 0) {
+      try {
+        await _repo.leaveRoom(previousRoomId);
+      } catch (error) {
+        debugPrint('[live_room] cleanup before retry failed: $error');
+      }
+    }
     if (!mounted) return;
     setState(() {
       _failed = false;
@@ -367,10 +377,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                   style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Check your connection and try again. You will not be connected until room access succeeds.',
+                Text(
+                  _failureMessage,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70),
+                  style: const TextStyle(color: Colors.white70),
                 ),
                 const SizedBox(height: 20),
                 FilledButton(
