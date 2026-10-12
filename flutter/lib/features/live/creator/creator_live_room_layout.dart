@@ -270,6 +270,8 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           : DateTime.now().difference(_recordingStartedAt!).inSeconds;
       if (_serverRecordingActive) {
         late final String storagePath;
+        late final String mimeType;
+        var recordingDurationSeconds = elapsed;
         try {
           if (client == null) throw StateError('Supabase unavailable');
           final response = await client.functions.invoke(
@@ -280,6 +282,12 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           storagePath = data is Map
               ? (data['storage_path'] as String? ?? '')
               : '';
+          mimeType = data is Map && data['mime_type'] is String
+              ? (data['mime_type'] as String).split(';').first.trim().toLowerCase()
+              : 'audio/mpeg';
+          if (data is Map && data['duration_seconds'] is num) {
+            recordingDurationSeconds = (data['duration_seconds'] as num).round();
+          }
           if (storagePath.isEmpty) {
             throw StateError('Server recording did not return a storage path');
           }
@@ -300,7 +308,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         ref.read(liveHostProvider.notifier).setRecording(false);
         setState(() => _recordingStartedAt = null);
         try {
-          await _finalizeRecordingPath(storagePath, elapsed, 'audio/ogg');
+          await _finalizeRecordingPath(storagePath, recordingDurationSeconds, mimeType);
         } catch (e) {
           debugPrint('[creator_live] mixed recording episode finalization failed: $e');
           if (mounted) {
