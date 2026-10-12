@@ -115,6 +115,8 @@ Deno.serve(async (req) => {
       .eq('RoomId', roomName)
       .eq('UserId', user.id)
       .is('LeftAt', null)
+      .order('JoinedAt', { ascending: false })
+      .limit(1)
       .maybeSingle();
     if (membershipError || !membership) {
       return json(403, { error: 'Join this live room before requesting an audio token' });
