@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import unittest
+import time
 
 from agent import _decode_packet, _decode_signed_command, _is_allowed_audio_url
 
@@ -31,6 +32,8 @@ class DecodePacketTests(unittest.TestCase):
             "url": None,
             "volume": 0.35,
             "requested_by": "host-user-id",
+            "issued_at": int(time.time()),
+            "command_id": "test-command-1",
         }
         payload = json.dumps(command, separators=(",", ":"))
         signature = hmac.new(b"test-secret", payload.encode(), hashlib.sha256).hexdigest()
@@ -85,6 +88,22 @@ class DecodePacketTests(unittest.TestCase):
                 "https://rxhtbajuimtfnjbqhfji.supabase.co/storage/v1/object/public/audio/../private.mp3"
             )
         )
+
+    def test_rejects_stale_signed_control_packet(self):
+        command = {
+            "type": "ecocast.background_audio",
+            "action": "pause",
+            "issued_at": int(time.time()) - 120,
+            "command_id": "stale-command",
+        }
+        payload = json.dumps(command, separators=(",", ":"))
+        signature = hmac.new(b"test-secret", payload.encode(), hashlib.sha256).hexdigest()
+        envelope = {
+            "type": "ecocast.background_audio_command",
+            "payload": payload,
+            "signature": signature,
+        }
+        self.assertIsNone(_decode_signed_command(json.dumps(envelope).encode(), "test-secret"))
 
 
 if __name__ == "__main__":
