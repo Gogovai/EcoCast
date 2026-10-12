@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
       catch { return false; }
     });
     if (publisher) {
-      await rooms.sendData(roomName, packet, DataPacket_Kind.RELIABLE, { topic: "ecocast.background_audio" });
+      await rooms.sendData(roomName, packet, DataPacket_Kind.RELIABLE);
     } else {
       // Refresh a pending dispatch with the newest URL/volume, and cancel it
       // when the host pauses before the agent has finished joining.
