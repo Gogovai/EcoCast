@@ -56,10 +56,15 @@ class DecodePacketTests(unittest.TestCase):
     def test_rejects_audio_urls_outside_public_supabase_audio_bucket(self):
         self.assertTrue(
             _is_allowed_audio_url(
-                "https://project.supabase.co/storage/v1/object/public/audio/user/bg-music/song.mp3"
+                "https://rxhtbajuimtfnjbqhfji.supabase.co/storage/v1/object/public/audio/user/bg-music/song.mp3"
             )
         )
         self.assertFalse(_is_allowed_audio_url("https://example.com/song.mp3"))
+        self.assertFalse(
+            _is_allowed_audio_url(
+                "https://attacker.supabase.co/storage/v1/object/public/audio/song.mp3"
+            )
+        )
         self.assertFalse(
             _is_allowed_audio_url(
                 "https://project.supabase.co/storage/v1/object/public/covers/image.png"
