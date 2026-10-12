@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
@@ -348,10 +349,36 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       }
     }
 
+    if (!serverStarted && kReleaseMode) {
+      // Production recordings must include the whole room mix (host, guests,
+      // and published music). Do not silently create a microphone-only file
+      // when server-side Egress is unavailable.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Mixed recording is unavailable. Check LiveKit Egress storage configuration; recording was not started.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
     if (!serverStarted) {
+      // Local capture remains a development fallback only. It cannot capture
+      // remote speakers or the server-published background music track.
       final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
       if (liveKitRoom != null) {
-        await LiveRecorder.instance.start(liveKitRoom);
+        final started = await LiveRecorder.instance.start(liveKitRoom);
+        if (!started) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Could not start local recording.')),
+            );
+          }
+          return;
+        }
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
