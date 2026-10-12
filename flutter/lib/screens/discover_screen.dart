@@ -595,7 +595,7 @@ class _PodcastsGrid extends StatelessWidget {
           builder: (context, constraints) {
             if (constraints.maxWidth < 600) {
               return SizedBox(
-                height: 218,
+                height: 232,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
