@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
       }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
       const startedId = typeof result.egressId === "string" ? result.egressId : "";
       if (!startedId) throw new Error("LiveKit did not return an egress ID.");
-      await admin.from("live_audio_rooms").update({
+      const { error: metadataError } = await admin.from("live_audio_rooms").update({
         "RecordingMetadata": {
           ...metadata,
           egress_id: startedId,
@@ -117,6 +117,15 @@ Deno.serve(async (req: Request) => {
           egress_active: true,
         },
       }).eq('"PublicId"', roomPublicId);
+      if (metadataError) {
+        // Do not leave an untracked Egress process recording indefinitely.
+        try {
+          await egressRequest("StopEgress", { egressId: startedId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+        } catch (stopError) {
+          console.error("[livekit-room-recording] failed to stop untracked Egress", stopError);
+        }
+        throw new Error("Recording started, but room metadata could not be saved.");
+      }
       return reply(200, { ok: true, egress_id: startedId });
     }
 
@@ -148,7 +157,7 @@ Deno.serve(async (req: Request) => {
     if (!uploaded) {
       return reply(504, { error: "LiveKit stopped the recording but the audio file has not appeared in Storage yet. Retry End Recording; the recording metadata was retained." });
     }
-    await admin.from("live_audio_rooms").update({
+    const { error: stoppedMetadataError } = await admin.from("live_audio_rooms").update({
       "RecordingMetadata": {
         ...metadata,
         egress_active: false,
@@ -156,6 +165,11 @@ Deno.serve(async (req: Request) => {
         egress_storage_path: storagePath,
       },
     }).eq('"PublicId"', roomPublicId);
+    if (stoppedMetadataError) {
+      // The file is already in Storage. Return an error so the client can retry;
+      // fileExists() makes the next stop request idempotent.
+      throw new Error("Audio was uploaded, but recording metadata could not be finalized.");
+    }
     return reply(200, { ok: true, storage_path: storagePath, mime_type: "audio/ogg" });
   } catch (error) {
     console.error("[livekit-room-recording]", error);
