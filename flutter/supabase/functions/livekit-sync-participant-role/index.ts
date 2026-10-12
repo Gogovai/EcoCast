@@ -107,15 +107,27 @@ Deno.serve(async (req: Request) => {
         console.error("[livekit-sync-participant-role] presence cleanup failed", presenceError);
         return reply(503, { error: "The participant was removed, but presence cleanup failed." });
       }
-      const { count: listenerCount, error: countError } = await admin.from("live_room_presence")
-        .select("UserId", { count: "exact", head: true })
-        .eq("RoomId", roomName)
-        .eq("Status", "online")
-        .eq("Role", "listener");
-      if (countError || listenerCount === null) {
-        console.error("[livekit-sync-participant-role] listener count lookup failed", countError);
+      const [presenceResult, memberResult] = await Promise.all([
+        admin.from("live_room_presence")
+          .select('"UserId"')
+          .eq("RoomId", roomName)
+          .eq("Status", "online"),
+        admin.from("live_room_members")
+          .select('"UserId"')
+          .eq("RoomId", roomName)
+          .eq("Role", "listener")
+          .is("LeftAt", null),
+      ]);
+      if (presenceResult.error || memberResult.error) {
+        console.error(
+          "[livekit-sync-participant-role] listener count lookup failed",
+          presenceResult.error ?? memberResult.error,
+        );
         return reply(503, { error: "The participant was removed, but listener analytics could not be updated." });
       }
+      const activeListenerIds = new Set((memberResult.data ?? []).map((row) => row["UserId"]));
+      const listenerCount = (presenceResult.data ?? [])
+        .filter((row) => activeListenerIds.has(row["UserId"])).length;
       const now = new Date().toISOString();
       const { error: roomCountError } = await admin.from("live_audio_rooms")
         .update({ ListenerCount: listenerCount, UpdatedAt: now })
