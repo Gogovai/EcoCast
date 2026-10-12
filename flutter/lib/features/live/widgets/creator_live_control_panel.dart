@@ -280,11 +280,11 @@ class _StatusCard extends ConsumerWidget {
           icon: Icons.fiber_manual_record_rounded,
           iconColor: AppColors.coral,
           title: 'Recording',
-          trailing: const Text(
-            'Use the room Record control for mixed audio',
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.meta,
+          trailing: const Tooltip(
+            message: 'Use the room Record control for mixed audio',
+            child: Icon(
+              Icons.info_outline_rounded,
+              size: 18,
               color: AppColors.onImageSecondary,
             ),
           ),
