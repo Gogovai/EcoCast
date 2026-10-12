@@ -4,14 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../live_data.dart';
 import '../live_host_data.dart';
 import '../live_host_provider.dart';
 
-/// Synchronizes the host's background-audio controls with the server-side
-/// LiveKit publisher. Music is published as a real room track, not played only
-/// on the host's device. LiveKit delivers that track to subscribed listeners.
+/// Synchronizes host background-music controls with the server-side LiveKit
+/// publisher. Music is sent as a real room audio track, not played only on the
+/// host's device. LiveKit delivers that track to subscribed listeners.
 class LiveRoomBackgroundAudio extends ConsumerStatefulWidget {
-  const LiveRoomBackgroundAudio({super.key});
+  const LiveRoomBackgroundAudio({
+    super.key,
+    required this.roomId,
+  });
+
+  /// EcoCast's local room ID; the repository resolves it to the LiveKit UUID.
+  final int roomId;
 
   @override
   ConsumerState<LiveRoomBackgroundAudio> createState() =>
@@ -20,6 +27,7 @@ class LiveRoomBackgroundAudio extends ConsumerStatefulWidget {
 
 class _LiveRoomBackgroundAudioState
     extends ConsumerState<LiveRoomBackgroundAudio> {
+  String? _roomUuid;
   String? _lastUrl;
   double? _lastVolume;
   bool? _lastPlaying;
@@ -33,6 +41,17 @@ class _LiveRoomBackgroundAudioState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_sync(ref.read(liveHostProvider).host));
     });
+  }
+
+  Future<String> _resolveRoomUuid() async {
+    final cached = _roomUuid;
+    if (cached != null) return cached;
+    final uuid = await ref.read(liveRepositoryProvider).roomUuid(widget.roomId);
+    if (uuid == null || uuid.isEmpty) {
+      throw StateError('Could not resolve the LiveKit room');
+    }
+    _roomUuid = uuid;
+    return uuid;
   }
 
   Future<void> _sync(LiveHostState? host) async {
@@ -55,19 +74,17 @@ class _LiveRoomBackgroundAudioState
     _lastPlaying = playing;
     _hasSentInitialCommand = true;
 
-    // Avoid overlapping requests when a host changes the volume slider quickly.
     while (_requestInFlight) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       if (!mounted || version != _syncVersion) return;
     }
     _requestInFlight = true;
     try {
+      final roomUuid = await _resolveRoomUuid();
       final response = await Supabase.instance.client.functions.invoke(
         'livekit-background-audio',
         body: {
-          'room_id': ref.read(liveHostProvider).host == null
-              ? null
-              : _roomIdFromProvider(),
+          'room_id': roomUuid,
           'url': url,
           'volume': volume,
           'playing': playing,
@@ -80,6 +97,7 @@ class _LiveRoomBackgroundAudioState
     } catch (error) {
       debugPrint('LiveKit background audio update failed: $error');
       if (mounted && version == _syncVersion) {
+        _hasSentInitialCommand = false;
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           const SnackBar(
             content: Text(
@@ -91,14 +109,6 @@ class _LiveRoomBackgroundAudioState
     } finally {
       _requestInFlight = false;
     }
-  }
-
-  String _roomIdFromProvider() {
-    // The host repository uses the active room ID; the widget's key is set by
-    // CreatorLiveRoomLayout, which supplies the actual ID through the key.
-    final key = widget.key;
-    if (key is ValueKey<String>) return key.value;
-    return '';
   }
 
   @override
