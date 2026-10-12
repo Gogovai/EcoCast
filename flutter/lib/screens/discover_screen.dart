@@ -485,19 +485,28 @@ class _PodcastsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DiscoverySectionHeader(title: title, onSeeAll: onSeeAll),
-        DiscoveryGrid(
-          children: items
-              .map(
-                (p) => PodcastCard(
-                  podcast: p,
-                  onTap: () => context.push(
-                    AppRoutes.podcast.replaceFirst(':id', '${p.id}'),
-                  ),
+        SizedBox(
+          height: 236,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final podcast = items[index];
+              return PodcastCard(
+                podcast: podcast,
+                width: 136,
+                onTap: () => context.push(
+                  AppRoutes.podcast.replaceFirst(':id', '${podcast.id}'),
                 ),
-              )
-              .toList(),
+              );
+            },
+          ),
         ),
         const SizedBox(height: 28),
       ],
