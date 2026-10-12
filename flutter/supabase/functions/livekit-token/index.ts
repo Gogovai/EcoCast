@@ -61,30 +61,6 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
-// Whether the caller may publish audio in the room: the room's owner (host),
-// a co-host, or an approved speaker. Listeners may subscribe (hear) but never
-// publish. The owner is always allowed even if the host member row is missing
-// (e.g. rooms created before the host-member insert landed).
-async function mayPublish(roomName: string, userId: string): Promise<boolean> {
-  const { data: room } = await serviceClient
-    .from('live_audio_rooms')
-    .select('"HostCreatorId"')
-    .eq('Id', roomName)
-    .maybeSingle();
-  if (room?.['HostCreatorId'] === userId) return true;
-
-  const { data, error } = await serviceClient
-    .from('live_room_members')
-    .select('"Role"')
-    .eq('RoomId', roomName)
-    .eq('UserId', userId)
-    .is('LeftAt', null)
-    .maybeSingle();
-  if (error) return false;
-  const role = data?.['Role'] as string | undefined;
-  return role === 'co_host' || role === 'speaker';
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', {
