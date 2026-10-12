@@ -59,6 +59,36 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // A host may finalize only files inside their own audio-storage namespace.
+    // This prevents a valid host token from republishing another user's file.
+    if (
+      typeof room_id !== "number" && typeof room_id !== "string" ||
+      !Number.isSafeInteger(Number(room_id)) || Number(room_id) <= 0 ||
+      typeof storage_path !== "string" ||
+      storage_path.length > 512 ||
+      storage_path.startsWith("/") ||
+      storage_path.split("/").some((part: string) => !part || part === "." || part === "..")
+    ) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Invalid room_id or storage_path" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const allowedMimeTypes = new Set([
+      "audio/ogg", "audio/webm", "audio/mp4", "audio/aac",
+      "audio/mpeg", "audio/wav", "audio/x-wav",
+    ]);
+    const normalizedMimeType = typeof mime_type === "string"
+      ? mime_type.split(";")[0].trim().toLowerCase()
+      : "";
+    if (normalizedMimeType && !allowedMimeTypes.has(normalizedMimeType)) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Unsupported recording MIME type" }),
+        { status: 415, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // Verify the user is the host of this room.
     const serviceClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
@@ -82,6 +112,25 @@ Deno.serve(async (req: Request) => {
       return new Response(
         JSON.stringify({ ok: false, error: "Not the room host" }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (!storage_path.startsWith(`${user.id}/`)) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Recording path does not belong to this host" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Verify the object exists in the expected bucket before publishing a URL.
+    const { data: storedObject, error: storageError } = await serviceClient.storage
+      .from("audio")
+      .list(user.id, { search: storage_path.slice(user.id.length + 1), limit: 100 });
+    const requestedName = storage_path.slice(user.id.length + 1);
+    if (storageError || !storedObject?.some((item) => item.name === requestedName && Number(item.metadata?.size ?? 0) > 0)) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Recording file was not found in the audio bucket" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
