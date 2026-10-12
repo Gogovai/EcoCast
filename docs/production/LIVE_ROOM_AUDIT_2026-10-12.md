@@ -32,17 +32,15 @@ Reviewed the current `master` implementation at `39dfbca22cb310b032d06cd4eff5a62
 - **The LiveKit worker is not confirmed deployed.** Run the worker deployment workflow after CI is green; confirm the agent is registered as `ecocast-background-audio` and inspect its startup logs.
 - **Egress storage configuration is not end-to-end verified.** Test start, stop, upload, storage listing, and finalization using the configured S3-compatible Supabase Storage endpoint.
 - **Real audio test is missing.** Use a creator and at least one remote listener on separate devices/networks. Verify host voice, invited speaker voice, music, mute/unmute, reconnect, and the final saved recording.
-- **Native per-speaker volume is currently a no-op.** `_live_audio_volume_native.dart` discards volume changes while the UI still permits slider interaction. Implement a supported native gain path or disable and label this control as unavailable on native.
-- **Legacy creator control-panel recording still uses client-side capture.** Confirm whether any active route can reach it; if so, route it through the same Egress lifecycle or remove the duplicate recording control.
+- **Native per-speaker volume is unavailable.** The UI now explicitly disables/hides the nonfunctional native slider and explains that the feature is web-only. Implement a supported native gain path before advertising native per-speaker volume.
 
 ### High — fix or explicitly test
 
-- Listener room membership failures are logged and toasted, but the client still proceeds to connect audio. Confirm expected behavior and present a persistent retry/error state when membership fails.
-- The initial room-entry error screen offers only “Go Back”; add a retry action and distinguish room lookup, membership, and LiveKit transport failures.
+- The new membership gate and retry UI are source-level changes that still need analyzer, widget, and real-session validation.
 - Verify speaker approval/demotion keeps the LiveKit publish grant in sync with the database role, including reconnects.
 - Test chat, reply persistence, reactions, gifts/credits, raise-hand requests, moderation, room-ended deep links, and host reconnects against real Supabase data.
 - Review the host/listener/legacy control panels for duplicated recording and audio controls. They use different layout/token systems, which can produce inconsistent spacing, colors, and control behavior across mobile and web.
 
 ## Release decision
 
-**Not production-ready yet.** Draft PR #8 addresses several code-level defects, but CI has not run and the worker, remote audio, and mixed recording have not been verified in a real room. Do not describe the live-room feature as production-ready until all critical blockers above have evidence of passing.
+**Not production-ready yet.** Draft PR #8 now includes additional URL restrictions, cleanup handling, removal of the duplicate local recording control, a membership gate with retry UI, and dedicated worker/Edge Function CI jobs. However, CI runner allocation has prevented steps from executing, the worker deployment and Egress storage have not been verified, and no real creator-plus-remote-listener test has demonstrated mixed audio and saved playback. Do not describe the live-room feature as production-ready until these blockers have evidence of passing.
