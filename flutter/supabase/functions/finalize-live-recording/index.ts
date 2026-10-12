@@ -296,13 +296,37 @@ Deno.serve(async (req: Request) => {
     }
 
     // Create episode from the live recording.
-    const startedAt = room["StartedAt"] ? new Date(room["StartedAt"]) : new Date();
-    const endedAt = room["EndedAt"] ? new Date(room["EndedAt"]) : new Date();
-    const roomDurationSeconds = Math.max(
-      0,
-      Math.round((endedAt.getTime() - startedAt.getTime()) / 1000)
-    );
-    const durationSeconds = Number(duration) > 0 ? Number(duration) : roomDurationSeconds;
+    const now = Date.now();
+    const startedAtMs = room["StartedAt"] ? new Date(room["StartedAt"]).getTime() : now;
+    const endedAtMs = room["EndedAt"] ? new Date(room["EndedAt"]).getTime() : now;
+    const roomDurationSeconds =
+      Number.isFinite(startedAtMs) && Number.isFinite(endedAtMs)
+        ? Math.max(0, Math.round((endedAtMs - startedAtMs) / 1000))
+        : 0;
+
+    // Prefer a validated client duration for local recordings. For Egress,
+    // derive the duration from its own start/stop timestamps rather than the
+    // whole live-room lifetime (recording may have started later).
+    const requestedDuration = Number(duration);
+    const validRequestedDuration =
+      Number.isFinite(requestedDuration) &&
+      requestedDuration > 0 &&
+      requestedDuration <= 7 * 24 * 60 * 60;
+    const egressStartedAtMs = typeof existingMeta["egress_started_at"] === "string"
+      ? new Date(existingMeta["egress_started_at"] as string).getTime()
+      : Number.NaN;
+    const egressStoppedAtMs = typeof existingMeta["egress_stopped_at"] === "string"
+      ? new Date(existingMeta["egress_stopped_at"] as string).getTime()
+      : Number.NaN;
+    const egressDurationSeconds =
+      Number.isFinite(egressStartedAtMs) &&
+      Number.isFinite(egressStoppedAtMs) &&
+      egressStoppedAtMs >= egressStartedAtMs
+        ? Math.round((egressStoppedAtMs - egressStartedAtMs) / 1000)
+        : null;
+    const durationSeconds = validRequestedDuration
+      ? Math.round(requestedDuration)
+      : egressDurationSeconds ?? roomDurationSeconds;
 
     // episodes."Duration" is a Postgres interval — PostgREST accepts ISO
     // 8601 interval strings (the Flutter repository writes the same shape).
