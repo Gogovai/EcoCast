@@ -59,6 +59,23 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    if (typeof storage_path !== "string" || !storage_path.trim()) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Invalid storage_path" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const normalizedStoragePath = storage_path.trim();
+    if (
+      normalizedStoragePath.startsWith("/") ||
+      normalizedStoragePath.split("/").some((segment: string) => segment === "." || segment === "..")
+    ) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Invalid storage_path" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // A host may finalize only files inside their own audio-storage namespace.
     // This prevents a valid host token from republishing another user's file.
     if (
@@ -112,6 +129,20 @@ Deno.serve(async (req: Request) => {
     if (room["HostCreatorId"] !== user.id) {
       return new Response(
         JSON.stringify({ ok: false, error: "Not the room host" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // A creator may only publish their own uploaded audio or this room's
+    // server-side Egress object. Never let a caller turn another user's
+    // private recording path into a public episode.
+    const roomMetadata = (room["RecordingMetadata"] ?? {}) as Record<string, unknown>;
+    const serverRecordingPath = roomMetadata["egress_storage_path"];
+    const isOwnUpload = normalizedStoragePath.startsWith(`${user.id}/`);
+    const isThisRoomEgress = typeof serverRecordingPath === "string" && serverRecordingPath === normalizedStoragePath;
+    if (!isOwnUpload && !isThisRoomEgress) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Recording path does not belong to this creator or room" }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -192,10 +223,31 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Get public URL for the already-uploaded file.
+    // Verify the object exists before publishing a URL that could otherwise
+    // point to a missing file and create a broken episode.
+    const folder = normalizedStoragePath.split("/").slice(0, -1).join("/");
+    const filename = normalizedStoragePath.split("/").pop() ?? "";
+    if (!filename) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Invalid recording filename" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const { data: storedFiles, error: storageListError } = await serviceClient.storage
+      .from("audio")
+      .list(folder, { search: filename, limit: 10 });
+    const storedFile = storedFiles?.find((item) => item.name === filename);
+    if (storageListError || !storedFile || Number(storedFile.metadata?.size ?? 0) <= 0) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Recording file is not present in audio storage" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Get public URL for the verified uploaded file.
     const { data: urlData } = serviceClient.storage
       .from("audio")
-      .getPublicUrl(storage_path);
+      .getPublicUrl(normalizedStoragePath);
 
     const audioUrl = urlData?.publicUrl;
     if (!audioUrl) {
@@ -288,11 +340,12 @@ Deno.serve(async (req: Request) => {
 
     // Update room recording metadata — as a jsonb object (not a string) and
     // write the room's END STATE so the state machine is observable.
-    await serviceClient
+    const { error: recordingMetadataError } = await serviceClient
       .from("live_audio_rooms")
       .update({
         '"RecordingMetadata"': {
-          storage_path: storage_path,
+          ...existingMeta,
+          storage_path: normalizedStoragePath,
           audio_url: audioUrl,
           episode_public_id: episode["PublicId"],
           duration: durationSeconds,
@@ -302,6 +355,18 @@ Deno.serve(async (req: Request) => {
         },
       })
       .eq('"PublicId"', room_id);
+
+    if (recordingMetadataError) {
+      console.error("[finalize-live] Episode created but recording metadata update failed:", recordingMetadataError);
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: "Episode was created, but room recording metadata could not be updated. Retry finalization.",
+          episode_public_id: episode["PublicId"],
+        }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     console.log(
       `[finalize-live] Episode created: ${episode["PublicId"]}, audio: ${audioUrl}`
