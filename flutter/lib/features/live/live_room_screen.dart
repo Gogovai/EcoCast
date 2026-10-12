@@ -287,6 +287,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     if (roomId == null || _roomEnded) return;
 
     var serverRecordingFinalized = false;
+    var serverRecordingRecoveryNeeded = false;
     try {
       serverRecordingFinalized = await _finalizeServerRecordingBeforeEnd(roomId);
     } catch (error) {
@@ -296,6 +297,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         return;
       }
       _toast('The session limit was reached, but the server recording may need recovery.');
+      serverRecordingRecoveryNeeded = true;
     }
 
     await _stopBackgroundAudioBeforeEnd(roomId);
@@ -337,6 +339,18 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       return;
     }
 
+    if (serverRecordingRecoveryNeeded) {
+      // The room has now ended, which also forces LiveKit to stop any Egress
+      // still attached to it. Make one recovery attempt while the host session
+      // is still available, so a transient stop/upload failure does not strand
+      // the mixed recording without an episode.
+      try {
+        await _finalizeServerRecordingBeforeEnd(roomId);
+      } catch (error) {
+        debugPrint('[live_room] post-end recording recovery failed: $error');
+        _toast('The room ended, but its recording still needs recovery from Creator Studio.');
+      }
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
