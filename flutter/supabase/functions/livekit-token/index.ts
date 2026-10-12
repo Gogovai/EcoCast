@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
       avatar: profile?.avatar_url ?? '',
       role: canPublish ? 'speaker' : 'listener',
     }),
-    ttl: '6h',
+    ttl: '30m',
   });
   at.addGrant({
     roomJoin: true,
