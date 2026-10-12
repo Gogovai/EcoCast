@@ -8,16 +8,9 @@ import '../live_data.dart';
 import '../live_host_data.dart';
 import '../live_host_provider.dart';
 
-/// Synchronizes host background-music controls with the server-side LiveKit
-/// publisher. Music is sent as a real room audio track, not played only on the
-/// host's device. LiveKit delivers that track to subscribed listeners.
+/// Publishes host background music as a real LiveKit room audio track.
 class LiveRoomBackgroundAudio extends ConsumerStatefulWidget {
-  const LiveRoomBackgroundAudio({
-    super.key,
-    required this.roomId,
-  });
-
-  /// EcoCast's local room ID; the repository resolves it to the LiveKit UUID.
+  const LiveRoomBackgroundAudio({super.key, required this.roomId});
   final int roomId;
 
   @override
@@ -56,7 +49,6 @@ class _LiveRoomBackgroundAudioState
 
   Future<void> _sync(LiveHostState? host) async {
     if (host == null) return;
-
     final url = host.backgroundAudioUrl;
     final volume = host.backgroundAudioVolume.clamp(0.0, 1.0).toDouble();
     final playing = host.backgroundAudioPlaying && url != null && url.isNotEmpty;
@@ -92,7 +84,7 @@ class _LiveRoomBackgroundAudioState
       );
       if (!mounted || version != _syncVersion) return;
       if (response.status < 200 || response.status >= 300) {
-        throw StateError('Background audio publisher returned ${response.status}');
+        throw StateError('Publisher returned HTTP ${response.status}');
       }
     } catch (error) {
       debugPrint('LiveKit background audio update failed: $error');
@@ -100,9 +92,7 @@ class _LiveRoomBackgroundAudioState
         _hasSentInitialCommand = false;
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           const SnackBar(
-            content: Text(
-              'Room music could not be published. Check the audio service and retry.',
-            ),
+            content: Text('Room music could not be published. Check the audio service and retry.'),
           ),
         );
       }
