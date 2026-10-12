@@ -142,7 +142,10 @@ class RoomAudioWorker:
                 )
                 assert self.decoder.stdout is not None
                 while self.url and self.source:
-                    chunk = await self.decoder.stdout.read(FRAME_BYTES)
+                    try:
+                        chunk = await self.decoder.stdout.readexactly(FRAME_BYTES)
+                    except asyncio.IncompleteReadError as error:
+                        chunk = error.partial
                     if not chunk:
                         stderr = b""
                         if self.decoder.stderr:
