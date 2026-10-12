@@ -200,7 +200,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) return false;
 
-    dynamic response;
+    dynamic response = null;
     Object? stopError;
     var stopped = false;
     for (var attempt = 0; attempt < 2; attempt++) {
