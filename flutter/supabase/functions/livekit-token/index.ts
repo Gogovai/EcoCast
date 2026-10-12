@@ -109,6 +109,7 @@ Deno.serve(async (req) => {
     return json(403, { error: 'This live room is locked' });
   }
   let memberRole: string | null = null;
+  let memberMuted = false;
   if (!isHost) {
     const { data: ban, error: banError } = await serviceClient
       .from('live_room_bans')
@@ -125,7 +126,7 @@ Deno.serve(async (req) => {
     // bypass the room's membership gate.
     const { data: membership, error: membershipError } = await serviceClient
       .from('live_room_members')
-      .select('"Role"')
+      .select('"Role","IsMuted","IsForceMuted"')
       .eq('RoomId', roomName)
       .eq('UserId', user.id)
       .is('LeftAt', null)
@@ -136,9 +137,11 @@ Deno.serve(async (req) => {
       return json(403, { error: 'Join this live room before requesting an audio token' });
     }
     memberRole = typeof membership['Role'] === 'string' ? membership['Role'] : null;
+    memberMuted = membership['IsMuted'] === true || membership['IsForceMuted'] === true;
   }
 
-  const roleCanPublish = isHost || memberRole === 'co_host' || memberRole === 'speaker';
+  const roleCanPublish = isHost ||
+    ((memberRole === 'co_host' || memberRole === 'speaker') && !memberMuted);
   const canPublish = requestedPublish && roleCanPublish;
   if (requestedPublish && !canPublish) {
     return json(403, { error: 'You are not allowed to publish in this room' });
