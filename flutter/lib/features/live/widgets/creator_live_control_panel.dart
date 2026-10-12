@@ -20,7 +20,6 @@ import '../comments/comments.dart';
 import '../live_data.dart';
 import '../live_host_data.dart';
 import '../live_host_provider.dart';
-import '../live_recorder.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_voice_service.dart';
 import 'live_hud_widgets.dart';
@@ -277,24 +276,18 @@ class _StatusCard extends ConsumerWidget {
             ),
           ),
         ),
-        _SwitchRow(
+        _InfoRow(
           icon: Icons.fiber_manual_record_rounded,
           iconColor: AppColors.coral,
           title: 'Recording',
-          trailingLeading: const RecIndicator(),
-          value: host.isRecording,
-          onChanged: (v) async {
-            final recorder = LiveRecorder.instance;
-            if (v) {
-              final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
-              if (liveKitRoom != null) {
-                await recorder.start(liveKitRoom);
-              }
-            } else {
-              await recorder.stop();
-            }
-            await notifier.setRecording(v);
-          },
+          trailing: const Text(
+            'Use the room Record control for mixed audio',
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.meta,
+              color: AppColors.onImageSecondary,
+            ),
+          ),
         ),
         _ActionRow(
           icon: Icons.menu_book_rounded,
