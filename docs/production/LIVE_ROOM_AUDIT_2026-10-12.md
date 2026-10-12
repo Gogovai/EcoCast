@@ -15,6 +15,8 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 - Remove the legacy control-panel microphone-only recording toggle; it now directs creators to the main room recording control.
 - Correct session extension scheduling and invoke the room-ending flow at the two-hour limit.
 - Authenticate background-audio control packets with HMAC, restrict audio downloads to the EcoCast Supabase project's public audio bucket, cap downloads at 25 MB, reject redirects, and decode a local file.
+- Scope recording-finalizer idempotency to the exact uploaded storage path, so a second recording in the same room is not incorrectly treated as a retry of the first.
+- Prevent invalid room deep links from silently falling back to a different active hosted room.
 - Roll back optimistic room music state if the server rejects publication.
 - Hide native per-speaker volume sliders because native per-track gain is not implemented; the UI states the limitation rather than pretending the slider works.
 - Add unit tests for agent packet parsing, signatures, and audio URL validation.
