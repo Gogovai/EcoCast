@@ -147,6 +147,26 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     return row?['Id'] as String?;
   }
 
+  /// Synchronizes the canonical database role with the active LiveKit
+  /// participant. LiveKit Cloud revokes stale publish tokens on permission
+  /// changes; client-side reconnect logic alone is not an authorization layer.
+  Future<void> _syncLiveKitParticipantRole(int roomId, String participantId) async {
+    final response = await _client.functions.invoke(
+      'livekit-sync-participant-role',
+      body: {
+        'room_id': roomId,
+        'participant_id': participantId,
+      },
+    );
+    final data = response.data;
+    if (data is Map && data['ok'] == false) {
+      throw StateError(
+        data['error'] as String? ??
+            'LiveKit participant permissions could not be synchronized.',
+      );
+    }
+  }
+
   Future<LiveHostState> _fetchHostState(int roomId, String uuid) async {
     final room = await _client
         .from('live_audio_rooms')
@@ -707,6 +727,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       'invite_speaker',
       params: {'p_room_id': uuid, 'p_user_id': userId},
     );
+    await _syncLiveKitParticipantRole(roomId, userId);
     return _fetchHostState(roomId, uuid);
   }
 
@@ -720,6 +741,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       'set_member_role',
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_role': 'listener'},
     );
+    await _syncLiveKitParticipantRole(roomId, userId);
     return _fetchHostState(roomId, uuid);
   }
 
@@ -730,6 +752,16 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
+    final request = await _client
+        .from('live_speaker_requests')
+        .select('user_id')
+        .eq('room_id', uuid)
+        .eq('id', requestId)
+        .maybeSingle();
+    final participantId = request?['user_id'] as String?;
+    if (participantId == null || participantId.isEmpty) {
+      throw StateError('Speaker request no longer exists.');
+    }
     final result = await _client.rpc(
       'approve_speaker_request',
       params: {'p_room_id': uuid, 'p_request_id': requestId},
@@ -745,6 +777,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         _ => 'Could not approve this request.',
       });
     }
+    await _syncLiveKitParticipantRole(roomId, participantId);
     return _fetchHostState(roomId, uuid);
   }
 
@@ -816,6 +849,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) return;
     await _client.rpc('leave_stage', params: {'p_room_id': uuid});
+    final userId = _client.auth.currentUser?.id;
+    if (userId != null) await _syncLiveKitParticipantRole(roomId, userId);
     _emitStageLocal(roomId, StageStatus.listener);
   }
 
@@ -841,6 +876,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         _ => 'Could not change the member role.',
       });
     }
+    await _syncLiveKitParticipantRole(roomId, userId);
     return _fetchHostState(roomId, uuid);
   }
 
