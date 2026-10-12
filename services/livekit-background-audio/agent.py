@@ -73,6 +73,9 @@ def _decode_signed_command(packet: Any, secret: str) -> dict[str, Any] | None:
         return None
     if not isinstance(command_id, str) or not command_id or len(command_id) > 128:
         return None
+    room_name = command.get("room_name")
+    if not isinstance(room_name, str) or not room_name or len(room_name) > 256:
+        return None
     return command
 
 
