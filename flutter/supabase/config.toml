@@ -455,3 +455,7 @@ enabled = true
 # Server-side audio-only LiveKit Egress recording for the full room mix.
 [functions.livekit-room-recording]
 verify_jwt = true
+
+# Synchronizes database speaker roles with active LiveKit participant permissions.
+[functions.livekit-sync-participant-role]
+verify_jwt = true
