@@ -95,6 +95,37 @@ Deno.serve(async (req: Request) => {
           return reply(503, { error: "The inactive participant could not be removed from LiveKit." });
         }
       }
+
+      // A host kick/ban removes the membership row rather than calling the
+      // participant's own leave RPC. Keep presence and listener analytics in
+      // sync so a removed listener is not counted as still in the room.
+      const { error: presenceError } = await admin.from("live_room_presence")
+        .delete()
+        .eq("RoomId", roomName)
+        .eq("UserId", participantId);
+      if (presenceError) {
+        console.error("[livekit-sync-participant-role] presence cleanup failed", presenceError);
+        return reply(503, { error: "The participant was removed, but presence cleanup failed." });
+      }
+      const { count: listenerCount, error: countError } = await admin.from("live_room_presence")
+        .select("UserId", { count: "exact", head: true })
+        .eq("RoomId", roomName)
+        .eq("Status", "online")
+        .eq("Role", "listener");
+      if (countError || listenerCount === null) {
+        console.error("[livekit-sync-participant-role] listener count lookup failed", countError);
+        return reply(503, { error: "The participant was removed, but listener analytics could not be updated." });
+      }
+      const now = new Date().toISOString();
+      const { error: roomCountError } = await admin.from("live_audio_rooms")
+        .update({ ListenerCount: listenerCount, UpdatedAt: now })
+        .eq("Id", roomName);
+      const { error: analyticsError } = await admin.from("live_room_analytics")
+        .upsert({ RoomId: roomName, CurrentListeners: listenerCount, UpdatedAt: now }, { onConflict: "RoomId" });
+      if (roomCountError || analyticsError) {
+        console.error("[livekit-sync-participant-role] listener count persistence failed", roomCountError ?? analyticsError);
+        return reply(503, { error: "The participant was removed, but listener counts could not be saved." });
+      }
       return reply(200, { ok: true, connected: false, removed: connected, can_publish: false });
     }
 
