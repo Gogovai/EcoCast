@@ -1174,9 +1174,15 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       'mute_speaker',
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_muted': true},
     );
-    if (res is Map && res['ok'] == true) return _fetchHostState(roomId, uuid);
-    // Not on stage (listener): fall back to the legacy audience mute.
-    return _patchMember(roomId, userId, {'IsMuted': true});
+    if (res is Map && res['ok'] == true) {
+      await _syncLiveKitParticipantRole(roomId, userId);
+      return _fetchHostState(roomId, uuid);
+    }
+    // Not on stage (listener): persist the mute, then revoke any stale publish
+    // grant from an old token/connection as a defense-in-depth measure.
+    final updated = await _patchMember(roomId, userId, {'IsMuted': true});
+    await _syncLiveKitParticipantRole(roomId, userId);
+    return updated;
   }
 
   @override
@@ -1187,8 +1193,17 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       'mute_speaker',
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_muted': false},
     );
-    if (res is Map && res['ok'] == true) return _fetchHostState(roomId, uuid);
-    return _patchMember(roomId, userId, {'IsMuted': false});
+    if (res is Map && res['ok'] == true) {
+      final updated = await _patchMember(roomId, userId, {'IsForceMuted': false});
+      await _syncLiveKitParticipantRole(roomId, userId);
+      return updated;
+    }
+    final updated = await _patchMember(roomId, userId, {
+      'IsMuted': false,
+      'IsForceMuted': false,
+    });
+    await _syncLiveKitParticipantRole(roomId, userId);
+    return updated;
   }
 
   @override
@@ -1202,11 +1217,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       'mute_speaker',
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_muted': true},
     );
-    if (res is Map && res['ok'] == true) return _fetchHostState(roomId, uuid);
-    return _patchMember(roomId, userId, {
+    final updated = await _patchMember(roomId, userId, {
       'IsMuted': true,
       'IsForceMuted': true,
     });
+    await _syncLiveKitParticipantRole(roomId, userId);
+    return updated;
   }
 
   @override
@@ -1230,6 +1246,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             .eq('RoomId', uuid)
             .eq('UserId', userId);
       }
+      await _syncLiveKitParticipantRole(roomId, userId);
       return _fetchHostState(roomId, uuid);
     }
     throw StateError('Could not remove member: $reason');
@@ -1249,6 +1266,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         .delete()
         .eq('RoomId', uuid)
         .eq('UserId', userId);
+    await _syncLiveKitParticipantRole(roomId, userId);
     return _fetchHostState(roomId, uuid);
   }
 
