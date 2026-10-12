@@ -225,17 +225,28 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     final durationSeconds = data is Map && data['duration_seconds'] is num
         ? (data['duration_seconds'] as num).round()
         : 0;
-    await client.functions.invoke(
-      'finalize-live-recording',
-      body: {
-        'room_id': roomId,
-        'storage_path': storagePath,
-        'duration': durationSeconds,
-        'mime_type': mimeType,
-        'markers': LiveRecorder.instance.markers.map((m) => m.toJson()).toList(growable: false),
-      },
-    );
-    return true;
+    Object? finalizationError;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        await client.functions.invoke(
+          'finalize-live-recording',
+          body: {
+            'room_id': roomId,
+            'storage_path': storagePath,
+            'duration': durationSeconds,
+            'mime_type': mimeType,
+            'markers': LiveRecorder.instance.markers.map((m) => m.toJson()).toList(growable: false),
+          },
+        );
+        return true;
+      } catch (error) {
+        finalizationError = error;
+        if (attempt < 2) {
+          await Future<void>.delayed(const Duration(seconds: 2));
+        }
+      }
+    }
+    throw StateError('Server recording finalization failed after retries: $finalizationError');
   }
 
   Future<void> _stopBackgroundAudioBeforeEnd(int roomId) async {
