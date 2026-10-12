@@ -1,7 +1,9 @@
+import hashlib
+import hmac
 import json
 import unittest
 
-from agent import _decode_packet
+from agent import _decode_packet, _decode_signed_command, _is_allowed_audio_url
 
 
 class DecodePacketTests(unittest.TestCase):
@@ -21,6 +23,53 @@ class DecodePacketTests(unittest.TestCase):
         self.assertIsNone(_decode_packet(b"not json"))
         self.assertIsNone(_decode_packet(b'["not", "an object"]'))
         self.assertIsNone(_decode_packet(None))
+
+    def test_accepts_valid_signed_control_packet(self):
+        command = {
+            "type": "ecocast.background_audio",
+            "action": "pause",
+            "url": None,
+            "volume": 0.35,
+            "requested_by": "host-user-id",
+        }
+        payload = json.dumps(command, separators=(",", ":"))
+        signature = hmac.new(b"test-secret", payload.encode(), hashlib.sha256).hexdigest()
+        envelope = {
+            "type": "ecocast.background_audio_command",
+            "payload": payload,
+            "signature": signature,
+        }
+        self.assertEqual(
+            _decode_signed_command(json.dumps(envelope).encode(), "test-secret"),
+            command,
+        )
+
+    def test_rejects_forged_or_wrongly_signed_control_packet(self):
+        command = {"type": "ecocast.background_audio", "action": "pause"}
+        envelope = {
+            "type": "ecocast.background_audio_command",
+            "payload": json.dumps(command),
+            "signature": "not-a-valid-signature",
+        }
+        self.assertIsNone(_decode_signed_command(json.dumps(envelope).encode(), "test-secret"))
+
+    def test_rejects_audio_urls_outside_public_supabase_audio_bucket(self):
+        self.assertTrue(
+            _is_allowed_audio_url(
+                "https://project.supabase.co/storage/v1/object/public/audio/user/bg-music/song.mp3"
+            )
+        )
+        self.assertFalse(_is_allowed_audio_url("https://example.com/song.mp3"))
+        self.assertFalse(
+            _is_allowed_audio_url(
+                "https://project.supabase.co/storage/v1/object/public/covers/image.png"
+            )
+        )
+        self.assertFalse(
+            _is_allowed_audio_url(
+                "https://project.supabase.co/storage/v1/object/public/audio/../private.mp3"
+            )
+        )
 
 
 if __name__ == "__main__":
