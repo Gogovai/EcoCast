@@ -308,7 +308,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
     // Server Egress is the mixed room recording. Do not also publish the
     // local host-microphone capture as a second, incomplete episode.
-    if (!serverRecordingFinalized && LiveRecorder.instance.isRecording) {
+    if (!serverRecordingFinalized && !serverRecordingRecoveryNeeded && LiveRecorder.instance.isRecording) {
       final recording = await LiveRecorder.instance.stop();
       if (recording != null) {
         await _uploadRecording(recording.bytes, recording.durationSeconds, recording.mimeType);
