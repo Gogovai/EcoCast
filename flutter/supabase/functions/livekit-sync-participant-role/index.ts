@@ -54,7 +54,7 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
     const { data: room, error: roomError } = await admin.from("live_audio_rooms")
       .select('"Id","HostCreatorId","Status"')
-      .eq('"PublicId"', roomPublicId)
+      .eq('PublicId', roomPublicId)
       .maybeSingle();
     if (roomError || !room) return reply(404, { error: "Live room not found." });
     const isRoomHost = room["HostCreatorId"] === user.id;
@@ -74,10 +74,10 @@ Deno.serve(async (req: Request) => {
 
     const { data: member, error: memberError } = await admin.from("live_room_members")
       .select('"Role"')
-      .eq('"RoomId"', roomName)
-      .eq('"UserId"', participantId)
-      .is('"LeftAt"', null)
-      .order('"JoinedAt"', { ascending: false })
+      .eq('RoomId', roomName)
+      .eq('UserId', participantId)
+      .is('LeftAt', null)
+      .order('JoinedAt', { ascending: false })
       .limit(1)
       .maybeSingle();
     if (memberError) {
