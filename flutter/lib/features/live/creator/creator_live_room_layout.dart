@@ -268,6 +268,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           ? 0
           : DateTime.now().difference(_recordingStartedAt!).inSeconds;
       if (_serverRecordingActive) {
+        String? storagePath;
         try {
           if (client == null) throw StateError('Supabase unavailable');
           final response = await client.functions.invoke(
@@ -275,20 +276,32 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             body: {'action': 'stop', 'room_id': widget.room.id},
           );
           final data = response.data;
-          final storagePath = data is Map ? data['storage_path'] as String? : null;
+          storagePath = data is Map ? data['storage_path'] as String? : null;
           if (storagePath == null || storagePath.isEmpty) {
             throw StateError('Server recording did not return a storage path');
           }
-          _serverRecordingActive = false;
-          ref.read(liveHostProvider.notifier).setRecording(false);
-          setState(() => _recordingStartedAt = null);
-          await _finalizeRecordingPath(storagePath, elapsed, 'audio/ogg');
         } catch (e) {
           debugPrint('[creator_live] server recording stop failed: $e');
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('The mixed recording is still being finalized. Try End Recording again.'),
+              ),
+            );
+          }
+          return;
+        }
+        _serverRecordingActive = false;
+        ref.read(liveHostProvider.notifier).setRecording(false);
+        setState(() => _recordingStartedAt = null);
+        try {
+          await _finalizeRecordingPath(storagePath, elapsed, 'audio/ogg');
+        } catch (e) {
+          debugPrint('[creator_live] mixed recording episode finalization failed: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('The mixed audio was saved, but episode publishing failed. Retry from Creator Studio.'),
               ),
             );
           }
