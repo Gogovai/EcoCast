@@ -17,6 +17,9 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 - Authenticate background-audio control packets with HMAC, bind them to the correct room, reject stale/replayed commands, restrict audio downloads to the EcoCast Supabase project's public audio bucket, cap downloads at 25 MB, reject redirects, and decode a local file.
 - Restrict LiveKit tokens to microphone publishing and synchronize stage promotions/demotions with server-side participant permissions so demotion revokes publishing rights and unpublishes tracks.
 - Scope recording-finalizer idempotency to the exact uploaded storage path, so a second recording in the same room is not incorrectly treated as a retry of the first.
+- Correct PostgREST mutation keys and filters in recording finalization, and supply all required non-null podcast/episode fields discovered from the live schema.
+- Require active room membership at LiveKit token mint time; a direct authenticated function call can no longer obtain a listener token without joining the room first.
+- Route signed background-audio commands to the LiveKit participant identity (not its session SID), and preserve the server Egress MIME type and duration on recording finalization.
 - Prevent invalid room deep links from silently falling back to a different active hosted room.
 - Roll back optimistic room music state if the server rejects publication.
 - Hide native per-speaker volume sliders because native per-track gain is not implemented; the UI states the limitation rather than pretending the slider works.
@@ -25,7 +28,9 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 
 ## Verification evidence
 
-- GitHub Actions runs continue to fail before any job steps execute. Recent job snapshots report steps as null; therefore Flutter analysis/tests/builds, Edge Function checks, and worker tests are not verified by CI.
+- GitHub Actions runs continue to fail before any job steps execute. Recent job snapshots report steps as null; therefore Flutter analysis/tests/builds, Edge Function checks, and worker tests are not verified by CI. The latest CI run is [38284523260](https://github.com/Gogovai/EcoCast/actions/runs/38284523260), and the background-agent workflow is [38284523252](https://github.com/Gogovai/EcoCast/actions/runs/38284523252); both fail before steps are created.
+- Successfully deployed Supabase Edge Function versions: `finalize-live-recording` v9, `livekit-room-recording` v4, `livekit-token` v18, and `livekit-sync-participant-role` v1. Deployment success confirms the code was accepted by the Edge Functions platform, but authenticated end-to-end behavior is not yet verified.
+- The updated `livekit-background-audio` Edge Function has intentionally not been deployed yet: the currently running LiveKit agent must first be updated to verify signed command envelopes, or the old agent and new function would be incompatible.
 - Workflow retry requests were accepted, but subsequent runs again failed before steps. This is a runner/workflow execution blocker, not a passing test result.
 - Supabase previously reported livekit-background-audio and livekit-room-recording active at version 3. This does not prove the new branch code is deployed.
 - Recent production Edge Function logs previously showed successful livekit-token calls but no recent calls to livekit-background-audio or livekit-room-recording.
@@ -35,8 +40,8 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 
 ### Critical
 
-1. Restore functioning CI execution and obtain green results for Flutter analyze/tests, web and native builds, Edge Function checks, and Python worker tests/container build.
-2. Deploy in compatibility order: deploy and verify the LiveKit background-audio worker first, then deploy its matching signed-command Edge Function. Deploy the participant-permission sync and microphone-only token changes before rolling out the client. Verify worker registration and healthy logs. Do not paste secrets into issues or chat.
+1. Restore GitHub Actions runner execution and obtain green results for Flutter analyze/tests, web and native builds, Edge Function checks, and Python worker tests/container build. The current runs have no job steps or logs, so this cannot be repaired by changing application code alone; repository/account Actions availability or billing limits need to be checked.
+2. Deploy and verify the LiveKit background-audio worker first, then deploy its matching signed-command Edge Function. The token and participant-permission functions are deployed; verify their authenticated behavior before rolling out the client. Verify worker registration and healthy logs. Do not paste secrets into issues or chat.
 3. Verify Egress storage credentials, endpoint, bucket, permissions, start/stop lifecycle, object upload, retry behavior, and episode finalization.
 4. Run a real two-device creator/listener test on separate networks. Verify host and guest audio, background music, mute/unmute, stage approval/demotion, reconnects, and playback of the final mixed recording.
 5. Test room ending, interrupted recording finalization, duplicate end taps, and recovery after network loss against real Supabase data.
