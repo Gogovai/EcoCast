@@ -504,7 +504,7 @@ class _LiveRoomsGrid extends ConsumerWidget {
           builder: (context, constraints) {
             if (constraints.maxWidth < 600) {
               return SizedBox(
-                height: 242,
+                height: 250,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
