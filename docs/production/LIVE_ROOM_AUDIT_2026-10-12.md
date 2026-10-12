@@ -18,7 +18,7 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 - Restrict LiveKit tokens to microphone publishing and synchronize stage promotions/demotions with server-side participant permissions so demotion revokes publishing rights and unpublishes tracks.
 - Scope recording-finalizer idempotency to the exact uploaded storage path, so a second recording in the same room is not incorrectly treated as a retry of the first.
 - Correct PostgREST mutation keys and filters in recording finalization, and supply all required non-null podcast/episode fields discovered from the live schema.
-- Require active room membership at LiveKit token mint time; a direct authenticated function call can no longer obtain a listener token without joining the room first.
+- Require active room membership at LiveKit token mint time; a direct authenticated function call can no longer obtain a listener token without joining the room first. The token endpoint also rejects locked-room entry and active room bans.
 - Route signed background-audio commands to the LiveKit participant identity (not its session SID), and preserve the server Egress MIME type and duration on recording finalization.
 - Prevent invalid room deep links from silently falling back to a different active hosted room.
 - Roll back optimistic room music state if the server rejects publication.
@@ -29,7 +29,7 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 ## Verification evidence
 
 - GitHub Actions runs continue to fail before any job steps execute. Recent job snapshots report steps as null; therefore Flutter analysis/tests/builds, Edge Function checks, and worker tests are not verified by CI. The latest CI run is [38284523260](https://github.com/Gogovai/EcoCast/actions/runs/38284523260), and the background-agent workflow is [38284523252](https://github.com/Gogovai/EcoCast/actions/runs/38284523252); both fail before steps are created.
-- Successfully deployed Supabase Edge Function versions: `finalize-live-recording` v9, `livekit-room-recording` v4, `livekit-token` v18, and `livekit-sync-participant-role` v1. Deployment success confirms the code was accepted by the Edge Functions platform, but authenticated end-to-end behavior is not yet verified.
+- Successfully deployed Supabase Edge Function versions: `finalize-live-recording` v9, `livekit-room-recording` v5, `livekit-token` v19, and `livekit-sync-participant-role` v1. Deployment success confirms the code was accepted by the Edge Functions platform, but authenticated end-to-end behavior is not yet verified.
 - The updated `livekit-background-audio` Edge Function has intentionally not been deployed yet: the currently running LiveKit agent must first be updated to verify signed command envelopes, or the old agent and new function would be incompatible.
 - Workflow retry requests were accepted, but subsequent runs again failed before steps. This is a runner/workflow execution blocker, not a passing test result.
 - Supabase previously reported livekit-background-audio and livekit-room-recording active at version 3. This does not prove the new branch code is deployed.
