@@ -313,7 +313,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           .uploadBinary(
             storagePath,
             Uint8List.fromList(bytes),
-            fileOptions: FileOptions(upsert: false, contentType: 'audio/webm'),
+            fileOptions: FileOptions(upsert: false, contentType: mimeType.split(';').first.trim()),
           );
       final result = await client.functions.invoke(
         'finalize-live-recording',
