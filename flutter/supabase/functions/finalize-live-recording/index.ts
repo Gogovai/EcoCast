@@ -363,6 +363,49 @@ Deno.serve(async (req: Request) => {
       .select('"PublicId"')
       .single();
 
+    if (episodeError?.code === "23505") {
+      // A parallel retry may have inserted the same stable recording GUID
+      // after the earlier lookup. Recover that winner instead of reporting a
+      // duplicate-finalization failure to the creator.
+      const { data: concurrentEpisode, error: concurrentLookupError } = await serviceClient
+        .from("episodes")
+        .select('"PublicId", "AudioUrl"')
+        .eq('Guid', audioUrl)
+        .maybeSingle();
+      if (!concurrentLookupError && concurrentEpisode) {
+        const { error: recoveryMetadataError } = await serviceClient
+          .from("live_audio_rooms")
+          .update({
+            RecordingMetadata: {
+              ...existingMeta,
+              storage_path: normalizedStoragePath,
+              audio_url: concurrentEpisode["AudioUrl"],
+              episode_public_id: concurrentEpisode["PublicId"],
+              duration: durationSeconds,
+              finalized_at: nowIso,
+              markers: Array.isArray(markers) ? markers : [],
+            },
+          })
+          .eq('PublicId', room_id);
+        if (recoveryMetadataError) {
+          console.error("[finalize-live] Duplicate recovery metadata update failed:", recoveryMetadataError);
+          return new Response(
+            JSON.stringify({ ok: false, error: "Recording already exists, but room metadata recovery failed. Retry finalization." }),
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            idempotent: true,
+            episode_public_id: concurrentEpisode["PublicId"],
+            audio_url: concurrentEpisode["AudioUrl"],
+          }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     if (episodeError || !episode) {
       console.error("[finalize-live] Episode creation failed:", episodeError);
       return new Response(
