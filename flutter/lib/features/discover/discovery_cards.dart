@@ -653,3 +653,173 @@ class LiveRoomCard extends StatelessWidget {
     );
   }
 }
+
+class LiveDot extends StatelessWidget {
+  const LiveDot({super.key});
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    width: 7,
+    height: 7,
+    child: DecoratedBox(
+      decoration: BoxDecoration(color: AppColors.red, shape: BoxShape.circle),
+    ),
+  );
+}
+
+/// Grid layout for discovery cards — responsive column count
+class DiscoveryGrid extends StatelessWidget {
+  const DiscoveryGrid({
+    super.key,
+    required this.children,
+    this.spacing = 14,
+    this.runSpacing = 14,
+    this.padding = const EdgeInsets.symmetric(horizontal: 20),
+  });
+
+  final List<Widget> children;
+  final double spacing;
+  final double runSpacing;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Wrap(spacing: spacing, runSpacing: runSpacing, children: children),
+    );
+  }
+}
+
+/// Horizontal rail for discovery cards (legacy horizontal scroll)
+class DiscoveryRail extends StatelessWidget {
+  const DiscoveryRail({
+    super.key,
+    required this.children,
+    this.height = DiscoveryCardDimensions.totalHeight,
+    this.spacing = 14,
+    this.padding = const EdgeInsets.symmetric(horizontal: 20),
+  });
+
+  final List<Widget> children;
+  final double height;
+  final double spacing;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: ListView.separated(
+        padding: padding,
+        scrollDirection: Axis.horizontal,
+        itemCount: children.length,
+        separatorBuilder: (_, _) => SizedBox(width: spacing),
+        itemBuilder: (_, i) => children[i],
+      ),
+    );
+  }
+}
+
+/// Section header with "See all" action
+class DiscoverySectionHeader extends StatelessWidget {
+  const DiscoverySectionHeader({
+    super.key,
+    required this.title,
+    this.onSeeAll,
+    this.leading,
+    this.trailing,
+  });
+
+  final String title;
+  final VoidCallback? onSeeAll;
+  final Widget? leading;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: Row(
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 8)],
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: AppTypography.section,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+              letterSpacing: AppTypography.trackingTightSmall,
+            ),
+          ),
+          const Spacer(),
+          if (onSeeAll != null)
+            TextButton(
+              onPressed: onSeeAll,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 0),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                'See all',
+                style: TextStyle(
+                  fontSize: AppTypography.label,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                  letterSpacing: AppTypography.trackingWide,
+                ),
+              ),
+            ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+        ],
+      ),
+    );
+  }
+}
+
+/// Empty state for discovery sections
+class DiscoveryEmptyState extends StatelessWidget {
+  const DiscoveryEmptyState({
+    super.key,
+    this.icon = Icons.search_off_rounded,
+    this.title = 'Nothing to discover',
+    this.subtitle = 'New content will appear here soon.',
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(48),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: AppColors.textDim),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: AppTypography.titleM,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: AppTypography.bodyS,
+                color: AppColors.textTertiary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
