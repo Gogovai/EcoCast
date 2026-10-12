@@ -1,4 +1,4 @@
-import { AccessToken } from "npm:livekit-server-sdk@2.10.1";
+import { AccessToken, RoomServiceClient } from "npm:livekit-server-sdk@2.10.1";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
@@ -64,7 +64,9 @@ Deno.serve(async (req: Request) => {
     const action = body.action;
     const roomPublicId = Number(body.room_id);
     if (!Number.isSafeInteger(roomPublicId) || roomPublicId <= 0) return reply(400, { error: "Invalid room_id." });
-    if (action !== "start" && action !== "stop") return reply(400, { error: "action must be start or stop." });
+    if (action !== "start" && action !== "stop" && action !== "end") {
+      return reply(400, { error: "action must be start, stop, or end." });
+    }
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
     const { data: room, error: roomError } = await admin.from("live_audio_rooms")
@@ -79,6 +81,23 @@ Deno.serve(async (req: Request) => {
     const roomName = String(room["Id"]);
     const egressId = typeof metadata.egress_id === "string" ? metadata.egress_id : "";
     const storagePath = typeof metadata.egress_storage_path === "string" ? metadata.egress_storage_path : "";
+
+    if (action === "end") {
+      // Deleting the LiveKit room disconnects all listeners/speakers and stops
+      // any remaining room-attached tracks after recording finalization was
+      // attempted by the caller. Treat an already-deleted room as success.
+      const roomService = new RoomServiceClient(livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+      try {
+        await roomService.deleteRoom(roomName);
+      } catch (error) {
+        const message = String(error).toLowerCase();
+        if (!message.includes("not found") && !message.includes("404") && !message.includes("does not exist")) {
+          console.error("[livekit-room-recording] DeleteRoom failed", error);
+          throw error;
+        }
+      }
+      return reply(200, { ok: true, ended: true });
+    }
 
     if (action === "start") {
       if (!s3AccessKey || !s3Secret || !s3Endpoint || !s3Region) {
@@ -149,7 +168,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Wait for Egress to finish uploading the OGG file to Supabase Storage.
+    // Wait for Egress to finish uploading the MP3 file to Supabase Storage.
     for (let attempt = 0; !uploaded && attempt < 24; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       uploaded = await fileExists();
