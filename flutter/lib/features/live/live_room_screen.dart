@@ -196,9 +196,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   /// Stops server-side Egress and finalizes its mixed audio before the room is
   /// ended. A 409 means no server recording exists, so local fallback handling
   /// can continue normally.
-  Future<void> _finalizeServerRecordingBeforeEnd(int roomId) async {
+  Future<bool> _finalizeServerRecordingBeforeEnd(int roomId) async {
     final client = SupabaseConfig.tryResolveClient();
-    if (client == null) return;
+    if (client == null) return false;
 
     dynamic response;
     try {
@@ -207,7 +207,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         body: {'action': 'stop', 'room_id': roomId},
       );
     } on FunctionException catch (error) {
-      if (error.status == 409) return;
+      if (error.status == 409) return false;
       rethrow;
     }
 
@@ -219,16 +219,23 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       throw StateError('Server recording did not return a storage path.');
     }
 
+    final mimeType = data is Map && data['mime_type'] is String
+        ? (data['mime_type'] as String).split(';').first.trim().toLowerCase()
+        : 'audio/mpeg';
+    final durationSeconds = data is Map && data['duration_seconds'] is num
+        ? (data['duration_seconds'] as num).round()
+        : 0;
     await client.functions.invoke(
       'finalize-live-recording',
       body: {
         'room_id': roomId,
         'storage_path': storagePath,
-        'duration': 0,
-        'mime_type': 'audio/ogg',
+        'duration': durationSeconds,
+        'mime_type': mimeType,
         'markers': LiveRecorder.instance.markers.map((m) => m.toJson()).toList(growable: false),
       },
     );
+    return true;
   }
 
   Future<void> _stopBackgroundAudioBeforeEnd(int roomId) async {
@@ -254,8 +261,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     final roomId = _room?.id ?? widget.roomId;
     if (roomId == null || _roomEnded) return;
 
+    var serverRecordingFinalized = false;
     try {
-      await _finalizeServerRecordingBeforeEnd(roomId);
+      serverRecordingFinalized = await _finalizeServerRecordingBeforeEnd(roomId);
     } catch (error) {
       debugPrint('[live_room] server recording finalization before room end failed: $error');
       if (!automatic) {
@@ -271,7 +279,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     _sessionWarningTimer?.cancel();
     _sessionEndTimer?.cancel();
 
-    if (LiveRecorder.instance.isRecording) {
+    // Server Egress is the mixed room recording. Do not also publish the
+    // local host-microphone capture as a second, incomplete episode.
+    if (!serverRecordingFinalized && LiveRecorder.instance.isRecording) {
       final recording = await LiveRecorder.instance.stop();
       if (recording != null) {
         await _uploadRecording(recording.bytes, recording.durationSeconds, recording.mimeType);
