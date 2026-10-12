@@ -10,11 +10,12 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 - Prevent listener layouts from opening creator-only controls.
 - Require successful listener membership before connecting listener audio; separate best-effort stale stage-request cleanup from membership.
 - Show a retryable entry error and preserve the failure reason instead of leaving a listener in a partially connected room.
-- Stop/finalize server-side mixed Egress recording before the host ends the room, stop background audio, and retain retry paths when finalization fails.
+- Stop/finalize server-side mixed Egress recording before the host ends the room, stop background audio, and retain retry paths when finalization fails. New recordings use MP3 for broad native/web playback compatibility; duration is derived from Egress start/stop timestamps when the client does not provide a valid duration.
 - Use the actual MIME type for local fallback uploads and prevent release builds from silently recording only the host microphone when mixed Egress is unavailable.
 - Remove the legacy control-panel microphone-only recording toggle; it now directs creators to the main room recording control.
 - Correct session extension scheduling and invoke the room-ending flow at the two-hour limit.
-- Authenticate background-audio control packets with HMAC, restrict audio downloads to the EcoCast Supabase project's public audio bucket, cap downloads at 25 MB, reject redirects, and decode a local file.
+- Authenticate background-audio control packets with HMAC, bind them to the correct room, reject stale/replayed commands, restrict audio downloads to the EcoCast Supabase project's public audio bucket, cap downloads at 25 MB, reject redirects, and decode a local file.
+- Restrict LiveKit tokens to microphone publishing and synchronize stage promotions/demotions with server-side participant permissions so demotion revokes publishing rights and unpublishes tracks.
 - Scope recording-finalizer idempotency to the exact uploaded storage path, so a second recording in the same room is not incorrectly treated as a retry of the first.
 - Prevent invalid room deep links from silently falling back to a different active hosted room.
 - Roll back optimistic room music state if the server rejects publication.
