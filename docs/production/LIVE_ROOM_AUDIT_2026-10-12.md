@@ -10,13 +10,13 @@ Reviewed creator/listener room entry and exit, persisted host authorization, lis
 - Prevent listener layouts from opening creator-only controls.
 - Require successful listener membership before connecting listener audio; separate best-effort stale stage-request cleanup from membership.
 - Show a retryable entry error and preserve the failure reason instead of leaving a listener in a partially connected room.
-- Stop/finalize server-side mixed Egress recording before the host ends the room, stop background audio, and retain retry paths when finalization fails. New recordings use MP3 for broad native/web playback compatibility; duration is derived from Egress start/stop timestamps when the client does not provide a valid duration.
+- Stop/finalize server-side mixed Egress recording before the host ends the room, stop background audio, retry transient Egress-stop/finalization errors, and preserve a post-room-end recovery attempt when the two-hour cap forces shutdown. New recordings use MP3 for broad native/web playback compatibility; duration is derived from Egress start/stop timestamps when the client does not provide a valid duration.
 - Use the actual MIME type for local fallback uploads and prevent release builds from silently recording only the host microphone when mixed Egress is unavailable.
 - Remove the legacy control-panel microphone-only recording toggle; it now directs creators to the main room recording control.
 - Correct session extension scheduling and invoke the room-ending flow at the two-hour limit.
 - Authenticate background-audio control packets with HMAC, bind them to the correct room, reject stale/replayed commands, restrict audio downloads to the EcoCast Supabase project's public audio bucket, cap downloads at 25 MB, reject redirects, and decode a local file.
 - Restrict LiveKit tokens to microphone publishing and synchronize stage promotions/demotions with server-side participant permissions so demotion revokes publishing rights and unpublishes tracks.
-- Scope recording-finalizer idempotency to the exact uploaded storage path, so a second recording in the same room is not incorrectly treated as a retry of the first.
+- Scope recording-finalizer idempotency to the exact uploaded storage path, so a second recording in the same room is not incorrectly treated as a retry of the first. Keep the creator's stop control active if finalization fails so they can retry without starting a second recording.
 - Correct PostgREST mutation keys and filters in recording finalization, and supply all required non-null podcast/episode fields discovered from the live schema.
 - Require active room membership at LiveKit token mint time; a direct authenticated function call can no longer obtain a listener token without joining the room first. The token endpoint also rejects locked-room entry and active room bans.
 - Route signed background-audio commands to the LiveKit participant identity (not its session SID), and preserve the server Egress MIME type and duration on recording finalization.
