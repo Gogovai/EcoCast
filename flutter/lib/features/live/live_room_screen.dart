@@ -323,14 +323,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     }
 
     await _stopBackgroundAudioBeforeEnd(roomId);
-    var liveKitRoomClosed = await _closeLiveKitRoom(roomId);
-    if (!liveKitRoomClosed && !automatic) {
-      _toast('The room could not disconnect all listeners. Check your connection and try ending it again.');
-      return;
-    }
-    if (!liveKitRoomClosed && automatic) {
-      _toast('The session limit was reached; LiveKit room shutdown will be retried.');
-    }
     _roomEnded = true;
     _heartbeat?.cancel();
     _sessionWarningTimer?.cancel();
@@ -369,11 +361,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       return;
     }
 
+    // Marking the room ended first blocks fresh tokens; then deleting the
+    // LiveKit room disconnects participants who were already connected.
+    final liveKitRoomClosed = await _closeLiveKitRoom(roomId);
     if (!liveKitRoomClosed) {
-      liveKitRoomClosed = await _closeLiveKitRoom(roomId);
-      if (!liveKitRoomClosed) {
-        _toast('The room ended, but LiveKit could not confirm listener disconnection.');
-      }
+      _toast('The room ended, but LiveKit could not confirm listener disconnection.');
     }
     if (serverRecordingRecoveryNeeded) {
       // The room has now ended and LiveKit shutdown has been attempted. Retry
