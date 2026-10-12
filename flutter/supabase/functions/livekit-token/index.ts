@@ -69,7 +69,7 @@ async function mayPublish(roomName: string, userId: string): Promise<boolean> {
   const { data: room } = await serviceClient
     .from('live_audio_rooms')
     .select('"HostCreatorId"')
-    .eq('"Id"', roomName)
+    .eq('Id', roomName)
     .maybeSingle();
   if (room?.['HostCreatorId'] === userId) return true;
 
@@ -78,7 +78,7 @@ async function mayPublish(roomName: string, userId: string): Promise<boolean> {
     .select('"Role"')
     .eq('RoomId', roomName)
     .eq('UserId', userId)
-    .is('"LeftAt"', null)
+    .is('LeftAt', null)
     .maybeSingle();
   if (error) return false;
   const role = data?.['Role'] as string | undefined;
@@ -122,14 +122,33 @@ Deno.serve(async (req) => {
   // Validate the room exists (roomName is the live_audio_rooms "Id" uuid).
   const { data: room, error: roomError } = await serviceClient
     .from('live_audio_rooms')
-    .select('"Id","Status"')
-    .eq('"Id"', roomName)
+    .select('"Id","Status","HostCreatorId"')
+    .eq('Id', roomName)
     .maybeSingle();
   if (roomError || !room) return json(403, { error: 'Room not found' });
   if (room['Status'] !== 'live') return json(403, { error: 'Room is not live' });
 
-  let canPublish = requestedPublish;
-  if (requestedPublish && !(await mayPublish(roomName, user.id))) {
+  const isHost = room['HostCreatorId'] === user.id;
+  let memberRole: string | null = null;
+  if (!isHost) {
+    // Recheck membership at token mint time so a direct function call cannot
+    // bypass the room's membership gate.
+    const { data: membership, error: membershipError } = await serviceClient
+      .from('live_room_members')
+      .select('"Role"')
+      .eq('RoomId', roomName)
+      .eq('UserId', user.id)
+      .is('LeftAt', null)
+      .maybeSingle();
+    if (membershipError || !membership) {
+      return json(403, { error: 'Join this live room before requesting an audio token' });
+    }
+    memberRole = typeof membership['Role'] === 'string' ? membership['Role'] : null;
+  }
+
+  const roleCanPublish = isHost || memberRole === 'co_host' || memberRole === 'speaker';
+  const canPublish = requestedPublish && roleCanPublish;
+  if (requestedPublish && !canPublish) {
     return json(403, { error: 'You are not allowed to publish in this room' });
   }
 
