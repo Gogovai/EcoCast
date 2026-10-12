@@ -313,7 +313,10 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           .uploadBinary(
             storagePath,
             Uint8List.fromList(bytes),
-            fileOptions: FileOptions(upsert: false, contentType: 'audio/webm'),
+            fileOptions: FileOptions(
+              upsert: false,
+              contentType: mimeType.split(';').first,
+            ),
           );
       final result = await client.functions.invoke(
         'finalize-live-recording',
@@ -332,7 +335,8 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       final data = result.data;
       if (data is Map) {
         episodeId =
-            (data['episode_id'] ??
+            (data['episode_public_id'] ??
+                    data['episode_id'] ??
                     data['episodeId'] ??
                     data['public_id'] ??
                     data['PublicId'])

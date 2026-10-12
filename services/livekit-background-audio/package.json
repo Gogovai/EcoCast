@@ -1,0 +1,20 @@
+{
+  "name": "ecocast-livekit-background-audio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@livekit/rtc-node": "^1.1.0",
+    "@supabase/supabase-js": "^2.57.0",
+    "livekit-server-sdk": "^2.19.1",
+    "tsx": "^4.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^5.9.0"
+  }
+}
