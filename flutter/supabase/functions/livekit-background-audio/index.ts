@@ -40,8 +40,36 @@ Deno.serve(async (req: Request) => {
     const volume = Number(body.volume);
     const playing = body.is_playing === true;
     if (!Number.isSafeInteger(roomId) || roomId <= 0) return reply(400, { error: "Invalid room_id." });
-    if (playing && !trackUrl.startsWith("https://")) return reply(400, { error: "Audio URL must use HTTPS." });
     if (!Number.isFinite(volume) || volume < 0 || volume > 1) return reply(400, { error: "Invalid volume." });
+
+    // Only publish objects from EcoCast's own public audio bucket. A host must
+    // not be able to turn the agent into a proxy for arbitrary external URLs or
+    // another Supabase project's objects.
+    if (playing) {
+      let requestedUrl: URL;
+      let projectUrl: URL;
+      try {
+        requestedUrl = new URL(trackUrl);
+        projectUrl = new URL(url);
+      } catch {
+        return reply(400, { error: "Invalid audio URL." });
+      }
+      const allowedExtensions = new Set([".mp3", ".wav", ".m4a", ".aac", ".ogg"]);
+      const pathname = requestedUrl.pathname.toLowerCase();
+      const extension = pathname.slice(pathname.lastIndexOf("."));
+      if (
+        requestedUrl.protocol !== "https:" ||
+        requestedUrl.hostname !== projectUrl.hostname ||
+        requestedUrl.port !== "" ||
+        requestedUrl.username !== "" ||
+        requestedUrl.password !== "" ||
+        !pathname.startsWith("/storage/v1/object/public/audio/") ||
+        pathname.split("/").some((part) => part === "." || part === "..") ||
+        !allowedExtensions.has(extension)
+      ) {
+        return reply(400, { error: "Choose an audio file from EcoCast's public audio library." });
+      }
+    }
 
     const admin = createClient(url, service, { auth: { persistSession: false } });
     const { data: room, error } = await admin.from("live_audio_rooms")
