@@ -214,11 +214,24 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       }
     }
 
-    try {
-      await ref.read(liveHostProvider.notifier).endLive();
-    } catch (error) {
-      debugPrint('[live_room] end live failed: $error');
+    await ref.read(liveHostProvider.notifier).endLive();
+    final endError = ref.read(liveHostProvider).error;
+    if (endError != null) {
+      debugPrint('[live_room] end live failed: $endError');
       _roomEnded = false;
+      _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (mounted && !_roomEnded) {
+          final activeRoomId = _room?.id;
+          if (activeRoomId != null) _repo.heartbeatRoom(activeRoomId).catchError((_) {});
+        }
+      });
+      if (automatic) {
+        _sessionEndTimer = Timer(const Duration(seconds: 30), () {
+          if (mounted && !_roomEnded) unawaited(_endHostRoom(automatic: true));
+        });
+      } else {
+        _startSessionTimers();
+      }
       if (mounted) {
         _toast('Could not end the live room. Check your connection and try again.');
       }
