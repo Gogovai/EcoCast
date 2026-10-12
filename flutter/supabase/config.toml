@@ -416,6 +416,11 @@ verify_jwt = true
 [functions.finalize-live-recording]
 verify_jwt = true
 
+# Background audio control is host-only; the function also validates the user
+# and room ownership server-side before dispatching the LiveKit publisher.
+[functions.livekit-background-audio]
+verify_jwt = true
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
@@ -446,3 +451,7 @@ enabled = true
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# Server-side audio-only LiveKit Egress recording for the full room mix.
+[functions.livekit-room-recording]
+verify_jwt = true

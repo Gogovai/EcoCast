@@ -1,0 +1,39 @@
+name: Deploy EcoCast LiveKit background-audio agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "Create the LiveKit Cloud agent once, or deploy an update"
+        required: true
+        type: choice
+        options:
+          - create
+          - deploy
+          - status
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+concurrency:
+  group: ecocast-livekit-agent-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Deploy or inspect LiveKit Cloud agent
+        uses: livekit/deploy-action@v2.12.2
+        env:
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+        with:
+          OPERATION: ${{ inputs.operation }}
+          WORKING_DIRECTORY: services/livekit-background-audio
