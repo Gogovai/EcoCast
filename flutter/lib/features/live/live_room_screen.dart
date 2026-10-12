@@ -282,6 +282,28 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     }
   }
 
+  Future<bool> _closeLiveKitRoom(int roomId) async {
+    final client = SupabaseConfig.tryResolveClient();
+    if (client == null) return false;
+    Object? lastError;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await client.functions.invoke(
+          'livekit-room-recording',
+          body: {'action': 'end', 'room_id': roomId},
+        );
+        return true;
+      } catch (error) {
+        lastError = error;
+        if (attempt == 0) {
+          await Future<void>.delayed(const Duration(seconds: 2));
+        }
+      }
+    }
+    debugPrint('[live_room] LiveKit room shutdown failed: $lastError');
+    return false;
+  }
+
   Future<void> _endHostRoom({bool automatic = false}) async {
     final roomId = _room?.id ?? widget.roomId;
     if (roomId == null || _roomEnded) return;
@@ -301,6 +323,14 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     }
 
     await _stopBackgroundAudioBeforeEnd(roomId);
+    var liveKitRoomClosed = await _closeLiveKitRoom(roomId);
+    if (!liveKitRoomClosed && !automatic) {
+      _toast('The room could not disconnect all listeners. Check your connection and try ending it again.');
+      return;
+    }
+    if (!liveKitRoomClosed && automatic) {
+      _toast('The session limit was reached; LiveKit room shutdown will be retried.');
+    }
     _roomEnded = true;
     _heartbeat?.cancel();
     _sessionWarningTimer?.cancel();
@@ -339,11 +369,15 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       return;
     }
 
+    if (!liveKitRoomClosed) {
+      liveKitRoomClosed = await _closeLiveKitRoom(roomId);
+      if (!liveKitRoomClosed) {
+        _toast('The room ended, but LiveKit could not confirm listener disconnection.');
+      }
+    }
     if (serverRecordingRecoveryNeeded) {
-      // The room has now ended, which also forces LiveKit to stop any Egress
-      // still attached to it. Make one recovery attempt while the host session
-      // is still available, so a transient stop/upload failure does not strand
-      // the mixed recording without an episode.
+      // The room has now ended and LiveKit shutdown has been attempted. Retry
+      // the retained Egress path while the host session is still available.
       try {
         await _finalizeServerRecordingBeforeEnd(roomId);
       } catch (error) {
