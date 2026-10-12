@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -434,6 +435,18 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
         ],
       ),
       children: [
+        if (!kIsWeb)
+          const Padding(
+            padding: EdgeInsets.only(bottom: AppSpacing.s),
+            child: Text(
+              'Per-speaker volume control is available on web only.',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.meta,
+                color: AppColors.onImageSecondary,
+              ),
+            ),
+          ),
         for (final speaker in stage) ...[
           _SpeakerRow(
             speaker: speaker,
@@ -452,7 +465,10 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
                       _toast(context, '${speaker.name} muted');
                     }
                   },
-            onVolumeChanged: speaker.isHost
+            // LiveKit's current native audio path has no per-track gain
+            // implementation. Hide this slider on native instead of showing
+            // a value that does not affect playback.
+            onVolumeChanged: speaker.isHost || !kIsWeb
                 ? null
                 : (v) {
                     setState(() => _volumes[speaker.id] = v);
