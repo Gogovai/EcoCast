@@ -98,15 +98,29 @@ Deno.serve(async (req) => {
   // Validate the room exists (roomName is the live_audio_rooms "Id" uuid).
   const { data: room, error: roomError } = await serviceClient
     .from('live_audio_rooms')
-    .select('"Id","Status","HostCreatorId"')
+    .select('"Id","Status","HostCreatorId","IsLocked"')
     .eq('Id', roomName)
     .maybeSingle();
   if (roomError || !room) return json(403, { error: 'Room not found' });
   if (room['Status'] !== 'live') return json(403, { error: 'Room is not live' });
 
   const isHost = room['HostCreatorId'] === user.id;
+  if (!isHost && room['IsLocked'] === true) {
+    return json(403, { error: 'This live room is locked' });
+  }
   let memberRole: string | null = null;
   if (!isHost) {
+    const { data: ban, error: banError } = await serviceClient
+      .from('live_room_bans')
+      .select('room_id')
+      .eq('room_id', roomName)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (banError) {
+      return json(503, { error: 'Could not verify room access' });
+    }
+    if (ban) return json(403, { error: 'You are banned from this live room' });
+
     // Recheck membership at token mint time so a direct function call cannot
     // bypass the room's membership gate.
     const { data: membership, error: membershipError } = await serviceClient
