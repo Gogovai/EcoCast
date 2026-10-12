@@ -268,7 +268,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           ? 0
           : DateTime.now().difference(_recordingStartedAt!).inSeconds;
       if (_serverRecordingActive) {
-        String? storagePath;
+        late final String storagePath;
         try {
           if (client == null) throw StateError('Supabase unavailable');
           final response = await client.functions.invoke(
@@ -276,8 +276,10 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             body: {'action': 'stop', 'room_id': widget.room.id},
           );
           final data = response.data;
-          storagePath = data is Map ? data['storage_path'] as String? : null;
-          if (storagePath == null || storagePath.isEmpty) {
+          storagePath = data is Map
+              ? (data['storage_path'] as String? ?? '')
+              : '';
+          if (storagePath.isEmpty) {
             throw StateError('Server recording did not return a storage path');
           }
         } catch (e) {
@@ -285,7 +287,9 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('The mixed recording is still being finalized. Try End Recording again.'),
+                content: Text(
+                  'The mixed recording is still being finalized. Try End Recording again.',
+                ),
               ),
             );
           }
@@ -301,7 +305,9 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('The mixed audio was saved, but episode publishing failed. Retry from Creator Studio.'),
+                content: Text(
+                  'The mixed audio was saved, but episode publishing failed. Retry from Creator Studio.',
+                ),
               ),
             );
           }
@@ -332,9 +338,13 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         );
         final data = response.data;
         serverStarted = data is Map && data['ok'] == true;
-        if (!serverStarted) throw StateError('LiveKit server recording did not start');
+        if (!serverStarted) {
+          throw StateError('LiveKit server recording did not start');
+        }
       } catch (e) {
-        debugPrint('[creator_live] server recording unavailable; using local fallback: $e');
+        debugPrint(
+          '[creator_live] server recording unavailable; using local fallback: $e',
+        );
       }
     }
 
@@ -451,7 +461,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Recording saved (${mins}m ${secs}s) — open Creator Studio to finish')),
+        SnackBar(
+          content: Text(
+            'Recording saved (${mins}m ${secs}s) — open Creator Studio to finish',
+          ),
+        ),
       );
     }
   }
