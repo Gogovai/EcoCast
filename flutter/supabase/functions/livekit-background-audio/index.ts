@@ -88,6 +88,7 @@ Deno.serve(async (req: Request) => {
       url: trackUrl || null,
       volume,
       requested_by: user.id,
+      room_name: roomName,
       issued_at: Math.floor(Date.now() / 1000),
       command_id: crypto.randomUUID(),
     };
