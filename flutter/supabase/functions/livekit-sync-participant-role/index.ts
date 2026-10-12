@@ -56,9 +56,12 @@ Deno.serve(async (req: Request) => {
       .eq('"PublicId"', roomPublicId)
       .maybeSingle();
     if (roomError || !room) return reply(404, { error: "Live room not found." });
-    if (room["HostCreatorId"] !== user.id) return reply(403, { error: "Only the room host can synchronize stage permissions." });
+    const isRoomHost = room["HostCreatorId"] === user.id;
+    if (!isRoomHost && participantId !== user.id) {
+      return reply(403, { error: "Only the room host can synchronize another participant's permissions." });
+    }
     if (room["Status"] !== "live") return reply(409, { error: "Room is not live." });
-    if (participantId === user.id || participantId === room["HostCreatorId"]) {
+    if (participantId === room["HostCreatorId"]) {
       return reply(400, { error: "The room host's permissions cannot be changed here." });
     }
 
