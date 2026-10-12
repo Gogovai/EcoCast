@@ -112,31 +112,6 @@ class PodcastCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Positioned(
-                        right: 8,
-                        bottom: 8,
-                        child: Semantics(
-                          label: 'Play ${podcast.title}',
-                          button: true,
-                          child: GestureDetector(
-                            onTap: onPlay ?? onTap,
-                            behavior: HitTestBehavior.opaque,
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                              ),
-                              child: const Icon(
-                                Icons.play_arrow_rounded,
-                                color: AppColors.accent,
-                                size: AppIconSizes.playInline,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
