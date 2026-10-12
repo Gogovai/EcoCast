@@ -104,6 +104,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Type-check LiveKit token authorization
+        run: deno check --no-lock flutter/supabase/functions/livekit-token/index.ts
       - name: Type-check background-audio control function
         run: deno check --no-lock flutter/supabase/functions/livekit-background-audio/index.ts
       - name: Type-check server recording function
