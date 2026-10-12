@@ -110,6 +110,8 @@ jobs:
         run: deno check --no-lock flutter/supabase/functions/livekit-room-recording/index.ts
       - name: Type-check recording finalizer
         run: deno check --no-lock flutter/supabase/functions/finalize-live-recording/index.ts
+      - name: Type-check LiveKit participant permission sync
+        run: deno check --no-lock flutter/supabase/functions/livekit-sync-participant-role/index.ts
 
   supabase-sql:
     name: Supabase SQL sanity (pgTAP suites)
