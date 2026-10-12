@@ -1177,9 +1177,6 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (res is Map && res['ok'] != true && res['reason'] != 'not_speaker') {
       throw StateError('Could not mute audience member: ${res['reason']}');
     }
-    if (res is Map && res['ok'] != true && res['reason'] != 'not_speaker') {
-      throw StateError('Could not mute audience member: ${res['reason']}');
-    }
     if (res is Map && res['ok'] == true) {
       await _syncLiveKitParticipantRole(roomId, userId);
       return _fetchHostState(roomId, uuid);
@@ -1226,6 +1223,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       'mute_speaker',
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_muted': true},
     );
+    if (res is Map && res['ok'] != true && res['reason'] != 'not_speaker') {
+      throw StateError('Could not force-mute audience member: ${res['reason']}');
+    }
     final updated = await _patchMember(roomId, userId, {
       'IsMuted': true,
       'IsForceMuted': true,
