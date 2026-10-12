@@ -117,7 +117,6 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         children: [
           LiveRoomBackgroundAudio(
             key: ValueKey(room.id),
-            enabled: true,
           ),
           // Backdrop
           _RoomBackdrop(

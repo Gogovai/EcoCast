@@ -235,7 +235,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
           children: [
             LiveRoomBackgroundAudio(
               key: ValueKey(widget.room.id),
-              enabled: widget.isHost,
             ),
             Positioned.fill(child: _RoomBackdrop(coverUrl: currentCoverUrl)),
             Positioned.fill(child: Container(color: Colors.black54)),
