@@ -127,7 +127,7 @@ Deno.serve(async (req: Request) => {
     // duplicate episode. If this room already produced one, return it.
     const existingMeta = (room["RecordingMetadata"] ?? {}) as Record<string, unknown>;
     const existingEpisodeId = existingMeta["episode_public_id"];
-    if (existingEpisodeId != null) {
+    if (existingEpisodeId != null && existingMeta["storage_path"] === storage_path) {
       const { data: existingEpisode } = await serviceClient
         .from("episodes")
         .select('"PublicId", "AudioUrl"')
