@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
     const connected = participants.some((participant) => participant.identity === participantId);
 
     const { data: member, error: memberError } = await admin.from("live_room_members")
-      .select('"Role"')
+      .select('"Role","IsMuted","IsForceMuted"')
       .eq('RoomId', roomName)
       .eq('UserId', participantId)
       .is('LeftAt', null)
@@ -99,7 +99,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const role = String(member["Role"] ?? "listener");
-    const canPublish = role === "co_host" || role === "speaker";
+    const muted = member["IsMuted"] === true || member["IsForceMuted"] === true;
+    const canPublish = (role === "co_host" || role === "speaker") && !muted;
     if (!connected) {
       // A future token is minted from the canonical DB role by livekit-token.
       return reply(200, { ok: true, connected: false, can_publish: canPublish });
