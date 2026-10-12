@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
     const { data: room, error: roomError } = await admin.from("live_audio_rooms")
       .select('"Id","PublicId","HostCreatorId","Status","RecordingMetadata"')
-      .eq('"PublicId"', roomPublicId).maybeSingle();
+      .eq('PublicId', roomPublicId).maybeSingle();
     if (roomError || !room) return reply(404, { error: "Live room not found." });
     if (room["HostCreatorId"] !== user.id) return reply(403, { error: "Only the host can control room recording." });
     if (action === "start" && room["Status"] !== "live") return reply(409, { error: "Room is not live." });
@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
           egress_started_at: new Date().toISOString(),
           egress_active: true,
         },
-      }).eq('"PublicId"', roomPublicId);
+      }).eq('PublicId', roomPublicId);
       if (metadataError) {
         // Do not leave an untracked Egress process recording indefinitely.
         try {
@@ -165,7 +165,7 @@ Deno.serve(async (req: Request) => {
         egress_stopped_at: stoppedAt,
         egress_storage_path: storagePath,
       },
-    }).eq('"PublicId"', roomPublicId);
+    }).eq('PublicId', roomPublicId);
     if (stoppedMetadataError) {
       // The file is already in Storage. Return an error so the client can retry;
       // fileExists() makes the next stop request idempotent.
