@@ -10,7 +10,6 @@ import asyncio
 import hmac
 import ipaddress
 import os
-import socket
 import struct
 from contextlib import suppress
 from urllib.parse import urlparse
