@@ -83,8 +83,13 @@ Deno.serve(async (req: Request) => {
     const rooms = new RoomServiceClient(serverUrl, lkKey, lkSecret);
     const dispatches = new AgentDispatchClient(serverUrl, lkKey, lkSecret);
     const command = {
-      type: "ecocast.background_audio", action: playing ? "play" : "pause",
-      url: trackUrl || null, volume, requested_by: user.id,
+      type: "ecocast.background_audio",
+      action: playing ? "play" : "pause",
+      url: trackUrl || null,
+      volume,
+      requested_by: user.id,
+      issued_at: Math.floor(Date.now() / 1000),
+      command_id: crypto.randomUUID(),
     };
     // Room data packets can be published by any participant with data rights.
     // Sign the exact payload with the LiveKit API secret so only this trusted
