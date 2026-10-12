@@ -7,6 +7,27 @@ track, so remote listeners can hear it alongside the host and stage speakers.
 
 ## Deploy
 
+## Deploy to LiveKit Cloud
+
+The agent must be deployed into the **same LiveKit Cloud project** used by
+EcoCast's `livekit-token` Edge Function. From this directory on a machine
+where the LiveKit CLI is installed and authenticated:
+
+```sh
+lk cloud auth
+lk agent create .
+```
+
+The first create registers the agent and writes `livekit.toml`; subsequent
+code updates use `lk agent deploy .`. Confirm the registered agent name is
+`ecocast-background-audio` (the dispatch name in `agent.py`). If the project
+requires manual environment secrets, configure the same LiveKit URL/API key/API
+secret used by EcoCast, without committing them.
+
+For a non-LiveKit-Cloud server, run the container as a persistent worker and
+set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` in the
+container's secret environment.
+
 Deploy this directory as a persistent LiveKit Agents worker (LiveKit Cloud
 Agents or a long-running container). The agent must be registered under the
 exact name `ecocast-background-audio`.
