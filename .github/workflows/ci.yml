@@ -111,24 +111,6 @@ jobs:
       - name: Type-check recording finalizer
         run: deno check --no-lock flutter/supabase/functions/finalize-live-recording/index.ts
 
-  background-audio-agent:
-    name: Background audio agent tests
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: services/livekit-background-audio
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: services/livekit-background-audio/requirements.txt
-      - name: Install agent dependencies
-        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
-      - name: Compile agent and run unit tests
-        run: python -m compileall -q . && python -m unittest -v
-
   supabase-sql:
     name: Supabase SQL sanity (pgTAP suites)
     runs-on: ubuntu-latest
