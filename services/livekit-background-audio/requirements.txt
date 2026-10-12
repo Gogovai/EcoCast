@@ -1,0 +1,4 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+livekit>=1.0.12,<2
+livekit-api>=1.0.5,<2
