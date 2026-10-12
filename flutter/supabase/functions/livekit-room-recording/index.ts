@@ -157,7 +157,9 @@ Deno.serve(async (req: Request) => {
     if (!uploaded) {
       return reply(504, { error: "LiveKit stopped the recording but the audio file has not appeared in Storage yet. Retry End Recording; the recording metadata was retained." });
     }
-    const stoppedAt = new Date().toISOString();
+    const stoppedAt = metadata.egress_active === true || typeof metadata.egress_stopped_at !== "string"
+      ? new Date().toISOString()
+      : metadata.egress_stopped_at;
     const { error: stoppedMetadataError } = await admin.from("live_audio_rooms").update({
       "RecordingMetadata": {
         ...metadata,
