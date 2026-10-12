@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -65,6 +66,12 @@ def _decode_signed_command(packet: Any, secret: str) -> dict[str, Any] | None:
     except json.JSONDecodeError:
         return None
     if not isinstance(command, dict) or command.get("type") != "ecocast.background_audio":
+        return None
+    issued_at = command.get("issued_at")
+    command_id = command.get("command_id")
+    if not isinstance(issued_at, int) or abs(int(time.time()) - issued_at) > 60:
+        return None
+    if not isinstance(command_id, str) or not command_id or len(command_id) > 128:
         return None
     return command
 
@@ -173,11 +180,21 @@ async def entrypoint(ctx: JobContext) -> None:
         )
         playback_task = asyncio.create_task(_wait_for_playback(playback))
 
+        seen_command_ids: set[str] = set()
+
         async def apply_command(packet: Any, *_: Any) -> None:
             nonlocal playback, playback_task, current_path
             command = _decode_signed_command(packet, control_secret)
             if not command or command.get("requested_by") != owner_id:
                 return
+            command_id = command["command_id"]
+            if command_id in seen_command_ids:
+                logger.warning("Ignored replayed background-audio command")
+                return
+            seen_command_ids.add(command_id)
+            if len(seen_command_ids) > 4096:
+                seen_command_ids.clear()
+                seen_command_ids.add(command_id)
             action = command.get("action")
             if action == "pause":
                 playback.stop()
