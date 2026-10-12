@@ -304,23 +304,26 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           }
           return;
         }
-        _serverRecordingActive = false;
-        ref.read(liveHostProvider.notifier).setRecording(false);
-        setState(() => _recordingStartedAt = null);
         try {
           await _finalizeRecordingPath(storagePath, recordingDurationSeconds, mimeType);
         } catch (e) {
+          // Keep the stop control active: the server file is retained and a
+          // second stop request can safely retry episode finalization.
           debugPrint('[creator_live] mixed recording episode finalization failed: $e');
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  'The mixed audio was saved, but episode publishing failed. Retry from Creator Studio.',
+                  'The mixed audio is saved but not published yet. Tap Stop Recording again to retry finalization.',
                 ),
               ),
             );
           }
+          return;
         }
+        _serverRecordingActive = false;
+        ref.read(liveHostProvider.notifier).setRecording(false);
+        setState(() => _recordingStartedAt = null);
       } else {
         final result = await LiveRecorder.instance.stop();
         ref.read(liveHostProvider.notifier).setRecording(false);
