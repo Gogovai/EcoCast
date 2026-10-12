@@ -121,19 +121,29 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!egressId || !storagePath) return reply(409, { error: "No server-side recording was found for this room." });
-    await egressRequest("StopEgress", { egressId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
-
-    // Wait for Egress to finish uploading the OGG file to Supabase Storage.
+    // Check for an already-uploaded file first so retrying after a network
+    // timeout does not try to stop an Egress job that has already completed.
     const folder = storagePath.split("/").slice(0, -1).join("/");
     const filename = storagePath.split("/").pop() ?? "";
-    let uploaded = false;
-    for (let attempt = 0; attempt < 24; attempt++) {
+    const fileExists = async () => {
       const { data, error } = await admin.storage.from(s3Bucket).list(folder, { search: filename, limit: 10 });
-      if (!error && data?.some((item) => item.name === filename && Number(item.metadata?.size ?? 0) > 0)) {
-        uploaded = true;
-        break;
+      return !error && Boolean(data?.some((item) => item.name === filename && Number(item.metadata?.size ?? 0) > 0));
+    };
+    let uploaded = await fileExists();
+    if (!uploaded && metadata.egress_active === true) {
+      try {
+        await egressRequest("StopEgress", { egressId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+      } catch (error) {
+        // A repeated stop can return an error if the first request already
+        // completed. Continue checking Storage before treating it as failure.
+        console.warn("[livekit-room-recording] StopEgress returned an error; checking upload", error);
       }
+    }
+
+    // Wait for Egress to finish uploading the OGG file to Supabase Storage.
+    for (let attempt = 0; !uploaded && attempt < 24; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
+      uploaded = await fileExists();
     }
     if (!uploaded) {
       return reply(504, { error: "LiveKit stopped the recording but the audio file has not appeared in Storage yet. Retry End Recording; the recording metadata was retained." });
