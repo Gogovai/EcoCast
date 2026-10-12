@@ -201,14 +201,28 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     if (client == null) return false;
 
     dynamic response;
-    try {
-      response = await client.functions.invoke(
-        'livekit-room-recording',
-        body: {'action': 'stop', 'room_id': roomId},
-      );
-    } on FunctionException catch (error) {
-      if (error.status == 409) return false;
-      rethrow;
+    Object? stopError;
+    var stopped = false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        response = await client.functions.invoke(
+          'livekit-room-recording',
+          body: {'action': 'stop', 'room_id': roomId},
+        );
+        stopped = true;
+        break;
+      } on FunctionException catch (error) {
+        if (error.status == 409) return false;
+        stopError = error;
+      } catch (error) {
+        stopError = error;
+      }
+      if (attempt == 0) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+    }
+    if (!stopped) {
+      throw StateError('Server recording stop failed after retry: $stopError');
     }
 
     final data = response.data;
