@@ -363,6 +363,8 @@ class EpisodeCard extends ConsumerWidget {
 }
 
 /// Podcast/Show card with episode count and creator info
+/// Podcast/show artwork card styled for the FortifyCast reference:
+/// square artwork, compact Trending pill/rank overlay, then title and creator.
 class PodcastCard extends StatelessWidget {
   const PodcastCard({
     super.key,
@@ -370,17 +372,21 @@ class PodcastCard extends StatelessWidget {
     this.onTap,
     this.width = DiscoveryCardDimensions.cardWidth,
     this.showEpisodeCount = true,
+    this.trending = false,
+    this.rank,
   });
 
   final Podcast podcast;
   final VoidCallback? onTap;
   final double width;
   final bool showEpisodeCount;
+  final bool trending;
+  final int? rank;
 
   @override
   Widget build(BuildContext context) {
-    final episodeText = showEpisodeCount && podcast.episodes > 0
-        ? '${podcast.episodes} episode${podcast.episodes == 1 ? '' : 's'}'
+    final subtitle = showEpisodeCount && podcast.episodes > 0
+        ? '${podcast.episodes} episodes'
         : podcast.creator;
 
     return Semantics(
@@ -390,7 +396,7 @@ class PodcastCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.m),
+          borderRadius: BorderRadius.circular(18),
           child: SizedBox(
             width: width,
             child: Column(
@@ -398,54 +404,91 @@ class PodcastCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.m),
+                  borderRadius: BorderRadius.circular(18),
                   child: AspectRatio(
                     aspectRatio: 1,
-                    child: AppNetworkImage(
-                      url: artworkUrl(podcast.cover, width: 400),
-                      fit: BoxFit.cover,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        AppNetworkImage(
+                          url: artworkUrl(podcast.cover, width: 600),
+                          fit: BoxFit.cover,
+                        ),
+                        if (trending)
+                          Positioned(
+                            top: 10,
+                            right: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xD94B4B4B),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.local_fire_department_rounded,
+                                      size: 14, color: Color(0xFFFFB45C)),
+                                  SizedBox(width: 4),
+                                  Text('Trending',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      )),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (rank != null && trending)
+                          Positioned(
+                            left: 12,
+                            bottom: 0,
+                            child: Text(
+                              '$rank',
+                              style: TextStyle(
+                                fontSize: width * .52,
+                                height: 1,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                shadows: const [
+                                  Shadow(color: Colors.black54, blurRadius: 8),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Text(
                   podcast.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: AppTypography.cardTitle,
+                    fontSize: width < 160 ? 14 : 16,
                     fontWeight: FontWeight.w700,
                     height: 1.25,
                     color: AppColors.textPrimary,
                     letterSpacing: AppTypography.trackingTightSmall,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Text(
-                  podcast.creator,
+                  podcast.creator.isNotEmpty ? podcast.creator : subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: AppTypography.caption,
-                    fontWeight: FontWeight.w400,
+                    fontSize: width < 160 ? 12 : 14,
+                    fontWeight: FontWeight.w500,
                     color: AppColors.textTertiary,
                     height: 1.3,
                   ),
                 ),
-                if (showEpisodeCount) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    episodeText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppTypography.micro,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textTertiary,
-                      height: 1.2,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -461,7 +504,7 @@ class LiveRoomCard extends StatelessWidget {
     super.key,
     required this.room,
     this.onTap,
-    this.width = 180,
+    this.width = 270,
     this.compact = false,
   });
 
@@ -472,6 +515,7 @@ class LiveRoomCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(20);
     return Semantics(
       button: onTap != null,
       enabled: onTap != null,
@@ -479,354 +523,131 @@ class LiveRoomCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.l),
-          child: SizedBox(
+          borderRadius: radius,
+          child: Container(
             width: width,
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.l),
-                border: Border.all(color: AppColors.border),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: radius,
+              border: Border.all(
+                color: AppColors.red.withValues(alpha: .42),
+                width: 1,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Cover image with status badge
-                  Stack(
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.only(
-                          topLeft: Radius.circular(AppRadius.l),
-                          topRight: Radius.circular(AppRadius.l),
+                      if (room.coverUrl?.trim().isNotEmpty == true)
+                        AppNetworkImage(
+                          url: artworkUrl(room.coverUrl!, width: 700),
+                          fit: BoxFit.cover,
+                        )
+                      else
+                        ColoredBox(
+                          color: AppColors.surfaceSubtle,
+                          child: Center(
+                            child: EcoCastIcon(
+                              EcoCastIconType.live,
+                              size: 44,
+                              color: AppColors.evergreen,
+                            ),
+                          ),
                         ),
-                        child: AspectRatio(
-                          aspectRatio: 1,
-                          child: room.coverUrl?.isNotEmpty == true
-                              ? AppNetworkImage(
-                                  url: artworkUrl(room.coverUrl!, width: 400),
-                                  fit: BoxFit.cover,
-                                )
-                              : ColoredBox(
-                                  color: AppColors.surfaceSubtle,
-                                  child: Center(
-                                    child: EcoCastIcon(
-                                      EcoCastIconType.live,
-                                      size: 40,
-                                      color: AppColors.evergreen,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                      // LIVE badge
                       Positioned(
                         top: 10,
                         left: 10,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
+                            horizontal: 10,
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.red,
-                            borderRadius: BorderRadius.circular(AppRadius.s),
+                            borderRadius: BorderRadius.circular(18),
                           ),
                           child: const Text(
                             'LIVE',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
-                              letterSpacing: 0.4,
+                              letterSpacing: .7,
                             ),
                           ),
                         ),
                       ),
-                      // Category badge
                       Positioned(
-                        bottom: 10,
                         left: 10,
+                        bottom: 10,
                         child: Container(
-                          constraints: const BoxConstraints(maxWidth: 140),
+                          constraints: BoxConstraints(maxWidth: width - 32),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
+                            horizontal: 10,
+                            vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.72),
-                            borderRadius: BorderRadius.circular(AppRadius.s),
+                            color: const Color(0xE6101218),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: .14),
+                            ),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            room.category,
+                            room.category.toUpperCase(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
+                              letterSpacing: .5,
                             ),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  // Content
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      13,
-                      compact ? 8 : 12,
-                      13,
-                      compact ? 8 : 12,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          room.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: compact ? 13 : AppTypography.cardTitle,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                            height: 1.25,
-                          ),
-                        ),
-                        SizedBox(height: compact ? 3 : 5),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                room.hostName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: compact ? 11 : AppTypography.caption,
-                                  color: AppColors.textTertiary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Icon(
-                              Icons.people_outline_rounded,
-                              size: compact ? 11 : 13,
-                              color: AppColors.textTertiary,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              _formatListeners(room.listeners),
-                              style: TextStyle(
-                                fontSize: compact ? 10 : AppTypography.micro,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textTertiary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: compact ? 6 : 10),
-                        // Join action
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.arrow_forward_rounded,
-                              size: compact ? 13 : 15,
-                              color: AppColors.evergreenBright,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Join room',
-                              style: TextStyle(
-                                fontSize: compact ? 11 : AppTypography.caption,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.evergreenBright,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  static String _formatListeners(int listeners) {
-    if (listeners >= 1000) {
-      return '${(listeners / 1000).toStringAsFixed(1)}K';
-    }
-    return listeners.toString();
-  }
-}
-
-class LiveDot extends StatelessWidget {
-  const LiveDot({super.key});
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-    width: 7,
-    height: 7,
-    child: DecoratedBox(
-      decoration: BoxDecoration(color: AppColors.red, shape: BoxShape.circle),
-    ),
-  );
-}
-
-/// Grid layout for discovery cards — responsive column count
-class DiscoveryGrid extends StatelessWidget {
-  const DiscoveryGrid({
-    super.key,
-    required this.children,
-    this.spacing = 14,
-    this.runSpacing = 14,
-    this.padding = const EdgeInsets.symmetric(horizontal: 20),
-  });
-
-  final List<Widget> children;
-  final double spacing;
-  final double runSpacing;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: padding,
-      child: Wrap(spacing: spacing, runSpacing: runSpacing, children: children),
-    );
-  }
-}
-
-/// Horizontal rail for discovery cards (legacy horizontal scroll)
-class DiscoveryRail extends StatelessWidget {
-  const DiscoveryRail({
-    super.key,
-    required this.children,
-    this.height = DiscoveryCardDimensions.totalHeight,
-    this.spacing = 14,
-    this.padding = const EdgeInsets.symmetric(horizontal: 20),
-  });
-
-  final List<Widget> children;
-  final double height;
-  final double spacing;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: ListView.separated(
-        padding: padding,
-        scrollDirection: Axis.horizontal,
-        itemCount: children.length,
-        separatorBuilder: (_, _) => SizedBox(width: spacing),
-        itemBuilder: (_, i) => children[i],
-      ),
-    );
-  }
-}
-
-/// Section header with "See all" action
-class DiscoverySectionHeader extends StatelessWidget {
-  const DiscoverySectionHeader({
-    super.key,
-    required this.title,
-    this.onSeeAll,
-    this.leading,
-    this.trailing,
-  });
-
-  final String title;
-  final VoidCallback? onSeeAll;
-  final Widget? leading;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-      child: Row(
-        children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 8)],
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: AppTypography.section,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-              letterSpacing: AppTypography.trackingTightSmall,
-            ),
-          ),
-          const Spacer(),
-          if (onSeeAll != null)
-            TextButton(
-              onPressed: onSeeAll,
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 0),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Text(
-                'See all',
-                style: TextStyle(
-                  fontSize: AppTypography.label,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                  letterSpacing: AppTypography.trackingWide,
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        room.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: width < 220 ? 15 : 17,
+                          fontWeight: FontWeight.w750,
+                          height: 1.25,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        room.hostName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: width < 220 ? 12 : 14,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-        ],
-      ),
-    );
-  }
-}
-
-/// Empty state for discovery sections
-class DiscoveryEmptyState extends StatelessWidget {
-  const DiscoveryEmptyState({
-    super.key,
-    this.icon = Icons.search_off_rounded,
-    this.title = 'Nothing to discover',
-    this.subtitle = 'New content will appear here soon.',
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(48),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: AppColors.textDim),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: AppTypography.titleM,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: AppTypography.bodyS,
-                color: AppColors.textTertiary,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
