@@ -62,6 +62,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   bool _hasRefreshedCover = false;
   final Set<String> _knownRequestIds = <String>{};
   bool _requestsInitialized = false;
+  bool _voiceRoleChangePending = false;
   Timer? _greetingTimer;
   Timer? _coverRefreshTimer;
   RealtimeChannel? _inviteChannel;
@@ -167,12 +168,23 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     // Revoking stage access must revoke the LiveKit publish grant too. Merely
     // hiding the microphone button leaves an approved speaker's published mic
     // active after the host demotes them.
-    if (voice.canPublish) {
+    if (voice.canPublish &&
+        stage != null &&
+        stage.status != StageStatus.speaker &&
+        !_voiceRoleChangePending) {
       if (user == null) return;
+      _voiceRoleChangePending = true;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) return;
-        await notifier.setMicrophoneEnabled(false);
-        await notifier.connect(widget.room.id, canPublish: false, user: user);
+        if (!mounted) {
+          _voiceRoleChangePending = false;
+          return;
+        }
+        try {
+          await notifier.setMicrophoneEnabled(false);
+          await notifier.connect(widget.room.id, canPublish: false, user: user);
+        } finally {
+          _voiceRoleChangePending = false;
+        }
       });
       return;
     }
