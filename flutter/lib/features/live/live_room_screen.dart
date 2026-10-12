@@ -26,7 +26,7 @@ class LiveRoomRouteArgs { const LiveRoomRouteArgs({required this.room, this.isHo
 class LiveRoomDeepLinkArgs { const LiveRoomDeepLinkArgs({required this.roomId, this.isHost=false}); final int roomId; final bool isHost; }
 class LiveRoomScreen extends ConsumerStatefulWidget { const LiveRoomScreen({super.key,this.room,this.isHost=false,this.roomId}); final LiveRoom? room; final bool isHost; final int? roomId; @override ConsumerState<LiveRoomScreen> createState()=>_LiveRoomScreenState(); }
 class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
-  LiveRoom? _resolvedRoom; bool _resolving=true; bool _failed=false; bool _joined=false; bool _roomEnded=false; bool _effectiveIsHost=false; String _failureMessage='Could not connect to the live room.'; Timer? _heartbeat; Timer? _sessionWarningTimer; Timer? _sessionEndTimer; bool _sessionWarningShown=false;
+  LiveRoom? _resolvedRoom; bool _resolving=true; bool _failed=false; bool _joined=false; bool _membershipJoined=false; bool _roomEnded=false; bool _effectiveIsHost=false; String _failureMessage='Could not connect to the live room.'; Timer? _heartbeat; Timer? _sessionWarningTimer; Timer? _sessionEndTimer; bool _sessionWarningShown=false;
   late final LiveVoiceNotifier _voice; late final LiveRepository _repo;
   LiveRoom? get _room=>widget.room??_resolvedRoom;
   @override void initState(){super.initState();_effectiveIsHost=widget.isHost;_voice=ref.read(liveVoiceProvider.notifier);_repo=ref.read(liveRepositoryProvider);WidgetsBinding.instance.addPostFrameCallback((_)=>_resolveAndEnter());}
@@ -45,8 +45,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       if(!mounted)return;
       // Render the real room immediately. Joining membership and LiveKit are
       // transport work and must not block the visual room from appearing.
-      setState((){_resolvedRoom=liveRoom;_joined=true;_resolving=false;});
-      ref.read(liveCommentProvider.notifier).startListening(liveRoom.id);ref.read(liveReactionProvider.notifier).startListening(liveRoom.id);ref.read(liveHostProvider.notifier).startListening(liveRoom.id);ref.read(liveRoomTelemetryProvider.notifier).startListening(liveRoom.id);
+      setState((){_resolvedRoom=liveRoom;_joined=false;_membershipJoined=false;_resolving=false;});
       if (_effectiveIsHost) {
         await _repo.heartbeatRoom(liveRoom.id);
         _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -80,6 +79,14 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         }
       }
       if (!mounted) return;
+      setState(() {
+        _joined = true;
+        _membershipJoined = !_effectiveIsHost;
+      });
+      ref.read(liveCommentProvider.notifier).startListening(liveRoom.id);
+      ref.read(liveReactionProvider.notifier).startListening(liveRoom.id);
+      ref.read(liveHostProvider.notifier).startListening(liveRoom.id);
+      ref.read(liveRoomTelemetryProvider.notifier).startListening(liveRoom.id);
       await _connectVoice(liveRoom);
     }catch(e){debugPrint('[live_room] entry failed: $e');if(mounted)setState((){_failed=true;_resolving=false;});}
   }
@@ -89,6 +96,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       _failed = false;
       _resolving = true;
       _joined = false;
+      _membershipJoined = false;
       _resolvedRoom = null;
     });
     await _resolveAndEnter();
@@ -114,7 +122,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     });
   }
 
-  @override void dispose(){_heartbeat?.cancel();_sessionWarningTimer?.cancel();_sessionEndTimer?.cancel();final roomId=_room?.id;WidgetsBinding.instance.addPostFrameCallback((_){try{_voice.disconnect();}catch(_){}try{ref.read(liveCommentProvider.notifier).stopListening();}catch(_){}try{ref.read(liveReactionProvider.notifier).stopListening();}catch(_){}try{ref.read(liveHostProvider.notifier).stopListening();}catch(_){}try{ref.read(liveRoomTelemetryProvider.notifier).stopListening();}catch(_){}if(roomId!=null&&roomId!=0&&!_effectiveIsHost)_repo.leaveRoom(roomId).catchError((_){});});super.dispose();}
+  @override void dispose(){_heartbeat?.cancel();_sessionWarningTimer?.cancel();_sessionEndTimer?.cancel();final roomId=_room?.id;WidgetsBinding.instance.addPostFrameCallback((_){try{_voice.disconnect();}catch(_){}try{ref.read(liveCommentProvider.notifier).stopListening();}catch(_){}try{ref.read(liveReactionProvider.notifier).stopListening();}catch(_){}try{ref.read(liveHostProvider.notifier).stopListening();}catch(_){}try{ref.read(liveRoomTelemetryProvider.notifier).stopListening();}catch(_){}if(roomId!=null&&roomId!=0&&_membershipJoined)_repo.leaveRoom(roomId).catchError((_){});});super.dispose();}
   Future<void> _handleExitRequest() async {
     if (!_effectiveIsHost) {
       Navigator.of(context).pop();
