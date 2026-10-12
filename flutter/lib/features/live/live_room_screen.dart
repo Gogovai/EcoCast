@@ -37,7 +37,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       room??=await _repo.getActiveHostedRoom();
       final liveRoom=room;
       if(liveRoom==null||liveRoom.id==0){if(mounted)setState((){_failed=true;_resolving=false;});return;}
-      if(!_effectiveIsHost){final user=ref.read(currentUserProvider);final ownerId=await _repo.hostUserId(liveRoom.id);_effectiveIsHost=user?.id!=null&&ownerId==user?.id;}
+      // Never trust a route argument to grant creator controls. Resolve the
+      // actual owner from the persisted room record for every entry path.
+      final user = ref.read(currentUserProvider);
+      final ownerId = await _repo.hostUserId(liveRoom.id);
+      _effectiveIsHost = user?.id != null && ownerId == user?.id;
       if(!mounted)return;
       // Render the real room immediately. Joining membership and LiveKit are
       // transport work and must not block the visual room from appearing.
@@ -50,50 +54,236 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   }
   Future<void> _connectVoice(LiveRoom room) async { final user=ref.read(currentUserProvider);if(user==null)return;try{await _voice.connect(room.id,canPublish:_effectiveIsHost,user:user);}catch(e){debugPrint('[live_room] voice connection failed: $e');if(mounted)_toast('Could not connect the live audio session.');} }
   void _startSessionTimers() {
-    // Fire at 115 minutes (5 min before 2-hour limit)
+    _sessionWarningTimer?.cancel();
+    _sessionEndTimer?.cancel();
+
     _sessionWarningTimer = Timer(const Duration(minutes: 115), () {
       if (mounted && !_roomEnded) {
         setState(() => _sessionWarningShown = true);
         _toast('5 minutes remaining in this live session');
       }
     });
-    // Auto-end at 120 minutes
+
     _sessionEndTimer = Timer(const Duration(minutes: 120), () {
       if (mounted && !_roomEnded) {
-        _toast('Live session has reached the 2-hour limit');
-        _handleExitRequest();
+        _toast('The 2-hour live session limit has been reached.');
+        unawaited(_endHostRoom(automatic: true));
       }
     });
   }
 
   @override void dispose(){_heartbeat?.cancel();_sessionWarningTimer?.cancel();_sessionEndTimer?.cancel();final roomId=_room?.id;WidgetsBinding.instance.addPostFrameCallback((_){try{_voice.disconnect();}catch(_){}try{ref.read(liveCommentProvider.notifier).stopListening();}catch(_){}try{ref.read(liveReactionProvider.notifier).stopListening();}catch(_){}try{ref.read(liveHostProvider.notifier).stopListening();}catch(_){}try{ref.read(liveRoomTelemetryProvider.notifier).stopListening();}catch(_){}if(roomId!=null&&roomId!=0&&!_effectiveIsHost)_repo.leaveRoom(roomId).catchError((_){});});super.dispose();}
   Future<void> _handleExitRequest() async {
-    if(!_effectiveIsHost){Navigator.of(context).pop();return;}
-    final action=await showModalBottomSheet<String>(context:context,backgroundColor:AppColors.surface,builder:(context)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[const SizedBox(height:8),ListTile(title:const Text('Leave live room',style:TextStyle(color:Colors.white)),subtitle:const Text('The room stays live for listeners',style:TextStyle(color:Colors.white54)),onTap:()=>Navigator.pop(context,'leave')),ListTile(title:const Text('End live room',style:TextStyle(color:AppColors.red)),subtitle:const Text('Ends the session for everyone',style:TextStyle(color:Colors.white54)),onTap:()=>Navigator.pop(context,'end')),ListTile(title:const Text('Cancel',style:TextStyle(color:Colors.white70)),onTap:()=>Navigator.pop(context)),const SizedBox(height:8)])));
-    if(!mounted||action==null)return;if(action=='leave'){Navigator.of(context).pop();return;}
-    final confirmed=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(backgroundColor:AppColors.surface,title:const Text('End live room?',style:TextStyle(color:Colors.white)),content:const Text('The live room will close for every listener.',style:TextStyle(color:Colors.white70)),actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('End'))]));
-    if(!mounted||confirmed!=true)return;_roomEnded=true;_heartbeat?.cancel();if(LiveRecorder.instance.isRecording){final recording=await LiveRecorder.instance.stop();if(recording!=null)await _uploadRecording(recording.bytes,recording.durationSeconds,recording.mimeType);}await ref.read(liveHostProvider.notifier).endLive();if(mounted)Navigator.of(context).pop();
+    if (!_effectiveIsHost) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            ListTile(
+              title: const Text('Leave live room', style: TextStyle(color: Colors.white)),
+              subtitle: const Text('The room stays live for listeners', style: TextStyle(color: Colors.white54)),
+              onTap: () => Navigator.pop(context, 'leave'),
+            ),
+            ListTile(
+              title: const Text('End live room', style: TextStyle(color: AppColors.red)),
+              subtitle: const Text('Ends the session for everyone', style: TextStyle(color: Colors.white54)),
+              onTap: () => Navigator.pop(context, 'end'),
+            ),
+            ListTile(
+              title: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+              onTap: () => Navigator.pop(context),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted || action == null) return;
+    if (action == 'leave') {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('End live room?', style: TextStyle(color: Colors.white)),
+        content: const Text('The live room will close for every listener.', style: TextStyle(color: Colors.white70)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('End')),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    await _endHostRoom();
   }
-  Future<void> _uploadRecording(List<int> bytes,int duration,String mimeType) async {
+
+  /// Stops server-side Egress and finalizes its mixed audio before the room is
+  /// ended. A 409 means no server recording exists, so local fallback handling
+  /// can continue normally.
+  Future<void> _finalizeServerRecordingBeforeEnd(int roomId) async {
+    final client = SupabaseConfig.tryResolveClient();
+    if (client == null) return;
+
+    dynamic response;
     try {
-      final client=SupabaseConfig.tryResolveClient();
-      if(client==null)throw StateError('Supabase unavailable');
-      final roomId=_room?.id??widget.roomId;
-      final ext=mimeType.contains('webm')?'webm':mimeType.contains('ogg')?'ogg':mimeType.contains('mp4')?'m4a':'webm';
-      final userId=client.auth.currentUser?.id;
-      if(userId==null)throw StateError('User not authenticated');
-      final storagePath='$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await client.storage.from('audio').uploadBinary(storagePath,Uint8List.fromList(bytes),fileOptions:const FileOptions(upsert:false,contentType:'audio/webm'));
-      final result=await client.functions.invoke('finalize-live-recording',body:{'room_id':roomId,'storage_path':storagePath,'duration':duration,'mime_type':mimeType,'markers':LiveRecorder.instance.markers.map((m)=>m.toJson()).toList(growable:false)});
-      debugPrint('[live_room] recording finalization: ${result.data}');
-      if(!mounted)return;
-      dynamic idValue;
-      final data=result.data;
-      if(data is Map){idValue=data['episode_id']??data['episodeId']??data['public_id']??data['publicId'];final nested=data['episode'];if(idValue==null&&nested is Map)idValue=nested['PublicId']??nested['publicId'];}
-      final episodeId=idValue is num?idValue.toInt():int.tryParse(idValue?.toString()??'');
-      if(episodeId!=null&&episodeId>0){await context.push('/live-recording/$episodeId');}else{_toast('Recording saved. Open Creator Studio to finish its metadata.');}
-    }catch(e){debugPrint('[live_room] recording finalization failed: $e');if(mounted)_toast('Recording could not be finalized. Please try again from Creator Studio.');}
+      response = await client.functions.invoke(
+        'livekit-room-recording',
+        body: {'action': 'stop', 'room_id': roomId},
+      );
+    } on FunctionException catch (error) {
+      if (error.status == 409) return;
+      rethrow;
+    }
+
+    final data = response.data;
+    final storagePath = data is Map ? data['storage_path'] as String? : null;
+    if (storagePath == null || storagePath.isEmpty) {
+      // A successful stop must identify the uploaded file; otherwise we must
+      // not silently discard the recording when the room closes.
+      throw StateError('Server recording did not return a storage path.');
+    }
+
+    await client.functions.invoke(
+      'finalize-live-recording',
+      body: {
+        'room_id': roomId,
+        'storage_path': storagePath,
+        'duration': 0,
+        'mime_type': 'audio/ogg',
+        'markers': LiveRecorder.instance.markers.map((m) => m.toJson()).toList(growable: false),
+      },
+    );
   }
+
+  Future<void> _stopBackgroundAudioBeforeEnd(int roomId) async {
+    final client = SupabaseConfig.tryResolveClient();
+    if (client == null) return;
+    try {
+      await client.functions.invoke(
+        'livekit-background-audio',
+        body: {
+          'room_id': roomId,
+          'url': null,
+          'volume': 0.35,
+          'is_playing': false,
+        },
+      );
+    } catch (error) {
+      // Ending a room must not be blocked by an already-disconnected music agent.
+      debugPrint('[live_room] background audio stop during room end failed: $error');
+    }
+  }
+
+  Future<void> _endHostRoom({bool automatic = false}) async {
+    final roomId = _room?.id ?? widget.roomId;
+    if (roomId == null || _roomEnded) return;
+
+    try {
+      await _finalizeServerRecordingBeforeEnd(roomId);
+    } catch (error) {
+      debugPrint('[live_room] server recording finalization before room end failed: $error');
+      if (!automatic) {
+        _toast('The mixed recording could not be finalized. Try ending the room again.');
+        return;
+      }
+      _toast('The session limit was reached, but the server recording may need recovery.');
+    }
+
+    await _stopBackgroundAudioBeforeEnd(roomId);
+    _roomEnded = true;
+    _heartbeat?.cancel();
+    _sessionWarningTimer?.cancel();
+    _sessionEndTimer?.cancel();
+
+    if (LiveRecorder.instance.isRecording) {
+      final recording = await LiveRecorder.instance.stop();
+      if (recording != null) {
+        await _uploadRecording(recording.bytes, recording.durationSeconds, recording.mimeType);
+      }
+    }
+
+    try {
+      await ref.read(liveHostProvider.notifier).endLive();
+    } catch (error) {
+      debugPrint('[live_room] end live failed: $error');
+      _roomEnded = false;
+      if (mounted) {
+        _toast('Could not end the live room. Check your connection and try again.');
+      }
+      return;
+    }
+
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _uploadRecording(List<int> bytes, int duration, String mimeType) async {
+    try {
+      final client = SupabaseConfig.tryResolveClient();
+      if (client == null) throw StateError('Supabase unavailable');
+      final roomId = _room?.id ?? widget.roomId;
+      if (roomId == null) throw StateError('Live room is unavailable.');
+      final normalizedMimeType = mimeType.split(';').first.trim().toLowerCase();
+      final ext = switch (normalizedMimeType) {
+        'audio/webm' => 'webm',
+        'audio/ogg' => 'ogg',
+        'audio/mp4' => 'm4a',
+        'audio/aac' => 'aac',
+        _ => 'webm',
+      };
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) throw StateError('User not authenticated');
+      final storagePath = '$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await client.storage.from('audio').uploadBinary(
+        storagePath,
+        Uint8List.fromList(bytes),
+        fileOptions: FileOptions(
+          upsert: false,
+          contentType: normalizedMimeType.isEmpty ? 'audio/webm' : normalizedMimeType,
+        ),
+      );
+      final result = await client.functions.invoke(
+        'finalize-live-recording',
+        body: {
+          'room_id': roomId,
+          'storage_path': storagePath,
+          'duration': duration,
+          'mime_type': normalizedMimeType.isEmpty ? 'audio/webm' : normalizedMimeType,
+          'markers': LiveRecorder.instance.markers.map((m) => m.toJson()).toList(growable: false),
+        },
+      );
+      debugPrint('[live_room] recording finalization: ${result.data}');
+      if (!mounted) return;
+      dynamic idValue;
+      final data = result.data;
+      if (data is Map) {
+        idValue = data['episode_public_id'] ?? data['episode_id'] ?? data['episodeId'] ?? data['public_id'] ?? data['publicId'];
+        final nested = data['episode'];
+        if (idValue == null && nested is Map) idValue = nested['PublicId'] ?? nested['publicId'];
+      }
+      final episodeId = idValue is num ? idValue.toInt() : int.tryParse(idValue?.toString() ?? '');
+      if (episodeId != null && episodeId > 0) {
+        await context.push('/live-recording/$episodeId');
+      } else {
+        _toast('Recording saved. Open Creator Studio to finish its metadata.');
+      }
+    } catch (error) {
+      debugPrint('[live_room] recording finalization failed: $error');
+      if (mounted) _toast('Recording could not be finalized. Please try again from Creator Studio.');
+    }
+  }
+
   @override Widget build(BuildContext context){final room=_room;if(_failed)return Scaffold(backgroundColor:AppColors.background,body:Center(child:FilledButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('Go Back'))));if(_resolving||room==null||!_joined)return const Scaffold(backgroundColor:AppColors.background,body:Center(child:CircularProgressIndicator(color:Color(0xFFE63946),strokeWidth:2.5)));
     // Auto-close when host ends room
     if(!_effectiveIsHost){
@@ -107,6 +297,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         });
       });
     }
-    return Stack(children:[Positioned.fill(child:_effectiveIsHost?CreatorLiveRoomLayout(room:room,onExitRequest:_handleExitRequest):PodbeanLiveRoomLayout(room:room,isHost:false,onExitRequest:_handleExitRequest)),if(_effectiveIsHost&&_sessionWarningShown)Positioned(top:0,left:0,right:0,child:MaterialBanner(padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),backgroundColor:AppColors.red,content:const Text('5 minutes remaining in this live session',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),leading:const Icon(Icons.timer_off,color:Colors.white),actions:[TextButton(onPressed:()=>setState(()=>_sessionWarningShown=false),child:const Text('DISMISS',style:TextStyle(color:Colors.white70))),TextButton(onPressed:(){_sessionWarningTimer?.cancel();_sessionEndTimer?.cancel();_toast('Session extended');setState(()=>_sessionWarningShown=false);},child:const Text('EXTEND',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)))])),if(!_effectiveIsHost)Positioned(right:14,bottom:92,child:LiveReactionFloatingButton(key:const ValueKey('live-reaction-fab'),roomId:room.id)),Positioned.fill(child:GiftRoomEventLayer(roomId:room.id))]);}
+    return Stack(children:[Positioned.fill(child:_effectiveIsHost?CreatorLiveRoomLayout(room:room,onExitRequest:_handleExitRequest):PodbeanLiveRoomLayout(room:room,isHost:false,onExitRequest:_handleExitRequest)),if(_effectiveIsHost&&_sessionWarningShown)Positioned(top:0,left:0,right:0,child:MaterialBanner(padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),backgroundColor:AppColors.red,content:const Text('5 minutes remaining in this live session',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),leading:const Icon(Icons.timer_off,color:Colors.white),actions:[TextButton(onPressed:()=>setState(()=>_sessionWarningShown=false),child:const Text('DISMISS',style:TextStyle(color:Colors.white70))),TextButton(onPressed:(){_startSessionTimers();_toast('Session extended by 2 hours');setState(()=>_sessionWarningShown=false);},child:const Text('EXTEND',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700)))])),if(!_effectiveIsHost)Positioned(right:14,bottom:92,child:LiveReactionFloatingButton(key:const ValueKey('live-reaction-fab'),roomId:room.id)),Positioned.fill(child:GiftRoomEventLayer(roomId:room.id))]);}
   void _toast(String message){if(mounted)ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content:Text(message),behavior:SnackBarBehavior.floating));}
 }
