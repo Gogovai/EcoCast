@@ -1,4 +1,5 @@
 import { RoomServiceClient } from "npm:livekit-server-sdk@2.10.1";
+import { TrackSource } from "npm:@livekit/protocol";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -112,6 +113,7 @@ Deno.serve(async (req: Request) => {
         canSubscribe: true,
         canPublish,
         canPublishData: canPublish,
+        canPublishSources: canPublish ? [TrackSource.MICROPHONE] : [],
       });
     } catch (error) {
       console.error("[livekit-sync-participant-role] permission update failed", error);
