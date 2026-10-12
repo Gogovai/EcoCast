@@ -52,6 +52,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   bool _commentFocused = false;
   LiveComment? _replyTo;
   DateTime? _recordingStartedAt;
+  bool _serverRecordingActive = false;
 
   @override
   void initState() {
@@ -260,34 +261,100 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   Future<void> _toggleRecord() async {
     final host = ref.read(liveHostProvider).host;
     final wasRecording = host?.isRecording ?? false;
+    final client = SupabaseConfig.tryResolveClient();
+
     if (wasRecording) {
-      final result = await LiveRecorder.instance.stop();
-      ref.read(liveHostProvider.notifier).setRecording(false);
-      setState(() => _recordingStartedAt = null);
-      if (result != null && mounted) {
-        await _handleRecordingSaved(
-          result.bytes,
-          result.durationSeconds,
-          result.mimeType,
-        );
+      final elapsed = _recordingStartedAt == null
+          ? 0
+          : DateTime.now().difference(_recordingStartedAt!).inSeconds;
+      if (_serverRecordingActive) {
+        try {
+          if (client == null) throw StateError('Supabase unavailable');
+          final response = await client.functions.invoke(
+            'livekit-room-recording',
+            body: {'action': 'stop', 'room_id': widget.room.id},
+          );
+          final data = response.data;
+          final storagePath = data is Map ? data['storage_path'] as String? : null;
+          if (storagePath == null || storagePath.isEmpty) {
+            throw StateError('Server recording did not return a storage path');
+          }
+          _serverRecordingActive = false;
+          ref.read(liveHostProvider.notifier).setRecording(false);
+          setState(() => _recordingStartedAt = null);
+          await _finalizeRecordingPath(storagePath, elapsed, 'audio/ogg');
+        } catch (e) {
+          debugPrint('[creator_live] server recording stop failed: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('The mixed recording is still being finalized. Try End Recording again.'),
+              ),
+            );
+          }
+        }
+      } else {
+        final result = await LiveRecorder.instance.stop();
+        ref.read(liveHostProvider.notifier).setRecording(false);
+        setState(() => _recordingStartedAt = null);
+        if (result != null && mounted) {
+          await _handleRecordingSaved(
+            result.bytes,
+            result.durationSeconds,
+            result.mimeType,
+          );
+        }
       }
-    } else {
+      return;
+    }
+
+    // Prefer LiveKit Egress: it mixes the host, stage speakers and published
+    // background-music track into one server-side audio file.
+    var serverStarted = false;
+    if (client != null) {
+      try {
+        final response = await client.functions.invoke(
+          'livekit-room-recording',
+          body: {'action': 'start', 'room_id': widget.room.id},
+        );
+        final data = response.data;
+        serverStarted = data is Map && data['ok'] == true;
+        if (!serverStarted) throw StateError('LiveKit server recording did not start');
+      } catch (e) {
+        debugPrint('[creator_live] server recording unavailable; using local fallback: $e');
+      }
+    }
+
+    if (!serverStarted) {
       final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
       if (liveKitRoom != null) {
         await LiveRecorder.instance.start(liveKitRoom);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not start recording: LiveKit room unavailable.')),
+          );
+        }
+        return;
       }
-      ref.read(liveHostProvider.notifier).setRecording(true);
-      setState(() => _recordingStartedAt = DateTime.now());
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Recording started')));
-      }
+    }
+    _serverRecordingActive = serverStarted;
+    ref.read(liveHostProvider.notifier).setRecording(true);
+    setState(() => _recordingStartedAt = DateTime.now());
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            serverStarted
+                ? 'Mixed room recording started'
+                : 'Local microphone recording started (guests/music may be missing)',
+          ),
+        ),
+      );
     }
   }
 
-  /// Uploads the recording bytes, calls finalize-live-recording, then
-  /// offers the creator to edit + publish or keep as draft.
+  /// Uploads the local fallback recording, then publishes it as an episode.
   Future<void> _handleRecordingSaved(
     List<int> bytes,
     int duration,
@@ -308,62 +375,15 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       if (userId == null) throw StateError('User not authenticated');
       final storagePath =
           '$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await client.storage
-          .from('audio')
-          .uploadBinary(
-            storagePath,
-            Uint8List.fromList(bytes),
-            fileOptions: FileOptions(upsert: false, contentType: mimeType.split(';').first.trim()),
-          );
-      final result = await client.functions.invoke(
-        'finalize-live-recording',
-        body: {
-          'room_id': roomId,
-          'storage_path': storagePath,
-          'duration': duration,
-          'mime_type': mimeType,
-          'markers': LiveRecorder.instance.markers
-              .map((m) => m.toJson())
-              .toList(growable: false),
-        },
+      await client.storage.from('audio').uploadBinary(
+        storagePath,
+        Uint8List.fromList(bytes),
+        fileOptions: FileOptions(
+          upsert: false,
+          contentType: mimeType.split(';').first.trim(),
+        ),
       );
-      // Extract episode id from various response shapes
-      int? episodeId;
-      final data = result.data;
-      if (data is Map) {
-        episodeId =
-            (data['episode_id'] ??
-                    data['episodeId'] ??
-                    data['public_id'] ??
-                    data['PublicId'])
-                as int?;
-        final nested = data['episode'];
-        if (episodeId == null && nested is Map) {
-          episodeId = (nested['PublicId'] ?? nested['public_id']) as int?;
-        }
-      }
-      if (!mounted) return;
-      final mins = duration ~/ 60;
-      final secs = duration % 60;
-      if (episodeId != null && episodeId > 0) {
-        // Navigate to the live recording editor for title/description/publish
-        _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Recording saved (${mins}m ${secs}s) — edit and publish',
-            ),
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Recording saved (${mins}m ${secs}s) — open Creator Studio to finish',
-            ),
-          ),
-        );
-      }
+      await _finalizeRecordingPath(storagePath, duration, mimeType);
     } catch (e) {
       debugPrint('[creator_live] recording upload failed: $e');
       if (mounted) {
@@ -373,6 +393,53 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           ),
         );
       }
+    }
+  }
+
+  Future<void> _finalizeRecordingPath(
+    String storagePath,
+    int duration,
+    String mimeType,
+  ) async {
+    final client = SupabaseConfig.tryResolveClient();
+    if (client == null) throw StateError('Supabase unavailable');
+    final result = await client.functions.invoke(
+      'finalize-live-recording',
+      body: {
+        'room_id': widget.room.id,
+        'storage_path': storagePath,
+        'duration': duration,
+        'mime_type': mimeType,
+        'markers': LiveRecorder.instance.markers
+            .map((m) => m.toJson())
+            .toList(growable: false),
+      },
+    );
+    int? episodeId;
+    final data = result.data;
+    if (data is Map) {
+      episodeId = (data['episode_public_id'] ??
+              data['episode_id'] ??
+              data['episodeId'] ??
+              data['public_id'] ??
+              data['PublicId']) as int?;
+      final nested = data['episode'];
+      if (episodeId == null && nested is Map) {
+        episodeId = (nested['PublicId'] ?? nested['public_id']) as int?;
+      }
+    }
+    if (!mounted) return;
+    final mins = duration ~/ 60;
+    final secs = duration % 60;
+    if (episodeId != null && episodeId > 0) {
+      _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Recording saved (${mins}m ${secs}s) — edit and publish')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Recording saved (${mins}m ${secs}s) — open Creator Studio to finish')),
+      );
     }
   }
 
