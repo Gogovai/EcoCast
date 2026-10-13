@@ -388,76 +388,14 @@ class PodcastCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final episodeText = showEpisodeCount && podcast.episodes > 0
         ? '${podcast.episodes} episode${podcast.episodes == 1 ? '' : 's'}'
-        : podcast.creator;
-
-    return Semantics(
-      button: onTap != null,
-      enabled: onTap != null,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          child: SizedBox(
-            width: width,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.m),
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: AppNetworkImage(
-                      url: artworkUrl(podcast.cover, width: 400),
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  podcast.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppTypography.cardTitle,
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                    color: AppColors.textPrimary,
-                    letterSpacing: AppTypography.trackingTightSmall,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  podcast.creator,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppTypography.caption,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textTertiary,
-                    height: 1.3,
-                  ),
-                ),
-                if (showEpisodeCount) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    episodeText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppTypography.micro,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textTertiary,
-                      height: 1.2,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
+        : null;
+    return DiscoveryCard(
+      coverUrl: podcast.cover,
+      title: podcast.title,
+      subtitle: podcast.creator,
+      metadata: episodeText,
+      onTap: onTap,
+      width: width,
     );
   }
 }
