@@ -1,0 +1,44 @@
+name: CI Diagnostic Check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - ".github/workflows/ci-diagnostic.yml"
+  push:
+    branches:
+      - fix/live-room-production-audit
+    paths:
+      - ".github/workflows/ci-diagnostic.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runner-diagnostic:
+    name: Minimal Ubuntu runner diagnostic
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report runner assignment
+        run: |
+          echo "GitHub Actions runner started successfully."
+          echo "Event: ${GITHUB_EVENT_NAME}"
+          echo "Ref: ${GITHUB_REF}"
+          echo "SHA: ${GITHUB_SHA}"
+          echo "Runner OS: ${RUNNER_OS}"
+          echo "Runner name: ${RUNNER_NAME}"
+      - name: Verify shell and basic utilities
+        run: |
+          set -eu
+          uname -a
+          command -v bash
+          command -v git
+          git --version
+          echo "Diagnostic passed: job reached a hosted runner and executed steps."
