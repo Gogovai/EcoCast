@@ -6,177 +6,30 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_network_image.dart';
-import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/live_badge.dart';
 import '../live_discovery_data.dart';
 import 'live_hud_widgets.dart' show formatCompact;
 
-// ═══════════════════════════════════════════════════════════════════
-// Unified live room cards — consistent size and style.
-//
-// Both variants share identical visual language:
-//   • Solid dark surface background (#16213E)
-//   • 8px border radius
-//   • 12px internal padding
-//   • 40×40px host avatar with green mic badge
-//   • Same text sizes, weights, and colors
-//   • Same meta row layout
-//
-// Variants:
-//   • [LiveRoomCard] — horizontal scroll card (fixed width)
-//   • [LiveRoomGridCard] — 2-column grid card (fills available width)
-// ═══════════════════════════════════════════════════════════════════
+/// FortifyCast-style discovery cards: large square artwork, floating LIVE and
+/// category pills, then a dark bordered information panel. The same treatment
+/// is used in horizontal rails and grids so every live room feels consistent.
+const Color _cardSurface = Color(0xFF191B24);
+const Color _cardBorder = Color(0xFF353744);
+const Color _liveRed = Color(0xFFE73342);
+const Color _purple = Color(0xFF9B68F4);
 
-const Color _cardBg = AppColors.surface;
-const Color _cardBgTrending = Color(0xFF2A2412);
-
-// ─── Shared builders ─────────────────────────────────────────────
-
-Widget _buildCardHeader(DiscoveryRoom room) {
-  return Row(
-    children: [
-      Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.eco, width: 1.5),
-            ),
-            child: Avatar(photoId: room.host.avatar, size: 40),
-          ),
-          Positioned(
-            right: -2,
-            bottom: -2,
-            child: Container(
-              width: 16,
-              height: 16,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.eco,
-              ),
-              child: const Icon(Icons.mic_rounded, color: Colors.white, size: 9),
-            ),
-          ),
-        ],
-      ),
-      const Spacer(),
-      const LiveBadge(),
-    ],
-  );
+class LiveRoomCardMetrics {
+  static const double width = 274;
+  static const double artworkHeight = 274;
+  static const double radius = 18;
 }
-
-Widget _buildCardTitle(DiscoveryRoom room) {
-  return Text(
-    room.title,
-    maxLines: 2,
-    overflow: TextOverflow.ellipsis,
-    style: const TextStyle(
-      fontFamily: AppTypography.fontFamily,
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
-      color: Colors.white,
-      height: 1.3,
-    ),
-  );
-}
-
-Widget _buildCardHost(DiscoveryRoom room) {
-  return Row(
-    children: [
-      Flexible(
-        child: Text(
-          room.host.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            fontSize: 12,
-            fontWeight: FontWeight.w400,
-            color: AppColors.textSecondary,
-          ),
-        ),
-      ),
-      if (room.isVerified) ...[
-        const SizedBox(width: 3),
-        const Icon(Icons.verified_rounded, size: 12, color: AppColors.eco),
-      ],
-    ],
-  );
-}
-
-Widget _buildCardMeta(DiscoveryRoom room) {
-  return Row(
-    children: [
-      const Icon(Icons.people_outline_rounded, size: 12, color: AppColors.textTertiary),
-      const SizedBox(width: 3),
-      Text(
-        formatCompact(room.listeners),
-        style: const TextStyle(
-          fontFamily: AppTypography.fontFamily,
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: AppColors.textTertiary,
-        ),
-      ),
-      const Spacer(),
-      const Icon(Icons.schedule_rounded, size: 12, color: AppColors.textTertiary),
-      const SizedBox(width: 3),
-      Text(
-        room.duration,
-        style: const TextStyle(
-          fontFamily: AppTypography.fontFamily,
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: AppColors.textTertiary,
-        ),
-      ),
-    ],
-  );
-}
-
-// ─── Cover image ─────────────────────────────────────────────────
-
-class _RoomCover extends StatelessWidget {
-  const _RoomCover({required this.url});
-  final String url;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: AspectRatio(
-        aspectRatio: 16 / 9,
-        child: AppNetworkImage(url: url),
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════
-// Card metrics — shared constants for consistent sizing across
-// horizontal and grid layouts.
-// ═══════════════════════════════════════════════════════════════════
-
-abstract final class LiveRoomCardMetrics {
-  static const double width = 160;
-  static const double height = 240;
-  static const double padding = 12;
-  static const double radius = 8;
-}
-
-// ═══════════════════════════════════════════════════════════════════
-// Horizontal-scroll room card
-// ═══════════════════════════════════════════════════════════════════
 
 class LiveRoomCard extends StatefulWidget {
   const LiveRoomCard({
     super.key,
     required this.room,
     required this.onTap,
-    this.width = 160,
+    this.width = LiveRoomCardMetrics.width,
   });
 
   final DiscoveryRoom room;
@@ -193,40 +46,167 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
   @override
   Widget build(BuildContext context) {
     final room = widget.room;
-
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedScale(
-        scale: _pressed ? 0.96 : 1.0,
-        duration: AppAnimations.press,
-        child: Container(
-          width: widget.width,
-          decoration: BoxDecoration(
-            color: room.isTrending ? _cardBgTrending : _cardBg,
-            borderRadius: BorderRadius.circular(AppRadius.s),
-          ),
-          padding: const EdgeInsets.all(AppSpacing.m),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (room.coverUrl?.isNotEmpty == true) ...[
-                _RoomCover(url: room.coverUrl!),
-                const SizedBox(height: AppSpacing.s),
-              ],
-              _buildCardHeader(room),
-              const SizedBox(height: AppSpacing.s),
-              _buildCardTitle(room),
-              const SizedBox(height: 4),
-              _buildCardHost(room),
-              const SizedBox(height: AppSpacing.s),
-              _buildCardMeta(room),
-            ],
+    final radius = BorderRadius.circular(LiveRoomCardMetrics.radius);
+    final artHeight = widget.width;
+    return Semantics(
+      button: true,
+      label: '${room.title}, live in ${room.category}, hosted by ${room.host.name}',
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) {
+          setState(() => _pressed = false);
+          widget.onTap();
+        },
+        onTapCancel: () => setState(() => _pressed = false),
+        child: AnimatedScale(
+          scale: _pressed ? 0.985 : 1,
+          duration: AppAnimations.press,
+          child: SizedBox(
+            width: widget.width,
+            child: Container(
+              decoration: BoxDecoration(
+                color: _cardSurface,
+                borderRadius: radius,
+                border: Border.all(
+                  color: room.isTrending ? _liveRed.withValues(alpha: .55) : _cardBorder,
+                  width: 1.2,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: widget.width,
+                    height: artHeight,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (room.coverUrl?.isNotEmpty == true)
+                          AppNetworkImage(url: room.coverUrl!, fit: BoxFit.cover)
+                        else
+                          _ArtworkFallback(title: room.title),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: [0, .52, 1],
+                              colors: [Color(0x22000000), Colors.transparent, Color(0x99000000)],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 12,
+                          left: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: _liveRed,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.graphic_eq_rounded, size: 13, color: Colors.white),
+                                SizedBox(width: 4),
+                                Text('LIVE', style: TextStyle(fontSize: 11, letterSpacing: .9, fontWeight: FontWeight.w800, color: Colors.white)),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 12,
+                          bottom: 12,
+                          child: Container(
+                            constraints: BoxConstraints(maxWidth: widget.width - 24),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xE6101117),
+                              border: Border.all(color: Colors.white.withValues(alpha: .12)),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: Text(
+                              room.category.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, letterSpacing: .8, fontWeight: FontWeight.w700, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                        if (room.isTrending)
+                          Positioned(
+                            top: 12,
+                            right: 12,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                              decoration: BoxDecoration(color: const Color(0xD92B2D35), borderRadius: BorderRadius.circular(18)),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.local_fire_department_rounded, color: Color(0xFFFFA34D), size: 15),
+                                  SizedBox(width: 3),
+                                  Text('Trending', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 14, 15),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          room.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: 19,
+                            height: 1.25,
+                            fontWeight: FontWeight.w750,
+                            color: Color(0xFFF5F5F8),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                room.host.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF9298AA)),
+                              ),
+                            ),
+                            if (room.isVerified) ...[
+                              const SizedBox(width: 4),
+                              const Icon(Icons.verified_rounded, size: 15, color: _purple),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            const Icon(Icons.people_alt_outlined, size: 14, color: Color(0xFF858B9D)),
+                            const SizedBox(width: 5),
+                            Text(formatCompact(room.listeners), style: const TextStyle(fontSize: 12, color: Color(0xFF858B9D))),
+                            const Spacer(),
+                            const Icon(Icons.schedule_rounded, size: 14, color: Color(0xFF858B9D)),
+                            const SizedBox(width: 5),
+                            Text(room.duration, style: const TextStyle(fontSize: 12, color: Color(0xFF858B9D))),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -234,65 +214,41 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════
-// Grid room card — 2-column layout
-// ═══════════════════════════════════════════════════════════════════
-
-class LiveRoomGridCard extends StatefulWidget {
-  const LiveRoomGridCard({
-    super.key,
-    required this.room,
-    required this.onTap,
-  });
+class LiveRoomGridCard extends StatelessWidget {
+  const LiveRoomGridCard({super.key, required this.room, required this.onTap});
 
   final DiscoveryRoom room;
   final VoidCallback onTap;
 
   @override
-  State<LiveRoomGridCard> createState() => _LiveRoomGridCardState();
-}
-
-class _LiveRoomGridCardState extends State<LiveRoomGridCard> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final room = widget.room;
-
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedScale(
-        scale: _pressed ? 0.96 : 1.0,
-        duration: AppAnimations.press,
-        child: Container(
-          decoration: BoxDecoration(
-            color: room.isTrending ? _cardBgTrending : _cardBg,
-            borderRadius: BorderRadius.circular(AppRadius.s),
-          ),
-          padding: const EdgeInsets.all(AppSpacing.m),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (room.coverUrl?.isNotEmpty == true) ...[
-                _RoomCover(url: room.coverUrl!),
-                const SizedBox(height: AppSpacing.s),
-              ],
-              _buildCardHeader(room),
-              const SizedBox(height: AppSpacing.s),
-              _buildCardTitle(room),
-              const SizedBox(height: 4),
-              _buildCardHost(room),
-              const Spacer(),
-              _buildCardMeta(room),
-            ],
-          ),
-        ),
+    return LayoutBuilder(
+      builder: (context, constraints) => LiveRoomCard(
+        room: room,
+        onTap: onTap,
+        width: constraints.maxWidth,
       ),
     );
   }
+}
+
+class _ArtworkFallback extends StatelessWidget {
+  const _ArtworkFallback({required this.title});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: const Color(0xFF282A35),
+    alignment: Alignment.center,
+    padding: const EdgeInsets.all(20),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.graphic_eq_rounded, size: 42, color: _purple.withValues(alpha: .9)),
+        const SizedBox(height: 12),
+        Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+      ],
+    ),
+  );
 }
