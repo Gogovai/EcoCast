@@ -16,12 +16,14 @@ class PodcastCard extends StatelessWidget {
     required this.onTap,
     this.onPlay,
     this.isTrending = true,
+    this.rank,
   });
 
   final Podcast podcast;
   final VoidCallback onTap;
   final VoidCallback? onPlay;
   final bool isTrending;
+  final int? rank;
 
   static const double _width = 274;
   static const double _artworkHeight = 274;
@@ -98,6 +100,28 @@ class PodcastCard extends StatelessWidget {
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,
                                       ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          if (rank != null)
+                            Positioned(
+                              left: 14,
+                              bottom: 8,
+                              child: Text(
+                                '$rank',
+                                style: const TextStyle(
+                                  fontSize: 58,
+                                  height: 1,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -2,
+                                  color: Color(0xFFFFA34D),
+                                  shadows: [
+                                    Shadow(
+                                      color: Colors.black54,
+                                      blurRadius: 8,
+                                      offset: Offset(0, 2),
                                     ),
                                   ],
                                 ),
