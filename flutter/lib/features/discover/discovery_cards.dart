@@ -13,11 +13,11 @@ import '../../features/podcast/podcast_data.dart' show Episode;
 
 /// Base card dimensions for discovery grid
 class DiscoveryCardDimensions {
-  static const double cardWidth = 156;
-  static const double coverSize = 156;
-  static const double metadataHeight = 68;
-  static const double totalHeight = coverSize + metadataHeight + 8;
-  static const double radius = 12;
+  static const double cardWidth = 274;
+  static const double coverSize = 274;
+  static const double metadataHeight = 144;
+  static const double totalHeight = coverSize + metadataHeight;
+  static const double radius = 20;
 }
 
 /// A square discovery card with cover art and metadata — matches Spotify/Apple Podcasts style
@@ -45,129 +45,136 @@ class DiscoveryCard extends StatelessWidget {
   final bool showPlayButton;
   final bool isPlaying;
 
+  static const _background = Color(0xFF191B24);
+  static const _border = Color(0xFF49303B);
+  static const _muted = Color(0xFF9298AA);
+
   @override
   Widget build(BuildContext context) {
-    final cover = ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.m),
-      child: AspectRatio(
-        aspectRatio: 1,
-        child: AppNetworkImage(
-          url: artworkUrl(coverUrl, width: 400),
-          fit: BoxFit.cover,
-        ),
-      ),
-    );
-
-    final playOverlay = showPlayButton
-        ? Positioned.fill(
-            child: Material(
-              color: Colors.black.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(AppRadius.m),
-              child: Center(
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.evergreen,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.play_arrow_rounded,
-                      color: AppColors.onAccent,
-                      size: 24,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          )
-        : const SizedBox.shrink();
-
-    final badgeWidget = badge != null
-        ? Positioned(
-            top: 8,
-            left: 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.evergreen,
-                borderRadius: BorderRadius.circular(AppRadius.s),
-              ),
-              child: Text(
-                badge!,
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.onAccent,
-                ),
-              ),
-            ),
-          )
-        : const SizedBox.shrink();
-
+    final radius = BorderRadius.circular(20);
     return Semantics(
       button: onTap != null,
       enabled: onTap != null,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          child: SizedBox(
-            width: width,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Stack(children: [cover, playOverlay, badgeWidget]),
-                const SizedBox(height: 8),
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppTypography.cardTitle,
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                    color: AppColors.textPrimary,
-                    letterSpacing: AppTypography.trackingTightSmall,
+      label: '$title, $subtitle',
+      child: SizedBox(
+        width: width,
+        child: Material(
+          color: _background,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(color: _border, width: 1.4),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: width,
+                    width: width,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ClipRRect(
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
+                          child: AppNetworkImage(
+                            url: artworkUrl(coverUrl, width: 500),
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        if (badge != null)
+                          Positioned(
+                            left: 12,
+                            bottom: 12,
+                            child: Container(
+                              constraints: BoxConstraints(maxWidth: width - 24),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xE60D0F14),
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(color: const Color(0xFF373944)),
+                              ),
+                              child: Text(
+                                badge!.toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  letterSpacing: .6,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (showPlayButton)
+                          Positioned(
+                            right: 12,
+                            bottom: 12,
+                            child: Material(
+                              color: Colors.white,
+                              shape: const CircleBorder(),
+                              child: SizedBox(
+                                width: 38,
+                                height: 38,
+                                child: Icon(
+                                  isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                  color: AppColors.accent,
+                                  size: 25,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppTypography.caption,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textTertiary,
-                    height: 1.3,
-                  ),
-                ),
-                if (metadata != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    metadata!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppTypography.micro,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textTertiary,
-                      height: 1.2,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w750,
+                            height: 1.25,
+                            color: Color(0xFFF3F3F7),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: _muted,
+                          ),
+                        ),
+                        if (metadata != null && metadata!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            metadata!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: _muted),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
           ),
         ),
