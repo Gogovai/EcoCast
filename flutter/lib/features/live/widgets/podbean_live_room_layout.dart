@@ -268,9 +268,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         bottom: false,
         child: Stack(
           children: [
-            LiveRoomBackgroundAudio(
-              key: ValueKey(widget.room.id),
-            ),
+            LiveRoomBackgroundAudio(key: ValueKey(widget.room.id)),
             Positioned.fill(child: _RoomBackdrop(coverUrl: currentCoverUrl)),
             Positioned.fill(
               child: LayoutBuilder(
@@ -457,9 +455,14 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     final user = ref.read(currentUserProvider);
     if (user == null) return;
     try {
-      ref
+      await ref
           .read(liveVoiceProvider.notifier)
           .connect(widget.room.id, canPublish: true, user: user);
+      final voice = ref.read(liveVoiceProvider);
+      if (!voice.isConnected || !voice.canPublish) {
+        _toast(voice.error ?? 'Could not connect audio.');
+        return;
+      }
       _toast('Joined the stage.');
     } catch (_) {
       _toast('Could not connect audio.');

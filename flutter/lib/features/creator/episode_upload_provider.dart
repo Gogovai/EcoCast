@@ -134,17 +134,20 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     try {
       final podcasts = await _repo.getMyPodcasts();
       if (!ref.mounted) return;
-      final standalone = podcasts.isEmpty || state.isStandaloneEpisode;
-      final selected = standalone
+      final hasPodcasts = podcasts.isNotEmpty;
+      // Default to first podcast if user has podcasts and not explicitly standalone
+      final wasStandalone = state.isStandaloneEpisode;
+      final shouldBeStandalone = !hasPodcasts || wasStandalone;
+      final selected = shouldBeStandalone
           ? null
           : state.selectedPodcastId ?? podcasts.first.id;
       state = state.copyWith(
         myPodcasts: podcasts,
         podcastsLoaded: true,
-        isStandaloneEpisode: standalone,
-        clearSelectedPodcast: standalone,
+        isStandaloneEpisode: shouldBeStandalone,
+        clearSelectedPodcast: shouldBeStandalone,
         selectedPodcastId: selected,
-        draft: standalone
+        draft: shouldBeStandalone
             ? state.draft.copyWith(clearPodcast: true)
             : state.draft.copyWith(podcastId: selected),
       );
@@ -374,7 +377,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
   Future<void> publish() async {
     if (state.isPublishing) return;
     if (state.hasErrors) {
-      _setError(state.errors.values.first);
+      _setError(state.errors.values.join('; '));
       return;
     }
     state = state.copyWith(

@@ -102,9 +102,7 @@ class ProfileOutlineButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(AppRadius.thumb),
-            border: Border.all(
-              color: const Color(0xFF707070),
-            ),
+            border: Border.all(color: const Color(0xFF707070)),
           ),
           child: Text(
             label,
@@ -123,7 +121,11 @@ class ProfileOutlineButton extends StatelessWidget {
 
 /// Wallet shortcut ("Support Creator" eco-tint button).
 class ProfileWalletButton extends StatelessWidget {
-  const ProfileWalletButton({super.key, required this.label, required this.onTap});
+  const ProfileWalletButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
 
   final String label;
   final VoidCallback onTap;
@@ -581,8 +583,7 @@ class ProfilePhotoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
     final url = (preview == null || preview!.isEmpty) ? null : preview!;
 
     return GestureDetector(
@@ -677,16 +678,9 @@ class ProfileCoverHero extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           // Flat branded default (no placeholder art in production).
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.darkCard,
-            ),
-          ),
+          DecoratedBox(decoration: BoxDecoration(color: AppColors.darkCard)),
           if (hasCover)
-            Opacity(
-              opacity: 0.85,
-              child: AppNetworkImage(url: coverUrl!),
-            ),
+            Opacity(opacity: 0.85, child: AppNetworkImage(url: coverUrl!)),
           Positioned(
             top: topInset + AppSpacing.s,
             left: AppSpacing.xl,
@@ -746,8 +740,8 @@ class ProfileFollowPill extends StatelessWidget {
             border: Border.all(
               color: following
                   ? (isDark
-                      ? Colors.white.withValues(alpha: 0.12)
-                      : Colors.black.withValues(alpha: 0.10))
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : Colors.black.withValues(alpha: 0.10))
                   : Colors.transparent,
             ),
             boxShadow: following ? null : AppShadows.buttonSmall(AppColors.eco),
@@ -760,8 +754,8 @@ class ProfileFollowPill extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: following
                   ? (isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary)
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary)
                   : Colors.white,
             ),
           ),
@@ -814,11 +808,13 @@ class ProfileAvatarBorder extends StatelessWidget {
     required this.photoId,
     required this.background,
     this.size = 84,
+    this.cacheBuster,
   });
 
   final String photoId;
   final Color background;
   final double size;
+  final String? cacheBuster;
 
   @override
   Widget build(BuildContext context) {
@@ -827,7 +823,7 @@ class ProfileAvatarBorder extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(color: background, width: 4),
       ),
-      child: Avatar(photoId: photoId, size: size),
+      child: Avatar(photoId: photoId, size: size, cacheBuster: cacheBuster),
     );
   }
 }

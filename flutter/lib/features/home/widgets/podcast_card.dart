@@ -25,6 +25,7 @@ class PodcastCard extends StatelessWidget {
 
   static const double _width = 274;
   static const double _artworkHeight = 274;
+  static const double _metadataHeight = 96;
   static const double _radius = 20;
   static const Color _cardBackground = Color(0xFF191B24);
   static const Color _cardBorder = Color(0xFF49303B);
@@ -152,49 +153,52 @@ class PodcastCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          podcast.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
-                            color: Color(0xFFF3F3F7),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          podcast.creator,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF9298AA),
-                          ),
-                        ),
-                        if (podcast.duration.isNotEmpty) ...[
-                          const SizedBox(height: 3),
+                  SizedBox(
+                    height: _metadataHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 14, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
                           Text(
-                            podcast.duration,
+                            podcast.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              height: 1.15,
+                              color: Color(0xFFF3F3F7),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            podcast.creator,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF777D8E),
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF9298AA),
                             ),
                           ),
+                          if (podcast.duration.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              podcast.duration,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF777D8E),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ],

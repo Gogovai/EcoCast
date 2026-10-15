@@ -119,7 +119,12 @@ class DiscoverScreen extends ConsumerWidget {
                   ),
                 ),
               if (creators.isNotEmpty)
-                SliverToBoxAdapter(child: _CreatorsGrid(items: creators)),
+                SliverToBoxAdapter(
+                  child: _CreatorsGrid(
+                    items: creators,
+                    currentUsername: user?.username,
+                  ),
+                ),
               if (categories.isNotEmpty)
                 SliverToBoxAdapter(child: _CategoriesGrid(items: categories)),
               if (recent.isNotEmpty)
@@ -707,12 +712,23 @@ class _NewEpisodesGrid extends ConsumerWidget {
 }
 
 class _CreatorsGrid extends StatelessWidget {
-  const _CreatorsGrid({required this.items});
+  const _CreatorsGrid({required this.items, this.currentUsername});
 
   final List<Creator> items;
+  final String? currentUsername;
 
   @override
   Widget build(BuildContext context) {
+    final normalizedUsername = currentUsername?.trim().toLowerCase();
+    final filteredItems = items
+        .where(
+          (creator) =>
+              normalizedUsername == null ||
+              creator.handle.trim().toLowerCase() !=
+                  '@$normalizedUsername',
+        )
+        .toList();
+    if (filteredItems.isEmpty) return const SizedBox.shrink();
     return Column(
       children: [
         DiscoverySectionHeader(
@@ -720,7 +736,7 @@ class _CreatorsGrid extends StatelessWidget {
           onSeeAll: () => context.push('${AppRoutes.discover}?filter=creators'),
         ),
         DiscoveryGrid(
-          children: items
+          children: filteredItems
               .map(
                 (c) => DiscoveryCard(
                   coverUrl: c.avatar,

@@ -1,0 +1,217 @@
+import { AccessToken, RoomServiceClient } from "npm:livekit-server-sdk@2.10.1";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+};
+function reply(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), { status, headers: cors });
+}
+function livekitHttpUrl(value: string) {
+  return value.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:").replace(/\/$/, "");
+}
+async function egressRequest(path: string, body: Record<string, unknown>, baseUrl: string, key: string, secret: string) {
+  const token = new AccessToken(key, secret, { identity: "ecocast-egress-control", ttl: "5m" });
+  token.addGrant({ roomRecord: true });
+  const jwt = await token.toJwt();
+  const response = await fetch(`${baseUrl}/twirp/livekit.Egress/${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const text = await response.text();
+  let data: Record<string, unknown> = {};
+  try { data = JSON.parse(text); } catch { /* Twirp may return plain text errors. */ }
+  if (!response.ok) {
+    console.error("[livekit-room-recording] Egress request failed", path, response.status, text);
+    throw new Error(typeof data.msg === "string" ? data.msg : `LiveKit Egress request failed (${response.status})`);
+  }
+  return data;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply(405, { error: "Method not allowed." });
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const livekitUrl = Deno.env.get("LIVEKIT_URL") ?? "";
+    const livekitKey = Deno.env.get("LIVEKIT_API_KEY") ?? "";
+    const livekitSecret = Deno.env.get("LIVEKIT_API_SECRET") ?? "";
+    const s3AccessKey = Deno.env.get("LIVEKIT_EGRESS_S3_ACCESS_KEY") ?? "";
+    const s3Secret = Deno.env.get("LIVEKIT_EGRESS_S3_SECRET") ?? "";
+    const s3Endpoint = Deno.env.get("LIVEKIT_EGRESS_S3_ENDPOINT") ?? "";
+    const s3Region = Deno.env.get("LIVEKIT_EGRESS_S3_REGION") ?? "";
+    const s3Bucket = Deno.env.get("LIVEKIT_EGRESS_S3_BUCKET") || "audio";
+    if (![supabaseUrl, anonKey, serviceKey, livekitUrl, livekitKey, livekitSecret].every(Boolean)) {
+      return reply(503, { error: "LiveKit recording is not configured on the server." });
+    }
+
+    const authorization = req.headers.get("Authorization") ?? "";
+    if (!authorization.startsWith("Bearer ")) return reply(401, { error: "Authentication required." });
+    const auth = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: authorization } },
+    });
+    const { data: { user }, error: authError } = await auth.auth.getUser();
+    if (authError || !user) return reply(401, { error: "Invalid session." });
+
+    const body = await req.json();
+    const action = body.action;
+    const roomPublicId = Number(body.room_id);
+    if (!Number.isSafeInteger(roomPublicId) || roomPublicId <= 0) return reply(400, { error: "Invalid room_id." });
+    if (action !== "start" && action !== "stop" && action !== "end") {
+      return reply(400, { error: "action must be start, stop, or end." });
+    }
+
+    const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+    const { data: room, error: roomError } = await admin.from("live_audio_rooms")
+      .select('"Id","PublicId","HostCreatorId","Status","RecordingMetadata"')
+      .eq('PublicId', roomPublicId).maybeSingle();
+    if (roomError || !room) return reply(404, { error: "Live room not found." });
+    if (room["HostCreatorId"] !== user.id) return reply(403, { error: "Only the host can control room recording." });
+    if (action === "start" && room["Status"] !== "live") return reply(409, { error: "Room is not live." });
+
+    const metadata = (room["RecordingMetadata"] && typeof room["RecordingMetadata"] === "object")
+      ? room["RecordingMetadata"] as Record<string, unknown> : {};
+    const roomName = String(room["Id"]);
+    const egressId = typeof metadata.egress_id === "string" ? metadata.egress_id : "";
+    const storagePath = typeof metadata.egress_storage_path === "string" ? metadata.egress_storage_path : "";
+
+    if (action === "end") {
+      // Deleting the LiveKit room disconnects all listeners/speakers and stops
+      // any remaining room-attached tracks after recording finalization was
+      // attempted by the caller. Treat an already-deleted room as success.
+      const roomService = new RoomServiceClient(livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+      try {
+        await roomService.deleteRoom(roomName);
+      } catch (error) {
+        const message = String(error).toLowerCase();
+        if (!message.includes("not found") && !message.includes("404") && !message.includes("does not exist")) {
+          console.error("[livekit-room-recording] DeleteRoom failed", error);
+          throw error;
+        }
+      }
+      return reply(200, { ok: true, ended: true });
+    }
+
+    if (action === "start") {
+      if (!s3AccessKey || !s3Secret || !s3Endpoint || !s3Region) {
+        return reply(503, {
+          error: "LiveKit Egress storage is not configured. Set LIVEKIT_EGRESS_S3_ACCESS_KEY, LIVEKIT_EGRESS_S3_SECRET, LIVEKIT_EGRESS_S3_ENDPOINT, and LIVEKIT_EGRESS_S3_REGION.",
+        });
+      }
+      if (egressId && storagePath && metadata.egress_active === true) {
+        return reply(200, { ok: true, already_recording: true });
+      }
+      const path = `${user.id}/live_${roomPublicId}_${Date.now()}.mp3`;
+      const result = await egressRequest("StartRoomCompositeEgress", {
+        roomName,
+        audioOnly: true,
+        fileOutputs: [{
+          fileType: "MP3",
+          filepath: path,
+          s3: {
+            accessKey: s3AccessKey,
+            secret: s3Secret,
+            endpoint: s3Endpoint,
+            region: s3Region,
+            bucket: s3Bucket,
+            forcePathStyle: true,
+          },
+        }],
+      }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+      const startedId = typeof result.egressId === "string" ? result.egressId : "";
+      if (!startedId) throw new Error("LiveKit did not return an egress ID.");
+      const { error: metadataError } = await admin.from("live_audio_rooms").update({
+        "RecordingMetadata": {
+          ...metadata,
+          egress_id: startedId,
+          egress_storage_path: path,
+          egress_started_at: new Date().toISOString(),
+          egress_active: true,
+        },
+      }).eq('PublicId', roomPublicId);
+      if (metadataError) {
+        // Do not leave an untracked Egress process recording indefinitely.
+        try {
+          await egressRequest("StopEgress", { egressId: startedId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+        } catch (stopError) {
+          console.error("[livekit-room-recording] failed to stop untracked Egress", stopError);
+        }
+        throw new Error("Recording started, but room metadata could not be saved.");
+      }
+      return reply(200, { ok: true, egress_id: startedId });
+    }
+
+    if (!egressId || !storagePath) return reply(409, { error: "No server-side recording was found for this room." });
+    // Check for an already-uploaded file first so retrying after a network
+    // timeout does not try to stop an Egress job that has already completed.
+    const folder = storagePath.split("/").slice(0, -1).join("/");
+    const filename = storagePath.split("/").pop() ?? "";
+    const fileExists = async () => {
+      const { data, error } = await admin.storage.from(s3Bucket).list(folder, { search: filename, limit: 10 });
+      return !error && Boolean(data?.some((item) => item.name === filename && Number(item.metadata?.size ?? 0) > 0));
+    };
+    let uploaded = await fileExists();
+    if (!uploaded && metadata.egress_active === true) {
+      try {
+        await egressRequest("StopEgress", { egressId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+      } catch (error) {
+        // A repeated stop can return an error if the first request already
+        // completed. Continue checking Storage before treating it as failure.
+        console.warn("[livekit-room-recording] StopEgress returned an error; checking upload", error);
+      }
+    }
+
+    // Wait for Egress to finish uploading the MP3 file to Supabase Storage.
+    for (let attempt = 0; !uploaded && attempt < 24; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      uploaded = await fileExists();
+    }
+    if (!uploaded) {
+      return reply(504, { error: "LiveKit stopped the recording but the audio file has not appeared in Storage yet. Retry End Recording; the recording metadata was retained." });
+    }
+    const stoppedAt = metadata.egress_active === true || typeof metadata.egress_stopped_at !== "string"
+      ? new Date().toISOString()
+      : metadata.egress_stopped_at;
+    const { error: stoppedMetadataError } = await admin.from("live_audio_rooms").update({
+      "RecordingMetadata": {
+        ...metadata,
+        egress_active: false,
+        egress_stopped_at: stoppedAt,
+        egress_storage_path: storagePath,
+      },
+    }).eq('PublicId', roomPublicId);
+    if (stoppedMetadataError) {
+      // The file is already in Storage. Return an error so the client can retry;
+      // fileExists() makes the next stop request idempotent.
+      throw new Error("Audio was uploaded, but recording metadata could not be finalized.");
+    }
+    const mimeType = storagePath.toLowerCase().endsWith(".mp3")
+      ? "audio/mpeg"
+      : storagePath.toLowerCase().endsWith(".ogg")
+      ? "audio/ogg"
+      : "application/octet-stream";
+    const startedAtMs = typeof metadata.egress_started_at === "string"
+      ? new Date(metadata.egress_started_at).getTime()
+      : Number.NaN;
+    const stoppedAtMs = new Date(stoppedAt).getTime();
+    const durationSeconds = Number.isFinite(startedAtMs) && stoppedAtMs >= startedAtMs
+      ? Math.round((stoppedAtMs - startedAtMs) / 1000)
+      : 0;
+    return reply(200, {
+      ok: true,
+      storage_path: storagePath,
+      mime_type: mimeType,
+      duration_seconds: durationSeconds,
+    });
+  } catch (error) {
+    console.error("[livekit-room-recording]", error);
+    return reply(500, { error: error instanceof Error ? error.message : "Server recording request failed." });
+  }
+});

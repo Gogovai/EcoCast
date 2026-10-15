@@ -14,20 +14,33 @@ import '../theme/app_colors.dart';
 /// resolution, which cuts decode time and memory while scrolling lists of
 /// covers/avatars on mid-range devices. Flutter's global [ImageCache] keeps
 /// decoded frames in memory, so revisiting the same URL is a cache hit.
+///
+/// Pass [cacheBuster] to force a cache refresh (e.g. after avatar update).
+/// A timestamp or version string will be appended as `?v=<cacheBuster>`.
 class AppNetworkImage extends StatelessWidget {
-  const AppNetworkImage({super.key, required this.url, this.fit = BoxFit.cover});
+  const AppNetworkImage({
+    super.key,
+    required this.url,
+    this.fit = BoxFit.cover,
+    this.cacheBuster,
+  });
 
   final String url;
   final BoxFit fit;
+  final String? cacheBuster;
+
+  String get _effectiveUrl {
+    if (cacheBuster == null || cacheBuster!.isEmpty) return url;
+    final uri = Uri.parse(url);
+    return uri
+        .replace(queryParameters: {...uri.queryParameters, 'v': cacheBuster})
+        .toString();
+  }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Only downsample when the layout gives a positive bounded width
-        // (fixed-size tiles, hero fills). Unbounded contexts (e.g. inside a
-        // horizontal Row) and zero-size tiles fall back to the natural
-        // source resolution (ResizeImage also asserts cacheWidth > 0).
         final cacheWidth = constraints.hasBoundedWidth &&
                 constraints.maxWidth > 0
             ? (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
@@ -35,7 +48,7 @@ class AppNetworkImage extends StatelessWidget {
             : null;
 
         return Image.network(
-          url,
+          _effectiveUrl,
           fit: fit,
           gaplessPlayback: true,
           cacheWidth: cacheWidth,

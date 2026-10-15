@@ -13,11 +13,13 @@ class Avatar extends StatelessWidget {
     required this.photoId,
     this.size = 44,
     this.ring = false,
+    this.cacheBuster,
   });
 
   final String photoId;
   final double size;
   final bool ring;
+  final String? cacheBuster;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +37,7 @@ class Avatar extends StatelessWidget {
       ),
       child: resolved.isEmpty
           ? _FallbackIcon(size: size)
-          : AppNetworkImage(url: resolved),
+          : AppNetworkImage(url: resolved, cacheBuster: cacheBuster),
     );
   }
 

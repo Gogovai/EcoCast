@@ -980,6 +980,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         if (e.track.kind == TrackType.AUDIO) {
           final room = _room;
           final hasRemote = room != null && _hasRemoteAudioTrack(room);
+          // Check if this is the background audio track from the agent
+          final participantMetadata = e.participant.metadata ?? '{}';
+          final isBackgroundAudio = participantMetadata.contains('background_audio_publisher');
           state = state.copyWith(
             remoteAudioPlaying: hasRemote && (room.canPlaybackAudio),
             needsAudioUnlock: hasRemote && !(room.canPlaybackAudio),
@@ -991,7 +994,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             // the transport listen-only without ever granting the mic.
             unawaited(room.startAudio());
           }
-          _log('remote audio subscribed from=${e.participant.identity}');
+          _log('remote audio subscribed from=${e.participant.identity} isBackgroundAudio=$isBackgroundAudio');
         }
       case TrackUnsubscribedEvent e:
         if (e.track.kind == TrackType.AUDIO) {

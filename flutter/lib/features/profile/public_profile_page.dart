@@ -503,6 +503,9 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
               ProfileAvatarBorder(
                 photoId: profile.avatarUrl,
                 background: bg,
+                cacheBuster: profile.avatarUrl.isNotEmpty
+                    ? profile.avatarUrl.hashCode.toString()
+                    : null,
               ),
               const Spacer(),
               if (!_blocked && !_isOwn)

@@ -18,6 +18,11 @@ class DiscoveryCardDimensions {
   static const double metadataHeight = 96;
   static const double totalHeight = coverSize + metadataHeight;
   static const double radius = 14;
+
+  /// Fixed heights for metadata lines to ensure consistent card sizing
+  static const double titleMaxLines = 2;
+  static const double subtitleMaxLines = 1;
+  static const double metadataMaxLines = 1;
 }
 
 /// A square discovery card with cover art and metadata — matches Spotify/Apple Podcasts style
@@ -128,45 +133,56 @@ class DiscoveryCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Stack(children: [cover, playOverlay, badgeWidget]),
-                const SizedBox(height: 8),
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppTypography.cardTitle,
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                    color: AppColors.textPrimary,
-                    letterSpacing: AppTypography.trackingTightSmall,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppTypography.caption,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textTertiary,
-                    height: 1.3,
-                  ),
-                ),
-                if (metadata != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    metadata!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppTypography.micro,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textTertiary,
-                      height: 1.2,
+                SizedBox(
+                  height: DiscoveryCardDimensions.metadataHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: DiscoveryCardDimensions.titleMaxLines.toInt(),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppTypography.cardTitle,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                            color: AppColors.textPrimary,
+                            letterSpacing: AppTypography.trackingTightSmall,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          maxLines: DiscoveryCardDimensions.subtitleMaxLines.toInt(),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppTypography.caption,
+                            fontWeight: FontWeight.w400,
+                            color: AppColors.textTertiary,
+                            height: 1.3,
+                          ),
+                        ),
+                        if (metadata != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            metadata!,
+                            maxLines: DiscoveryCardDimensions.metadataMaxLines.toInt(),
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: AppTypography.micro,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textTertiary,
+                              height: 1.2,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -490,48 +506,52 @@ class PodcastCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        podcast.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppTypography.cardTitle,
-                          fontWeight: FontWeight.w700,
-                          height: 1.25,
-                          color: AppColors.textPrimary,
-                          letterSpacing: AppTypography.trackingTightSmall,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        podcast.creator,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppTypography.caption,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                      if (showEpisodeCount && podcast.episodes > 0) ...[
-                        const SizedBox(height: 2),
+                SizedBox(
+                  height: DiscoveryCardDimensions.metadataHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
                         Text(
-                          episodeText,
+                          podcast.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppTypography.cardTitle,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                            color: AppColors.textPrimary,
+                            letterSpacing: AppTypography.trackingTightSmall,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          podcast.creator,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: AppTypography.micro,
+                            fontSize: AppTypography.caption,
                             fontWeight: FontWeight.w500,
                             color: AppColors.textTertiary,
                           ),
                         ),
+                        if (showEpisodeCount && podcast.episodes > 0) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            episodeText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: AppTypography.micro,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ],

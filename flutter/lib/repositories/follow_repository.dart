@@ -78,13 +78,20 @@ class SupabaseFollowRepository implements FollowRepository {
   Future<void> follow(int podcastId) async {
     final creatorId = await _creatorUuidByPodcastId(podcastId);
     if (creatorId == null) return;
+    if (creatorId == _userId) {
+      throw StateError('Cannot follow yourself');
+    }
     try {
       await _client.from('user_follows').insert({
         'follower_id': _userId,
         'following_id': creatorId,
       });
     } on PostgrestException catch (e) {
-      // 23505 = unique violation Ã¢â‚¬â€ already following; treat as success.
+      // 23505 = unique violation — already following; treat as success.
+      if (e.code == '23514') {
+        // CHECK constraint violation (self-follow).
+        throw StateError('Cannot follow yourself');
+      }
       if (e.code != '23505') rethrow;
     }
   }
@@ -198,6 +205,9 @@ class SupabaseFollowRepository implements FollowRepository {
 
   @override
   Future<void> followUser(String userId) async {
+    if (userId == _userId) {
+      throw StateError('Cannot follow yourself');
+    }
     try {
       await _client.from('user_follows').insert({
         'follower_id': _userId,
@@ -205,6 +215,10 @@ class SupabaseFollowRepository implements FollowRepository {
       });
     } on PostgrestException catch (e) {
       // 23505 = already following; treat as success.
+      if (e.code == '23514') {
+        // CHECK constraint violation (self-follow)
+        throw StateError('Cannot follow yourself');
+      }
       if (e.code != '23505') rethrow;
     }
   }

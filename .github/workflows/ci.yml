@@ -30,9 +30,25 @@ jobs:
       - name: Test
         run: flutter test
       - name: Build web JavaScript
-        run: flutter build web --release --no-tree-shake-icons
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+        run: flutter build web --release --no-tree-shake-icons \
+          --dart-define=APP_ENV=production \
+          --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+          --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
+          --dart-define=LIVEKIT_URL="${LIVEKIT_URL}"
       - name: Build web WebAssembly
-        run: flutter build web --release --wasm --no-tree-shake-icons
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+        run: flutter build web --release --wasm --no-tree-shake-icons \
+          --dart-define=APP_ENV=production \
+          --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+          --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
+          --dart-define=LIVEKIT_URL="${LIVEKIT_URL}"
       - name: Build Android APK
         run: flutter build apk --debug
 

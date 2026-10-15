@@ -17,7 +17,8 @@ const Color _purple = Color(0xFF9B68F4);
 class LiveRoomCardMetrics {
   static const double width = 274;
   static const double artworkHeight = 274;
-  static const double height = 320;
+  static const double metadataHeight = 96;
+  static const double height = artworkHeight + metadataHeight;
   static const double radius = 18;
   static const double padding = 12;
 }
@@ -153,53 +154,57 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                       ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 14, 15),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          room.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: 19,
-                            height: 1.25,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFF5F5F8),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                room.host.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF9298AA)),
-                              ),
+                  SizedBox(
+                    height: LiveRoomCardMetrics.metadataHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 14, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          Text(
+                            room.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: 16,
+                              height: 1.15,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFF5F5F8),
                             ),
-                            if (room.isVerified) ...[
-                              const SizedBox(width: 4),
-                              const Icon(Icons.verified_rounded, size: 15, color: _purple),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  room.host.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF9298AA)),
+                                ),
+                              ),
+                              if (room.isVerified) ...[
+                                const SizedBox(width: 4),
+                                const Icon(Icons.verified_rounded, size: 15, color: _purple),
+                              ],
                             ],
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            const Icon(Icons.people_alt_outlined, size: 14, color: Color(0xFF858B9D)),
-                            const SizedBox(width: 5),
-                            Text(formatCompact(room.listeners), style: const TextStyle(fontSize: 12, color: Color(0xFF858B9D))),
-                            const Spacer(),
-                            const Icon(Icons.schedule_rounded, size: 14, color: Color(0xFF858B9D)),
-                            const SizedBox(width: 5),
-                            Text(room.duration, style: const TextStyle(fontSize: 12, color: Color(0xFF858B9D))),
-                          ],
-                        ),
-                      ],
+                          ),
+                          const SizedBox(height: 5),
+                          Row(
+                            children: [
+                              const Icon(Icons.people_alt_outlined, size: 14, color: Color(0xFF858B9D)),
+                              const SizedBox(width: 5),
+                              Text(formatCompact(room.listeners), style: const TextStyle(fontSize: 11, color: Color(0xFF858B9D))),
+                              const Spacer(),
+                              const Icon(Icons.schedule_rounded, size: 14, color: Color(0xFF858B9D)),
+                              const SizedBox(width: 5),
+                              Text(room.duration, style: const TextStyle(fontSize: 11, color: Color(0xFF858B9D))),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
