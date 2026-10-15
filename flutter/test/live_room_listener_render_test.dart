@@ -19,6 +19,7 @@ import 'package:ecocast/features/live/live_data.dart';
 import 'package:ecocast/features/live/live_host_data.dart';
 import 'package:ecocast/features/live/live_reaction.dart';
 import 'package:ecocast/features/live/live_room_screen.dart';
+import 'package:ecocast/features/live/live_voice_service.dart';
 import 'package:ecocast/repositories/authentication_repository.dart';
 import 'package:ecocast/repositories/gift_repository.dart';
 import 'package:ecocast/repositories/live_host_repository.dart';
@@ -70,12 +71,10 @@ class _FakeLiveRepository implements LiveRepository {
       const Stream<LiveViewerEvent>.empty();
 
   @override
-  Stream<String?> roomStatusStream(int roomId) =>
-      const Stream<String?>.empty();
+  Stream<String?> roomStatusStream(int roomId) => const Stream<String?>.empty();
 
   @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Host repository double: the room screen only needs the realtime streams
@@ -110,8 +109,7 @@ class _StubLiveHostRepository implements LiveHostRepository {
       );
 
   @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// The room header and stage read the room gift totals stream; with no client
@@ -123,8 +121,7 @@ class _StubGiftRepository implements GiftRepository {
       const Stream<List<GiftEvent>>.empty();
 
   @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _StubReactionRepository implements ReactionRepository {
@@ -137,6 +134,21 @@ class _StubReactionRepository implements ReactionRepository {
 
   @override
   Future<void> sendReaction(int roomId, ReactionType type) async {}
+}
+
+class _FailedLiveVoiceNotifier extends LiveVoiceNotifier {
+  @override
+  LiveVoiceState build() =>
+      const LiveVoiceState(status: LiveVoiceStatus.connected);
+
+  @override
+  Future<void> connect(
+    int roomId, {
+    required bool canPublish,
+    required AppUser user,
+  }) async {
+    throw StateError('LiveKit connection failed');
+  }
 }
 
 LiveRoom _room() => LiveRoom(
@@ -237,6 +249,61 @@ void main() {
 
     expect(find.text('Could not join this live room'), findsNothing);
     expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('listener room stays visible when live audio cannot connect', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final comments = MockLiveCommentRepository();
+    final container = ProviderContainer(
+      overrides: [
+        liveRepositoryProvider.overrideWithValue(
+          _FakeLiveRepository(ownerError: false, ownerId: 'someone-else'),
+        ),
+        liveHostRepositoryProvider.overrideWithValue(_StubLiveHostRepository()),
+        liveCommentRepositoryProvider.overrideWithValue(comments),
+        reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
+        giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
+        liveVoiceProvider.overrideWith(_FailedLiveVoiceNotifier.new),
+        currentUserProvider.overrideWithValue(
+          const AppUser(
+            id: 'user-1',
+            email: 'listener@ecocast.app',
+            fullName: 'Listener One',
+          ),
+        ),
+      ],
+    );
+    addTearDown(() {
+      comments.dispose();
+      container.dispose();
+    });
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(home: LiveRoomScreen(room: _room())),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(find.text('Live chat'), findsOneWidget);
+    expect(find.text('Say something...'), findsOneWidget);
+    expect(
+      find.text('Live audio is unavailable. The room is still open.'),
+      findsOneWidget,
+    );
+    expect(find.text('Retry audio'), findsOneWidget);
+    expect(find.text('Could not join this live room'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await _unmount(tester);

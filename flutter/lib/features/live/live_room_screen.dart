@@ -58,6 +58,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   bool _membershipJoined = false;
   bool _roomEnded = false;
   bool _effectiveIsHost = false;
+  String? _voiceFailureMessage;
   String _failureMessage = 'Could not connect to the live room.';
   Timer? _heartbeat;
   Timer? _sessionWarningTimer;
@@ -105,7 +106,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       try {
         ownerId = await _repo.hostUserId(liveRoom.id);
       } catch (e) {
-        debugPrint('[live_room] ownership lookup failed (defaulting to listener): $e');
+        debugPrint(
+          '[live_room] ownership lookup failed (defaulting to listener): $e',
+        );
         ownerId = null;
       }
       final user = ref.read(currentUserProvider);
@@ -200,12 +203,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     final user = ref.read(currentUserProvider);
     if (user == null) {
       if (mounted)
-        setState(() {
-          _failed = true;
-          _resolving = false;
-          _joined = false;
-          _failureMessage = 'Sign in to join this live room.';
-        });
+        setState(
+          () => _voiceFailureMessage =
+              'Sign in to listen to the live audio. The room is still open.',
+        );
       return;
     }
     try {
@@ -213,16 +214,22 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       final voiceState = ref.read(liveVoiceProvider);
       if (voiceState.status == LiveVoiceStatus.error)
         throw StateError(voiceState.error ?? 'Live audio connection failed');
+      if (mounted) setState(() => _voiceFailureMessage = null);
     } catch (e) {
       debugPrint('[live_room] voice connection failed: $e');
       if (mounted)
-        setState(() {
-          _failed = true;
-          _resolving = false;
-          _joined = false;
-          _failureMessage = 'Could not connect to live audio. Check your connection and microphone permissions, then retry.';
-        });
+        setState(
+          () => _voiceFailureMessage =
+              'Live audio is unavailable. The room is still open.',
+        );
     }
+  }
+
+  Future<void> _retryVoice() async {
+    final room = _room;
+    if (room == null || _resolving) return;
+    setState(() => _voiceFailureMessage = null);
+    await _connectVoice(room);
   }
 
   void _startSessionTimers() {
@@ -737,6 +744,39 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                   onExitRequest: _handleExitRequest,
                 ),
         ),
+        if (_voiceFailureMessage != null)
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 8,
+            left: 12,
+            right: 12,
+            child: Material(
+              color: const Color(0xFF32191B),
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.headset_off_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _voiceFailureMessage!,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _retryVoice,
+                      child: const Text('Retry audio'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         if (_effectiveIsHost && _sessionWarningShown)
           Positioned(
             top: 0,
