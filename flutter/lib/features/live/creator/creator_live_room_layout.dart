@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
@@ -271,6 +272,8 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           : DateTime.now().difference(_recordingStartedAt!).inSeconds;
       if (_serverRecordingActive) {
         late final String storagePath;
+        late final String mimeType;
+        var recordingDurationSeconds = elapsed;
         try {
           if (client == null) throw StateError('Supabase unavailable');
           final response = await client.functions.invoke(
@@ -281,6 +284,12 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           storagePath = data is Map
               ? (data['storage_path'] as String? ?? '')
               : '';
+          mimeType = data is Map && data['mime_type'] is String
+              ? (data['mime_type'] as String).split(';').first.trim().toLowerCase()
+              : 'audio/mpeg';
+          if (data is Map && data['duration_seconds'] is num) {
+            recordingDurationSeconds = (data['duration_seconds'] as num).round();
+          }
           if (storagePath.isEmpty) {
             throw StateError('Server recording did not return a storage path');
           }
@@ -297,23 +306,26 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           }
           return;
         }
-        _serverRecordingActive = false;
-        ref.read(liveHostProvider.notifier).setRecording(false);
-        setState(() => _recordingStartedAt = null);
         try {
-          await _finalizeRecordingPath(storagePath, elapsed, 'audio/ogg');
+          await _finalizeRecordingPath(storagePath, recordingDurationSeconds, mimeType);
         } catch (e) {
+          // Keep the stop control active: the server file is retained and a
+          // second stop request can safely retry episode finalization.
           debugPrint('[creator_live] mixed recording episode finalization failed: $e');
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  'The mixed audio was saved, but episode publishing failed. Retry from Creator Studio.',
+                  'The mixed audio is saved but not published yet. Tap Stop Recording again to retry finalization.',
                 ),
               ),
             );
           }
+          return;
         }
+        _serverRecordingActive = false;
+        ref.read(liveHostProvider.notifier).setRecording(false);
+        setState(() => _recordingStartedAt = null);
       } else {
         final result = await LiveRecorder.instance.stop();
         ref.read(liveHostProvider.notifier).setRecording(false);
@@ -350,10 +362,36 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       }
     }
 
+    if (!serverStarted && kReleaseMode) {
+      // Production recordings must include the whole room mix (host, guests,
+      // and published music). Do not silently create a microphone-only file
+      // when server-side Egress is unavailable.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Mixed recording is unavailable. Check LiveKit Egress storage configuration; recording was not started.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
     if (!serverStarted) {
+      // Local capture remains a development fallback only. It cannot capture
+      // remote speakers or the server-published background music track.
       final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
       if (liveKitRoom != null) {
-        await LiveRecorder.instance.start(liveKitRoom);
+        final started = await LiveRecorder.instance.start(liveKitRoom);
+        if (!started) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Could not start local recording.')),
+            );
+          }
+          return;
+        }
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

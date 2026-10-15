@@ -13,11 +13,11 @@ import '../../features/podcast/podcast_data.dart' show Episode;
 
 /// Base card dimensions for discovery grid
 class DiscoveryCardDimensions {
-  static const double cardWidth = 156;
-  static const double coverSize = 156;
-  static const double metadataHeight = 68;
-  static const double totalHeight = coverSize + metadataHeight + 8;
-  static const double radius = 12;
+  static const double cardWidth = 150;
+  static const double coverSize = 150;
+  static const double metadataHeight = 96;
+  static const double totalHeight = coverSize + metadataHeight;
+  static const double radius = 14;
 }
 
 /// A square discovery card with cover art and metadata — matches Spotify/Apple Podcasts style
@@ -362,7 +362,9 @@ class EpisodeCard extends ConsumerWidget {
   }
 }
 
-/// Podcast/Show card with episode count and creator info
+/// Podcast card used by discovery shelves and Supabase-uploaded shows.
+/// Artwork, category badge and text metadata stay in one consistent bordered
+/// card, regardless of whether the show is seeded or uploaded by a creator.
 class PodcastCard extends StatelessWidget {
   const PodcastCard({
     super.key,
@@ -379,6 +381,7 @@ class PodcastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(14);
     final episodeText = showEpisodeCount && podcast.episodes > 0
         ? '${podcast.episodes} episode${podcast.episodes == 1 ? '' : 's'}'
         : podcast.creator;
@@ -387,65 +390,150 @@ class PodcastCard extends StatelessWidget {
       button: onTap != null,
       enabled: onTap != null,
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.surface,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          child: SizedBox(
+          borderRadius: radius,
+          child: Container(
             width: width,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                color: AppColors.coral.withValues(alpha: 0.24),
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.m),
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: AppNetworkImage(
-                      url: artworkUrl(podcast.cover, width: 400),
-                      fit: BoxFit.cover,
-                    ),
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(13),
+                        ),
+                        child: AppNetworkImage(
+                          url: artworkUrl(podcast.cover, width: 500),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, Color(0x99000000)],
+                            stops: [0.48, 1],
+                          ),
+                        ),
+                      ),
+                      if (podcast.isLive)
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.red,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text(
+                              'LIVE',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        left: 8,
+                        bottom: 8,
+                        child: Container(
+                          constraints: BoxConstraints(maxWidth: width - 16),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xD9101218),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.12),
+                            ),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            podcast.category.isEmpty
+                                ? 'PODCAST'
+                                : podcast.category.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  podcast.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppTypography.cardTitle,
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                    color: AppColors.textPrimary,
-                    letterSpacing: AppTypography.trackingTightSmall,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        podcast.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppTypography.cardTitle,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                          color: AppColors.textPrimary,
+                          letterSpacing: AppTypography.trackingTightSmall,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        podcast.creator,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppTypography.caption,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
+                      if (showEpisodeCount && podcast.episodes > 0) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          episodeText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppTypography.micro,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textTertiary,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  podcast.creator,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppTypography.caption,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textTertiary,
-                    height: 1.3,
-                  ),
-                ),
-                if (showEpisodeCount) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    episodeText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppTypography.micro,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textTertiary,
-                      height: 1.2,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

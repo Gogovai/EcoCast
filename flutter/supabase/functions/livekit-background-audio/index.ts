@@ -40,12 +40,40 @@ Deno.serve(async (req: Request) => {
     const volume = Number(body.volume);
     const playing = body.is_playing === true;
     if (!Number.isSafeInteger(roomId) || roomId <= 0) return reply(400, { error: "Invalid room_id." });
-    if (playing && !trackUrl.startsWith("https://")) return reply(400, { error: "Audio URL must use HTTPS." });
     if (!Number.isFinite(volume) || volume < 0 || volume > 1) return reply(400, { error: "Invalid volume." });
+
+    // Only publish objects from EcoCast's own public audio bucket. A host must
+    // not be able to turn the agent into a proxy for arbitrary external URLs or
+    // another Supabase project's objects.
+    if (playing) {
+      let requestedUrl: URL;
+      let projectUrl: URL;
+      try {
+        requestedUrl = new URL(trackUrl);
+        projectUrl = new URL(url);
+      } catch {
+        return reply(400, { error: "Invalid audio URL." });
+      }
+      const allowedExtensions = new Set([".mp3", ".wav", ".m4a", ".aac", ".ogg"]);
+      const pathname = requestedUrl.pathname.toLowerCase();
+      const extension = pathname.slice(pathname.lastIndexOf("."));
+      if (
+        requestedUrl.protocol !== "https:" ||
+        requestedUrl.hostname !== projectUrl.hostname ||
+        requestedUrl.port !== "" ||
+        requestedUrl.username !== "" ||
+        requestedUrl.password !== "" ||
+        !pathname.startsWith("/storage/v1/object/public/audio/") ||
+        pathname.split("/").some((part) => part === "." || part === "..") ||
+        !allowedExtensions.has(extension)
+      ) {
+        return reply(400, { error: "Choose an audio file from EcoCast's public audio library." });
+      }
+    }
 
     const admin = createClient(url, service, { auth: { persistSession: false } });
     const { data: room, error } = await admin.from("live_audio_rooms")
-      .select('"Id","HostCreatorId","Status"').eq('"PublicId"', roomId).maybeSingle();
+      .select('"Id","HostCreatorId","Status"').eq('PublicId', roomId).maybeSingle();
     if (error || !room) return reply(404, { error: "Live room not found." });
     if (room["HostCreatorId"] !== user.id) return reply(403, { error: "Only the host can control room audio." });
     if (room["Status"] !== "live") return reply(409, { error: "Room is not live." });
@@ -54,9 +82,33 @@ Deno.serve(async (req: Request) => {
     const serverUrl = lkUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
     const rooms = new RoomServiceClient(serverUrl, lkKey, lkSecret);
     const dispatches = new AgentDispatchClient(serverUrl, lkKey, lkSecret);
+    const command = {
+      type: "ecocast.background_audio",
+      action: playing ? "play" : "pause",
+      url: trackUrl || null,
+      volume,
+      requested_by: user.id,
+      room_name: roomName,
+      issued_at: Math.floor(Date.now() / 1000),
+      command_id: crypto.randomUUID(),
+    };
+    // Room data packets can be published by any participant with data rights.
+    // Sign the exact payload with the LiveKit API secret so only this trusted
+    // Edge Function can control the background-audio agent.
+    const payload = JSON.stringify(command);
+    const signingKey = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(lkSecret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const signatureBytes = new Uint8Array(
+      await crypto.subtle.sign("HMAC", signingKey, new TextEncoder().encode(payload)),
+    );
+    const signature = Array.from(signatureBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
     const packet = new TextEncoder().encode(JSON.stringify({
-      type: "ecocast.background_audio", action: playing ? "play" : "pause",
-      url: trackUrl, volume, requested_by: user.id,
+      type: "ecocast.background_audio_command", payload, signature,
     }));
     const participants = await rooms.listParticipants(roomName);
     const publisher = participants.find((participant) => {
@@ -64,7 +116,12 @@ Deno.serve(async (req: Request) => {
       catch { return false; }
     });
     if (publisher) {
-      await rooms.sendData(roomName, packet, DataPacket_Kind.RELIABLE);
+      // Do not broadcast the signed command to listeners: a listener could
+      // capture and replay a valid host command. Deliver it only to the
+      // background-audio publisher participant.
+      await rooms.sendData(roomName, packet, DataPacket_Kind.RELIABLE, {
+        destinationIdentities: [publisher.identity],
+      });
     } else {
       // Refresh a pending dispatch with the newest URL/volume, and cancel it
       // when the host pauses before the agent has finished joining.

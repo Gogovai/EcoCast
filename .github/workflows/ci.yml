@@ -53,8 +53,8 @@ jobs:
         run: flutter config --enable-ios
       - name: Install dependencies
         run: flutter pub get
-      - name: Build iOS without codesigning
-        run: flutter build ios --release --no-codesign
+      - name: Build iOS simulator without codesigning
+        run: flutter build ios --simulator --release --no-codesign
 
   windows-build:
     name: Windows desktop build
@@ -75,6 +75,45 @@ jobs:
         run: flutter pub get
       - name: Build Windows release
         run: flutter build windows --release
+
+  livekit-agent:
+    name: LiveKit background-audio worker tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/livekit-background-audio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/livekit-background-audio/requirements.txt
+      - name: Install worker dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Run worker unit tests
+        run: python -m unittest discover -v
+      - name: Compile worker source
+        run: python -m compileall -q agent.py test_agent.py
+
+  live-audio-edge-functions:
+    name: Validate live-audio Supabase Edge Functions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check LiveKit token authorization
+        run: deno check --no-lock flutter/supabase/functions/livekit-token/index.ts
+      - name: Type-check background-audio control function
+        run: deno check --no-lock flutter/supabase/functions/livekit-background-audio/index.ts
+      - name: Type-check server recording function
+        run: deno check --no-lock flutter/supabase/functions/livekit-room-recording/index.ts
+      - name: Type-check recording finalizer
+        run: deno check --no-lock flutter/supabase/functions/finalize-live-recording/index.ts
+      - name: Type-check LiveKit participant permission sync
+        run: deno check --no-lock flutter/supabase/functions/livekit-sync-participant-role/index.ts
 
   supabase-sql:
     name: Supabase SQL sanity (pgTAP suites)

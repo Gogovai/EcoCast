@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/animations/app_animations.dart' show AppAnimations;
@@ -20,7 +20,6 @@ import '../comments/comments.dart';
 import '../live_data.dart';
 import '../live_host_data.dart';
 import '../live_host_provider.dart';
-import '../live_recorder.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_voice_service.dart';
 import 'live_hud_widgets.dart';
@@ -277,24 +276,18 @@ class _StatusCard extends ConsumerWidget {
             ),
           ),
         ),
-        _SwitchRow(
+        _InfoRow(
           icon: Icons.fiber_manual_record_rounded,
           iconColor: AppColors.coral,
           title: 'Recording',
-          trailingLeading: const RecIndicator(),
-          value: host.isRecording,
-          onChanged: (v) async {
-            final recorder = LiveRecorder.instance;
-            if (v) {
-              final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
-              if (liveKitRoom != null) {
-                await recorder.start(liveKitRoom);
-              }
-            } else {
-              await recorder.stop();
-            }
-            await notifier.setRecording(v);
-          },
+          trailing: const Tooltip(
+            message: 'Use the room Record control for mixed audio',
+            child: Icon(
+              Icons.info_outline_rounded,
+              size: 18,
+              color: AppColors.onImageSecondary,
+            ),
+          ),
         ),
         _ActionRow(
           icon: Icons.menu_book_rounded,
@@ -435,13 +428,25 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
         ],
       ),
       children: [
+        if (!kIsWeb)
+          const Padding(
+            padding: EdgeInsets.only(bottom: AppSpacing.s),
+            child: Text(
+              'Per-speaker volume control is available on web only.',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.meta,
+                color: AppColors.onImageSecondary,
+              ),
+            ),
+          ),
         for (final speaker in stage) ...[
           _SpeakerRow(
             speaker: speaker,
             muted: audienceById[speaker.id]?.muted ?? false,
             forceMuted: audienceById[speaker.id]?.forceMuted ?? false,
             volume: _getVolume(speaker.id),
-            onMute: speaker.isHost
+onMute: speaker.isHost
                 ? null
                 : () {
                     final muted = audienceById[speaker.id]?.muted ?? false;
@@ -453,8 +458,10 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
                       _toast(context, '${speaker.name} muted');
                     }
                   },
-            onVolumeChanged: speaker.isHost
-                || !kIsWeb
+            // LiveKit's current native audio path has no per-track gain
+            // implementation. Hide this slider on native instead of showing
+            // a value that does not affect playback.
+            onVolumeChanged: speaker.isHost || !kIsWeb
                 ? null
                 : (v) {
                     setState(() => _volumes[speaker.id] = v);

@@ -1,4 +1,4 @@
-import { AccessToken } from "npm:livekit-server-sdk@2.10.1";
+import { AccessToken, RoomServiceClient } from "npm:livekit-server-sdk@2.10.1";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
@@ -64,12 +64,14 @@ Deno.serve(async (req: Request) => {
     const action = body.action;
     const roomPublicId = Number(body.room_id);
     if (!Number.isSafeInteger(roomPublicId) || roomPublicId <= 0) return reply(400, { error: "Invalid room_id." });
-    if (action !== "start" && action !== "stop") return reply(400, { error: "action must be start or stop." });
+    if (action !== "start" && action !== "stop" && action !== "end") {
+      return reply(400, { error: "action must be start, stop, or end." });
+    }
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
     const { data: room, error: roomError } = await admin.from("live_audio_rooms")
       .select('"Id","PublicId","HostCreatorId","Status","RecordingMetadata"')
-      .eq('"PublicId"', roomPublicId).maybeSingle();
+      .eq('PublicId', roomPublicId).maybeSingle();
     if (roomError || !room) return reply(404, { error: "Live room not found." });
     if (room["HostCreatorId"] !== user.id) return reply(403, { error: "Only the host can control room recording." });
     if (action === "start" && room["Status"] !== "live") return reply(409, { error: "Room is not live." });
@@ -80,6 +82,23 @@ Deno.serve(async (req: Request) => {
     const egressId = typeof metadata.egress_id === "string" ? metadata.egress_id : "";
     const storagePath = typeof metadata.egress_storage_path === "string" ? metadata.egress_storage_path : "";
 
+    if (action === "end") {
+      // Deleting the LiveKit room disconnects all listeners/speakers and stops
+      // any remaining room-attached tracks after recording finalization was
+      // attempted by the caller. Treat an already-deleted room as success.
+      const roomService = new RoomServiceClient(livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+      try {
+        await roomService.deleteRoom(roomName);
+      } catch (error) {
+        const message = String(error).toLowerCase();
+        if (!message.includes("not found") && !message.includes("404") && !message.includes("does not exist")) {
+          console.error("[livekit-room-recording] DeleteRoom failed", error);
+          throw error;
+        }
+      }
+      return reply(200, { ok: true, ended: true });
+    }
+
     if (action === "start") {
       if (!s3AccessKey || !s3Secret || !s3Endpoint || !s3Region) {
         return reply(503, {
@@ -89,12 +108,12 @@ Deno.serve(async (req: Request) => {
       if (egressId && storagePath && metadata.egress_active === true) {
         return reply(200, { ok: true, already_recording: true });
       }
-      const path = `${user.id}/live_${roomPublicId}_${Date.now()}.ogg`;
+      const path = `${user.id}/live_${roomPublicId}_${Date.now()}.mp3`;
       const result = await egressRequest("StartRoomCompositeEgress", {
         roomName,
         audioOnly: true,
         fileOutputs: [{
-          fileType: "OGG",
+          fileType: "MP3",
           filepath: path,
           s3: {
             accessKey: s3AccessKey,
@@ -116,7 +135,7 @@ Deno.serve(async (req: Request) => {
           egress_started_at: new Date().toISOString(),
           egress_active: true,
         },
-      }).eq('"PublicId"', roomPublicId);
+      }).eq('PublicId', roomPublicId);
       if (metadataError) {
         // Do not leave an untracked Egress process recording indefinitely.
         try {
@@ -149,7 +168,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Wait for Egress to finish uploading the OGG file to Supabase Storage.
+    // Wait for Egress to finish uploading the MP3 file to Supabase Storage.
     for (let attempt = 0; !uploaded && attempt < 24; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       uploaded = await fileExists();
@@ -157,20 +176,40 @@ Deno.serve(async (req: Request) => {
     if (!uploaded) {
       return reply(504, { error: "LiveKit stopped the recording but the audio file has not appeared in Storage yet. Retry End Recording; the recording metadata was retained." });
     }
+    const stoppedAt = metadata.egress_active === true || typeof metadata.egress_stopped_at !== "string"
+      ? new Date().toISOString()
+      : metadata.egress_stopped_at;
     const { error: stoppedMetadataError } = await admin.from("live_audio_rooms").update({
       "RecordingMetadata": {
         ...metadata,
         egress_active: false,
-        egress_stopped_at: new Date().toISOString(),
+        egress_stopped_at: stoppedAt,
         egress_storage_path: storagePath,
       },
-    }).eq('"PublicId"', roomPublicId);
+    }).eq('PublicId', roomPublicId);
     if (stoppedMetadataError) {
       // The file is already in Storage. Return an error so the client can retry;
       // fileExists() makes the next stop request idempotent.
       throw new Error("Audio was uploaded, but recording metadata could not be finalized.");
     }
-    return reply(200, { ok: true, storage_path: storagePath, mime_type: "audio/ogg" });
+    const mimeType = storagePath.toLowerCase().endsWith(".mp3")
+      ? "audio/mpeg"
+      : storagePath.toLowerCase().endsWith(".ogg")
+      ? "audio/ogg"
+      : "application/octet-stream";
+    const startedAtMs = typeof metadata.egress_started_at === "string"
+      ? new Date(metadata.egress_started_at).getTime()
+      : Number.NaN;
+    const stoppedAtMs = new Date(stoppedAt).getTime();
+    const durationSeconds = Number.isFinite(startedAtMs) && stoppedAtMs >= startedAtMs
+      ? Math.round((stoppedAtMs - startedAtMs) / 1000)
+      : 0;
+    return reply(200, {
+      ok: true,
+      storage_path: storagePath,
+      mime_type: mimeType,
+      duration_seconds: durationSeconds,
+    });
   } catch (error) {
     console.error("[livekit-room-recording]", error);
     return reply(500, { error: error instanceof Error ? error.message : "Server recording request failed." });

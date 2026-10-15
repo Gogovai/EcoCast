@@ -62,6 +62,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   bool _hasRefreshedCover = false;
   final Set<String> _knownRequestIds = <String>{};
   bool _requestsInitialized = false;
+  bool _voiceRoleChangePending = false;
   Timer? _greetingTimer;
   Timer? _coverRefreshTimer;
   RealtimeChannel? _inviteChannel;
@@ -148,29 +149,58 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     LiveStageStatus? stage,
     LiveVoiceState voice,
     bool isHost,
+    List<LiveSpeaker> roomSpeakers,
   ) {
-    final shouldPublish = isHost || stage?.status == StageStatus.speaker;
+    final userId = ref.read(currentUserProvider)?.id;
+    final myStageRows = roomSpeakers.where((speaker) => speaker.id == userId);
+    final mutedOnStage = myStageRows.any(
+      (speaker) => speaker.isMuted || speaker.isForceMuted,
+    );
+    final shouldPublish =
+        isHost || (stage?.status == StageStatus.speaker && !mutedOnStage);
+    final notifier = ref.read(liveVoiceProvider.notifier);
+    final user = ref.read(currentUserProvider);
+
     if (shouldPublish) {
-      if (!voice.canPublish) {
-        final user = ref.read(currentUserProvider);
+      if (!voice.canPublish || !voice.isConnected) {
         if (user == null) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          ref
-              .read(liveVoiceProvider.notifier)
-              .connect(widget.room.id, canPublish: true, user: user);
+          notifier.connect(widget.room.id, canPublish: true, user: user);
         });
       }
       return;
     }
+
+    // Revoking stage access must revoke the LiveKit publish grant too. Merely
+    // hiding the microphone button leaves an approved speaker's published mic
+    // active after the host demotes them.
+    if (voice.canPublish &&
+        stage != null &&
+        !shouldPublish &&
+        !_voiceRoleChangePending) {
+      if (user == null) return;
+      _voiceRoleChangePending = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) {
+          _voiceRoleChangePending = false;
+          return;
+        }
+        try {
+          await notifier.setMicrophoneEnabled(false);
+          await notifier.connect(widget.room.id, canPublish: false, user: user);
+        } finally {
+          _voiceRoleChangePending = false;
+        }
+      });
+      return;
+    }
+
     if (!voice.isConnected && voice.status == LiveVoiceStatus.idle) {
-      final user = ref.read(currentUserProvider);
       if (user == null) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        ref
-            .read(liveVoiceProvider.notifier)
-            .connect(widget.room.id, canPublish: false, user: user);
+        notifier.connect(widget.room.id, canPublish: false, user: user);
       });
     }
   }
@@ -211,7 +241,12 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     final displayedRoom = hostState.host?.title.isNotEmpty == true
         ? widget.room.copyWith(title: hostState.host!.title)
         : widget.room;
-    _ensureVoiceMatchesStage(stage, voice, widget.isHost);
+    _ensureVoiceMatchesStage(
+      stage,
+      voice,
+      widget.isHost,
+      hostState.host?.stage ?? const <LiveSpeaker>[],
+    );
     if (widget.isHost)
       _watchHostRequests(hostState.requests);
     else
@@ -322,6 +357,9 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   }
 
   void _watchHostRequests(List<SpeakerRequest> requests) {
+    // Speaker-request notifications contain a host-only action. Never expose
+    // the creator control panel to listeners through a snackbar deep action.
+    if (!widget.isHost) return;
     if (!_requestsInitialized) {
       _knownRequestIds.addAll(requests.map((r) => r.id));
       _requestsInitialized = true;

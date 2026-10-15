@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/animations/app_animations.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_radius.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_network_image.dart';
-import '../../../core/widgets/live_badge.dart';
 import '../live_discovery_data.dart';
 import 'live_hud_widgets.dart' show formatCompact;
 
@@ -21,7 +17,9 @@ const Color _purple = Color(0xFF9B68F4);
 class LiveRoomCardMetrics {
   static const double width = 274;
   static const double artworkHeight = 274;
+  static const double height = 320;
   static const double radius = 18;
+  static const double padding = 12;
 }
 
 class LiveRoomCard extends StatefulWidget {
@@ -168,7 +166,7 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                             fontFamily: AppTypography.fontFamily,
                             fontSize: 19,
                             height: 1.25,
-                            fontWeight: FontWeight.w750,
+                            fontWeight: FontWeight.w700,
                             color: Color(0xFFF5F5F8),
                           ),
                         ),

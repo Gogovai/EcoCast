@@ -217,7 +217,7 @@ void main() {
     await _pumpRoom(tester, repo: _FakeLiveRepository(ownerError: true));
 
     // The defect: this error state used to replace the whole room.
-    expect(find.text('This live room is unavailable'), findsNothing);
+    expect(find.text('Could not join this live room'), findsNothing);
     // The room itself is on screen.
     expect(find.text('Sunset Bible Study'), findsOneWidget);
     expect(find.text('Live chat'), findsOneWidget);
@@ -235,7 +235,7 @@ void main() {
       repo: _FakeLiveRepository(ownerError: false, ownerId: 'someone-else'),
     );
 
-    expect(find.text('This live room is unavailable'), findsNothing);
+    expect(find.text('Could not join this live room'), findsNothing);
     expect(find.text('Sunset Bible Study'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -248,8 +248,8 @@ void main() {
     // roomId route: getLiveRoom throws -> nothing to render.
     await _pumpRoom(tester, repo: _FakeLiveRepository(), roomId: 999);
 
-    expect(find.text('This live room is unavailable'), findsOneWidget);
-    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Could not join this live room'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await _unmount(tester);

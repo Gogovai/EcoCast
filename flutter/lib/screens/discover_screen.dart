@@ -562,9 +562,10 @@ class _PodcastsGrid extends StatelessWidget {
   final List<Podcast> items;
   final VoidCallback? onSeeAll;
 
-  @override
+@override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DiscoverySectionHeader(title: title, onSeeAll: onSeeAll),
         LayoutBuilder(
@@ -599,7 +600,6 @@ class _PodcastsGrid extends StatelessWidget {
     );
   }
 }
-
 class _EpisodesGrid extends ConsumerWidget {
   const _EpisodesGrid({
     required this.title,

@@ -18,6 +18,7 @@
 // ============================================================================
 
 import { AccessToken } from 'npm:livekit-server-sdk@2.10.1';
+import { TrackSource } from 'npm:@livekit/protocol';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const livekitUrl = Deno.env.get('LIVEKIT_URL') ?? '';
@@ -60,30 +61,6 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
-// Whether the caller may publish audio in the room: the room's owner (host),
-// a co-host, or an approved speaker. Listeners may subscribe (hear) but never
-// publish. The owner is always allowed even if the host member row is missing
-// (e.g. rooms created before the host-member insert landed).
-async function mayPublish(roomName: string, userId: string): Promise<boolean> {
-  const { data: room } = await serviceClient
-    .from('live_audio_rooms')
-    .select('"HostCreatorId"')
-    .eq('"Id"', roomName)
-    .maybeSingle();
-  if (room?.['HostCreatorId'] === userId) return true;
-
-  const { data, error } = await serviceClient
-    .from('live_room_members')
-    .select('"Role"')
-    .eq('RoomId', roomName)
-    .eq('UserId', userId)
-    .is('"LeftAt"', null)
-    .maybeSingle();
-  if (error) return false;
-  const role = data?.['Role'] as string | undefined;
-  return role === 'co_host' || role === 'speaker';
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', {
@@ -121,14 +98,52 @@ Deno.serve(async (req) => {
   // Validate the room exists (roomName is the live_audio_rooms "Id" uuid).
   const { data: room, error: roomError } = await serviceClient
     .from('live_audio_rooms')
-    .select('"Id","Status"')
-    .eq('"Id"', roomName)
+    .select('"Id","Status","HostCreatorId","IsLocked"')
+    .eq('Id', roomName)
     .maybeSingle();
   if (roomError || !room) return json(403, { error: 'Room not found' });
   if (room['Status'] !== 'live') return json(403, { error: 'Room is not live' });
 
-  let canPublish = requestedPublish;
-  if (requestedPublish && !(await mayPublish(roomName, user.id))) {
+  const isHost = room['HostCreatorId'] === user.id;
+  if (!isHost && room['IsLocked'] === true) {
+    return json(403, { error: 'This live room is locked' });
+  }
+  let memberRole: string | null = null;
+  let memberMuted = false;
+  if (!isHost) {
+    const { data: ban, error: banError } = await serviceClient
+      .from('live_room_bans')
+      .select('room_id')
+      .eq('room_id', roomName)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (banError) {
+      return json(503, { error: 'Could not verify room access' });
+    }
+    if (ban) return json(403, { error: 'You are banned from this live room' });
+
+    // Recheck membership at token mint time so a direct function call cannot
+    // bypass the room's membership gate.
+    const { data: membership, error: membershipError } = await serviceClient
+      .from('live_room_members')
+      .select('"Role","IsMuted","IsForceMuted"')
+      .eq('RoomId', roomName)
+      .eq('UserId', user.id)
+      .is('LeftAt', null)
+      .order('JoinedAt', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (membershipError || !membership) {
+      return json(403, { error: 'Join this live room before requesting an audio token' });
+    }
+    memberRole = typeof membership['Role'] === 'string' ? membership['Role'] : null;
+    memberMuted = membership['IsMuted'] === true || membership['IsForceMuted'] === true;
+  }
+
+  const roleCanPublish = isHost ||
+    ((memberRole === 'co_host' || memberRole === 'speaker') && !memberMuted);
+  const canPublish = requestedPublish && roleCanPublish;
+  if (requestedPublish && !canPublish) {
     return json(403, { error: 'You are not allowed to publish in this room' });
   }
 
@@ -146,7 +161,7 @@ Deno.serve(async (req) => {
       avatar: profile?.avatar_url ?? '',
       role: canPublish ? 'speaker' : 'listener',
     }),
-    ttl: '6h',
+    ttl: '30m',
   });
   at.addGrant({
     roomJoin: true,
@@ -154,6 +169,8 @@ Deno.serve(async (req) => {
     canPublish,
     canSubscribe: true,
     canPublishData: canPublish,
+    // EcoCast rooms are audio-only; never grant camera or screen publishing.
+    canPublishSources: canPublish ? [TrackSource.MICROPHONE] : [],
   });
 
   const token = await at.toJwt();
