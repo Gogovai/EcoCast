@@ -144,7 +144,7 @@ class DiscoveryCard extends StatelessWidget {
                           style: const TextStyle(
                             fontFamily: AppTypography.fontFamily,
                             fontSize: 20,
-                            fontWeight: FontWeight.w750,
+                            fontWeight: FontWeight.w700,
                             height: 1.25,
                             color: Color(0xFFF3F3F7),
                           ),
