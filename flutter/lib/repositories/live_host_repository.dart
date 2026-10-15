@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -150,13 +149,13 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   /// Synchronizes the canonical database role with the active LiveKit
   /// participant. LiveKit Cloud revokes stale publish tokens on permission
   /// changes; client-side reconnect logic alone is not an authorization layer.
-  Future<void> _syncLiveKitParticipantRole(int roomId, String participantId) async {
+  Future<void> _syncLiveKitParticipantRole(
+    int roomId,
+    String participantId,
+  ) async {
     final response = await _client.functions.invoke(
       'livekit-sync-participant-role',
-      body: {
-        'room_id': roomId,
-        'participant_id': participantId,
-      },
+      body: {'room_id': roomId, 'participant_id': participantId},
     );
     final data = response.data;
     if (data is Map && data['ok'] == false) {
@@ -962,7 +961,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     // not leave Realtime showing music as active when no track was published.
     final previous = await _client
         .from('live_audio_rooms')
-        .select('"BackgroundAudioUrl","BackgroundAudioVolume","BackgroundAudioPlaying"')
+        .select(
+          '"BackgroundAudioUrl","BackgroundAudioVolume","BackgroundAudioPlaying"',
+        )
         .eq('"Id"', uuid)
         .maybeSingle();
 
@@ -994,7 +995,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           });
         } catch (rollbackError) {
           // Keep the original publish error as the surfaced failure.
-          debugPrint('[live_host_repository] background audio rollback failed: $rollbackError');
+          debugPrint(
+            '[live_host_repository] background audio rollback failed: $rollbackError',
+          );
         }
       }
       rethrow;
@@ -1200,7 +1203,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       throw StateError('Could not unmute audience member: ${res["reason"]}');
     }
     if (res is Map && res['ok'] == true) {
-      final updated = await _patchMember(roomId, userId, {'IsForceMuted': false});
+      final updated = await _patchMember(roomId, userId, {
+        'IsForceMuted': false,
+      });
       await _syncLiveKitParticipantRole(roomId, userId);
       return updated;
     }
@@ -1224,7 +1229,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_muted': true},
     );
     if (res is Map && res['ok'] != true && res['reason'] != 'not_speaker') {
-      throw StateError('Could not force-mute audience member: ${res["reason"]}');
+      throw StateError(
+        'Could not force-mute audience member: ${res["reason"]}',
+      );
     }
     final updated = await _patchMember(roomId, userId, {
       'IsMuted': true,
