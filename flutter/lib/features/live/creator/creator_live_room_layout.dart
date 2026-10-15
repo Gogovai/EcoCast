@@ -370,7 +370,9 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Mixed recording is unavailable. Check LiveKit Egress storage configuration; recording was not started.',
+              'Mixed recording unavailable: LiveKit Egress requires S3-compatible storage. '
+              'Configure LIVEKIT_EGRESS_S3_ACCESS_KEY, LIVEKIT_EGRESS_S3_SECRET, '
+              'LIVEKIT_EGRESS_S3_ENDPOINT, and LIVEKIT_EGRESS_S3_REGION in Supabase Edge Function secrets.',
             ),
           ),
         );
