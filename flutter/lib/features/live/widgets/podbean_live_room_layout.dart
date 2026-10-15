@@ -272,7 +272,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
               key: ValueKey(widget.room.id),
             ),
             Positioned.fill(child: _RoomBackdrop(coverUrl: currentCoverUrl)),
-            Positioned.fill(child: Container(color: Colors.black54)),
             Positioned.fill(
               child: LayoutBuilder(
                 builder: (context, constraints) => constraints.maxWidth >= 900

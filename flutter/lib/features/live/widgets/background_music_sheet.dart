@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +12,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../live_host_provider.dart'
     if (dart.library.js) '../live_host_provider.dart';
-import '../live_voice_service.dart';
 import 'solid_panel.dart';
 
 /// Opens the background music control sheet for a live room host.
@@ -151,14 +149,6 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
         .setBackgroundAudio(url: url, volume: volume, isPlaying: isPlaying);
     final error = ref.read(liveHostProvider).error;
     if (error != null) throw StateError(error);
-
-    // The current LiveKit Flutter SDK cannot publish arbitrary file audio.
-    final voiceNotifier = ref.read(liveVoiceProvider.notifier);
-    if (url != null && url.isNotEmpty && isPlaying) {
-      await voiceNotifier.startBackgroundAudio(url: url, volume: volume);
-    } else {
-      await voiceNotifier.stopBackgroundAudio();
-    }
   }
 
   Future<void> _togglePlayback() async {
@@ -166,12 +156,6 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     final url = host?.backgroundAudioUrl;
     if (host == null || url == null || url.isEmpty) return;
     try {
-      final voiceNotifier = ref.read(liveVoiceProvider.notifier);
-      if (host.backgroundAudioPlaying) {
-        await voiceNotifier.pauseBackgroundAudio();
-      } else {
-        await voiceNotifier.resumeBackgroundAudio();
-      }
       await _setRoomAudio(
         url: url,
         volume: host.backgroundAudioVolume,
@@ -185,8 +169,6 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   Future<void> _stopRoomAudio() async {
     final host = ref.read(liveHostProvider).host;
     try {
-      final voiceNotifier = ref.read(liveVoiceProvider.notifier);
-      await voiceNotifier.stopBackgroundAudio();
       await _setRoomAudio(
         url: null,
         volume: host?.backgroundAudioVolume ?? _volume ?? 0.35,
@@ -203,8 +185,6 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     final url = host?.backgroundAudioUrl;
     if (url == null || url.isEmpty) return;
     try {
-      final voiceNotifier = ref.read(liveVoiceProvider.notifier);
-      await voiceNotifier.setBackgroundAudioVolume(volume);
       await _setRoomAudio(
         url: url,
         volume: volume,
@@ -218,14 +198,10 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   @override
   Widget build(BuildContext context) {
     final host = ref.watch(liveHostProvider).host;
-    final bgAudioAsync = ref.watch(backgroundAudioStateProvider);
     final currentTrack = host?.backgroundAudioUrl;
     final isPlaying = host?.backgroundAudioPlaying ?? false;
-    final bgState = bgAudioAsync.value;
-    final volume =
-        bgState?.volume ?? _volume ?? host?.backgroundAudioVolume ?? 0.35;
+    final volume = _volume ?? host?.backgroundAudioVolume ?? 0.35;
     final trackName = _customTrackName ?? _trackName(currentTrack);
-    final isLocalPlaying = bgState?.isPlaying ?? false;
     return DraggableScrollableSheet(
       initialChildSize: 0.55,
       minChildSize: 0.3,
@@ -383,32 +359,6 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                         color: AppColors.onImageTertiary,
                       ),
                     ),
-                    if (!isLocalPlaying &&
-                        currentTrack?.isNotEmpty == true &&
-                        isPlaying)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.xs),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              size: 12,
-                              color: AppColors.amber,
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            Expanded(
-                              child: Text(
-                                'Publishing to listeners: ${kIsWeb ? "active" : "not supported on this platform"}',
-                                style: TextStyle(
-                                  fontFamily: AppTypography.fontFamily,
-                                  fontSize: AppTypography.micro,
-                                  color: AppColors.amber,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.m),
