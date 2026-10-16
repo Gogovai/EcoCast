@@ -122,7 +122,10 @@ Future<ProviderContainer> _pumpComposer(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        theme: ThemeData(brightness: brightness),
+        theme: ThemeData(
+          brightness: brightness,
+          platform: TargetPlatform.android,
+        ),
         home: Scaffold(
           resizeToAvoidBottomInset: true,
           body: SafeArea(
@@ -178,7 +181,10 @@ Future<ValueNotifier<LiveComment?>> _pumpReplyComposer(
       child: ValueListenableBuilder<LiveComment?>(
         valueListenable: replyTarget,
         builder: (context, replyTo, _) => MaterialApp(
-          theme: ThemeData(brightness: Brightness.dark),
+          theme: ThemeData(
+            brightness: Brightness.dark,
+            platform: TargetPlatform.android,
+          ),
           home: Scaffold(
             body: Align(
               alignment: Alignment.bottomCenter,
@@ -219,10 +225,15 @@ void main() {
         expect(_sendButton, findsNothing);
         expect(repo.sendCalls, 0);
 
-        // Whitespace-only → still hidden, still nothing sent.
+        // Focusing the input reveals a disabled send control. Whitespace
+        // remains unsendable.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+        await tester.pump();
         await tester.enterText(_field, '   ');
         await tester.pump();
-        expect(_sendButton, findsNothing);
+        expect(_sendButton, findsOneWidget);
+        await tester.tap(_sendButton);
+        await tester.pump();
         expect(repo.sendCalls, 0);
 
         // Real text → send fires and the trimmed value is delivered.
@@ -235,6 +246,8 @@ void main() {
         await tester.pump();
         expect(repo.sendCalls, 1);
         expect(repo.sent.single.text, 'hello live');
+        expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isFalse);
+        expect(find.bySemanticsLabel('Emoji'), findsOneWidget);
       },
     );
 
@@ -278,7 +291,7 @@ void main() {
         gate.complete();
         repo.gate = null;
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 60));
+        await tester.pump(const Duration(milliseconds: 180));
         await tester.pump();
         expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
         expect(
@@ -483,6 +496,51 @@ void main() {
         await tester.pump(const Duration(milliseconds: 60));
         await tester.pump();
         expect(repo.sent.single.text, 'above the keyboard');
+      },
+    );
+
+    testWidgets(
+      'keyboard dismissal preserves the draft and restores controls',
+      (tester) async {
+        await _pumpComposer(tester, viewport: const Size(320, 640));
+
+        await tester.tap(_field);
+        await tester.pump();
+        tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 180));
+        expect(_sendButton, findsOneWidget);
+        expect(find.bySemanticsLabel('Emoji'), findsNothing);
+
+        await tester.enterText(_field, 'keep this draft');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 180));
+        expect(find.bySemanticsLabel('Send a gift'), findsNothing);
+
+        // Simulate the platform reporting that the software keyboard closed
+        // while the text field still owns focus.
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 180));
+
+        expect(
+          tester.widget<TextField>(_field).controller!.text,
+          'keep this draft',
+        );
+        expect(find.bySemanticsLabel('Emoji'), findsOneWidget);
+        expect(find.bySemanticsLabel('Send a gift'), findsOneWidget);
+
+        // Reopening the keyboard resumes the focused layout without losing
+        // the draft.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 180));
+        expect(
+          tester.widget<TextField>(_field).controller!.text,
+          'keep this draft',
+        );
+        expect(find.bySemanticsLabel('Emoji'), findsNothing);
+        expect(_sendButton, findsOneWidget);
       },
     );
   });

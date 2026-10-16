@@ -116,9 +116,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          LiveRoomBackgroundAudio(
-            key: ValueKey(room.id),
-          ),
+          LiveRoomBackgroundAudio(key: ValueKey(room.id)),
           // Backdrop
           _RoomBackdrop(
             coverUrl: host == null ? room.coverUrl : host.coverImageUrl,
@@ -285,10 +283,15 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
               ? (data['storage_path'] as String? ?? '')
               : '';
           mimeType = data is Map && data['mime_type'] is String
-              ? (data['mime_type'] as String).split(';').first.trim().toLowerCase()
+              ? (data['mime_type'] as String)
+                    .split(';')
+                    .first
+                    .trim()
+                    .toLowerCase()
               : 'audio/mpeg';
           if (data is Map && data['duration_seconds'] is num) {
-            recordingDurationSeconds = (data['duration_seconds'] as num).round();
+            recordingDurationSeconds = (data['duration_seconds'] as num)
+                .round();
           }
           if (storagePath.isEmpty) {
             throw StateError('Server recording did not return a storage path');
@@ -307,11 +310,17 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           return;
         }
         try {
-          await _finalizeRecordingPath(storagePath, recordingDurationSeconds, mimeType);
+          await _finalizeRecordingPath(
+            storagePath,
+            recordingDurationSeconds,
+            mimeType,
+          );
         } catch (e) {
           // Keep the stop control active: the server file is retained and a
           // second stop request can safely retry episode finalization.
-          debugPrint('[creator_live] mixed recording episode finalization failed: $e');
+          debugPrint(
+            '[creator_live] mixed recording episode finalization failed: $e',
+          );
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -397,7 +406,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not start recording: LiveKit room unavailable.')),
+            const SnackBar(
+              content: Text(
+                'Could not start recording: LiveKit room unavailable.',
+              ),
+            ),
           );
         }
         return;
@@ -410,9 +423,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            serverStarted
-                ? 'Mixed room recording started'
-                : 'Local microphone recording started (guests/music may be missing)',
+            serverStarted ? 'Mixed room recording started' : 'Local microphone recording started (guests/music may be missing)',
           ),
         ),
       );
@@ -440,14 +451,16 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       if (userId == null) throw StateError('User not authenticated');
       final storagePath =
           '$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await client.storage.from('audio').uploadBinary(
-        storagePath,
-        Uint8List.fromList(bytes),
-        fileOptions: FileOptions(
-          upsert: false,
-          contentType: mimeType.split(';').first.trim(),
-        ),
-      );
+      await client.storage
+          .from('audio')
+          .uploadBinary(
+            storagePath,
+            Uint8List.fromList(bytes),
+            fileOptions: FileOptions(
+              upsert: false,
+              contentType: mimeType.split(';').first.trim(),
+            ),
+          );
       await _finalizeRecordingPath(storagePath, duration, mimeType);
     } catch (e) {
       debugPrint('[creator_live] recording upload failed: $e');
@@ -483,11 +496,13 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     int? episodeId;
     final data = result.data;
     if (data is Map) {
-      episodeId = (data['episode_public_id'] ??
-              data['episode_id'] ??
-              data['episodeId'] ??
-              data['public_id'] ??
-              data['PublicId']) as int?;
+      episodeId =
+          (data['episode_public_id'] ??
+                  data['episode_id'] ??
+                  data['episodeId'] ??
+                  data['public_id'] ??
+                  data['PublicId'])
+              as int?;
       final nested = data['episode'];
       if (episodeId == null && nested is Map) {
         episodeId = (nested['PublicId'] ?? nested['public_id']) as int?;
@@ -499,7 +514,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     if (episodeId != null && episodeId > 0) {
       _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Recording saved (${mins}m ${secs}s) — edit and publish')),
+        SnackBar(
+          content: Text(
+            'Recording saved (${mins}m ${secs}s) — edit and publish',
+          ),
+        ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(

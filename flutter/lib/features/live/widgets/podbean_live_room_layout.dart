@@ -1338,6 +1338,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
     final isPending = widget.stage?.status == StageStatus.pending;
     final host = ref.watch(liveHostProvider).host;
     final hasBackgroundAudio = host?.backgroundAudioUrl?.isNotEmpty ?? false;
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
@@ -1412,7 +1413,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   },
                 ),
               ),
-              if (!_focused) ...[
+              if (!_focused || !keyboardVisible) ...[
                 const SizedBox(width: 6),
                 if (!widget.isHost)
                   if (isPending)
