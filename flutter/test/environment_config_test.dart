@@ -16,7 +16,8 @@ import 'package:ecocast/core/config/supabase_config.dart';
 void main() {
   // True only for a plain `flutter test` run (no --dart-define), which is the
   // only configuration where the fallback defaults below are observable.
-  const noDefines = String.fromEnvironment('APP_ENV') == '' &&
+  const noDefines =
+      String.fromEnvironment('APP_ENV') == '' &&
       String.fromEnvironment('SUPABASE_URL') == '';
 
   test('environment defaults to development when not explicitly set', () {
@@ -33,6 +34,48 @@ void main() {
     expect(SupabaseConfig.isConfigured, isTrue);
     expect(SupabaseConfig.configWarning, isNull);
   });
+
+  test(
+    'empty credentials are never considered configured (deploy regression)',
+    () {
+      // The October 2026 outage: `--dart-define=SUPABASE_URL=""` overrode the
+      // production default, baked an empty URL into the bundle, and sign-in
+      // POSTed to the app's own origin (Vercel answered 405). Empty creds must
+      // send a build to demo mode instead of issuing auth requests.
+      expect(
+        SupabaseConfig.isConfiguredWith(url: '', anonKey: 'anything'),
+        isFalse,
+      );
+      expect(
+        SupabaseConfig.isConfiguredWith(
+          url: 'https://x.supabase.co',
+          anonKey: '',
+        ),
+        isFalse,
+      );
+      expect(
+        SupabaseConfig.isConfiguredWith(
+          url: 'not-a-url',
+          anonKey: 'test-public-key',
+        ),
+        isFalse,
+      );
+      expect(
+        SupabaseConfig.isConfiguredWith(
+          url: 'http://localhost:54321',
+          anonKey: 'test-public-key',
+        ),
+        isTrue,
+      );
+      expect(
+        SupabaseConfig.isConfiguredWith(
+          url: SupabaseConfig.productionUrl,
+          anonKey: SupabaseConfig.productionAnonKey,
+        ),
+        isTrue,
+      );
+    },
+  );
 
   test('isConfigured and configWarning are exact inverses', () {
     if (SupabaseConfig.isConfigured) {

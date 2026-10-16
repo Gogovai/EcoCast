@@ -42,12 +42,31 @@ abstract final class SupabaseConfig {
       String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: _defaultAnonKey);
 
   /// Whether real Supabase credentials are configured — i.e. [url] and
-  /// [anonKey] are not the placeholder values.
-  static bool get isConfigured {
-    if (url.contains('your-project') || anonKey.contains('your-anon')) {
+  /// [anonKey] are present and not the placeholder values.
+  ///
+  /// Empty values are explicitly *not* configured. Historically the deploy
+  /// pipeline passed `--dart-define=SUPABASE_URL=""`, which overrides the
+  /// [productionUrl] default (defaultValue only applies when the define is
+  /// absent) and made the auth client issue requests against the app's own
+  /// origin — failing all sign-ins with a bare HTTP 405 from the SPA rewrite.
+  /// Treating empty as unconfigured sends such a build to demo mode with a
+  /// loud [configWarning] instead.
+  static bool get isConfigured =>
+      isConfiguredWith(url: url, anonKey: anonKey);
+
+  /// Pure predicate of [isConfigured] so the contract is directly testable.
+  static bool isConfiguredWith({required String url, required String anonKey}) {
+    final normalizedUrl = url.trim();
+    final normalizedKey = anonKey.trim();
+    if (normalizedUrl.isEmpty || normalizedKey.isEmpty) return false;
+    if (normalizedUrl.contains('your-project') ||
+        normalizedKey.contains('your-anon')) {
       return false;
     }
-    return true;
+    final parsedUrl = Uri.tryParse(normalizedUrl);
+    return parsedUrl != null &&
+        (parsedUrl.scheme == 'http' || parsedUrl.scheme == 'https') &&
+        parsedUrl.host.isNotEmpty;
   }
 
   /// Non-null when the active environment is not usable, with the reason.

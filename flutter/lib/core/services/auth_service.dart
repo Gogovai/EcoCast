@@ -21,18 +21,14 @@ import 'app_user.dart';
 /// Supabase credentials are wired up via `--dart-define`.
 class AuthService {
   AuthService({SupabaseClient? client})
-      : _client = client ?? _resolveSupabaseClient();
+    : _client = client ?? _resolveSupabaseClient();
 
   final SupabaseClient? _client;
 
   /// Resolves the real Supabase client, or `null` (demo mode) when no
   /// credentials are configured or the SDK isn't initialized.
   static SupabaseClient? _resolveSupabaseClient() {
-    // Placeholder credentials → real calls would fail anyway; stay in demo.
-    if (SupabaseConfig.url.contains('your-project') ||
-        SupabaseConfig.anonKey.contains('your-anon')) {
-      return null;
-    }
+    if (!SupabaseConfig.isConfigured) return null;
     try {
       return Supabase.instance.client;
     } catch (_) {
@@ -199,10 +195,7 @@ class AuthService {
       throw StateError('No signed-in session to resend verification to.');
     }
     try {
-      await _client!.auth.resend(
-        type: OtpType.email,
-        email: email,
-      );
+      await _client!.auth.resend(type: OtpType.email, email: email);
     } catch (e) {
       debugPrint('Resend verification error: $e');
       rethrow;
@@ -215,9 +208,7 @@ class AuthService {
   /// devices can't keep using stale tokens (the current session stays).
   Future<void> updatePassword(String newPassword) async {
     try {
-      await _client!.auth.updateUser(
-        UserAttributes(password: newPassword),
-      );
+      await _client!.auth.updateUser(UserAttributes(password: newPassword));
       // Revoke all other sessions (not `global`, which would also sign out
       // this device mid-flow). Failure here is non-fatal: the password
       // itself is already updated.
