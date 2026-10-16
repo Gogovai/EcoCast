@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
 import '../core/services/app_user.dart';
+import '../core/widgets/app_network_image.dart';
 import '../data/ecocast.dart';
 import '../features/library/playlist_data.dart' show Playlist;
 import '../features/profile/profile_data.dart';
@@ -16,10 +17,12 @@ import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
-final _profileStatsProvider =
-    FutureProvider.family<ProfileStats, String>((ref, userId) {
-      return ref.watch(profileRepositoryProvider).getStats(userId);
-    });
+final _profileStatsProvider = FutureProvider.family<ProfileStats, String>((
+  ref,
+  userId,
+) {
+  return ref.watch(profileRepositoryProvider).getStats(userId);
+});
 
 /// Accounts the signed-in user follows (drives the Followed Creators rail).
 final _followedProfilesProvider =
@@ -33,7 +36,9 @@ final _followedPlaylistsProvider = FutureProvider<List<Playlist>>((ref) {
 });
 
 /// Real listening history (Recent Activity timeline).
-final _profileHistoryProvider = FutureProvider<List<LibraryHistoryEntry>>((ref) {
+final _profileHistoryProvider = FutureProvider<List<LibraryHistoryEntry>>((
+  ref,
+) {
   return ref.watch(podcastRepositoryProvider).getHistoryEntries();
 });
 
@@ -56,40 +61,40 @@ class ProfileScreen extends ConsumerWidget {
         child: ResponsiveFrame(
           child: Column(
             children: [
-            _ProfileHeader(
-              onBack: onBackToHome ?? () => Navigator.of(context).pop(),
-              onSettings: () => context.push(AppRoutes.settings),
-              onEditProfile: () => _editProfile(context, ref, user),
-              displayName: user?.displayName ?? 'Guest',
-              email: user?.email ?? '',
-              avatarUrl: user?.avatarUrl ?? '',
-              followers: stats == null ? '—' : compactCount(stats.followers),
-              following: stats == null ? '—' : compactCount(stats.following),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 150),
-                children: [
-                  // Creator dashboard — creators only (listeners keep the
-                  // plain profile: edit profile, playlists, activity).
-                  if (isCreator)
-                    _CreatorDashboardCard(
-                      onOpen: () => context.push(AppRoutes.dashboard),
-                    ),
-                  const _FollowedCreators(),
-                  const _SavedPlaylists(),
-                  const _RecentActivity(),
-                  _LogoutSection(
-                    onLogout: () async {
-                      await ref.read(authUserProvider.notifier).signOut();
-                      if (context.mounted) context.go(AppRoutes.login);
-                    },
-                  ),
-                ],
+              _ProfileHeader(
+                onBack: onBackToHome ?? () => Navigator.of(context).pop(),
+                onSettings: () => context.push(AppRoutes.settings),
+                onEditProfile: () => _editProfile(context, ref, user),
+                displayName: user?.displayName ?? 'Guest',
+                email: user?.email ?? '',
+                avatarUrl: user?.avatarUrl ?? '',
+                followers: stats == null ? '—' : compactCount(stats.followers),
+                following: stats == null ? '—' : compactCount(stats.following),
               ),
-            ),
-          ],
-        ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 150),
+                  children: [
+                    // Creator dashboard — creators only (listeners keep the
+                    // plain profile: edit profile, playlists, activity).
+                    if (isCreator)
+                      _CreatorDashboardCard(
+                        onOpen: () => context.push(AppRoutes.dashboard),
+                      ),
+                    const _FollowedCreators(),
+                    const _SavedPlaylists(),
+                    const _RecentActivity(),
+                    _LogoutSection(
+                      onLogout: () async {
+                        await ref.read(authUserProvider.notifier).signOut();
+                        if (context.mounted) context.go(AppRoutes.login);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -167,11 +172,11 @@ class _ProfileHeader extends StatelessWidget {
                   ),
                 ),
                 child: ClipOval(
-                  child: Image.network(
-                    artworkUrl(avatar, width: 256),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
-                        ColoredBox(color: AppColors.surfaceSubtle),
+                  child: AppNetworkImage(
+                    url: artworkUrl(avatar, width: 256),
+                    cacheBuster: avatarUrl.isNotEmpty
+                        ? avatarUrl.hashCode.toString()
+                        : null,
                   ),
                 ),
               ),
@@ -350,9 +355,8 @@ Future<void> _editProfile(
   AppUser? user,
 ) async {
   if (user == null) return;
-  await Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => const ProfileEditPage()),
-  );
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const ProfileEditPage()));
   try {
     await ref.read(authUserProvider.notifier).refreshCurrentUser();
   } catch (_) {}
@@ -360,10 +364,7 @@ Future<void> _editProfile(
 
 /// Edit display name / username / bio and save to the backend.
 class _EditProfileDialog extends ConsumerStatefulWidget {
-  const _EditProfileDialog({
-    required this.displayName,
-    required this.username,
-  });
+  const _EditProfileDialog({required this.displayName, required this.username});
 
   final String displayName;
   final String username;
@@ -384,8 +385,9 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.displayName);
-    _usernameController =
-        TextEditingController(text: widget.username.replaceFirst('@', ''));
+    _usernameController = TextEditingController(
+      text: widget.username.replaceFirst('@', ''),
+    );
     _bioController = TextEditingController();
   }
 
@@ -408,13 +410,15 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
     }
     setState(() => _checking = true);
     try {
-    final available = await ref
-        .read(profileRepositoryProvider)
-        .isUsernameAvailable(value);
+      final available = await ref
+          .read(profileRepositoryProvider)
+          .isUsernameAvailable(value);
       if (mounted) {
         setState(() {
           _available = available;
-          _usernameError = available ? null : 'That username is taken — try another.';
+          _usernameError = available
+              ? null
+              : 'That username is taken — try another.';
         });
       }
     } catch (_) {
@@ -442,11 +446,13 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
       setState(() => _usernameError = 'That username is taken — try another.');
       return;
     }
-    Navigator.of(context).pop(ProfileEditResult(
-      displayName: name,
-      username: handle,
-      bio: _bioController.text.trim(),
-    ));
+    Navigator.of(context).pop(
+      ProfileEditResult(
+        displayName: name,
+        username: handle,
+        bio: _bioController.text.trim(),
+      ),
+    );
   }
 
   @override
@@ -477,17 +483,17 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
                 labelText: 'Username',
                 prefixText: '@',
                 border: const OutlineInputBorder(),
-                helperText: _usernameError ??
+                helperText:
+                    _usernameError ??
                     (_checking
                         ? 'Checking…'
                         : (_available
-                            ? 'Letters, numbers, _ and . only'
-                            : 'That username is taken')),
+                              ? 'Letters, numbers, _ and . only'
+                              : 'That username is taken')),
                 helperStyle: TextStyle(
-                  color:
-                      _usernameError != null || !_available
-                          ? AppColors.red
-                          : null,
+                  color: _usernameError != null || !_available
+                      ? AppColors.red
+                      : null,
                 ),
               ),
             ),
@@ -565,7 +571,8 @@ class _FollowedCreators extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
     if (user == null) return const SizedBox.shrink();
-    final followed = ref.watch(_followedProfilesProvider(user.id)).value ?? const [];
+    final followed =
+        ref.watch(_followedProfilesProvider(user.id)).value ?? const [];
     if (followed.isEmpty) return const SizedBox.shrink();
 
     return Column(
@@ -592,10 +599,7 @@ class _FollowedCreators extends ConsumerWidget {
                   : c.avatarUrl.trim();
               return GestureDetector(
                 onTap: () => context.push(
-                  AppRoutes.publicProfile.replaceFirst(
-                    ':username',
-                    c.username,
-                  ),
+                  AppRoutes.publicProfile.replaceFirst(':username', c.username),
                 ),
                 child: Container(
                   width: 128,
@@ -711,7 +715,8 @@ class _SavedPlaylists extends ConsumerWidget {
                   ? ''
                   : artworkUrl(p.artworkUrl!),
               title: p.name,
-              meta: '${p.episodeCount} ${p.episodeCount == 1 ? 'ITEM' : 'ITEMS'}',
+              meta:
+                  '${p.episodeCount} ${p.episodeCount == 1 ? 'ITEM' : 'ITEMS'}',
               onTap: () => context.push(
                 AppRoutes.playlist.replaceFirst(':id', '${p.id}'),
               ),
@@ -917,10 +922,7 @@ class _ActivityRow extends StatelessWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.textTertiary,
-                  ),
+                  style: TextStyle(fontSize: 10, color: AppColors.textTertiary),
                 ),
               ],
             ),
