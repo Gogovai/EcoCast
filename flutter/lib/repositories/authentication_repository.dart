@@ -392,7 +392,9 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
 
   Future<AppUser> signInWithGoogle() async {
     final repo = ref.read(authenticationRepositoryProvider);
-    return repo.signInWithGoogle();
+    final user = await repo.signInWithGoogle();
+    state = AsyncValue<AppUser?>.data(user);
+    return user;
   }
 
   Future<AppUser> signUpWithEmail({
@@ -413,7 +415,9 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
     required String password,
   }) async {
     final repo = ref.read(authenticationRepositoryProvider);
-    return repo.signInWithEmail(email: email, password: password);
+    final user = await repo.signInWithEmail(email: email, password: password);
+    state = AsyncValue<AppUser?>.data(user);
+    return user;
   }
 
   Future<void> resetPassword(String email) async {
