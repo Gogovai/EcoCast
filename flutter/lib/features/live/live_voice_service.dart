@@ -382,7 +382,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }) async {
     // A newer connection request supersedes this attempt. Disconnect the
     // old transport without invalidating the generation owned by this call.
-    await _disconnectCurrent(invalidatePending: false);
+    await _disconnectCurrent(
+      invalidatePending: false,
+      expectedGeneration: generation,
+    );
     if (_disposed || generation != _connectGeneration) return;
     final targetRoomId = roomId;
     _roomId = targetRoomId;
@@ -709,7 +712,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// Leaves the current voice room and resets state.
   Future<void> disconnect() => _disconnectCurrent(invalidatePending: true);
 
-  Future<void> _disconnectCurrent({required bool invalidatePending}) async {
+  Future<void> _disconnectCurrent({
+    required bool invalidatePending,
+    int? expectedGeneration,
+  }) async {
     if (invalidatePending) {
       _connectGeneration++;
       _connectFuture = null;
@@ -730,8 +736,18 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
       room.dispose();
     }
+    // A newer connection may have started while this transport was closing.
+    // Never let an older disconnect reset the newer room's state.
+    if (expectedGeneration != null &&
+        expectedGeneration != _connectGeneration) {
+      return;
+    }
     // Stop background audio on disconnect
     await _bgAudioPublisher?.stopPlaying();
+    if (expectedGeneration != null &&
+        expectedGeneration != _connectGeneration) {
+      return;
+    }
     _roomId = 0;
     _userMicEnabled = true;
     // Only write state when there was something to tear down — this keeps
