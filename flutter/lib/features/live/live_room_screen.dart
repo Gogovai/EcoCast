@@ -59,6 +59,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   bool _roomEnded = false;
   bool _effectiveIsHost = false;
   String? _voiceFailureMessage;
+  String? _membershipFailureMessage;
   String _failureMessage = 'Could not connect to the live room.';
   Timer? _heartbeat;
   Timer? _sessionWarningTimer;
@@ -139,10 +140,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           debugPrint('[live_room] membership join failed: $error');
           if (mounted) {
             setState(() {
-              _failed = true;
-              _resolving = false;
+              // Keep the resolved room visible even when membership fails. The
+              // room shell is independent of membership/LiveKit transport state.
+              _membershipFailureMessage =
+                  'You could not join this live room. Check your access and connection, then retry.';
               _joined = false;
-              _failureMessage = 'You could not join this live room. Check your access and connection, then retry.';
             });
           }
           return;
@@ -161,6 +163,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       setState(() {
         _joined = true;
         _membershipJoined = !_effectiveIsHost;
+        _membershipFailureMessage = null;
       });
       ref.read(liveCommentProvider.notifier).startListening(liveRoom.id);
       ref.read(liveReactionProvider.notifier).startListening(liveRoom.id);
@@ -194,6 +197,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       _failed = false;
       _resolving = true;
       _joined = false;
+      _membershipFailureMessage = null;
       _resolvedRoom = null;
     });
     await _resolveAndEnter();
@@ -704,7 +708,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         ),
       );
     }
-    if (_resolving || room == null || !_joined) {
+    // Once the room record is resolved, render its UI immediately. Membership
+    // and LiveKit can take time; neither is a visual-render prerequisite.
+    if (_resolving || room == null) {
       return const Scaffold(
         backgroundColor: AppColors.background,
         body: Center(
@@ -744,6 +750,35 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                   onExitRequest: _handleExitRequest,
                 ),
         ),
+        if (_membershipFailureMessage != null)
+          Positioned(
+            top: MediaQuery.paddingOf(context).padding.top + 8,
+            left: 12,
+            right: 12,
+            child: Material(
+              color: const Color(0xFF32191B),
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.lock_outline, color: Colors.white, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _membershipFailureMessage!,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _retryEntry,
+                      child: const Text('Retry join'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         if (_voiceFailureMessage != null)
           Positioned(
             top: MediaQuery.paddingOf(context).top + 8,
