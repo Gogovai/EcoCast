@@ -68,13 +68,15 @@ https://ecocast-99fcqsv4w-gogovisamuel622-9626s-projects.vercel.app
 
 ### STEP 4: Approved Speaker Test
 
-1. In Browser B (Listener), click "Request to Speak" or raise hand
-2. In Browser A (Creator), approve the speaker request
-3. In Browser B, grant microphone permission when prompted
-4. Browser B should now be publishing audio
-5. In Browser A, verify you can hear Browser B's speaker
+1. In Browser B (Listener), tap Request to Speak
+2. Confirm Browser B shows the request as pending
+3. In Browser A (Creator), approve the speaker request from the call-in queue
+4. In Browser B, confirm the pending request clears and the listener is now on stage
+5. If prompted, grant microphone permission in Browser B
+6. In Browser A, verify you can hear Browser B's speaker
 
 **Record:** Approved speaker heard: [YES/NO]
+**Record:** Pending state cleared promptly on listener side: [YES/NO]
 
 ---
 

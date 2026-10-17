@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../core/config/supabase_config.dart';
 
 /// Repository for content moderation queue
@@ -18,7 +19,8 @@ class ModerationRepository {
     final userId = client.auth.currentUser?.id;
     if (userId == null) return [];
 
-    var query = client.from('moderation_queue')
+    var query = client
+        .from('moderation_queue')
         .select()
         .eq('creator_id', userId);
 
@@ -79,61 +81,26 @@ class ModerationRepository {
     return response != null ? ModerationItem.fromJson(response) : null;
   }
 
-  /// Admin: Claim item for review
-  Future<ModerationItem> claimItem(String queueId, String reviewerId) async {
-    final response = await client
-        .from('moderation_queue')
-        .update({
-          'status': 'under_review',
-          'assigned_to': reviewerId,
-          'updated_at': DateTime.now().toIso8601String(),
-        })
-        .eq('queue_id', queueId)
-        .select()
-        .single();
-
-    return ModerationItem.fromJson(response);
-  }
-
   /// Admin: Make decision on item
   Future<ModerationItem> decideItem({
     required String queueId,
     required ModerationDecision decision,
     String? reason,
     String? notes,
-    String? reviewedBy,
   }) async {
-    final updates = <String, dynamic>{
-      'decision': decision.name,
-      'decision_reason': reason,
-      'decision_notes': notes,
-      'reviewed_at': DateTime.now().toIso8601String(),
-      'reviewed_by': reviewedBy,
-      'updated_at': DateTime.now().toIso8601String(),
-    };
-
-    switch (decision) {
-      case ModerationDecision.approve:
-        updates['status'] = 'approved';
-        updates['published_at'] = DateTime.now().toIso8601String();
-        break;
-      case ModerationDecision.reject:
-        updates['status'] = 'rejected';
-        updates['rejected_at'] = DateTime.now().toIso8601String();
-        break;
-      case ModerationDecision.requireChanges:
-        updates['status'] = 'requires_changes';
-        break;
+    final response = await client.rpc(
+      'admin_decide_moderation_item',
+      params: {
+        'p_queue_id': queueId,
+        'p_decision': decision.name,
+        'p_reason': reason,
+        'p_notes': notes,
+      },
+    );
+    if (response is! Map) {
+      throw StateError('The moderation decision returned no queue item.');
     }
-
-    final response = await client
-        .from('moderation_queue')
-        .update(updates)
-        .eq('queue_id', queueId)
-        .select()
-        .single();
-
-    return ModerationItem.fromJson(response);
+    return ModerationItem.fromJson(Map<String, dynamic>.from(response));
   }
 
   /// Admin: Update auto-screening results
@@ -150,7 +117,9 @@ class ModerationRepository {
           'auto_screened_at': DateTime.now().toIso8601String(),
           'updated_at': DateTime.now().toIso8601String(),
           // Auto-approve if passed and no flags
-          'status': status == AutoScreeningStatus.passed ? 'auto_approved' : 'pending',
+          'status': status == AutoScreeningStatus.passed
+              ? 'auto_approved'
+              : 'pending',
         })
         .eq('queue_id', queueId)
         .select()
@@ -168,9 +137,21 @@ class ModerationRepository {
     final data = response as List;
     return ModerationStats(
       total: data.length,
-      byStatus: _countBy(data, 'status', ModerationStatus.values.map((e) => e.name).toList()),
-      byPriority: _countBy(data, 'priority', ModerationPriority.values.map((e) => e.name).toList()),
-      byContentType: _countBy(data, 'content_type', ModerationContentType.values.map((e) => e.name).toList()),
+      byStatus: _countBy(
+        data,
+        'status',
+        ModerationStatus.values.map((e) => e.name).toList(),
+      ),
+      byPriority: _countBy(
+        data,
+        'priority',
+        ModerationPriority.values.map((e) => e.name).toList(),
+      ),
+      byContentType: _countBy(
+        data,
+        'content_type',
+        ModerationContentType.values.map((e) => e.name).toList(),
+      ),
     );
   }
 
@@ -252,7 +233,8 @@ class ModerationItem {
       (e) => e.name == json['auto_screening_status'],
       orElse: () => AutoScreeningStatus.pending,
     ),
-    autoScreeningResults: json['auto_screening_results'] as Map<String, dynamic>?,
+    autoScreeningResults:
+        json['auto_screening_results'] as Map<String, dynamic>?,
     autoScreenedAt: json['auto_screened_at'] != null
         ? DateTime.parse(json['auto_screened_at'] as String)
         : null,
@@ -306,18 +288,9 @@ class ModerationItem {
       (autoScreeningStatus == AutoScreeningStatus.flagged);
 }
 
-enum ModerationContentType {
-  podcast,
-  episode,
-  liveRoom,
-}
+enum ModerationContentType { podcast, episode, liveRoom }
 
-enum AutoScreeningStatus {
-  pending,
-  passed,
-  flagged,
-  error,
-}
+enum AutoScreeningStatus { pending, passed, flagged, error }
 
 enum ModerationStatus {
   pending,
@@ -328,18 +301,9 @@ enum ModerationStatus {
   requiresChanges,
 }
 
-enum ModerationPriority {
-  low,
-  normal,
-  high,
-  urgent,
-}
+enum ModerationPriority { low, normal, high, urgent }
 
-enum ModerationDecision {
-  approve,
-  reject,
-  requireChanges,
-}
+enum ModerationDecision { approve, reject, requireChanges }
 
 /// Statistics for admin dashboard
 class ModerationStats {

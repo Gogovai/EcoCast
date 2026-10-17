@@ -6,12 +6,29 @@ import '../../repositories/live_repository.dart';
 import 'live_data.dart';
 
 class LiveRoomTelemetryState {
-  const LiveRoomTelemetryState({this.stats, this.listeners = const [], this.viewerEvents = const []});
+  const LiveRoomTelemetryState({
+    this.stats,
+    this.listeners = const [],
+    this.viewerEvents = const [],
+    this.currentListenerIds = const [],
+  });
   final LiveRoomStats? stats;
   final List<ListenerViewer> listeners;
   final List<LiveViewerEvent> viewerEvents;
+  final List<String> currentListenerIds;
 
-  LiveRoomTelemetryState copyWith({LiveRoomStats? stats, List<ListenerViewer>? listeners, List<LiveViewerEvent>? viewerEvents}) => LiveRoomTelemetryState(stats: stats ?? this.stats, listeners: listeners ?? this.listeners, viewerEvents: viewerEvents ?? this.viewerEvents);
+  LiveRoomTelemetryState copyWith({
+    LiveRoomStats? stats,
+    List<ListenerViewer>? listeners,
+    List<LiveViewerEvent>? viewerEvents,
+    List<String>? currentListenerIds,
+  }) =>
+      LiveRoomTelemetryState(
+        stats: stats ?? this.stats,
+        listeners: listeners ?? this.listeners,
+        viewerEvents: viewerEvents ?? this.viewerEvents,
+        currentListenerIds: currentListenerIds ?? this.currentListenerIds,
+      );
 }
 
 class LiveRoomTelemetryNotifier extends Notifier<LiveRoomTelemetryState> {
@@ -30,7 +47,22 @@ class LiveRoomTelemetryNotifier extends Notifier<LiveRoomTelemetryState> {
     stopListening();
     _roomId = roomId;
     final repo = ref.read(liveRepositoryProvider);
-    _statsSub = repo.liveStatsStream(roomId).listen((stats) => state = state.copyWith(stats: stats));
+    _statsSub = repo.liveStatsStream(roomId).listen((stats) {
+      final ids = List<String>.from(stats.currentListenerIds ?? const []);
+      final current = <ListenerViewer>[];
+      for (final id in ids) {
+        final existing = current.where((v) => v.id == id).firstOrNull;
+        if (existing != null) {
+          current.removeWhere((v) => v.id == id);
+          current.add(existing);
+        }
+      }
+      state = state.copyWith(
+        stats: stats,
+        currentListenerIds: ids,
+        listeners: current,
+      );
+    });
     _eventsSub = repo.liveViewerEvents(roomId).listen(_onViewerEvent);
   }
 
@@ -40,14 +72,22 @@ class LiveRoomTelemetryNotifier extends Notifier<LiveRoomTelemetryState> {
   }
 
   void _onViewerEvent(LiveViewerEvent event) {
-    final current = List<ListenerViewer>.from(state.listeners);
+    final ids = List<String>.from(state.currentListenerIds);
     if (event.joined) {
-      current.removeWhere((v) => v.id == event.id);
-      current.add(ListenerViewer(id: event.id, name: event.name, avatar: event.avatar));
-      if (current.length > 6) current.removeAt(0);
-    } else { current.removeWhere((v) => v.id == event.id); }
+      if (!ids.contains(event.id)) ids.add(event.id);
+    } else {
+      ids.removeWhere((id) => id == event.id);
+    }
+    final current = <ListenerViewer>[];
+    for (final id in ids) {
+      current.add(ListenerViewer(id: id, name: event.name, avatar: event.avatar));
+    }
     final events = [...state.viewerEvents, event];
-    state = state.copyWith(viewerEvents: events.length > 40 ? events.sublist(events.length - 40) : events, listeners: current);
+    state = state.copyWith(
+      currentListenerIds: ids,
+      listeners: current,
+      viewerEvents: events.length > 40 ? events.sublist(events.length - 40) : events,
+    );
   }
 }
 

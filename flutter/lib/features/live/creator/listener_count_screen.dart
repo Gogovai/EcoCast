@@ -28,6 +28,16 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
   _ListenerFilter _listenerFilter = _ListenerFilter.all;
 
   @override
+  void initState() {
+    super.initState();
+    // The roster is loaded once when the host room opens; re-read it on entry
+    // so listeners who joined since then appear without a manual refresh.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(liveHostProvider.notifier).refreshAudience();
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -37,14 +47,50 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
   Widget build(BuildContext context) {
     final telemetry = ref.watch(liveRoomTelemetryProvider);
     final hostState = ref.watch(liveHostProvider);
+    // Realtime presence drives the count; mirror each change into the roster
+    // so the participant cards stay synchronized with it.
+    ref.listen(liveRoomTelemetryProvider.select((s) => s.stats?.listeners), (
+      previous,
+      next,
+    ) {
+      if (next != null && next != previous) {
+        ref.read(liveHostProvider.notifier).refreshAudience();
+      }
+    });
     final stats = telemetry.stats;
     final totalListeners = stats?.listeners ?? 0;
     final requests = hostState.requests;
     final audience = hostState.audience;
 
-    final listeners = audience.where(
-      (member) => !member.onStage && member.role != 'host',
-    );
+    // Prefer the authoritative connected-listener ids from the live telemetry
+    // path, which excludes the host and separates listeners from stage
+    // speakers. Fall back to the host audience snapshot only when that live
+    // path has not yet produced ids.
+    final liveListenerIds = stats?.currentListenerIds ?? const [];
+    final liveSpeakerIds = stats?.speakers.map((s) => s.id).toSet() ?? const {};
+
+    final audienceById = <String, AudienceMember>{};
+    for (final m in audience) {
+      audienceById[m.id] = m;
+    }
+
+    final listeners = <AudienceMember>[];
+    if (liveListenerIds.isNotEmpty) {
+      for (final id in liveListenerIds) {
+        final existing = audienceById[id];
+        listeners.add(existing != null
+            ? existing.copyWith(onStage: liveSpeakerIds.contains(id))
+            : AudienceMember(
+                id: id,
+                name: existing?.name ?? 'Listener',
+                avatar: existing?.avatar ?? '',
+                onStage: liveSpeakerIds.contains(id),
+              ));
+      }
+    } else {
+      listeners.addAll(audience.where((member) => !member.onStage && member.role != 'host'));
+    }
+
     final filteredListeners = listeners
         .where(_matchesFilter)
         .where(

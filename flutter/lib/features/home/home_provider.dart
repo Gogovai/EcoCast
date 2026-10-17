@@ -3,7 +3,13 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' show Color, Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType, RealtimeChannel, SupabaseClient;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show
+        PostgresChangeEvent,
+        PostgresChangeFilter,
+        PostgresChangeFilterType,
+        RealtimeChannel,
+        SupabaseClient;
 
 import '../../core/config/supabase_config.dart';
 import '../../core/router/app_router.dart';
@@ -55,12 +61,17 @@ final homeUserProvider = FutureProvider<HomeUserInfo?>((ref) async {
   final client = SupabaseConfig.tryResolveClient();
 
   HomeUserInfo fromAuth() => HomeUserInfo(
-        displayName: auth?.displayName ?? 'Listener',
-        username: auth?.username ?? '',
-        avatarUrl: auth?.avatarUrl ?? '',
-        isCreator: auth?.role.name == 'creator',
-        isVerified: false,
-      );
+    displayName: auth?.displayName ?? 'Listener',
+    username: auth?.username ?? '',
+    avatarUrl: auth?.avatarUrl ?? '',
+    adminTier: switch (auth?.role.name) {
+      'admin' => 'admin',
+      'moderator' => 'moderator',
+      _ => null,
+    },
+    isCreator: auth?.role.name == 'creator',
+    isVerified: false,
+  );
 
   if (client == null) return auth == null ? null : fromAuth();
 
@@ -68,14 +79,30 @@ final homeUserProvider = FutureProvider<HomeUserInfo?>((ref) async {
   if (uid == null) return cached ?? (auth == null ? null : fromAuth());
 
   try {
-    final results = await Future.wait([
-      client.from('users').select('role').eq('id', uid).maybeSingle(),
-      client.from('profiles').select('display_name,username,avatar_url').eq('id', uid).maybeSingle(),
-      client.from('creator_profiles').select('is_verified').eq('user_id', uid).maybeSingle(),
+    final results = await Future.wait<Object?>([
+      client
+          .from('users')
+          .select('role')
+          .eq('id', uid)
+          .maybeSingle()
+          .then<Object?>((value) => value),
+      client
+          .from('profiles')
+          .select('display_name,username,avatar_url')
+          .eq('id', uid)
+          .maybeSingle()
+          .then<Object?>((value) => value),
+      client
+          .from('creator_profiles')
+          .select('is_verified')
+          .eq('user_id', uid)
+          .maybeSingle()
+          .then<Object?>((value) => value),
+      client.rpc('get_admin_tier').then<Object?>((value) => value),
     ]);
-    final userRow = results[0];
-    final profileRow = results[1];
-    final creatorRow = results[2];
+    final userRow = results[0] as Map<String, dynamic>?;
+    final profileRow = results[1] as Map<String, dynamic>?;
+    final creatorRow = results[2] as Map<String, dynamic>?;
 
     final info = HomeUserInfo(
       displayName: (profileRow?['display_name'] as String?)?.isNotEmpty == true
@@ -83,7 +110,11 @@ final homeUserProvider = FutureProvider<HomeUserInfo?>((ref) async {
           : (auth?.displayName ?? 'Listener'),
       username: (profileRow?['username'] as String?) ?? '',
       avatarUrl: (profileRow?['avatar_url'] as String?) ?? '',
-      isCreator: (userRow?['role'] as String?) == 'creator' ||
+      adminTier:
+          results[3] as String? ??
+          ((userRow?['role'] as String?) == 'admin' ? 'admin' : null),
+      isCreator:
+          (userRow?['role'] as String?) == 'creator' ||
           auth?.role.name == 'creator',
       isVerified: (creatorRow?['is_verified'] as bool?) ?? false,
     );
@@ -137,11 +168,13 @@ class TrendingNotifier extends AsyncNotifier<TrendingState> {
     final cached = ref.watch(homeCacheProvider).value?.trending ?? const [];
     if (cached.isNotEmpty) {
       // Serve the cache instantly, then refresh from the network below.
-      state = AsyncData(TrendingState(
-        items: cached,
-        hasMore: cached.length >= _pageSize,
-        fromCache: true,
-      ));
+      state = AsyncData(
+        TrendingState(
+          items: cached,
+          hasMore: cached.length >= _pageSize,
+          fromCache: true,
+        ),
+      );
     }
     try {
       final fetched = await _fetchPage(0);
@@ -161,12 +194,14 @@ class TrendingNotifier extends AsyncNotifier<TrendingState> {
     final current = state.value;
     if (current == null) return;
     final offset = current.items.length;
-    state = AsyncData(TrendingState(
-      items: current.items,
-      hasMore: current.hasMore,
-      loadingMore: true,
-      fromCache: current.fromCache,
-    ));
+    state = AsyncData(
+      TrendingState(
+        items: current.items,
+        hasMore: current.hasMore,
+        loadingMore: true,
+        fromCache: current.fromCache,
+      ),
+    );
     try {
       final more = await _fetchPage(offset);
       // The provider may have been invalidated (pull-to-refresh) while the
@@ -182,26 +217,27 @@ class TrendingNotifier extends AsyncNotifier<TrendingState> {
       state = AsyncData(TrendingState(items: items, hasMore: !_reachedEnd));
     } catch (_) {
       if (!ref.mounted) return;
-      state = AsyncData(TrendingState(
-        items: current.items,
-        hasMore: current.hasMore,
-        fromCache: current.fromCache,
-      ));
+      state = AsyncData(
+        TrendingState(
+          items: current.items,
+          hasMore: current.hasMore,
+          fromCache: current.fromCache,
+        ),
+      );
     }
   }
 
-  Future<List<Podcast>> _fetchPage(int offset) =>
-      ref.read(podcastRepositoryProvider).getTrendingPodcasts(
-            limit: _pageSize,
-            offset: offset,
-          );
+  Future<List<Podcast>> _fetchPage(int offset) => ref
+      .read(podcastRepositoryProvider)
+      .getTrendingPodcasts(limit: _pageSize, offset: offset);
 
   Future<void> _persist(List<Podcast> items) =>
       _updateCachedSection(ref, trending: items);
 }
 
-final trendingProvider =
-    AsyncNotifierProvider<TrendingNotifier, TrendingState>(TrendingNotifier.new);
+final trendingProvider = AsyncNotifierProvider<TrendingNotifier, TrendingState>(
+  TrendingNotifier.new,
+);
 
 // ── Continue listening (realtime) ───────────────────────────────────
 
@@ -225,8 +261,8 @@ final _historyChannelProvider = Provider<RealtimeChannelHandle?>((ref) {
 /// guard firing (invalidating a provider you depend on is an error).
 final _continueVersionProvider =
     NotifierProvider<_ContinueVersionNotifier, int>(
-  _ContinueVersionNotifier.new,
-);
+      _ContinueVersionNotifier.new,
+    );
 
 class _ContinueVersionNotifier extends Notifier<int> {
   @override
@@ -347,13 +383,12 @@ final liveNowProvider = StreamProvider<List<HomeLiveRoom>>((ref) {
 
 /// Fetches live rooms and orders them: followed creators first, then by
 /// listener count (trending), then the rest — all from the backend.
-Future<List<HomeLiveRoom>> _fetchRooms(
-  SupabaseClient client,
-  Ref ref,
-) async {
+Future<List<HomeLiveRoom>> _fetchRooms(SupabaseClient client, Ref ref) async {
   final rows = await client
       .from('live_audio_rooms')
-      .select('"PublicId","Title","HostCreatorId","Category","ListenerCount","CoverImageUrl"')
+      .select(
+        '"PublicId","Title","HostCreatorId","Category","ListenerCount","CoverImageUrl"',
+      )
       .eq('Status', 'live')
       .order('ListenerCount', ascending: false)
       .limit(30);
@@ -371,9 +406,9 @@ Future<List<HomeLiveRoom>> _fetchRooms(
     hostIds.isEmpty
         ? Future.value(const <Map<String, dynamic>>[])
         : client
-            .from('profiles')
-            .select('id,display_name,avatar_url')
-            .inFilter('id', hostIds),
+              .from('profiles')
+              .select('id,display_name,avatar_url')
+              .inFilter('id', hostIds),
     if (uid != null)
       client
           .from('user_follows')
@@ -404,7 +439,8 @@ Future<List<HomeLiveRoom>> _fetchRooms(
             hosts[r['HostCreatorId'] as String? ?? '']?['display_name']
                 as String? ??
             'Host',
-        hostAvatar: hosts[r['HostCreatorId'] as String? ?? '']?['avatar_url']
+        hostAvatar:
+            hosts[r['HostCreatorId'] as String? ?? '']?['avatar_url']
                 as String? ??
             '',
         category: r['Category'] as String? ?? '',
@@ -492,85 +528,73 @@ final homeCategoriesProvider = Provider<List<HomeCategory>>((ref) {
 });
 
 (AppIcon, Color)? _categoryStyle(String name) => switch (name) {
-      'Technology' => (
-          const AppIcon(
-            Icons.memory_rounded,
-            cupertino: CupertinoIcons.desktopcomputer,
-          ),
-          AppColors.indigo,
-        ),
-      'Business' => (
-          const AppIcon(
-            Icons.business_center_rounded,
-            cupertino: CupertinoIcons.briefcase,
-          ),
-          AppColors.amber,
-        ),
-      'Health' => (
-          const AppIcon(
-            Icons.favorite_rounded,
-            cupertino: CupertinoIcons.heart,
-          ),
-          AppColors.coral,
-        ),
-      'Comedy' => (
-          const AppIcon(
-            Icons.theater_comedy_rounded,
-            cupertino: CupertinoIcons.smiley,
-          ),
-          AppColors.gold,
-        ),
-      'Science' => (
-          const AppIcon(
-            Icons.science_rounded,
-            cupertino: CupertinoIcons.sparkles,
-          ),
-          AppColors.sky,
-        ),
-      'Finance' => (
-          const AppIcon(
-            Icons.attach_money_rounded,
-            cupertino: CupertinoIcons.money_dollar,
-          ),
-          AppColors.emerald,
-        ),
-      'Music' => (
-          const AppIcon(
-            Icons.music_note_rounded,
-            cupertino: CupertinoIcons.music_note,
-          ),
-          AppColors.purple,
-        ),
-      'Sports' => (
-          const AppIcon(
-            Icons.sports_soccer_rounded,
-            cupertino: CupertinoIcons.sportscourt,
-          ),
-          AppColors.eco,
-        ),
-      'News' => (
-          const AppIcon(
-            Icons.newspaper_rounded,
-            cupertino: CupertinoIcons.news,
-          ),
-          AppColors.violet,
-        ),
-      'Education' => (
-          const AppIcon(
-            Icons.school_rounded,
-            cupertino: CupertinoIcons.book,
-          ),
-          AppColors.orange,
-        ),
-      'Gaming' => (
-          const AppIcon(
-            Icons.sports_esports_rounded,
-            cupertino: CupertinoIcons.gamecontroller,
-          ),
-          AppColors.rose,
-        ),
-      _ => null,
-    };
+  'Technology' => (
+    const AppIcon(
+      Icons.memory_rounded,
+      cupertino: CupertinoIcons.desktopcomputer,
+    ),
+    AppColors.indigo,
+  ),
+  'Business' => (
+    const AppIcon(
+      Icons.business_center_rounded,
+      cupertino: CupertinoIcons.briefcase,
+    ),
+    AppColors.amber,
+  ),
+  'Health' => (
+    const AppIcon(Icons.favorite_rounded, cupertino: CupertinoIcons.heart),
+    AppColors.coral,
+  ),
+  'Comedy' => (
+    const AppIcon(
+      Icons.theater_comedy_rounded,
+      cupertino: CupertinoIcons.smiley,
+    ),
+    AppColors.gold,
+  ),
+  'Science' => (
+    const AppIcon(Icons.science_rounded, cupertino: CupertinoIcons.sparkles),
+    AppColors.sky,
+  ),
+  'Finance' => (
+    const AppIcon(
+      Icons.attach_money_rounded,
+      cupertino: CupertinoIcons.money_dollar,
+    ),
+    AppColors.emerald,
+  ),
+  'Music' => (
+    const AppIcon(
+      Icons.music_note_rounded,
+      cupertino: CupertinoIcons.music_note,
+    ),
+    AppColors.purple,
+  ),
+  'Sports' => (
+    const AppIcon(
+      Icons.sports_soccer_rounded,
+      cupertino: CupertinoIcons.sportscourt,
+    ),
+    AppColors.eco,
+  ),
+  'News' => (
+    const AppIcon(Icons.newspaper_rounded, cupertino: CupertinoIcons.news),
+    AppColors.violet,
+  ),
+  'Education' => (
+    const AppIcon(Icons.school_rounded, cupertino: CupertinoIcons.book),
+    AppColors.orange,
+  ),
+  'Gaming' => (
+    const AppIcon(
+      Icons.sports_esports_rounded,
+      cupertino: CupertinoIcons.gamecontroller,
+    ),
+    AppColors.rose,
+  ),
+  _ => null,
+};
 
 // ── Unread notifications badge (realtime) ───────────────────────────
 

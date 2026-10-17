@@ -5,6 +5,7 @@ import '../../../core/widgets/avatar.dart';
 import '../live_data.dart';
 import '../live_host_data.dart';
 import '../live_host_provider.dart';
+import '../live_stage_provider.dart';
 import 'design_tokens.dart';
 
 /// Call-In Requests screen matching UXMagic "Call-In Requests" frame.
@@ -25,7 +26,13 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
   @override
   Widget build(BuildContext context) {
     final hostState = ref.watch(liveHostProvider);
-    final allRequests = [...hostState.requests];
+    final stage = ref
+        .watch(liveStageStatusProvider(widget.room?.id ?? 0))
+        .value;
+    final meOnStage = stage?.status == StageStatus.speaker;
+    final List<SpeakerRequest> allRequests = meOnStage
+        ? const []
+        : [...hostState.requests];
     final requests = [...allRequests]
       ..sort(
         (a, b) => _newestFirst
@@ -50,7 +57,7 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
                 // ── Header ──────────────────────────────────
                 Container(
                   padding: const EdgeInsets.all(CR.sp4),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border(bottom: BorderSide(color: CR.border)),
                   ),
                   child: Column(
@@ -107,14 +114,16 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
                             Container(
                               width: 44,
                               height: 44,
-                              decoration: const BoxDecoration(
-                                color: CR.primary,
+                              decoration: BoxDecoration(
+                                color: meOnStage ? CR.secondary : CR.primary,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
-                                Icons.people,
+                              child: Icon(
+                                meOnStage ? Icons.check : Icons.people,
                                 size: 20,
-                                color: CR.primaryForeground,
+                                color: meOnStage
+                                    ? CR.secondaryForeground
+                                    : CR.primaryForeground,
                               ),
                             ),
                             const SizedBox(width: CR.sp3),
@@ -123,11 +132,15 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${allRequests.length} listener${allRequests.length == 1 ? '' : 's'} are waiting',
+                                    meOnStage
+                                        ? 'You are on stage'
+                                        : '${allRequests.length} listener${allRequests.length == 1 ? '' : 's'} are waiting',
                                     style: CR.bodyBold,
                                   ),
-                                  const Text(
-                                    'Approve them to invite them on stage',
+                                  Text(
+                                    meOnStage
+                                        ? 'You can leave the stage from the room'
+                                        : 'Approve them to invite them on stage',
                                     style: CR.caption,
                                   ),
                                 ],
@@ -256,6 +269,15 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
   Future<void> _reject(SpeakerRequest req) async {
     await ref.read(liveHostProvider.notifier).rejectSpeakerRequest(req.id);
     _showActionResult(req, 'reject');
+  }
+
+  @override
+  void didUpdateWidget(covariant CallInRequestsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.room?.id != widget.room?.id) {
+      // New room means the caller's own stage state may have changed while
+      // navigating — refresh the request list posture immediately.
+    }
   }
 
   /// Confirms the outcome either way — silent success reads as a dead button.

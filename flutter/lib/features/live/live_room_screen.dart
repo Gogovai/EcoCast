@@ -76,6 +76,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   String? _voiceFailureMessage;
   String _failureMessage = 'Could not connect to the live room.';
   Timer? _heartbeat;
+  Timer? _audienceRefresh;
   Timer? _sessionWarningTimer;
   Timer? _sessionEndTimer;
   bool _sessionWarningShown = false;
@@ -274,6 +275,14 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       _membershipFailureMessage = null;
       _membershipJoined = true;
     });
+    _heartbeat?.cancel();
+    _heartbeat = Timer.periodic(const Duration(seconds: 25), (_) {
+      if (mounted && !_roomEnded && _membershipJoined) {
+        _repo.heartbeatPresence(room.id).catchError((error) {
+          debugPrint('[live_room] presence heartbeat failed: $error');
+        });
+      }
+    });
 
     try {
       await ref.read(liveHostRepositoryProvider).cancelRequestToSpeak(room.id);
@@ -288,7 +297,14 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   void _startRoomSubscriptions(LiveRoom room) {
     ref.read(liveCommentProvider.notifier).startListening(room.id);
     ref.read(liveReactionProvider.notifier).startListening(room.id);
-    ref.read(liveHostProvider.notifier).startListening(room.id);
+    final hostNotifier = ref.read(liveHostProvider.notifier);
+    hostNotifier.startListening(room.id);
+    if (_effectiveIsHost) {
+      _audienceRefresh?.cancel();
+      _audienceRefresh = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (mounted) hostNotifier.refreshAudience();
+      });
+    }
     ref.read(liveRoomTelemetryProvider.notifier).startListening(room.id);
   }
 
@@ -387,6 +403,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     _entryGeneration++;
     _membershipAttemptGeneration++;
     _heartbeat?.cancel();
+    _audienceRefresh?.cancel();
     _sessionWarningTimer?.cancel();
     _sessionEndTimer?.cancel();
     final roomId = _room?.id;

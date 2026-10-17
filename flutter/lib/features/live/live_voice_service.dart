@@ -212,6 +212,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   StreamSubscription<LiveRoomStats>? _fallbackSub;
   StreamSubscription<List<MediaDevice>>? _deviceSub;
   Timer? _micHealthTimer;
+  Timer? _reconnectTimer;
   int _roomId = 0;
   bool _canPublish = false;
   AppUser? _lastUser;
@@ -236,6 +237,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       _deviceSub = null;
       _micHealthTimer?.cancel();
       _micHealthTimer = null;
+      _reconnectTimer?.cancel();
+      _reconnectTimer = null;
       _bgAudioPublisher?.dispose();
       _bgAudioPublisher = null;
       final room = _room;
@@ -668,6 +671,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
   /// Leaves the current voice room and resets state.
   Future<void> disconnect() async {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _cancelEvents?.call();
     _cancelEvents = null;
     _fallbackSub?.cancel();
@@ -696,6 +701,31 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             state.speaking.isNotEmpty)) {
       state = const LiveVoiceState();
     }
+  }
+
+  /// Recovers automatically after an unexpected transport drop — a network
+  /// blip, or LiveKit revoking the session token when the host changes stage
+  /// permissions (the approved speaker must re-mint a publish-capable token).
+  /// An explicit [disconnect] clears [_roomId], so leaving never reconnects.
+  void _scheduleAutoReconnect() {
+    final roomId = _roomId;
+    final user = _lastUser;
+    if (roomId == 0 || user == null || _reconnectTimer != null) return;
+    _reconnectTimer = Timer(const Duration(seconds: 3), () {
+      _reconnectTimer = null;
+      if (_disposed || _roomId != roomId) return;
+      final staleRoom = _room;
+      _room = null;
+      if (staleRoom != null) {
+        try {
+          staleRoom.disconnect();
+        } catch (_) {
+          // The transport is already gone; dispose below is sufficient.
+        }
+        staleRoom.dispose();
+      }
+      unawaited(connect(roomId, canPublish: _canPublish, user: user));
+    });
   }
 
   /// Attempts to publish background audio to the LiveKit room.
@@ -1084,7 +1114,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       case RoomReconnectedEvent _:
         state = state.copyWith(status: LiveVoiceStatus.connected);
       case RoomDisconnectedEvent _:
-        if (!_disposed) state = const LiveVoiceState();
+        if (!_disposed) {
+          state = const LiveVoiceState();
+          _scheduleAutoReconnect();
+        }
       default:
         break;
     }

@@ -22,7 +22,6 @@ import '../live_recorder.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_voice_service.dart';
 import '../widgets/gift_room_event_layer.dart';
-import '../widgets/live_room_background_audio.dart';
 import '../widgets/share_sheet.dart';
 import 'design_tokens.dart';
 import 'call_in_requests_screen.dart';
@@ -117,7 +116,6 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          LiveRoomBackgroundAudio(key: ValueKey(room.id)),
           // Backdrop
           _RoomBackdrop(
             coverUrl: host == null ? room.coverUrl : host.coverImageUrl,
@@ -1324,12 +1322,7 @@ class _CommentBar extends ConsumerWidget {
     return Container(
       // Bottom safe-area: owned by CommentInputWidget (which drops it while
       // the keyboard is open) — do not add MediaQuery's bottom inset again.
-      padding: const EdgeInsets.fromLTRB(
-        CR.sp2,
-        CR.sp1,
-        CR.sp2,
-        CR.sp1,
-      ),
+      padding: const EdgeInsets.fromLTRB(CR.sp2, CR.sp1, CR.sp2, CR.sp1),
       decoration: const BoxDecoration(
         color: CR.background,
         border: Border(top: BorderSide(color: CR.border)),

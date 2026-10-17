@@ -18,6 +18,8 @@ import '../live_host_data.dart';
 import '../live_host_provider.dart';
 import '../live_reaction_provider.dart';
 import '../live_room_telemetry_provider.dart';
+import '../widgets/reaction_fab.dart';
+import '../live_reaction.dart';
 import '../live_stage_provider.dart';
 import '../live_voice_service.dart';
 import '../room_gift_totals_provider.dart';
@@ -63,6 +65,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   final Set<String> _knownRequestIds = <String>{};
   bool _requestsInitialized = false;
   bool _voiceRoleChangePending = false;
+  DateTime? _lastStagePublishAttemptAt;
   Timer? _greetingTimer;
   Timer? _coverRefreshTimer;
   RealtimeChannel? _inviteChannel;
@@ -163,6 +166,13 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
 
     if (shouldPublish) {
       if (!voice.canPublish || !voice.isConnected) {
+        final last = _lastStagePublishAttemptAt;
+        final now = DateTime.now();
+        if (last != null &&
+            now.difference(last) < const Duration(seconds: 8)) {
+          return;
+        }
+        _lastStagePublishAttemptAt = now;
         if (user == null) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
@@ -303,6 +313,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
                           }),
                           onRequestStage: _requestStage,
                           onCancelStage: _cancelStage,
+                          onLeaveStage: _leaveStage,
                           onToggleMic: _toggleMic,
                         )
                       : _MobileRoom(
@@ -333,6 +344,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
                           }),
                           onRequestStage: _requestStage,
                           onCancelStage: _cancelStage,
+                          onLeaveStage: _leaveStage,
                           onToggleMic: _toggleMic,
                         ),
                 ),
@@ -440,11 +452,26 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   }
 
   Future<void> _requestStage() async {
+    final stage = ref.read(liveStageStatusProvider(widget.room.id)).value;
+    final onStage = stage?.status == StageStatus.speaker;
+    final alreadyPending = stage?.status == StageStatus.pending;
+    if (onStage) {
+      _toast('You are on stage.');
+      return;
+    }
+    if (alreadyPending) {
+      _toast('Your request to speak is already pending.');
+      return;
+    }
     try {
       await ref.read(liveHostRepositoryProvider).requestToSpeak(widget.room.id);
       _toast('Request sent. Waiting for the host.');
-    } catch (_) {
-      _toast('Could not send your request.');
+    } catch (error) {
+      final message = error.toString();
+      final normalized = message
+          .replaceFirst('Exception: ', '')
+          .replaceFirst('Bad state: ', '');
+      _toast(normalized.isNotEmpty ? normalized : 'Could not send your request.');
     }
   }
 
@@ -452,6 +479,10 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     final stage = ref.read(liveStageStatusProvider(widget.room.id)).value;
     if (stage?.status == StageStatus.speaker) {
       _toast('You are on stage.');
+      return;
+    }
+    if (stage?.status != StageStatus.pending) {
+      _toast('No pending stage action for you right now.');
       return;
     }
     final user = ref.read(currentUserProvider);
@@ -466,33 +497,46 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         return;
       }
       _toast('Joined the stage.');
-    } catch (_) {
-      _toast('Could not connect audio.');
+    } catch (error) {
+      _toast(_normalizeToast(error));
     }
+  }
+
+  String _normalizeToast(Object error) {
+    final raw = error.toString();
+    final cleaned = raw
+        .replaceFirst('Exception: ', '')
+        .replaceFirst('Bad state: ', '');
+    return cleaned.isNotEmpty ? cleaned : 'Could not complete that action.';
   }
 
   Future<void> _cancelStage() async {
     final stage = ref.read(liveStageStatusProvider(widget.room.id)).value;
-    final repository = ref.read(liveHostRepositoryProvider);
-    final voice = ref.read(liveVoiceProvider.notifier);
-    final user = ref.read(currentUserProvider);
-
+    if (stage?.status != StageStatus.pending) {
+      _toast('No pending request to cancel.');
+      return;
+    }
     try {
-      if (stage?.status == StageStatus.speaker) {
-        // Leaving the stage must preserve room membership while revoking the
-        // participant's publish grant and microphone track.
-        await repository.leaveStage(widget.room.id);
-        await voice.setMicrophoneEnabled(false);
-        if (user != null) {
-          await voice.connect(widget.room.id, canPublish: false, user: user);
-        }
-        _toast('You left the stage. You are still in the room.');
-      } else {
-        await repository.cancelRequestToSpeak(widget.room.id);
-        _toast('Stage request cancelled.');
-      }
+      await ref
+          .read(liveHostRepositoryProvider)
+          .cancelRequestToSpeak(widget.room.id);
+      _toast('Stage request cancelled.');
     } catch (error) {
-      _toast('Could not update your stage status: $error');
+      _toast(_normalizeToast(error));
+    }
+  }
+
+  Future<void> _leaveStage() async {
+    final stage = ref.read(liveStageStatusProvider(widget.room.id)).value;
+    if (stage?.status != StageStatus.speaker) {
+      _toast('You are not on stage.');
+      return;
+    }
+    try {
+      await ref.read(liveHostRepositoryProvider).leaveStage(widget.room.id);
+      _toast('You left the stage.');
+    } catch (error) {
+      _toast(_normalizeToast(error));
     }
   }
 
@@ -528,6 +572,7 @@ class _MobileRoom extends StatelessWidget {
     required this.onToggleChat,
     required this.onRequestStage,
     required this.onCancelStage,
+    required this.onLeaveStage,
     required this.onToggleMic,
     required this.showStats,
     required this.onToggleStats,
@@ -551,6 +596,7 @@ class _MobileRoom extends StatelessWidget {
   final VoidCallback onToggleChat;
   final VoidCallback onRequestStage;
   final VoidCallback onCancelStage;
+  final VoidCallback onLeaveStage;
   final VoidCallback onToggleMic;
   final bool showStats;
   final VoidCallback onToggleStats;
@@ -600,7 +646,8 @@ class _MobileRoom extends StatelessWidget {
               canGift: hostState?.giftsEnabled ?? true,
               onToggleMic: onToggleMic,
               onRequestStage: onRequestStage,
-              onLeaveStage: onCancelStage,
+              onCancelStage: onCancelStage,
+              onLeaveStage: onLeaveStage,
               userName: userName,
               userAvatar: userAvatar,
               userId: userId,
@@ -638,6 +685,7 @@ class _DesktopRoom extends StatelessWidget {
     required this.onToggleChat,
     required this.onRequestStage,
     required this.onCancelStage,
+    required this.onLeaveStage,
     required this.onToggleMic,
     required this.showStats,
     required this.onToggleStats,
@@ -662,6 +710,7 @@ class _DesktopRoom extends StatelessWidget {
   final VoidCallback onToggleChat;
   final VoidCallback onRequestStage;
   final VoidCallback onCancelStage;
+  final VoidCallback onLeaveStage;
   final VoidCallback onToggleMic;
   final bool showStats;
   final VoidCallback onToggleStats;
@@ -725,7 +774,8 @@ class _DesktopRoom extends StatelessWidget {
                         canGift: hostState?.giftsEnabled ?? true,
                         onToggleMic: onToggleMic,
                         onRequestStage: onRequestStage,
-                        onLeaveStage: onCancelStage,
+                        onCancelStage: onCancelStage,
+                        onLeaveStage: onLeaveStage,
                         userName: userName,
                         userAvatar: userAvatar,
                         userId: userId,
@@ -829,6 +879,15 @@ class _Header extends ConsumerWidget {
     final totalReactions = ref.watch(liveReactionProvider).total;
     final giftTotals = ref.watch(roomGiftTotalsProvider(room.id)).value;
     final giftCount = giftTotals?.values.fold<int>(0, (a, b) => a + b) ?? 0;
+    final stage = ref.watch(liveStageStatusProvider(room.id)).value;
+    final isPending = stage?.status == StageStatus.pending;
+    final isOnStage = stage?.status == StageStatus.speaker;
+    final stageLabel =
+        isOnStage
+            ? 'On stage'
+            : isPending
+                ? 'Requesting to join stage…'
+                : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
       child: Row(
@@ -883,6 +942,22 @@ class _Header extends ConsumerWidget {
                             ),
                           ],
                         ),
+                        if (stageLabel != null) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            stageLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _Live.red == _Live.red
+                                ? const TextStyle(
+                                    fontFamily: _T._f,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: _Live.red,
+                                  )
+                                : _T.headerSubtitle,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -1324,6 +1399,7 @@ class _BottomBar extends ConsumerStatefulWidget {
     required this.canGift,
     required this.onToggleMic,
     required this.onRequestStage,
+    required this.onCancelStage,
     required this.onLeaveStage,
     required this.userName,
     required this.userAvatar,
@@ -1339,6 +1415,7 @@ class _BottomBar extends ConsumerStatefulWidget {
   final bool canGift;
   final VoidCallback onToggleMic;
   final VoidCallback onRequestStage;
+  final VoidCallback onCancelStage;
   final VoidCallback onLeaveStage;
   final String userName;
   final String userAvatar;
@@ -1488,28 +1565,35 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
               ),
               if (!_focused || !keyboardVisible) ...[
                 const SizedBox(width: 6),
-                if (!widget.isHost)
+                if (!widget.isHost) ...[
                   if (isPending)
                     _CircleActionButton(
                       icon: Icons.close,
                       semanticLabel: 'Cancel your request to speak',
+                      onTap: widget.onCancelStage,
+                      active: true,
+                    )
+                  else if (isOnStage)
+                    _CircleActionButton(
+                      icon: Icons.mic_off,
+                      semanticLabel: 'Leave Stage',
                       onTap: widget.onLeaveStage,
                       active: true,
                     )
-                  else if (!isOnStage)
+                  else
                     _CircleActionButton(
                       icon: Icons.mic,
                       semanticLabel: 'Request to speak',
                       onTap: widget.onRequestStage,
-                    )
-                  else
+                    ),
+                  if (widget.room.id != 0)
                     _CircleActionButton(
-                      icon: Icons.call_end_rounded,
-                      semanticLabel: 'Leave stage',
-                      onTap: widget.onLeaveStage,
-                      active: true,
-                    )
-                else
+                      icon: Icons.favorite,
+                      semanticLabel: 'Reactions',
+                      onTap: () =>
+                          showReactionPicker(context, widget.room.id),
+                    ),
+                ] else
                   _CircleActionButton(
                     icon: Icons.tune,
                     semanticLabel: 'Live controls',

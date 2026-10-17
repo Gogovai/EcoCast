@@ -8,6 +8,7 @@ import '../core/config/supabase_config.dart';
 import '../core/utils/db_parse.dart';
 import '../features/home/home_data.dart';
 import '../features/live/live_data.dart';
+import 'live_presence.dart';
 import 'podcast_repository.dart' show photoIdFromUrl;
 
 abstract class LiveRepository {
@@ -26,6 +27,7 @@ abstract class LiveRepository {
   Future<List<Creator>> getCreators();
   Future<String?> roomUuid(int publicId);
   Future<void> heartbeatRoom(int roomId);
+  Future<void> heartbeatPresence(int roomId);
   Stream<void> liveRoomsChanged();
   Stream<String?> roomStatusStream(int roomId);
   Stream<LiveRoomStats> liveStatsStream(int roomId);
@@ -224,6 +226,69 @@ class SupabaseLiveRepository implements LiveRepository {
     final u = await _uuid(roomId);
     if (u != null)
       await _client.rpc('heartbeat_live_room', params: {'p_room_id': u});
+  }
+
+  @override
+  Future<void> heartbeatPresence(int roomId) async {
+    final u = await _uuid(roomId);
+    if (u == null) return;
+    try {
+      await _client.rpc('heartbeat_live_presence', params: {'p_room_id': u});
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      await _heartbeatPresenceDirect(u);
+    }
+  }
+
+  /// Direct presence refresh for deployments that do not ship the
+  /// heartbeat_live_presence RPC (PGRST202 / schema cache miss). Uses the
+  /// per-user RLS policies on live_room_presence so listeners stay inside the
+  /// presence window and counts/participant lists remain accurate.
+  Future<void> _heartbeatPresenceDirect(String roomUuid) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return;
+    String? role;
+    try {
+      final member = await _client
+          .from('live_room_members')
+          .select('"Role"')
+          .eq('RoomId', roomUuid)
+          .eq('UserId', uid)
+          .isFilter('"LeftAt"', null)
+          .order('"JoinedAt"', ascending: false)
+          .limit(1)
+          .maybeSingle();
+      role = member?['Role'] as String?;
+    } catch (_) {
+      role = null;
+    }
+    final now = DateTime.now().toUtc().toIso8601String();
+    try {
+      final updated = await _client
+          .from('live_room_presence')
+          .update({
+            'Status': 'online',
+            'Role': ?role,
+            'LastSeen': now,
+          })
+          .eq('RoomId', roomUuid)
+          .eq('UserId', uid)
+          .select();
+      if (updated.isNotEmpty) return;
+    } on PostgrestException catch (_) {
+      // Fall through to insert below.
+    }
+    try {
+      await _client.from('live_room_presence').insert({
+        'RoomId': roomUuid,
+        'UserId': uid,
+        'Status': 'online',
+        'Role': ?role,
+        'LastSeen': now,
+      });
+    } on PostgrestException catch (error) {
+      if (error.code != '23505') rethrow;
+    }
   }
 
   @override
@@ -503,12 +568,35 @@ class SupabaseLiveRepository implements LiveRepository {
           callback: (_) => _emitStats(id, u, c),
         )
         .subscribe();
+    final ch3 = _client
+        .channel('live-presence-stats:$id')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'live_room_presence',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'RoomId',
+            value: u,
+          ),
+          callback: (_) => _emitStats(id, u, c),
+        )
+        .subscribe();
     c.onCancel = () {
       _client.removeChannel(ch);
       _client.removeChannel(ch2);
+      _client.removeChannel(ch3);
     };
   }
 
+  /// Reconcile room stats from the authoritative live sources the app already has:
+  ///
+  ///   - [live_room_presence] for currently connected users (excludes host),
+  ///   - [live_room_members] for current stage participants,
+  ///   - [live_audio_rooms] / [live_room_analytics] as a fallback projection only.
+  ///
+  /// This avoids stale database counts, host-inclusive listener counts, and
+  /// double-counting from duplicate rows or reconnects.
   Future<void> _emitStats(
     int id,
     String u,
@@ -533,90 +621,103 @@ class SupabaseLiveRepository implements LiveRepository {
           .isFilter('"LeftAt"', null),
       _client
           .from('live_room_presence')
-          .select('"UserId"')
+          .select('"UserId","Status","Role","LastSeen"')
           .eq('RoomId', u)
-          .eq('"Status"', 'online'),
+          .eq('"Status"', 'online')
+          .gte(
+            '"LastSeen"',
+            DateTime.now().toUtc().subtract(livePresenceTtl).toIso8601String(),
+          ),
     ]);
     final room = results[0] as Map<String, dynamic>?;
     final a = results[1] as Map<String, dynamic>?;
     final members = results[2] as List<dynamic>? ?? [];
-    final presenceRows = results[3] as List<dynamic>? ?? [];
+    final presence = results[3] as List<dynamic>? ?? [];
+
     final hostId = room?['HostCreatorId'] as String?;
     final memberList = members.cast<Map<String, dynamic>>();
-    final stage = memberList
-        .where(
-          (m) =>
-              m['Role'] == 'host' ||
-              m['Role'] == 'co_host' ||
-              m['Role'] == 'speaker',
-        )
-        .toList();
-    if (hostId != null && !stage.any((m) => m['UserId'] == hostId))
-      stage.add({
-        'UserId': hostId,
-        'Role': 'host',
-        'IsMuted': room?['HostMicMuted'] as bool? ?? false,
-        'JoinedAt': '',
-      });
-    stage.sort((a, b) {
-      if (a['Role'] == 'host') return -1;
-      if (b['Role'] == 'host') return 1;
+    final presenceRows = presence.cast<Map<String, dynamic>>();
+    final connectedListeners = connectedListenerIds(
+      presence: presenceRows,
+      members: memberList,
+      hostId: hostId,
+    );
+    final listenerCount = connectedListeners.length;
+    final activeParticipantIds = activePresenceUserIds(presenceRows);
+
+    // If the host is not already in the members list, include them as host so
+    // the speaker panel still shows the creator.
+    final stageSet = {
+      for (final m in memberList)
+        if (const {'host', 'co_host', 'speaker'}.contains(m['Role']) &&
+            m['UserId'] is String &&
+            activeParticipantIds.contains(m['UserId']))
+          m['UserId'] as String,
+    };
+    if (hostId != null && !stageSet.contains(hostId)) {
+      stageSet.add(hostId);
+    }
+    final peak = (a?['PeakListeners'] as num?)?.toInt() ?? listenerCount;
+
+    // Build stage speakers from members, enriched with profiles.
+    final stageRows = memberList.where((m) {
+      final role = m['Role'] as String?;
+      final uid = m['UserId'] as String?;
+      return uid != null &&
+          (role == 'host' || role == 'co_host' || role == 'speaker') &&
+          stageSet.contains(uid);
+    }).toList();
+    stageRows.sort((a, b) {
+      final aRole = a['Role'] as String?;
+      final bRole = b['Role'] as String?;
+      if (aRole == 'host') return -1;
+      if (bRole == 'host') return 1;
       final aTime = a['JoinedAt']?.toString() ?? '';
       final bTime = b['JoinedAt']?.toString() ?? '';
       return aTime.compareTo(bTime);
     });
-    final stageIds = stage.map((m) => m['UserId'] as String).toSet();
-    // Presence is the best current signal when it includes listeners; if the
-    // presence feed is missing listener rows (for example during a realtime
-    // reconnect), fall back to active listener memberships rather than stale
-    // analytics counters. Always exclude the host and stage participants.
-    final onlineIds = presenceRows
-        .map((row) => row['UserId'] as String?)
-        .whereType<String>()
-        .toSet()
-      ..remove(hostId)
-      ..removeAll(stageIds);
-    final activeListenerIds = memberList
-        .where((m) => m['Role'] == 'listener')
-        .map((m) => m['UserId'] as String?)
-        .whereType<String>()
-        .where((id) => id != hostId)
-        .toSet();
-    // Union the authoritative active-membership roster with online
-    // presence. This avoids under-counting when one realtime source is late,
-    // while Set semantics prevent duplicates across the two sources.
-    final listeners = {...activeListenerIds, ...onlineIds}.length;
-    final peak = (a?['PeakListeners'] as num?)?.toInt() ?? listeners;
-    final ids = stage.map((m) => m['UserId'] as String).toList();
-    final ps = ids.isEmpty
-        ? const []
+
+    final stageIds = stageRows.map((m) => m['UserId'] as String).toList();
+    final profiles = stageIds.isEmpty
+        ? const <Map<String, dynamic>>[]
         : await _client
               .from('profiles')
               .select('id,display_name,avatar_url')
-              .inFilter('id', ids);
-    final byId = {for (final p in ps) p['id'] as String: p};
-    final speakers = stage.map((m) {
-      final p = byId[m['UserId']];
+              .inFilter('id', stageIds);
+    final byId = <String, Map<String, dynamic>>{};
+    for (final p in profiles) {
+      final id = p['id'] as String?;
+      if (id != null) byId[id] = p;
+    }
+
+    final speakers = stageRows.map((m) {
+      final uid = m['UserId'] as String;
+      final p = byId[uid];
+      final role = m['Role'] as String?;
+      final isHost = role == 'host';
+      final isMuted =
+          (m['IsMuted'] as bool? ?? false) ||
+          (isHost && (room?['HostMicMuted'] as bool? ?? false));
       return LiveSpeaker(
-        id: m['UserId'] as String,
-        name: p?['display_name'] as String? ?? 'Speaker',
+        id: uid,
+        name: p?['display_name'] as String? ?? (isHost ? 'Host' : 'Speaker'),
         avatar: photoIdFromUrl(p?['avatar_url'] as String? ?? ''),
-        isHost: m['Role'] == 'host',
-        speaking: m['Role'] == 'host'
-            ? !(room?['HostMicMuted'] as bool? ?? false)
-            : !(m['IsMuted'] as bool? ?? false),
+        isHost: isHost,
+        speaking: !isMuted,
       );
     }).toList();
+
     if (!c.isClosed)
       c.add(
         LiveRoomStats(
-          listeners: listeners,
+          listeners: listenerCount,
           peakListeners: peak,
-          online: listeners + speakers.length,
+          online: listenerCount + speakers.length,
           startedAt: dbDateTime(room?['StartedAt']) ?? DateTime.now(),
           network: NetworkQuality.excellent,
           hostSpeaking: !(room?['HostMicMuted'] as bool? ?? false),
           speakers: speakers,
+          currentListenerIds: connectedListeners.toList(),
         ),
       );
   }
@@ -757,6 +858,8 @@ class _NullLiveRepository implements LiveRepository {
   Future<String?> roomUuid(int publicId) async => null;
   @override
   Future<void> heartbeatRoom(int roomId) async {}
+  @override
+  Future<void> heartbeatPresence(int roomId) async {}
   @override
   Stream<void> liveRoomsChanged() => const Stream.empty();
   @override

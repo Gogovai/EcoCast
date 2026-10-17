@@ -10,6 +10,7 @@ import '../core/config/supabase_config.dart';
 import '../features/home/home_data.dart' show Creator;
 import '../features/live/live_data.dart';
 import '../features/live/live_host_data.dart';
+import 'live_presence.dart';
 import 'podcast_repository.dart' show photoIdFromUrl;
 
 /// Abstract interface for host/co-host live-room controls.
@@ -126,9 +127,21 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
 
   /// Live stage-status controllers, cached per room so the room screen's
   /// stream survives rebuilds and the repository can push optimistic updates
-  /// (raise hand Ã¢â€ â€™ pending, cancel/leave Ã¢â€ â€™ listener) the moment the RPC
+  /// (raise hand Ã¢â€ â€™ pending, cancel/leave Ã¢â€ â€™ listener) the moment the RPC
   /// succeeds, instead of waiting for a realtime round-trip.
   final Map<int, StreamController<LiveStageStatus>> _stageControllers = {};
+
+  /// The subscribed realtime channel per room. Tracked so repeated
+  /// [stageStatusStream] calls (provider re-subscriptions, multiple widgets)
+  /// never open a second channel on the same realtime topic — a duplicate
+  /// topic join silently kills event delivery for the whole channel.
+  final Map<int, RealtimeChannel> _stageChannels = {};
+  final Set<int> _stageChannelSetupInFlight = {};
+
+  /// Last observed realtime subscription status, surfaced in the temporary
+  /// stage debug tag so E2E runs can distinguish "no events" from
+  /// "subscription never succeeded".
+  static String stageChannelDebug = 'none';
 
   /// In-memory tracking of recording start times per room.
   /// Since the database doesn't have a recording_started_at column yet,
@@ -584,7 +597,39 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         .isFilter('"LeftAt"', null);
     if (rows.isEmpty) return const [];
 
-    final userIds = rows.map((r) => r['UserId'] as String).toList();
+    final presenceRows = await _client
+        .from('live_room_presence')
+        .select('"UserId","Status","LastSeen"')
+        .eq('RoomId', uuid)
+        .eq('"Status"', 'online')
+        .gte(
+          '"LastSeen"',
+          DateTime.now().toUtc().subtract(livePresenceTtl).toIso8601String(),
+        );
+    final activeIds = activePresenceUserIds(
+      presenceRows.cast<Map<String, dynamic>>(),
+    );
+    final activeRows = rows
+        .where(
+          (row) =>
+              row['UserId'] == hostUuid || activeIds.contains(row['UserId']),
+        )
+        .toList();
+    if (activeRows.isEmpty) return const [];
+
+    final membersById = <String, Map<String, dynamic>>{};
+    for (final row in activeRows) {
+      final id = row['UserId'] as String;
+      final existing = membersById[id];
+      if (existing == null ||
+          (row['JoinedAt']?.toString() ?? '').compareTo(
+                existing['JoinedAt']?.toString() ?? '',
+              ) >
+              0) {
+        membersById[id] = Map<String, dynamic>.from(row);
+      }
+    }
+    final userIds = membersById.keys.toList();
     // `profiles` is public-read; `users` RLS is owner-only.
     final profileRows = await _client
         .from('profiles')
@@ -611,7 +656,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       }
     }
 
-    return rows.map((row) {
+    return membersById.values.map((row) {
       final uid = row['UserId'] as String;
       final role = row['Role'] as String? ?? 'listener';
       final user = byId[uid];
@@ -727,6 +772,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       params: {'p_room_id': uuid, 'p_user_id': userId},
     );
     await _syncLiveKitParticipantRole(roomId, userId);
+    _emitStageRemote(roomId, userId, StageStatus.speaker);
     return _fetchHostState(roomId, uuid);
   }
 
@@ -741,6 +787,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_role': 'listener'},
     );
     await _syncLiveKitParticipantRole(roomId, userId);
+    _emitStageRemote(roomId, userId, StageStatus.listener);
     return _fetchHostState(roomId, uuid);
   }
 
@@ -777,7 +824,20 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       });
     }
     await _syncLiveKitParticipantRole(roomId, participantId);
+    if (participantId.isNotEmpty) {
+      _emitStageRemote(roomId, participantId, StageStatus.speaker);
+    }
     return _fetchHostState(roomId, uuid);
+  }
+
+  /// Pushes the affected viewer's stage transition to the room's cached
+  /// stage-status stream so other clients reconcile immediately from the same
+  /// source of truth used by the local stream.
+  void _emitStageRemote(int roomId, String userId, StageStatus status) {
+    final controller = _stageControllers[roomId];
+    if (controller == null || controller.isClosed) return;
+    if (userId.isEmpty) return;
+    controller.add(LiveStageStatus(status));
   }
 
   @override
@@ -799,6 +859,16 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         'not_pending' => 'Request already processed.',
         _ => 'Could not reject this request.',
       });
+    }
+    final request = await _client
+        .from('live_speaker_requests')
+        .select('user_id')
+        .eq('room_id', uuid)
+        .eq('id', requestId)
+        .maybeSingle();
+    final participantId = request?['user_id'] as String?;
+    if (participantId != null && participantId.isNotEmpty) {
+      _emitStageRemote(roomId, participantId, StageStatus.rejected);
     }
     return _fetchHostState(roomId, uuid);
   }
@@ -849,7 +919,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (uuid == null) return;
     await _client.rpc('leave_stage', params: {'p_room_id': uuid});
     final userId = _client.auth.currentUser?.id;
-    if (userId != null) await _syncLiveKitParticipantRole(roomId, userId);
+    if (userId != null) {
+      await _syncLiveKitParticipantRole(roomId, userId);
+      _emitStageRemote(roomId, userId, StageStatus.listener);
+    }
     _emitStageLocal(roomId, StageStatus.listener);
   }
 
@@ -876,6 +949,11 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       });
     }
     await _syncLiveKitParticipantRole(roomId, userId);
+    if (role == 'speaker') {
+      _emitStageRemote(roomId, userId, StageStatus.speaker);
+    } else if (role == 'listener' || role == 'co_host' || role == 'host') {
+      _emitStageRemote(roomId, userId, StageStatus.listener);
+    }
     return _fetchHostState(roomId, uuid);
   }
 
@@ -1015,7 +1093,14 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       roomId,
       () => StreamController<LiveStageStatus>.broadcast(),
     );
-    _setupStageStatusChannel(roomId, controller);
+    if (!_stageChannels.containsKey(roomId) &&
+        _stageChannelSetupInFlight.add(roomId)) {
+      unawaited(
+        _setupStageStatusChannel(roomId, controller).whenComplete(() {
+          _stageChannelSetupInFlight.remove(roomId);
+        }),
+      );
+    }
     return controller.stream;
   }
 
@@ -1037,6 +1122,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final uuid = await _roomUuidByPublicId(roomId);
     final userId = _client.auth.currentUser?.id;
     if (uuid == null || userId == null || controller.isClosed) return;
+    stageChannelDebug = '$roomId:creating';
 
     Future<void> emitCurrent() async {
       if (!controller.hasListener || controller.isClosed) return;
@@ -1062,22 +1148,30 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         );
         return;
       }
-      final pending = await _client
+      final request = await _client
           .from('live_speaker_requests')
           .select('status')
           .eq('room_id', uuid)
           .eq('user_id', userId)
-          .eq('status', 'pending')
           .order('created_at', ascending: false)
           .limit(1)
           .maybeSingle();
-      controller.add(
-        pending == null
-            ? const LiveStageStatus(StageStatus.listener)
-            : const LiveStageStatus(StageStatus.pending),
-      );
+      final requestStatus = request?['status'] as String?;
+      controller.add(switch (requestStatus) {
+        'approved' => LiveStageStatus(StageStatus.speaker),
+        'rejected' => const LiveStageStatus(StageStatus.rejected),
+        'pending' => const LiveStageStatus(StageStatus.pending),
+        _ => const LiveStageStatus(StageStatus.listener),
+      });
     }
 
+    // Providers subscribe asynchronously and re-subscribe when the room screen
+    // is rebuilt. Re-emit the canonical state whenever a listener attaches so
+    // an approval that landed while nobody was listening can never stick the
+    // UI on a stale stage state.
+    controller.onListen = () {
+      unawaited(emitCurrent());
+    };
     await emitCurrent();
     if (controller.isClosed) return;
 
@@ -1154,16 +1248,58 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             column: 'room_id',
             value: uuid,
           ),
-          // Cancelled / withdrawn requests delete the row Ã¢â€ â€™ back to listener.
+          // Cancelled / withdrawn requests delete the row — back to listener.
           callback: (payload) {
             if (payload.oldRecord['user_id'] == userId) {
               controller.add(const LiveStageStatus(StageStatus.listener));
             }
           },
-        )
-        .subscribe();
+        );
+    _stageChannels[roomId] = channel;
+
+    Timer? resubscribeTimer;
+    void scheduleResubscribe() {
+      if (controller.isClosed || !controller.hasListener) return;
+      resubscribeTimer?.cancel();
+      resubscribeTimer = Timer(const Duration(seconds: 2), () {
+        if (controller.isClosed || !controller.hasListener) return;
+        if (identical(_stageChannels[roomId], channel)) {
+          _stageChannels.remove(roomId);
+        }
+        try {
+          unawaited(_client.removeChannel(channel));
+        } catch (_) {}
+        if (!_stageChannels.containsKey(roomId) &&
+            _stageChannelSetupInFlight.add(roomId)) {
+          unawaited(
+            _setupStageStatusChannel(roomId, controller).whenComplete(() {
+              _stageChannelSetupInFlight.remove(roomId);
+            }),
+          );
+        }
+      });
+    }
+
+    channel.subscribe((status, error) {
+      stageChannelDebug = '$roomId:${status.name}';
+      if (status == RealtimeSubscribeStatus.subscribed) {
+        unawaited(emitCurrent());
+      } else if (status == RealtimeSubscribeStatus.closed ||
+          status == RealtimeSubscribeStatus.channelError ||
+          status == RealtimeSubscribeStatus.timedOut) {
+        // The socket can drop/rejoin while the room is open; re-establish a
+        // fresh channel so approved stage changes keep arriving. Skipped once
+        // the screen is gone (no listeners) or the room was left.
+        scheduleResubscribe();
+      }
+    });
     controller.onCancel = () {
-      _client.removeChannel(channel);
+      resubscribeTimer?.cancel();
+      _stageChannels.remove(roomId);
+      stageChannelDebug = '$roomId:cancelled';
+      try {
+        unawaited(_client.removeChannel(channel));
+      } catch (_) {}
     };
   }
 

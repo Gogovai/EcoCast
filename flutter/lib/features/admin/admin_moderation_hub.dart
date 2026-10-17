@@ -123,7 +123,8 @@ class _ContentReportsTab extends ConsumerWidget {
                 children: [
                   _buildHeader(isDark, '${items.length} reports'),
                   const SizedBox(height: AppSpacing.m),
-                  for (final item in items) _ReportCard(item: item, isDark: isDark),
+                  for (final item in items)
+                    _ReportCard(item: item, isDark: isDark),
                 ],
               ),
       ),
@@ -131,76 +132,80 @@ class _ContentReportsTab extends ConsumerWidget {
   }
 
   Widget _buildSkeleton(bool isDark) => ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          _buildHeader(isDark, 'Loading…'),
-          const SizedBox(height: AppSpacing.m),
-          for (var i = 0; i < 3; i++)
-            const Padding(
-              padding: EdgeInsets.only(bottom: AppSpacing.m),
-              child: SkeletonBlock(height: 180, radius: AppRadius.group),
-            ),
-        ],
-      );
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    physics: const AlwaysScrollableScrollPhysics(),
+    children: [
+      _buildHeader(isDark, 'Loading…'),
+      const SizedBox(height: AppSpacing.m),
+      for (var i = 0; i < 3; i++)
+        const Padding(
+          padding: EdgeInsets.only(bottom: AppSpacing.m),
+          child: SkeletonBlock(height: 180, radius: AppRadius.group),
+        ),
+    ],
+  );
 
   Widget _buildError(bool isDark, WidgetRef ref) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          const SizedBox(height: AppSpacing.xl),
-          Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.ecoLight),
-          const SizedBox(height: AppSpacing.m),
-          Center(
-            child: Text(
-              'Could not load reports',
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
-            ),
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    children: [
+      const SizedBox(height: AppSpacing.xl),
+      Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.ecoLight),
+      const SizedBox(height: AppSpacing.m),
+      Center(
+        child: Text(
+          'Could not load reports',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
           ),
-          const SizedBox(height: AppSpacing.m),
-          Center(
-            child: FilledButton.icon(
-              onPressed: () => ref.invalidate(adminContentModerationQueueProvider),
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Retry'),
-            ),
-          ),
-        ],
-      );
+        ),
+      ),
+      const SizedBox(height: AppSpacing.m),
+      Center(
+        child: FilledButton.icon(
+          onPressed: () => ref.invalidate(adminContentModerationQueueProvider),
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Retry'),
+        ),
+      ),
+    ],
+  );
 
   Widget _buildEmpty(bool isDark, String message) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          const SizedBox(height: AppSpacing.xl),
-          Icon(Icons.shield_rounded, size: 40, color: AppColors.ecoLight),
-          const SizedBox(height: AppSpacing.m),
-          Center(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
-            ),
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    children: [
+      const SizedBox(height: AppSpacing.xl),
+      Icon(Icons.shield_rounded, size: 40, color: AppColors.ecoLight),
+      const SizedBox(height: AppSpacing.m),
+      Center(
+        child: Text(
+          message,
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
           ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 
   Widget _buildHeader(bool isDark, String subtitle) => Text(
-        subtitle,
-        style: TextStyle(
-          fontFamily: AppTypography.fontFamily,
-          fontSize: AppTypography.titleS,
-          fontWeight: FontWeight.w800,
-          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-        ),
-      );
+    subtitle,
+    style: TextStyle(
+      fontFamily: AppTypography.fontFamily,
+      fontSize: AppTypography.titleS,
+      fontWeight: FontWeight.w800,
+      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+    ),
+  );
 }
 
 class _ReportCard extends ConsumerWidget {
@@ -217,7 +222,9 @@ class _ReportCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.m),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -230,11 +237,7 @@ class _ReportCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.report_rounded,
-                size: 18,
-                color: AppColors.coral,
-              ),
+              Icon(Icons.report_rounded, size: 18, color: AppColors.coral),
               const SizedBox(width: AppSpacing.s),
               Expanded(
                 child: Text(
@@ -303,7 +306,9 @@ class _ReportCard extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => _escalate(ref, item),
-                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.coral),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.coral,
+                  ),
                   icon: const Icon(Icons.flag_rounded, size: 16),
                   label: const Text('Escalate'),
                 ),
@@ -317,54 +322,54 @@ class _ReportCard extends ConsumerWidget {
 
   Future<void> _dismiss(WidgetRef ref, moderation.ModerationItem item) async {
     try {
-      await ref.read(moderationRepositoryProvider).decideItem(
-        queueId: item.queueId,
-        decision: moderation.ModerationDecision.reject,
-        reason: 'Dismissed by admin',
-        reviewedBy: 'admin',
-      );
+      await ref
+          .read(moderationRepositoryProvider)
+          .decideItem(
+            queueId: item.queueId,
+            decision: moderation.ModerationDecision.reject,
+            reason: 'Dismissed by admin',
+          );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
 
   Future<void> _resolve(WidgetRef ref, moderation.ModerationItem item) async {
     try {
-      await ref.read(moderationRepositoryProvider).decideItem(
-        queueId: item.queueId,
-        decision: moderation.ModerationDecision.approve,
-        reason: 'Resolved by admin',
-        reviewedBy: 'admin',
-      );
+      await ref
+          .read(moderationRepositoryProvider)
+          .decideItem(
+            queueId: item.queueId,
+            decision: moderation.ModerationDecision.approve,
+            reason: 'Resolved by admin',
+          );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
 
   Future<void> _escalate(WidgetRef ref, moderation.ModerationItem item) async {
     try {
-      await ref.read(moderationRepositoryProvider).decideItem(
-        queueId: item.queueId,
-        decision: moderation.ModerationDecision.requireChanges,
-        reason: 'Escalated for review',
-        reviewedBy: 'admin',
-      );
+      await ref
+          .read(moderationRepositoryProvider)
+          .decideItem(
+            queueId: item.queueId,
+            decision: moderation.ModerationDecision.requireChanges,
+            reason: 'Escalated for review',
+          );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -379,15 +384,27 @@ class _StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final (color, label) = switch (status) {
       moderation.ModerationStatus.pending => (AppColors.warning, 'Pending'),
-      moderation.ModerationStatus.autoApproved => (AppColors.success, 'Auto-approved'),
-      moderation.ModerationStatus.underReview => (AppColors.info, 'Under Review'),
+      moderation.ModerationStatus.autoApproved => (
+        AppColors.success,
+        'Auto-approved',
+      ),
+      moderation.ModerationStatus.underReview => (
+        AppColors.info,
+        'Under Review',
+      ),
       moderation.ModerationStatus.approved => (AppColors.success, 'Approved'),
       moderation.ModerationStatus.rejected => (AppColors.coral, 'Rejected'),
-      moderation.ModerationStatus.requiresChanges => (AppColors.warning, 'Changes Required'),
+      moderation.ModerationStatus.requiresChanges => (
+        AppColors.warning,
+        'Changes Required',
+      ),
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppRadius.badge),
@@ -476,7 +493,9 @@ class _LegalAcceptancesTab extends ConsumerWidget {
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.titleS,
                 fontWeight: FontWeight.w800,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                color: isDark
+                    ? AppColors.darkTextPrimary
+                    : AppColors.lightTextPrimary,
               ),
             ),
             const SizedBox(height: AppSpacing.m),
@@ -485,7 +504,9 @@ class _LegalAcceptancesTab extends ConsumerWidget {
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
@@ -496,13 +517,19 @@ class _LegalAcceptancesTab extends ConsumerWidget {
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.body,
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                    color: isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary,
                   ),
                 ),
               )
             else
               for (final entry in stats.entries)
-                _LegalStatCard(document: entry.key, count: entry.value, isDark: isDark),
+                _LegalStatCard(
+                  document: entry.key,
+                  count: entry.value,
+                  isDark: isDark,
+                ),
           ],
         );
       },
@@ -510,42 +537,48 @@ class _LegalAcceptancesTab extends ConsumerWidget {
   }
 
   Widget _buildSkeleton(bool isDark) => ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          const SkeletonBlock(height: 28, width: 200, radius: AppRadius.s),
-          const SizedBox(height: AppSpacing.m),
-          for (var i = 0; i < 5; i++)
-            const Padding(
-              padding: EdgeInsets.only(bottom: AppSpacing.m),
-              child: SkeletonBlock(height: 80, radius: AppRadius.group),
-            ),
-        ],
-      );
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    physics: const AlwaysScrollableScrollPhysics(),
+    children: [
+      const SkeletonBlock(height: 28, width: 200, radius: AppRadius.s),
+      const SizedBox(height: AppSpacing.m),
+      for (var i = 0; i < 5; i++)
+        const Padding(
+          padding: EdgeInsets.only(bottom: AppSpacing.m),
+          child: SkeletonBlock(height: 80, radius: AppRadius.group),
+        ),
+    ],
+  );
 
   Widget _buildError(bool isDark, WidgetRef ref) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          const SizedBox(height: AppSpacing.xl),
-          Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.ecoLight),
-          const SizedBox(height: AppSpacing.m),
-          Center(
-            child: Text(
-              'Could not load acceptance stats',
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-              ),
-            ),
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    children: [
+      const SizedBox(height: AppSpacing.xl),
+      Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.ecoLight),
+      const SizedBox(height: AppSpacing.m),
+      Center(
+        child: Text(
+          'Could not load acceptance stats',
+          style: TextStyle(
+            fontFamily: AppTypography.fontFamily,
+            fontSize: AppTypography.body,
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
           ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 }
 
 class _LegalStatCard extends StatelessWidget {
-  const _LegalStatCard({required this.document, required this.count, required this.isDark});
+  const _LegalStatCard({
+    required this.document,
+    required this.count,
+    required this.isDark,
+  });
   final String document;
   final int count;
   final bool isDark;
@@ -559,7 +592,9 @@ class _LegalStatCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.m),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -576,7 +611,11 @@ class _LegalStatCard extends StatelessWidget {
               color: AppColors.eco.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(AppRadius.l),
             ),
-            child: const Icon(Icons.description_rounded, color: AppColors.ecoLight, size: 22),
+            child: const Icon(
+              Icons.description_rounded,
+              color: AppColors.ecoLight,
+              size: 22,
+            ),
           ),
           const SizedBox(width: AppSpacing.mPlus),
           Expanded(

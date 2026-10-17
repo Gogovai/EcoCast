@@ -457,6 +457,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     final greeting = _greeting();
     final name = user?.displayName ?? 'Listener';
     final isCreator = user?.isCreator ?? false;
+    final isAdmin = const {
+      'moderator',
+      'admin',
+      'super_admin',
+    }.contains(user?.adminTier);
     final unread = ref.watch(unreadNotificationsProvider).value ?? 0;
     final textPrimary = AppColors.textPrimary;
     final textSecondary = AppColors.textSecondary;
@@ -573,6 +578,20 @@ class _HomePageState extends ConsumerState<HomePage> {
                   child: _TopBarButton(
                     icon: Icons.account_balance_wallet_outlined,
                     onTap: () => context.push(AppRoutes.wallet),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.s),
+              ],
+              // ── Admin panel ──────────────────────────────────────
+              // Visible to admin-tier users only. Pushes over the shell
+              // so it never collides with the four primary tabs.
+              if (isAdmin) ...[
+                Semantics(
+                  label: 'Admin',
+                  button: true,
+                  child: _TopBarButton(
+                    icon: Icons.admin_panel_settings_outlined,
+                    onTap: () => context.push(AppRoutes.admin),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.s),

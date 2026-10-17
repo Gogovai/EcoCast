@@ -495,21 +495,16 @@ class _ModerationItemCard extends ConsumerWidget {
     try {
       await ref
           .read(moderationRepositoryProvider)
-          .claimItem(item.queueId, 'admin');
-      await ref
-          .read(moderationRepositoryProvider)
           .decideItem(
             queueId: item.queueId,
             decision: ModerationDecision.approve,
             reason: 'Approved by admin',
-            reviewedBy: 'admin',
           );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -521,21 +516,16 @@ class _ModerationItemCard extends ConsumerWidget {
     try {
       await ref
           .read(moderationRepositoryProvider)
-          .claimItem(item.queueId, 'admin');
-      await ref
-          .read(moderationRepositoryProvider)
           .decideItem(
             queueId: item.queueId,
             decision: ModerationDecision.reject,
             reason: reason,
-            reviewedBy: 'admin',
           );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -547,21 +537,16 @@ class _ModerationItemCard extends ConsumerWidget {
     try {
       await ref
           .read(moderationRepositoryProvider)
-          .claimItem(item.queueId, 'admin');
-      await ref
-          .read(moderationRepositoryProvider)
           .decideItem(
             queueId: item.queueId,
             decision: ModerationDecision.requireChanges,
             reason: reason,
-            reviewedBy: 'admin',
           );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -579,9 +564,8 @@ class _ModerationItemCard extends ConsumerWidget {
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }

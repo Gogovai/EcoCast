@@ -12,6 +12,7 @@ class HomeUserInfo {
     required this.displayName,
     required this.username,
     required this.avatarUrl,
+    this.adminTier,
     required this.isCreator,
     required this.isVerified,
   });
@@ -19,6 +20,7 @@ class HomeUserInfo {
   final String displayName;
   final String username;
   final String avatarUrl;
+  final String? adminTier;
   final bool isCreator;
   final bool isVerified;
 
@@ -26,6 +28,7 @@ class HomeUserInfo {
     String? displayName,
     String? username,
     String? avatarUrl,
+    String? adminTier,
     bool? isCreator,
     bool? isVerified,
   }) {
@@ -33,6 +36,7 @@ class HomeUserInfo {
       displayName: displayName ?? this.displayName,
       username: username ?? this.username,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      adminTier: adminTier ?? this.adminTier,
       isCreator: isCreator ?? this.isCreator,
       isVerified: isVerified ?? this.isVerified,
     );

@@ -59,8 +59,24 @@ class LiveSpeaker {
   );
 }
 class LiveRoomStats {
-  const LiveRoomStats({required this.listeners,required this.peakListeners,required this.online,required this.startedAt,required this.network,required this.hostSpeaking,required this.speakers});
-  final int listeners; final int peakListeners; final int online; final DateTime startedAt; final NetworkQuality network; final bool hostSpeaking; final List<LiveSpeaker> speakers;
+  const LiveRoomStats({
+    required this.listeners,
+    required this.peakListeners,
+    required this.online,
+    required this.startedAt,
+    required this.network,
+    required this.hostSpeaking,
+    required this.speakers,
+    this.currentListenerIds = const [],
+  });
+  final int listeners;
+  final int peakListeners;
+  final int online;
+  final DateTime startedAt;
+  final NetworkQuality network;
+  final bool hostSpeaking;
+  final List<LiveSpeaker> speakers;
+  final List<String> currentListenerIds;
 }
 class LiveRoomMessage { const LiveRoomMessage({required this.id,required this.userId,required this.name,required this.avatar,required this.text,required this.type,required this.createdAt}); final String id,userId,name,avatar,text,type; final DateTime createdAt; }
 class LiveRoomReaction { const LiveRoomReaction({required this.userId,required this.type,required this.createdAt}); final String userId,type; final DateTime createdAt; }
@@ -72,4 +88,5 @@ LiveRoomStats fallbackRoomStats(LiveRoom room) => LiveRoomStats(
   listeners: parseListeners(room.listeners), peakListeners: parseListeners(room.listeners), online: parseListeners(room.listeners),
   startedAt: DateTime.now().subtract(const Duration(minutes: 5)), network: NetworkQuality.excellent, hostSpeaking: true,
   speakers: [LiveSpeaker(id: room.host.id.toString(), name: room.host.name, avatar: room.host.avatar, isHost: true, speaking: true)],
+  currentListenerIds: [],
 );

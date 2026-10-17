@@ -4,14 +4,15 @@ import 'dart:developer' show log;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart' show immutable;
 
-/// Interface for background audio playback state.
-/// On web, this could be extended to publish to LiveKit.
-/// On native, this tracks local playback intent which is synced via database.
+/// Interface for publishing background audio into a LiveKit room.
 abstract class BackgroundAudioPublisher {
-  /// Starts playing the audio at [url] locally.
-  /// On web with proper implementation, this could also publish to LiveKit.
-  /// Returns true if playback started successfully.
-  Future<bool> startPlaying(String url, {double volume = 1.0, bool loop = true});
+  /// Starts publishing [url] into the room.
+  /// Returns false if no compatible audio mixer is available.
+  Future<bool> startPlaying(
+    String url, {
+    double volume = 1.0,
+    bool loop = true,
+  });
 
   /// Stops playing background audio.
   Future<void> stopPlaying();
@@ -25,7 +26,7 @@ abstract class BackgroundAudioPublisher {
   /// Resumes playback.
   Future<void> resume();
 
-  /// Whether background audio is currently playing locally.
+  /// Whether the background audio publisher is currently active.
   bool get isPlaying;
 
   /// Current playback volume.
@@ -71,18 +72,13 @@ class BackgroundAudioState {
   }
 }
 
-/// Base implementation using just_audio for local playback.
-/// This is used on all platforms for local background music.
+/// Placeholder until a client-side LiveKit audio mixer is available.
 class LocalBackgroundAudioPublisher implements BackgroundAudioPublisher {
   LocalBackgroundAudioPublisher();
 
   final _controller = StreamController<BackgroundAudioState>.broadcast();
   bool _disposed = false;
 
-  // Uses the existing LiveRoomBackgroundAudio widget for actual playback
-  // This class just tracks state for the control panel
-
-  String? _currentUrl;
   double _volume = 1.0;
   bool _isPaused = false;
   bool _isPlaying = false;
@@ -100,32 +96,25 @@ class LocalBackgroundAudioPublisher implements BackgroundAudioPublisher {
   Stream<BackgroundAudioState> get stateStream => _controller.stream;
 
   @override
-  Future<bool> startPlaying(String url, {double volume = 1.0, bool loop = true}) async {
-    if (_isPlaying && _currentUrl == url) {
-      await setVolume(volume);
-      return true;
-    }
-
-    try {
-      _volume = volume.clamp(0.0, 1.0);
-      _currentUrl = url;
-      _isPaused = false;
-      _isPlaying = true;
-      _emitState();
-      log('[bg_audio_publisher] Local playback started: $url', name: 'bg_audio');
-      return true;
-    } catch (e, stack) {
-      log('[bg_audio_publisher] Failed to start local playback: $e\n$stack', name: 'bg_audio');
-      _isPlaying = false;
-      _emitState(error: 'Failed to start playback: $e');
-      return false;
-    }
+  Future<bool> startPlaying(
+    String url, {
+    double volume = 1.0,
+    bool loop = true,
+  }) async {
+    _isPlaying = false;
+    _isPaused = false;
+    _volume = volume.clamp(0.0, 1.0);
+    _emitState(error: 'Local background audio publishing is unavailable.');
+    log(
+      '[bg_audio_publisher] Local publishing is unavailable; no track was started.',
+      name: 'bg_audio',
+    );
+    return false;
   }
 
   @override
   Future<void> stopPlaying() async {
     _isPlaying = false;
-    _currentUrl = null;
     _emitState();
   }
 
@@ -162,19 +151,23 @@ class LocalBackgroundAudioPublisher implements BackgroundAudioPublisher {
 
   void _emitState({String? error}) {
     if (!_disposed && !_controller.isClosed) {
-      _controller.add(BackgroundAudioState(
-        isPlaying: _isPlaying,
-        volume: _volume,
-        isPaused: _isPaused,
-        error: error,
-      ));
+      _controller.add(
+        BackgroundAudioState(
+          isPlaying: _isPlaying,
+          volume: _volume,
+          isPaused: _isPaused,
+          error: error,
+        ),
+      );
     }
   }
 }
 
 /// Provider for the background audio publisher.
-final backgroundAudioPublisherProvider = Provider<BackgroundAudioPublisher>((_) {
-  // TODO: On web with LiveKit SDK support, return a publishing implementation
-  // For now, use local playback on all platforms
+final backgroundAudioPublisherProvider = Provider<BackgroundAudioPublisher>((
+  _,
+) {
+  // Room-wide background audio is controlled by the server-side publisher.
+  // This client stub must not claim local-only state as a published track.
   return LocalBackgroundAudioPublisher();
 });

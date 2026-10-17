@@ -26,11 +26,68 @@ class AdminHubPage extends ConsumerWidget {
 
     return DetailScaffold(
       title: 'Admin Panel',
-      child: !allowed
+      child: moderatorAsync.isLoading || tierAsync.isLoading
+          ? _AccessState(
+              isDark: isDark,
+              message: 'Checking administrator access...',
+              onRetry: null,
+            )
+          : moderatorAsync.hasError || tierAsync.hasError
+          ? _AccessState(
+              isDark: isDark,
+              message: 'Admin access could not be verified.',
+              onRetry: () {
+                ref.invalidate(isModeratorProvider);
+                ref.invalidate(adminTierProvider);
+              },
+            )
+          : !allowed
           ? _ForbiddenState(isDark: isDark)
           : _HubBody(isDark: isDark, tier: tier),
     );
   }
+}
+
+class _AccessState extends StatelessWidget {
+  const _AccessState({
+    required this.isDark,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final bool isDark;
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (onRetry == null)
+            const CircularProgressIndicator()
+          else
+            Icon(Icons.error_outline_rounded, size: 40, color: AppColors.coral),
+          const SizedBox(height: AppSpacing.m),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.body,
+              color: isDark ? Colors.white : AppColors.textPrimary,
+            ),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: AppSpacing.m),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
 class _ForbiddenState extends StatelessWidget {
