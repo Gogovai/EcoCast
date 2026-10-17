@@ -535,13 +535,25 @@ class SupabaseLiveRepository implements LiveRepository {
     final room = results[0] as Map<String, dynamic>?;
     final a = results[1] as Map<String, dynamic>?;
     final members = results[2] as List<dynamic>? ?? [];
-    final listeners =
-        (a?['CurrentListeners'] as num?)?.toInt() ??
-        (room?['ListenerCount'] as num?)?.toInt() ??
-        0;
-    final peak = (a?['PeakListeners'] as num?)?.toInt() ?? listeners;
     final hostId = room?['HostCreatorId'] as String?;
     final memberList = members.cast<Map<String, dynamic>>();
+
+    // The analytics counters can lag behind Realtime membership updates and
+    // may include the room owner. Count the current active membership roster
+    // instead; stage roles are displayed separately from the listening audience.
+    final listenerIds = memberList
+        .where((member) {
+          final userId = member['UserId'] as String?;
+          final role = (member['Role'] as String? ?? 'listener').toLowerCase();
+          return userId != null &&
+              userId != hostId &&
+              !const {'host', 'co_host', 'speaker'}.contains(role);
+        })
+        .map((member) => member['UserId'] as String)
+        .toSet();
+    final listeners = listenerIds.length;
+    final recordedPeak = (a?['PeakListeners'] as num?)?.toInt() ?? 0;
+    final peak = recordedPeak > listeners ? recordedPeak : listeners;
     final stage = memberList
         .where(
           (m) =>
