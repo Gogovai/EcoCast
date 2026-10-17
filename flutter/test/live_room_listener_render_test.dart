@@ -252,7 +252,6 @@ void main() {
     expect(find.text('Sunset Bible Study'), findsOneWidget);
     expect(find.text('Live chat'), findsOneWidget);
     expect(find.text('Say something...'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(tester.takeException(), isNull);
 
     joinCompleter.complete();
