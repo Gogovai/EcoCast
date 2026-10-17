@@ -54,7 +54,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   LiveRoom? _resolvedRoom;
   bool _resolving = true;
   bool _failed = false;
-  bool _joined = false;
   bool _membershipJoined = false;
   bool _roomEnded = false;
   bool _effectiveIsHost = false;
@@ -119,7 +118,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       // transport work and must not block the visual room from appearing.
       setState(() {
         _resolvedRoom = liveRoom;
-        _joined = false;
         _resolving = false;
       });
       if (_effectiveIsHost) {
@@ -144,7 +142,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
               // room shell is independent of membership/LiveKit transport state.
               _membershipFailureMessage =
                   'You could not join this live room. Check your access and connection, then retry.';
-              _joined = false;
             });
           }
           return;
@@ -161,7 +158,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _joined = true;
         _membershipJoined = !_effectiveIsHost;
         _membershipFailureMessage = null;
       });
