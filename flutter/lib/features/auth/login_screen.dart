@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/auth_errors.dart';
 import '../../../repositories/authentication_repository.dart';
 import 'auth_design_tokens.dart';
 
@@ -47,9 +48,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sign in failed: $e')),
-        );
+        final message = AuthErrors.map(e);
+        if (message.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Sign in failed: $message')),
+          );
+        }
       }
     } finally {
       if (mounted) setState(() => _loading = false);

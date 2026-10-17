@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/ecocast.dart' show artworkUrl;
+
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,8 +20,10 @@ import '../player/player_provider.dart';
 import 'podcast_data.dart';
 
 /// Fetches comments for the current episode.
-final episodeCommentsProvider =
-    FutureProvider.family<List<Comment>, int>((ref, episodeId) async {
+final episodeCommentsProvider = FutureProvider.family<List<Comment>, int>((
+  ref,
+  episodeId,
+) async {
   final repo = ref.read(commentRepositoryProvider);
   return repo.getComments(episodeId);
 });
@@ -48,7 +51,6 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
   bool _bookmarked = false;
   bool _downloaded = false;
   bool _expandedNotes = false;
-  final TextEditingController _commentController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -59,7 +61,6 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
 
   @override
   void dispose() {
-    _commentController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -133,7 +134,8 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
     final playerState = ref.watch(playerProvider);
     final isCurrentlyPlaying =
         playerState.episode?.id == widget.episode.id && playerState.isPlaying;
-    final hasProgress = playerState.episode?.id == widget.episode.id &&
+    final hasProgress =
+        playerState.episode?.id == widget.episode.id &&
         playerState.positionSeconds > 0;
 
     return Scaffold(
@@ -144,9 +146,7 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
           Expanded(
             child: SingleChildScrollView(
               controller: _scrollController,
-              padding: const EdgeInsets.only(
-                bottom: AppSpacing.xxxl,
-              ),
+              padding: const EdgeInsets.only(bottom: AppSpacing.xxxl),
               child: Column(
                 children: [
                   const SizedBox(height: AppSpacing.l),
@@ -173,7 +173,7 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
               ),
             ),
           ),
-          _buildCommentInput(),
+          EpisodeCommentInput(episodeId: widget.episode.id),
         ],
       ),
     );
@@ -306,9 +306,15 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _PillBadge(icon: Icons.schedule_rounded, label: widget.episode.duration),
+        _PillBadge(
+          icon: Icons.schedule_rounded,
+          label: widget.episode.duration,
+        ),
         const SizedBox(width: AppSpacing.s),
-        _PillBadge(icon: Icons.calendar_today_rounded, label: widget.episode.date),
+        _PillBadge(
+          icon: Icons.calendar_today_rounded,
+          label: widget.episode.date,
+        ),
         const SizedBox(width: AppSpacing.s),
         _PillBadge(icon: Icons.headphones_rounded, label: widget.episode.plays),
       ],
@@ -330,7 +336,9 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
               child: LinearProgressIndicator(
                 value: fraction,
                 backgroundColor: AppColors.surfaceSubtle,
-                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.amber),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.amber,
+                ),
               ),
             ),
           ),
@@ -406,7 +414,9 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
           ),
           const SizedBox(width: AppSpacing.s),
           _ActionButton(
-            icon: _downloaded ? Icons.download_done_rounded : Icons.download_rounded,
+            icon: _downloaded
+                ? Icons.download_done_rounded
+                : Icons.download_rounded,
             isActive: _downloaded,
             onTap: _toggleDownload,
           ),
@@ -418,7 +428,9 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
           ),
           const SizedBox(width: AppSpacing.s),
           _ActionButton(
-            icon: _bookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+            icon: _bookmarked
+                ? Icons.bookmark_rounded
+                : Icons.bookmark_border_rounded,
             isActive: _bookmarked,
             onTap: _toggleBookmark,
           ),
@@ -475,8 +487,9 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
                 Text.rich(
                   _buildNotesTextSpan(notes),
                   maxLines: _expandedNotes ? null : 6,
-                  overflow:
-                      _expandedNotes ? TextOverflow.visible : TextOverflow.ellipsis,
+                  overflow: _expandedNotes
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: AppSpacing.s),
                 GestureDetector(
@@ -518,30 +531,31 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
 
     for (final match in matches) {
       if (match.start > lastEnd) {
-        children.add(TextSpan(
-          text: notes.substring(lastEnd, match.start),
-          style: baseStyle,
-        ));
+        children.add(
+          TextSpan(
+            text: notes.substring(lastEnd, match.start),
+            style: baseStyle,
+          ),
+        );
       }
 
       final timestamp = match.group(0)!;
-      children.add(TextSpan(
-        text: timestamp,
-        style: baseStyle.copyWith(
-          color: AppColors.amber,
-          fontWeight: FontWeight.w600,
+      children.add(
+        TextSpan(
+          text: timestamp,
+          style: baseStyle.copyWith(
+            color: AppColors.amber,
+            fontWeight: FontWeight.w600,
+          ),
+          recognizer: _makeSeekRecognizer(timestamp),
         ),
-        recognizer: _makeSeekRecognizer(timestamp),
-      ));
+      );
 
       lastEnd = match.end;
     }
 
     if (lastEnd < notes.length) {
-      children.add(TextSpan(
-        text: notes.substring(lastEnd),
-        style: baseStyle,
-      ));
+      children.add(TextSpan(text: notes.substring(lastEnd), style: baseStyle));
     }
 
     return TextSpan(children: children);
@@ -633,96 +647,6 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
                 ],
               );
             },
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Comment input bar ─────────────────────────────────────────────
-
-  Widget _buildCommentInput() {
-    return Container(
-      padding: EdgeInsets.only(
-        left: AppSpacing.l,
-        right: AppSpacing.l,
-        top: AppSpacing.s,
-        bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.s,
-      ),
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(
-          top: BorderSide(color: AppColors.divider, width: 0.5),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(AppRadius.button),
-              ),
-              child: TextField(
-                controller: _commentController,
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.body,
-                  color: AppColors.textPrimary,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Add a comment...',
-                  hintStyle: const TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.body,
-                    color: AppColors.textTertiary,
-                  ),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.l,
-                    vertical: AppSpacing.s,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.s),
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-              color: AppColors.amber,
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              icon: const Icon(Icons.send_rounded, size: 18),
-              color: Colors.white,
-              padding: EdgeInsets.zero,
-              onPressed: () async {
-                final text = _commentController.text.trim();
-                if (text.isEmpty) return;
-                final episodeId = widget.episode.id;
-                if (episodeId == null) return;
-                _commentController.clear();
-                try {
-                  await ref
-                      .read(commentRepositoryProvider)
-                      .postComment(episodeId, text);
-                  ref.invalidate(episodeCommentsProvider(episodeId));
-                } catch (e) {
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text('Failed to post comment: $e'),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                }
-              },
-            ),
           ),
         ],
       ),
@@ -894,10 +818,197 @@ class _CommentDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.symmetric(vertical: AppSpacing.xxs),
-      child: Divider(
-        height: 1,
-        thickness: 0.5,
-        color: AppColors.divider,
+      child: Divider(height: 1, thickness: 0.5, color: AppColors.divider),
+    );
+  }
+}
+
+/// Episode comment composer — keyboard-aware message-app lifecycle.
+///
+/// Interaction states:
+///  * **Idle:** pill input + send control; the send control is visibly
+///    disabled until the draft contains non-whitespace text.
+///  * **Focused / typing:** the pill grows with the message (1→4 lines,
+///    then scrolls internally); the composer rides above the software
+///    keyboard because the page's Scaffold resizes to the view insets and
+///    the bottom safe-area padding is dropped while the keyboard is open
+///    (never stacked on top of it).
+///  * **Sending:** a pending spinner blocks duplicate submissions.
+///  * **Success:** the draft is cleared only after the backend accepts the
+///    comment, then the feed is invalidated so the new comment appears.
+///  * **Failure:** the draft is preserved and a snackbar offers retry —
+///    text is never discarded before the server confirms.
+class EpisodeCommentInput extends ConsumerStatefulWidget {
+  const EpisodeCommentInput({super.key, required this.episodeId});
+
+  /// Episode the comment belongs to; a null id disables submission.
+  final int? episodeId;
+
+  @override
+  ConsumerState<EpisodeCommentInput> createState() =>
+      _EpisodeCommentInputState();
+}
+
+class _EpisodeCommentInputState extends ConsumerState<EpisodeCommentInput> {
+  final TextEditingController _controller = TextEditingController();
+  bool _posting = false;
+
+  bool get _canSubmit =>
+      _controller.text.trim().isNotEmpty &&
+      widget.episodeId != null &&
+      !_posting;
+
+  void _onDraftChanged() => setState(() {});
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onDraftChanged);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onDraftChanged);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _post() async {
+    final text = _controller.text.trim();
+    final episodeId = widget.episodeId;
+    if (text.isEmpty || episodeId == null || _posting) return;
+
+    setState(() => _posting = true);
+    try {
+      await ref.read(commentRepositoryProvider).postComment(episodeId, text);
+      // The backend accepted the comment — only now is the draft cleared.
+      _controller.clear();
+      ref.invalidate(episodeCommentsProvider(episodeId));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Couldn't post your comment. It's still here — try again.",
+            ),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 4),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _posting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    // Scaffold consumes the keyboard inset from the child MediaQuery, so
+    // `View.of` is the reliable source for "is the keyboard open".
+    final keyboardVisible =
+        media.viewInsets.bottom > 0 || View.of(context).viewInsets.bottom > 0;
+    // Safe area exactly once — and never on top of an open keyboard.
+    final bottomInset = keyboardVisible
+        ? AppSpacing.s
+        : media.padding.bottom + AppSpacing.s;
+
+    return Container(
+      padding: EdgeInsets.only(
+        left: AppSpacing.l,
+        right: AppSpacing.l,
+        top: AppSpacing.s,
+        bottom: bottomInset,
+      ),
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        border: Border(top: BorderSide(color: AppColors.divider, width: 0.5)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                ),
+                child: Semantics(
+                  label: 'Add a comment',
+                  child: TextField(
+                    controller: _controller,
+                    minLines: 1,
+                    maxLines: 4,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.body,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Add a comment...',
+                      hintStyle: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.body,
+                        color: AppColors.textTertiary,
+                      ),
+                      border: InputBorder.none,
+                      // Visible keyboard focus indicator (a11y).
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius:
+                            BorderRadius.circular(AppRadius.button),
+                        borderSide: BorderSide(
+                          color: AppColors.amber,
+                          width: 1.25,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.l,
+                        vertical: AppSpacing.s,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s),
+          Semantics(
+            label: 'Post comment',
+            button: true,
+            enabled: _canSubmit,
+            child: GestureDetector(
+              onTap: _canSubmit ? _post : null,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _canSubmit
+                      ? AppColors.amber
+                      : AppColors.textTertiary.withValues(alpha: 0.25),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: _posting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.send_rounded, size: 18),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -8,6 +8,7 @@ import '../core/theme/app_inputs.dart';
 import '../core/theme/app_radius.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
+import '../core/utils/auth_errors.dart';
 import '../core/widgets/google_logo.dart';
 import '../repositories/authentication_repository.dart';
 import '../responsive/responsive.dart';
@@ -124,10 +125,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         _snack('Signed in — welcome back!');
       }
     } catch (e) {
-      _snack(
-        '${_mode == AuthMode.createAccount ? 'Sign up' : 'Sign in'} failed: '
-        '${e.toString().replaceFirst('Exception: ', '').replaceFirst('AuthException: ', '')}',
-      );
+      final message = AuthErrors.map(e);
+      if (message.isNotEmpty) {
+        _snack(
+          '${_mode == AuthMode.createAccount ? 'Sign up' : 'Sign in'} failed: '
+          '$message',
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -139,7 +143,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       final notifier = ref.read(authUserProvider.notifier);
       await notifier.signInWithGoogle();
     } catch (e) {
-      _snack('$provider sign-in failed: ${e.toString().replaceFirst('Exception: ', '')}');
+      final message = AuthErrors.map(e);
+      if (message.isNotEmpty) _snack('$provider sign-in failed: $message');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

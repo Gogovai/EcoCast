@@ -51,14 +51,29 @@ class LiveRoomScreen extends ConsumerStatefulWidget {
 }
 
 class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
+  static const _roomOperationTimeout = Duration(seconds: 20);
+
   LiveRoom? _resolvedRoom;
   bool _resolving = true;
   bool _failed = false;
+
+  /// Whether the room UI (header, stage, chat, controls) is visible.
+  /// This is true as soon as the room is resolved and the viewer is authorized,
+  /// even while membership registration, LiveKit, or audio are still pending.
+  bool _roomVisible = false;
+
+  /// Whether listener transport membership has been registered.
+  /// Hosts bypass membership and set this together with [_roomVisible].
   bool _membershipJoined = false;
+  bool _membershipPending = false;
+  bool _membershipAttemptInProgress = false;
+  bool _membershipMayExist = false;
   bool _roomEnded = false;
   bool _effectiveIsHost = false;
-  String? _voiceFailureMessage;
+  int _entryGeneration = 0;
+  int _membershipAttemptGeneration = 0;
   String? _membershipFailureMessage;
+  String? _voiceFailureMessage;
   String _failureMessage = 'Could not connect to the live room.';
   Timer? _heartbeat;
   Timer? _sessionWarningTimer;
@@ -71,21 +86,23 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   @override
   void initState() {
     super.initState();
-    _effectiveIsHost = widget.isHost;
     _voice = ref.read(liveVoiceProvider.notifier);
     _repo = ref.read(liveRepositoryProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) => _resolveAndEnter());
   }
 
   Future<void> _resolveAndEnter() async {
+    final generation = ++_entryGeneration;
     try {
       var room = widget.room;
       if (room == null && widget.roomId != null)
-        room = await _repo.getLiveRoom(widget.roomId!);
+        room = await _repo
+            .getLiveRoom(widget.roomId!)
+            .timeout(_roomOperationTimeout);
       // Only resolve the current user's hosted room when no room was requested.
       // A stale/invalid deep link must never silently open a different room.
       if (room == null && widget.roomId == null) {
-        room = await _repo.getActiveHostedRoom();
+        room = await _repo.getActiveHostedRoom().timeout(_roomOperationTimeout);
       }
       final liveRoom = room;
       if (liveRoom == null || liveRoom.id == 0) {
@@ -97,30 +114,42 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           });
         return;
       }
+      await _repo
+          .authorizeRoomEntry(liveRoom.id)
+          .timeout(_roomOperationTimeout);
+      if (!mounted || generation != _entryGeneration) return;
+      setState(() {
+        _resolvedRoom = liveRoom;
+        _roomVisible = true;
+        _membershipJoined = false;
+        _membershipPending = true;
+        _membershipFailureMessage = null;
+        _effectiveIsHost = false;
+        _resolving = false;
+      });
+
       // Never trust a route argument to grant creator controls. Resolve the
       // actual owner from the persisted room record for every entry path.
       // If the lookup fails (RLS denial, transient error), default to listener
-      // mode and continue rendering the room — a failed ownership check must
-      // not blank the entire live room for a valid listener.
+      // mode. The access check above has already authorized the viewer to see
+      // the room, so a failed role lookup cannot blank its interface.
       String? ownerId;
       try {
-        ownerId = await _repo.hostUserId(liveRoom.id);
+        ownerId = await _repo
+            .hostUserId(liveRoom.id)
+            .timeout(_roomOperationTimeout);
       } catch (e) {
         debugPrint(
           '[live_room] ownership lookup failed (defaulting to listener): $e',
         );
         ownerId = null;
       }
+      if (!mounted || generation != _entryGeneration) return;
       final user = ref.read(currentUserProvider);
       _effectiveIsHost = user?.id != null && ownerId == user?.id;
-      if (!mounted) return;
-      // Render the real room immediately. Joining membership and LiveKit are
-      // transport work and must not block the visual room from appearing.
-      setState(() {
-        _resolvedRoom = liveRoom;
-        _resolving = false;
-      });
+
       if (_effectiveIsHost) {
+        setState(() => _membershipPending = false);
         _heartbeat?.cancel();
         await _repo.heartbeatRoom(liveRoom.id);
         _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -130,41 +159,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         });
         _startSessionTimers();
       } else {
-        try {
-          // Membership is a prerequisite for listener transport. Do not let a
-          // failed join continue into a seemingly connected but unauthorized room.
-          await _repo.joinRoom(liveRoom.id);
-        } catch (error) {
-          debugPrint('[live_room] membership join failed: $error');
-          if (mounted) {
-            setState(() {
-              // Keep the resolved room visible even when membership fails. The
-              // room shell is independent of membership/LiveKit transport state.
-              _membershipFailureMessage =
-                  'You could not join this live room. Check your access and connection, then retry.';
-            });
-          }
-          return;
-        }
-        // Clearing a stale raise-hand request is best-effort and must not block
-        // a valid room membership.
-        try {
-          await ref
-              .read(liveHostRepositoryProvider)
-              .cancelRequestToSpeak(liveRoom.id);
-        } catch (error) {
-          debugPrint('[live_room] stale stage request cleanup failed: $error');
-        }
+        await _joinListenerRoom(liveRoom, generation);
+        return;
       }
-      if (!mounted) return;
-      setState(() {
-        _membershipJoined = !_effectiveIsHost;
-        _membershipFailureMessage = null;
-      });
-      ref.read(liveCommentProvider.notifier).startListening(liveRoom.id);
-      ref.read(liveReactionProvider.notifier).startListening(liveRoom.id);
-      ref.read(liveHostProvider.notifier).startListening(liveRoom.id);
-      ref.read(liveRoomTelemetryProvider.notifier).startListening(liveRoom.id);
+      if (!mounted || generation != _entryGeneration) return;
+      _startRoomSubscriptions(liveRoom);
       await _connectVoice(liveRoom);
     } catch (e) {
       debugPrint('[live_room] entry failed: $e');
@@ -172,28 +171,157 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         setState(() {
           _failed = true;
           _resolving = false;
-              _failureMessage = e.toString().replaceFirst('Bad state: ', '');
+          _roomVisible = false;
+          _membershipJoined = false;
+          _membershipPending = false;
+          _failureMessage = e is LiveRoomAccessException ? e.message : 'Could not verify access to this live room. Check your connection and retry.';
         });
     }
   }
 
-  Future<void> _retryEntry() async {
-    if (!mounted || _resolving) return;
-    final previousRoomId = _room?.id;
-    if (_membershipJoined && previousRoomId != null && previousRoomId != 0) {
-      try {
-        await _repo.leaveRoom(previousRoomId);
-      } catch (error) {
-        debugPrint('[live_room] cleanup before retry failed: $error');
-      }
+  Future<void> _joinListenerRoom(LiveRoom room, int entryGeneration) async {
+    if (!mounted ||
+        entryGeneration != _entryGeneration ||
+        _membershipAttemptInProgress ||
+        _membershipJoined) {
+      return;
     }
+
+    _membershipAttemptInProgress = true;
+    final attemptGeneration = ++_membershipAttemptGeneration;
+    setState(() {
+      _membershipPending = true;
+      _membershipFailureMessage = null;
+    });
+
+    final joinRequest = _repo.joinRoom(room.id);
+    try {
+      await joinRequest.timeout(_roomOperationTimeout);
+    } catch (error) {
+      debugPrint('[live_room] membership join failed: $error');
+      if (error is TimeoutException) {
+        unawaited(
+          joinRequest.then(
+            (_) async {
+              _membershipMayExist = true;
+              if (!mounted || entryGeneration != _entryGeneration) {
+                await _leaveRoomSafely(room.id);
+                return;
+              }
+              await _completeListenerJoin(room, entryGeneration);
+            },
+            onError: (Object lateError, StackTrace stackTrace) {
+              debugPrint(
+                '[live_room] timed-out membership request failed: $lateError',
+              );
+            },
+          ),
+        );
+      }
+      _membershipAttemptInProgress = false;
+      if (mounted &&
+          entryGeneration == _entryGeneration &&
+          attemptGeneration == _membershipAttemptGeneration) {
+        if (_isRoomAccessDenied(error)) {
+          setState(() {
+            _failed = true;
+            _roomVisible = false;
+            _membershipPending = false;
+            _membershipJoined = false;
+            _membershipFailureMessage = null;
+            _failureMessage =
+                'This live room is unavailable or you do not have access.';
+          });
+        } else {
+          setState(() {
+            _membershipPending = false;
+            _membershipFailureMessage = 'You could not join this live room. Check your access and connection, then retry.';
+          });
+        }
+      }
+      return;
+    }
+
+    _membershipMayExist = true;
+    if (!mounted || entryGeneration != _entryGeneration) {
+      await _leaveRoomSafely(room.id);
+      return;
+    }
+    await _completeListenerJoin(room, entryGeneration);
+  }
+
+  bool _isRoomAccessDenied(Object error) {
+    final message = switch (error) {
+      LiveRoomAccessException(:final message) => message,
+      PostgrestException(:final message) => message,
+      _ => '$error',
+    };
+    return message.contains('Not authenticated') ||
+        message.contains('You are banned from this room') ||
+        message.contains('This room is locked') ||
+        message.contains('Room not found');
+  }
+
+  Future<void> _completeListenerJoin(LiveRoom room, int entryGeneration) async {
+    if (_membershipJoined) return;
+    if (!mounted || entryGeneration != _entryGeneration) {
+      await _leaveRoomSafely(room.id);
+      return;
+    }
+    _membershipAttemptInProgress = false;
+    setState(() {
+      _membershipPending = false;
+      _membershipFailureMessage = null;
+      _membershipJoined = true;
+    });
+
+    try {
+      await ref.read(liveHostRepositoryProvider).cancelRequestToSpeak(room.id);
+    } catch (error) {
+      debugPrint('[live_room] stale stage request cleanup failed: $error');
+    }
+    if (!mounted || entryGeneration != _entryGeneration) return;
+    _startRoomSubscriptions(room);
+    await _connectVoice(room);
+  }
+
+  void _startRoomSubscriptions(LiveRoom room) {
+    ref.read(liveCommentProvider.notifier).startListening(room.id);
+    ref.read(liveReactionProvider.notifier).startListening(room.id);
+    ref.read(liveHostProvider.notifier).startListening(room.id);
+    ref.read(liveRoomTelemetryProvider.notifier).startListening(room.id);
+  }
+
+  Future<void> _leaveRoomSafely(int roomId) async {
+    try {
+      await _repo.leaveRoom(roomId);
+      _membershipMayExist = false;
+    } catch (error) {
+      debugPrint('[live_room] membership cleanup failed: $error');
+    }
+  }
+
+  Future<void> _retryEntry() async {
+    if (!mounted || _resolving || _membershipAttemptInProgress) return;
+    final room = _room;
+    if (_roomVisible && room != null && !_effectiveIsHost) {
+      await _joinListenerRoom(room, _entryGeneration);
+      return;
+    }
+
+    final previousRoomId = _room?.id;
+    if (_membershipMayExist && previousRoomId != null && previousRoomId != 0)
+      await _leaveRoomSafely(previousRoomId);
     if (!mounted) return;
     setState(() {
       _failed = false;
       _resolving = true;
-
+      _roomVisible = false;
+      _membershipJoined = false;
+      _membershipPending = false;
       _membershipFailureMessage = null;
       _resolvedRoom = null;
+      _voiceFailureMessage = null;
     });
     await _resolveAndEnter();
   }
@@ -226,7 +354,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
   Future<void> _retryVoice() async {
     final room = _room;
-    if (room == null || _resolving) return;
+    if (room == null ||
+        _resolving ||
+        (!_effectiveIsHost && !_membershipJoined)) {
+      return;
+    }
     setState(() => _voiceFailureMessage = null);
     await _connectVoice(room);
   }
@@ -252,6 +384,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
   @override
   void dispose() {
+    _entryGeneration++;
+    _membershipAttemptGeneration++;
     _heartbeat?.cancel();
     _sessionWarningTimer?.cancel();
     _sessionEndTimer?.cancel();
@@ -272,8 +406,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       try {
         ref.read(liveRoomTelemetryProvider.notifier).stopListening();
       } catch (_) {}
-      if (roomId != null && roomId != 0 && _membershipJoined)
-        _repo.leaveRoom(roomId).catchError((_) {});
+      if (roomId != null && roomId != 0 && _membershipMayExist)
+        unawaited(_leaveRoomSafely(roomId));
     });
     super.dispose();
   }
@@ -703,9 +837,19 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         ),
       );
     }
-    // Once the room record is resolved, render its UI immediately. Membership
-    // and LiveKit can take time; neither is a visual-render prerequisite.
     if (_resolving || room == null) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: CircularProgressIndicator(
+            color: Color(0xFFE63946),
+            strokeWidth: 2.5,
+          ),
+        ),
+      );
+    }
+    if (!_roomVisible) {
+      // Room resolved but not yet visible (defensive: should not normally happen).
       return const Scaffold(
         backgroundColor: AppColors.background,
         body: Center(
@@ -731,43 +875,63 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         });
       });
     }
+    // While listener membership is still pending, show a lightweight status
+    // bar so the room content is visible instead of a spinner that hides it.
+    final membershipRequired = !_effectiveIsHost && !_membershipJoined;
     return Stack(
       children: [
         Positioned.fill(
-          child: _effectiveIsHost
-              ? CreatorLiveRoomLayout(
-                  room: room,
-                  onExitRequest: _handleExitRequest,
-                )
-              : PodbeanLiveRoomLayout(
-                  room: room,
-                  isHost: false,
-                  onExitRequest: _handleExitRequest,
-                ),
+          child: AbsorbPointer(
+            absorbing: membershipRequired,
+            child: _effectiveIsHost
+                ? CreatorLiveRoomLayout(
+                    room: room,
+                    onExitRequest: _handleExitRequest,
+                  )
+                : PodbeanLiveRoomLayout(
+                    room: room,
+                    isHost: false,
+                    onExitRequest: _handleExitRequest,
+                  ),
+          ),
         ),
-        if (_membershipFailureMessage != null)
+        if (membershipRequired)
           Positioned(
             top: MediaQuery.paddingOf(context).top + 8,
             left: 12,
             right: 12,
             child: Material(
-              color: const Color(0xFF32191B),
+              color: const Color(0xFF25252A),
               borderRadius: BorderRadius.circular(12),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
                 child: Row(
                   children: [
-                    const Icon(Icons.lock_outline, color: Colors.white, size: 20),
+                    Icon(
+                      _membershipPending
+                          ? Icons.hourglass_top_rounded
+                          : Icons.lock_outline_rounded,
+                      color: Colors.white70,
+                      size: 20,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        _membershipFailureMessage!,
+                        _membershipPending
+                            ? 'Joining the live room…'
+                            : _membershipFailureMessage!,
                         style: const TextStyle(color: Colors.white),
                       ),
                     ),
-                    TextButton(
-                      onPressed: _retryEntry,
-                      child: const Text('Retry join'),
+                    if (!_membershipPending)
+                      TextButton(
+                        onPressed: _retryEntry,
+                        child: const Text('Retry'),
+                      ),
+                    IconButton(
+                      tooltip: 'Leave live room',
+                      onPressed: _handleExitRequest,
+                      icon: const Icon(Icons.close_rounded),
                     ),
                   ],
                 ),

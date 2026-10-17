@@ -128,19 +128,16 @@ Future<ProviderContainer> _pumpComposer(
         ),
         home: Scaffold(
           resizeToAvoidBottomInset: true,
-          body: SafeArea(
-            bottom: false,
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: CommentInputWidget(
-                roomId: 1,
-                currentUserId: 'me',
-                currentUserName: 'Me',
-                currentUserAvatar: '',
-                currentUserRole: role,
-                replyToComment: replyTo,
-                onCancelReply: onCancelReply,
-              ),
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: CommentInputWidget(
+              roomId: 1,
+              currentUserId: 'me',
+              currentUserName: 'Me',
+              currentUserAvatar: '',
+              currentUserRole: role,
+              replyToComment: replyTo,
+              onCancelReply: onCancelReply,
             ),
           ),
         ),
@@ -541,6 +538,74 @@ void main() {
         );
         expect(find.bySemanticsLabel('Emoji'), findsNothing);
         expect(_sendButton, findsOneWidget);
+      },
+    );
+  });
+
+  group('Safe area and message growth (spec §4 / §3-C)', () {
+    testWidgets(
+      'bottom safe area is applied exactly once and never stacked on the keyboard',
+      (tester) async {
+        await _pumpComposer(tester, viewport: const Size(360, 640));
+
+        // Idle, keyboard hidden: the composer sits exactly one bottom
+        // safe-area inset above the physical bottom — not zero, not twice.
+        final inputBottomWithoutInset = tester.getRect(_field).bottom;
+        tester.view.padding = const FakeViewPadding(bottom: 34);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          tester.getRect(_field).bottom,
+          closeTo(inputBottomWithoutInset - 34, 1.0),
+        );
+
+        // Keyboard open: the viewInset alone positions the composer. The
+        // safe-area inset must not stack on top of it.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          tester.getRect(_field).bottom,
+          closeTo(inputBottomWithoutInset - 260, 1.0),
+        );
+      },
+    );
+
+    testWidgets(
+      'long text grows the input to its max height, then scrolls internally',
+      (tester) async {
+        // Wide (non-compact) viewport so the composer renders unconstrained.
+        await _pumpComposer(tester, viewport: const Size(760, 800));
+
+        await tester.enterText(_field, 'short draft');
+        await tester.pump();
+        final singleLine = tester.getRect(_field).height;
+
+        await tester.enterText(
+          _field,
+          List.generate(6, (i) => 'message line ${i + 1}').join('\n'),
+        );
+        await tester.pump();
+        final fourLines = tester.getRect(_field).height;
+
+        // Growth: several wrapped lines take more room than one.
+        expect(fourLines, greaterThan(singleLine));
+
+        // Cap: far more content must NOT keep growing the composer — the
+        // input switches to internal scrolling at its maximum height.
+        await tester.enterText(
+          _field,
+          List.generate(
+            30,
+            (i) => 'an extra long message line ${i + 1}',
+          ).join('\n'),
+        );
+        await tester.pump();
+        final capped = tester.getRect(_field).height;
+        expect(capped, closeTo(fourLines, 1.0));
+
+        // No layout overflow while growing.
+        expect(tester.takeException(), isNull);
       },
     );
   });

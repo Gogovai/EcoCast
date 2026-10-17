@@ -266,88 +266,90 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
       resizeToAvoidBottomInset: true,
       body: SafeArea(
         bottom: false,
-        child: Stack(
-          children: [
-            LiveRoomBackgroundAudio(key: ValueKey(widget.room.id)),
-            Positioned.fill(child: _RoomBackdrop(coverUrl: currentCoverUrl)),
-            Positioned.fill(
-              child: LayoutBuilder(
-                builder: (context, constraints) => constraints.maxWidth >= 900
-                    ? _DesktopRoom(
-                        room: displayedRoom,
-                        stats: stats,
-                        hostState: hostState.host,
-                        speakers: speakers,
-                        isHost: widget.isHost,
-                        showStats: _showStats,
-                        onToggleStats: toggleStats,
-                        voice: voice,
-                        stage: stage,
-                        userId: _userId,
-                        userName: _userName,
-                        userAvatar: _userAvatar,
-                        replyTo: _replyTo,
-                        chatVisible: _chatVisible,
-                        showGreeting: _showGreeting,
-                        onDismissGreeting: _dismissGreeting,
-                        onReply: (c) => setState(() {
-                          _replyTo = c;
-                        }),
-                        onCancelReply: () => setState(() {
-                          _replyTo = null;
-                        }),
-                        onExit: widget.onExitRequest,
-                        onToggleChat: () => setState(() {
-                          _chatVisible = !_chatVisible;
-                        }),
-                        onRequestStage: _requestStage,
-                        onCancelStage: _cancelStage,
-                        onToggleMic: _toggleMic,
-                      )
-                    : _MobileRoom(
-                        room: displayedRoom,
-                        stats: stats,
-                        hostState: hostState.host,
-                        speakers: speakers,
-                        isHost: widget.isHost,
-                        showStats: _showStats,
-                        onToggleStats: toggleStats,
-                        voice: voice,
-                        stage: stage,
-                        userId: _userId,
-                        userName: _userName,
-                        userAvatar: _userAvatar,
-                        replyTo: _replyTo,
-                        showGreeting: _showGreeting,
-                        onDismissGreeting: _dismissGreeting,
-                        onReply: (c) => setState(() {
-                          _replyTo = c;
-                        }),
-                        onCancelReply: () => setState(() {
-                          _replyTo = null;
-                        }),
-                        onExit: widget.onExitRequest,
-                        onToggleChat: () => setState(() {
-                          _chatVisible = !_chatVisible;
-                        }),
-                        onRequestStage: _requestStage,
-                        onCancelStage: _cancelStage,
-                        onToggleMic: _toggleMic,
-                      ),
-              ),
-            ),
-            if (!widget.isHost)
+        child: SizedBox.expand(
+          child: Stack(
+            children: [
+              LiveRoomBackgroundAudio(key: ValueKey(widget.room.id)),
+              Positioned.fill(child: _RoomBackdrop(coverUrl: currentCoverUrl)),
               Positioned.fill(
-                child: FloatingReactionsLayer(roomId: widget.room.id),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => constraints.maxWidth >= 900
+                      ? _DesktopRoom(
+                          room: displayedRoom,
+                          stats: stats,
+                          hostState: hostState.host,
+                          speakers: speakers,
+                          isHost: widget.isHost,
+                          showStats: _showStats,
+                          onToggleStats: toggleStats,
+                          voice: voice,
+                          stage: stage,
+                          userId: _userId,
+                          userName: _userName,
+                          userAvatar: _userAvatar,
+                          replyTo: _replyTo,
+                          chatVisible: _chatVisible,
+                          showGreeting: _showGreeting,
+                          onDismissGreeting: _dismissGreeting,
+                          onReply: (c) => setState(() {
+                            _replyTo = c;
+                          }),
+                          onCancelReply: () => setState(() {
+                            _replyTo = null;
+                          }),
+                          onExit: widget.onExitRequest,
+                          onToggleChat: () => setState(() {
+                            _chatVisible = !_chatVisible;
+                          }),
+                          onRequestStage: _requestStage,
+                          onCancelStage: _cancelStage,
+                          onToggleMic: _toggleMic,
+                        )
+                      : _MobileRoom(
+                          room: displayedRoom,
+                          stats: stats,
+                          hostState: hostState.host,
+                          speakers: speakers,
+                          isHost: widget.isHost,
+                          showStats: _showStats,
+                          onToggleStats: toggleStats,
+                          voice: voice,
+                          stage: stage,
+                          userId: _userId,
+                          userName: _userName,
+                          userAvatar: _userAvatar,
+                          replyTo: _replyTo,
+                          showGreeting: _showGreeting,
+                          onDismissGreeting: _dismissGreeting,
+                          onReply: (c) => setState(() {
+                            _replyTo = c;
+                          }),
+                          onCancelReply: () => setState(() {
+                            _replyTo = null;
+                          }),
+                          onExit: widget.onExitRequest,
+                          onToggleChat: () => setState(() {
+                            _chatVisible = !_chatVisible;
+                          }),
+                          onRequestStage: _requestStage,
+                          onCancelStage: _cancelStage,
+                          onToggleMic: _toggleMic,
+                        ),
+                ),
               ),
-            if (voice.needsAudioUnlock)
-              const Positioned(
-                top: 12,
-                left: 12,
-                right: 12,
-                child: _AudioUnlockBanner(),
-              ),
-          ],
+              if (!widget.isHost)
+                Positioned.fill(
+                  child: FloatingReactionsLayer(roomId: widget.room.id),
+                ),
+              if (voice.needsAudioUnlock)
+                const Positioned(
+                  top: 12,
+                  left: 12,
+                  right: 12,
+                  child: _AudioUnlockBanner(),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -545,48 +547,56 @@ class _MobileRoom extends StatelessWidget {
         : (stage?.status == StageStatus.speaker
               ? CommentAuthorRole.speaker
               : CommentAuthorRole.viewer);
-    return Column(
-      children: [
-        _Header(room: room, stats: stats, isHost: isHost, onExit: onExit),
-        const SizedBox(height: 6),
-        _LiveStageHeader(stats: stats),
-        const SizedBox(height: 6),
-        _SpeakerGrid(speakers: speakers, slots: 10),
-        const SizedBox(height: 8),
-        _BibleVerseCard(roomId: room.id, isHost: isHost),
-        const SizedBox(height: 6),
-        if (showGreeting && (hostState?.greetingMessage.isNotEmpty ?? false))
-          _WelcomeBanner(
-            message: hostState?.greetingMessage ?? '',
-            userName: userName,
-            onDismiss: onDismissGreeting,
-          ),
-        Expanded(
-          child: _ChatSection(
-            room: room,
-            userId: userId,
-            isHost: isHost,
-            replyTo: replyTo,
-            onReply: onReply,
-          ),
-        ),
-        _BottomBar(
-          room: room,
-          voice: voice,
-          stage: stage,
-          isHost: isHost,
-          canGift: hostState?.giftsEnabled ?? true,
-          onToggleMic: onToggleMic,
-          onRequestStage: onRequestStage,
-          onLeaveStage: onCancelStage,
-          userName: userName,
-          userAvatar: userAvatar,
-          userId: userId,
-          composerRole: composerRole,
-          replyTo: replyTo,
-          onCancelReply: onCancelReply,
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 500;
+        return Column(
+          key: const ValueKey('mobile-room-layout'),
+          children: [
+            _Header(room: room, stats: stats, isHost: isHost, onExit: onExit),
+            SizedBox(height: compact ? 2 : 6),
+            _LiveStageHeader(stats: stats),
+            SizedBox(height: compact ? 2 : 6),
+            _SpeakerGrid(speakers: speakers, slots: 10, compact: compact),
+            SizedBox(height: compact ? 2 : 8),
+            _BibleVerseCard(roomId: room.id, isHost: isHost),
+            SizedBox(height: compact ? 2 : 6),
+            if (showGreeting &&
+                (hostState?.greetingMessage.isNotEmpty ?? false))
+              _WelcomeBanner(
+                message: hostState?.greetingMessage ?? '',
+                userName: userName,
+                onDismiss: onDismissGreeting,
+              ),
+            Expanded(
+              child: _ChatSection(
+                room: room,
+                userId: userId,
+                isHost: isHost,
+                replyTo: replyTo,
+                onReply: onReply,
+                compact: compact,
+              ),
+            ),
+            _BottomBar(
+              room: room,
+              voice: voice,
+              stage: stage,
+              isHost: isHost,
+              canGift: hostState?.giftsEnabled ?? true,
+              onToggleMic: onToggleMic,
+              onRequestStage: onRequestStage,
+              onLeaveStage: onCancelStage,
+              userName: userName,
+              userAvatar: userAvatar,
+              userId: userId,
+              composerRole: composerRole,
+              replyTo: replyTo,
+              onCancelReply: onCancelReply,
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -688,6 +698,7 @@ class _DesktopRoom extends StatelessWidget {
                             isHost: isHost,
                             replyTo: replyTo,
                             onReply: onReply,
+                            compact: false,
                           ),
                         )
                       else
@@ -848,11 +859,13 @@ class _Header extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(width: 3),
-                            Text(
-                              '${room.host.name.split(' ').first} · ${formatCompact(stats.listeners)} listening',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _T.headerSubtitle,
+                            Expanded(
+                              child: Text(
+                                '${room.host.name.split(' ').first} · ${formatCompact(stats.listeners)} listening',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _T.headerSubtitle,
+                              ),
                             ),
                           ],
                         ),
@@ -968,6 +981,21 @@ class _SpeakerGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = <LiveSpeaker?>[...speakers.take(slots)];
     while (items.length < slots) items.add(null);
+    if (compact) {
+      return SizedBox(
+        height: 68,
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          scrollDirection: Axis.horizontal,
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 6),
+          itemBuilder: (context, i) => SizedBox(
+            width: 64,
+            child: _SpeakerSeat(speaker: items[i], index: i + 1, compact: true),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: GridView.builder(
@@ -976,9 +1004,9 @@ class _SpeakerGrid extends StatelessWidget {
         itemCount: items.length,
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 5,
-          mainAxisSpacing: compact ? 6 : 8,
-          crossAxisSpacing: compact ? 3 : 6,
-          childAspectRatio: compact ? 0.72 : 0.78,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 6,
+          mainAxisExtent: 82,
         ),
         itemBuilder: (context, i) =>
             _SpeakerSeat(speaker: items[i], index: i + 1, compact: compact),
@@ -998,7 +1026,7 @@ class _SpeakerSeat extends StatelessWidget {
   final bool compact;
   @override
   Widget build(BuildContext context) {
-    final size = compact ? 36.0 : 40.0;
+    final size = compact ? 34.0 : 40.0;
     if (speaker == null) {
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -1019,8 +1047,17 @@ class _SpeakerSeat extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 3),
-          Text('Call in', style: _T.seatLabel, textAlign: TextAlign.center),
-          Text('Seat $index', style: _T.seatLabel, textAlign: TextAlign.center),
+          Text(
+            compact ? 'Seat $index' : 'Call in',
+            style: _T.seatLabel,
+            textAlign: TextAlign.center,
+          ),
+          if (!compact)
+            Text(
+              'Seat $index',
+              style: _T.seatLabel,
+              textAlign: TextAlign.center,
+            ),
         ],
       );
     }
@@ -1196,12 +1233,14 @@ class _ChatSection extends StatefulWidget {
     required this.isHost,
     required this.replyTo,
     required this.onReply,
+    required this.compact,
   });
   final LiveRoom room;
   final String userId;
   final bool isHost;
   final LiveComment? replyTo;
   final ValueChanged<LiveComment> onReply;
+  final bool compact;
   @override
   State<_ChatSection> createState() => _ChatSectionState();
 }
@@ -1237,13 +1276,14 @@ class _ChatSectionState extends State<_ChatSection> {
           ],
         ),
       ),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 6),
-        child: Text(
-          'Fast-moving conversation · tap Reply to join in',
-          style: _T.chatSubtitle,
+      if (!widget.compact)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 6),
+          child: Text(
+            'Fast-moving conversation · tap Reply to join in',
+            style: _T.chatSubtitle,
+          ),
         ),
-      ),
       Expanded(
         child: LiveCommentOverlay(
           roomId: widget.room.id,

@@ -122,7 +122,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             coverUrl: host == null ? room.coverUrl : host.coverImageUrl,
           ),
           // Content
+          // Bottom inset is owned by the footer dock / comment bar below —
+          // adding SafeArea's bottom padding on top of their own safe-area
+          // padding (and the composer's) stacked the inset up to 3×.
           SafeArea(
+            bottom: false,
             child: Center(
               child: Container(
                 width: double.infinity,
@@ -1289,11 +1293,13 @@ class _CommentBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
     return Container(
-      padding: EdgeInsets.fromLTRB(
+      // Bottom safe-area: owned by CommentInputWidget (which drops it while
+      // the keyboard is open) — do not add MediaQuery's bottom inset again.
+      padding: const EdgeInsets.fromLTRB(
         CR.sp2,
         CR.sp1,
         CR.sp2,
-        CR.sp1 + MediaQuery.of(context).padding.bottom,
+        CR.sp1,
       ),
       decoration: const BoxDecoration(
         color: CR.background,

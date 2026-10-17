@@ -66,6 +66,8 @@ dependencies:
 
   # Share / open URLs
   url_launcher: ^6.3.1
+  share_plus: ^13.3.1
+  qr_flutter: ^4.1.0
   file_selector: ^1.1.0
   image_picker: ^1.1.2
   record: ^6.1.2
@@ -116,6 +118,16 @@ flutter:
 
   assets:
     - assets/icons/google.svg
+    - assets/icons/share/share_whatsapp.svg
+    - assets/icons/share/share_facebook.svg
+    - assets/icons/share/share_x.svg
+    - assets/icons/share/share_telegram.svg
+    - assets/icons/share/share_instagram.svg
+    - assets/icons/share/share_linkedin.svg
+    - assets/icons/share/share_sms.svg
+    - assets/icons/share/share_email.svg
+    - assets/icons/share/share_copy_link.svg
+    - assets/icons/share/share_qr.svg
 
   # New UI design fonts (Satoshi body / Cabinet Grotesk display).
   fonts:

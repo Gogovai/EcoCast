@@ -251,7 +251,18 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
         : const Duration(milliseconds: 160);
 
     return Padding(
-      padding: EdgeInsets.only(bottom: safeBottom),
+      // Safe area exactly once, and never stacked on top of the keyboard:
+      // when the software keyboard is open the viewInsets already place the
+      // composer above it, so adding the bottom inset again would leave a
+      // dead gap (double-counting keyboard height + safe-area padding).
+      // `View.of` is used because Scaffold consumes the keyboard inset from
+      // the child MediaQuery — MediaQuery.viewInsets reads 0 inside a
+      // resized Scaffold body.
+      padding: EdgeInsets.only(
+        bottom: (keyboardVisible || View.of(context).viewInsets.bottom > 0)
+            ? 0
+            : safeBottom,
+      ),
       child: Align(
         alignment: Alignment.bottomCenter,
         child: ConstrainedBox(
@@ -327,7 +338,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                               keyboardType: TextInputType.multiline,
                               textInputAction: TextInputAction.send,
                               minLines: 1,
-                              maxLines: compact ? 2 : 4,
+                              // Grows with the message up to four lines,
+                              // then scrolls internally — capped so the
+                              // composer never swallows the chat feed.
+                              maxLines: 4,
                               maxLength: 2000,
                               maxLengthEnforcement:
                                   MaxLengthEnforcement.enforced,

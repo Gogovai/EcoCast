@@ -31,17 +31,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'test_helpers.dart';
 
-/// Live repository double. [ownerError] reproduces the failing ownership
-/// lookup (RLS denial); [ownerId] lets a test assert the "not the owner" path.
+/// Live repository double. [ownerError] reproduces a failed ownership lookup;
+/// [ownerId] lets a test assert the non-owner path.
 class _FakeLiveRepository implements LiveRepository {
   _FakeLiveRepository({
     this.ownerError = true,
     this.ownerId,
-    this.joinCompleter,
+    this.authorizationError,
   });
   final bool ownerError;
   final String? ownerId;
-  final Completer<void>? joinCompleter;
+  final Object? authorizationError;
 
   @override
   Future<String?> hostUserId(int roomId) async {
@@ -52,9 +52,12 @@ class _FakeLiveRepository implements LiveRepository {
   }
 
   @override
-  Future<void> joinRoom(int roomId) async {
-    if (joinCompleter != null) await joinCompleter!.future;
+  Future<void> authorizeRoomEntry(int roomId) async {
+    if (authorizationError != null) throw authorizationError!;
   }
+
+  @override
+  Future<void> joinRoom(int roomId) async {}
 
   @override
   Future<void> leaveRoom(int roomId) async {}
@@ -84,14 +87,95 @@ class _FakeLiveRepository implements LiveRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _JoinFailingLiveRepository extends _FakeLiveRepository {
-  _JoinFailingLiveRepository()
-    : super(ownerError: false, ownerId: 'someone-else');
+/// Live repository double that stalls joinRoom until [completeJoin] is called,
+/// reproducing the pending-membership window the room must survive.
+class _PendingJoinLiveRepository implements LiveRepository {
+  final Completer<void> _joinCompleter = Completer<void>();
+
+  /// Resumes the stalled joinRoom so the room finishes entering.
+  Future<void> completeJoin() async => _joinCompleter.complete();
+
+  @override
+  Future<String?> hostUserId(int roomId) async => 'someone-else';
+
+  @override
+  Future<void> authorizeRoomEntry(int roomId) async {}
+
+  @override
+  Future<void> joinRoom(int roomId) async => _joinCompleter.future;
+
+  @override
+  Future<void> leaveRoom(int roomId) async {}
+
+  @override
+  Future<String?> roomUuid(int publicId) async => null;
+
+  @override
+  Future<LiveRoom> getLiveRoom(int id) async =>
+      throw StateError('Live room $id not found.');
+
+  @override
+  Future<LiveRoom?> getActiveHostedRoom() async => null;
+
+  @override
+  Stream<LiveRoomStats> liveStatsStream(int roomId) =>
+      const Stream<LiveRoomStats>.empty();
+
+  @override
+  Stream<LiveViewerEvent> liveViewerEvents(int roomId) =>
+      const Stream<LiveViewerEvent>.empty();
+
+  @override
+  Stream<String?> roomStatusStream(int roomId) => const Stream<String?>.empty();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Live repository double whose joinRoom fails, reproducing a recoverable
+/// membership error that must not blank the room.
+class _FailedJoinLiveRepository implements LiveRepository {
+  bool failJoin = true;
+  int joinAttempts = 0;
+
+  @override
+  Future<String?> hostUserId(int roomId) async => 'someone-else';
+
+  @override
+  Future<void> authorizeRoomEntry(int roomId) async {}
 
   @override
   Future<void> joinRoom(int roomId) async {
-    throw StateError('membership denied');
+    joinAttempts++;
+    if (failJoin) throw StateError('membership rejected');
   }
+
+  @override
+  Future<void> leaveRoom(int roomId) async {}
+
+  @override
+  Future<String?> roomUuid(int publicId) async => null;
+
+  @override
+  Future<LiveRoom> getLiveRoom(int id) async =>
+      throw StateError('Live room $id not found.');
+
+  @override
+  Future<LiveRoom?> getActiveHostedRoom() async => null;
+
+  @override
+  Stream<LiveRoomStats> liveStatsStream(int roomId) =>
+      const Stream<LiveRoomStats>.empty();
+
+  @override
+  Stream<LiveViewerEvent> liveViewerEvents(int roomId) =>
+      const Stream<LiveViewerEvent>.empty();
+
+  @override
+  Stream<String?> roomStatusStream(int roomId) => const Stream<String?>.empty();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Host repository double: the room screen only needs the realtime streams
@@ -190,8 +274,9 @@ Future<void> _pumpRoom(
   WidgetTester tester, {
   required LiveRepository repo,
   int? roomId,
+  Size viewport = const Size(390, 844),
 }) async {
-  tester.view.physicalSize = const Size(390, 844);
+  tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
@@ -240,46 +325,27 @@ Future<void> _unmount(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('listener room renders while membership join is still pending', (
+  testWidgets('listener room keeps controls visible in a short viewport', (
     tester,
   ) async {
-    final joinCompleter = Completer<void>();
     await _pumpRoom(
       tester,
-      repo: _FakeLiveRepository(
-        ownerError: false,
-        ownerId: 'someone-else',
-        joinCompleter: joinCompleter,
-      ),
+      repo: _FakeLiveRepository(ownerError: false, ownerId: 'someone-else'),
+      viewport: const Size(824, 402),
     );
 
-    // The room shell must not be held behind an unresolved joinRoom future.
     expect(find.text('Sunset Bible Study'), findsOneWidget);
     expect(find.text('Live chat'), findsOneWidget);
     expect(find.text('Say something...'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-
-    joinCompleter.complete();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await _unmount(tester);
-  });
-
-  testWidgets('listener room remains visible when membership join fails', (
-    tester,
-  ) async {
-    final repo = _JoinFailingLiveRepository();
-    await _pumpRoom(tester, repo: repo);
-
-    expect(find.text('Sunset Bible Study'), findsOneWidget);
-    expect(find.text('Live chat'), findsOneWidget);
     expect(
-      find.text(
-        'You could not join this live room. Check your access and connection, then retry.',
-      ),
-      findsOneWidget,
+      tester.getRect(find.text('Sunset Bible Study')).width,
+      greaterThan(0),
     );
-    expect(find.text('Retry join'), findsOneWidget);
+    expect(
+      tester.getRect(find.text('Say something...')).bottom,
+      lessThanOrEqualTo(402),
+      reason: 'The composer must remain inside the short viewport.',
+    );
     expect(tester.takeException(), isNull);
 
     await _unmount(tester);
@@ -310,6 +376,110 @@ void main() {
     );
 
     expect(find.text('Could not join this live room'), findsNothing);
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('listener room renders while membership is pending', (
+    tester,
+  ) async {
+    // A repo whose joinRoom deliberately stalls so we can assert the room
+    // is visible during the pending window.
+    final repo = _PendingJoinLiveRepository();
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final comments = MockLiveCommentRepository();
+    final container = ProviderContainer(
+      overrides: [
+        liveRepositoryProvider.overrideWithValue(repo),
+        liveHostRepositoryProvider.overrideWithValue(_StubLiveHostRepository()),
+        liveCommentRepositoryProvider.overrideWithValue(comments),
+        reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
+        giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
+        currentUserProvider.overrideWithValue(
+          const AppUser(
+            id: 'user-1',
+            email: 'listener@ecocast.app',
+            fullName: 'Listener One',
+          ),
+        ),
+      ],
+    );
+    addTearDown(() {
+      comments.dispose();
+      container.dispose();
+    });
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(home: LiveRoomScreen(room: _room())),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    // Room content is visible immediately, before membership completes.
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(find.text('Live chat'), findsOneWidget);
+    expect(find.text('Say something...'), findsOneWidget);
+    expect(find.text('Joining the live room…'), findsOneWidget);
+    expect(find.text('Could not join this live room'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // Let membership finish.
+    await repo.completeJoin();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    // The joining overlay clears; the room is still visible.
+    expect(find.text('Joining the live room…'), findsNothing);
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(find.text('Live chat'), findsOneWidget);
+    expect(find.text('Say something...'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('listener room stays visible when membership fails', (
+    tester,
+  ) async {
+    final repo = _FailedJoinLiveRepository();
+    await _pumpRoom(tester, repo: repo);
+
+    // The room is visible despite the membership failure.
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(find.text('Live chat'), findsOneWidget);
+    expect(find.text('Say something...'), findsOneWidget);
+    // The join failure is actionable without replacing the visible room.
+    expect(
+      find.text(
+        'You could not join this live room. Check your access and connection, then retry.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Could not join this live room'), findsNothing);
+    expect(repo.joinAttempts, 1);
+    expect(tester.takeException(), isNull);
+
+    repo.failJoin = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(repo.joinAttempts, 2);
+    expect(
+      find.text(
+        'You could not join this live room. Check your access and connection, then retry.',
+      ),
+      findsNothing,
+    );
     expect(find.text('Sunset Bible Study'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -379,6 +549,24 @@ void main() {
 
     expect(find.text('Could not join this live room'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('an unauthorized listener never sees room content', (
+    tester,
+  ) async {
+    final repo = _FakeLiveRepository(
+      ownerError: false,
+      authorizationError: const LiveRoomAccessException(
+        'You do not have access to this live room.',
+      ),
+    );
+    await _pumpRoom(tester, repo: repo);
+
+    expect(find.text('Sunset Bible Study'), findsNothing);
+    expect(find.text('Could not join this live room'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await _unmount(tester);

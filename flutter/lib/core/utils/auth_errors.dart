@@ -5,6 +5,9 @@ abstract final class AuthErrors {
   static String map(Object error) {
     final msg = error.toString();
 
+    if (msg.contains('AuthUnknownException') && msg.contains('405')) {
+      return 'The authentication service is temporarily unavailable. Please try again later.';
+    }
     if (msg.contains('Invalid login credentials')) {
       return 'Invalid email or password. Please try again.';
     }
