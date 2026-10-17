@@ -34,7 +34,11 @@ import 'test_helpers.dart';
 /// Live repository double. [ownerError] reproduces the failing ownership
 /// lookup (RLS denial); [ownerId] lets a test assert the "not the owner" path.
 class _FakeLiveRepository implements LiveRepository {
-  _FakeLiveRepository({this.ownerError = true, this.ownerId, this.joinCompleter});
+  _FakeLiveRepository({
+    this.ownerError = true,
+    this.ownerId,
+    this.joinCompleter,
+  });
   final bool ownerError;
   final String? ownerId;
   final Completer<void>? joinCompleter;
@@ -81,7 +85,8 @@ class _FakeLiveRepository implements LiveRepository {
 }
 
 class _JoinFailingLiveRepository extends _FakeLiveRepository {
-  _JoinFailingLiveRepository() : super(ownerError: false, ownerId: 'someone-else');
+  _JoinFailingLiveRepository()
+    : super(ownerError: false, ownerId: 'someone-else');
 
   @override
   Future<void> joinRoom(int roomId) async {
@@ -269,7 +274,9 @@ void main() {
     expect(find.text('Sunset Bible Study'), findsOneWidget);
     expect(find.text('Live chat'), findsOneWidget);
     expect(
-      find.text('You could not join this live room. Check your access and connection, then retry.'),
+      find.text(
+        'You could not join this live room. Check your access and connection, then retry.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Retry join'), findsOneWidget);
