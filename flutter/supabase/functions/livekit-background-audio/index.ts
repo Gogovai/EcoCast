@@ -1,5 +1,5 @@
 import { AgentDispatchClient, RoomServiceClient } from "npm:livekit-server-sdk@2.10.1";
-import { DataPacket_Kind } from "npm:@livekit/protocol";
+import { DataPacket_Kind, TrackType } from "npm:@livekit/protocol";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const headers = {
@@ -137,6 +137,34 @@ Deno.serve(async (req: Request) => {
         });
       }
     }
+
+    // Dispatch creation only queues an agent job; it does not prove that an
+    // agent connected or published music. Wait briefly for the actual audio
+    // publisher track so the UI cannot report success for a silent room.
+    if (playing) {
+      const hasAudioPublisher = (current: typeof participants) =>
+        current.some((participant) => {
+          try {
+            const metadata = JSON.parse(participant.metadata || "{}");
+            return metadata.ecocast_role === "background_audio_publisher" &&
+              (participant.tracks ?? []).some((track) => track.type === TrackType.AUDIO);
+          } catch {
+            return false;
+          }
+        });
+
+      let ready = hasAudioPublisher(await rooms.listParticipants(roomName));
+      for (let attempt = 0; attempt < 20 && !ready; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        ready = hasAudioPublisher(await rooms.listParticipants(roomName));
+      }
+      if (!ready) {
+        return reply(503, {
+          error: "Background audio agent did not publish an audio track. Check the LiveKit agent deployment and its logs.",
+        });
+      }
+    }
+
     return reply(200, { ok: true, action: playing ? "play" : "pause" });
   } catch (error) {
     console.error("[livekit-background-audio]", error);

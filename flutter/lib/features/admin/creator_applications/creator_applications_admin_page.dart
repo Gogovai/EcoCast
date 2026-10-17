@@ -7,7 +7,9 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/detail_scaffold.dart';
 import '../../../../core/widgets/skeleton.dart';
-import '../admin_provider.dart' show adminCreatorApplicationsProvider;
+import '../admin_provider.dart'
+    show adminCreatorApplicationsProvider, adminTierProvider;
+import '../../../repositories/authentication_repository.dart';
 import '../../../repositories/creator_application_repository.dart';
 
 /// Creator Applications admin page
@@ -26,6 +28,36 @@ class _CreatorApplicationsAdminPageState
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tierAsync = ref.watch(adminTierProvider);
+    if (tierAsync.isLoading) {
+      return const DetailScaffold(
+        title: 'Creator Applications',
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (tierAsync.hasError) {
+      return DetailScaffold(
+        title: 'Creator Applications',
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Text('Could not verify administrator permissions: ${tierAsync.error}'),
+          ),
+        ),
+      );
+    }
+    final tier = tierAsync.value;
+    if (tier != 'admin' && tier != 'super_admin') {
+      return const DetailScaffold(
+        title: 'Creator Applications',
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(AppSpacing.xl),
+            child: Text('Administrator access is required to review creator applications.'),
+          ),
+        ),
+      );
+    }
     final applicationsFuture = ref.watch(
       adminCreatorApplicationsProvider.future,
     );
@@ -523,7 +555,7 @@ class _ApplicationActions extends ConsumerWidget {
           .reviewApplication(
             applicationId: app.applicationId,
             status: ApplicationStatus.approved,
-            reviewedBy: 'admin',
+            reviewedBy: ref.read(currentUserProvider)?.id,
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {

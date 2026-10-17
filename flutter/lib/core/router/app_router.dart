@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/admin/admin_broadcast_page.dart';
+import '../../features/admin/creator_applications/creator_applications_admin_page.dart';
 import '../../features/admin/admin_dashboard_page.dart';
 import '../../features/admin/admin_financials_page.dart';
 import '../../features/admin/admin_hub_page.dart';
@@ -168,6 +169,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.admin, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminHubPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.adminDashboard, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminDashboardPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.adminUsers, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminUsersPage(), state.uri.toString())),
+      GoRoute(path: AppRoutes.adminCreatorApplications, pageBuilder: (_, state) => AppPageTransitions.slideRight(const CreatorApplicationsAdminPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.adminModeration, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminModerationHub(), state.uri.toString())),
       GoRoute(path: AppRoutes.adminFinancials, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminFinancialsPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.adminBroadcast, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminBroadcastPage(), state.uri.toString())),

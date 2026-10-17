@@ -142,6 +142,15 @@ class _HubBody extends StatelessWidget {
           ),
         if (_can('admin'))
           _AdminSectionCard(
+            icon: Icons.assignment_turned_in_rounded,
+            color: AppColors.coral,
+            title: 'Creator Applications',
+            subtitle: 'Review and approve creator applications',
+            onTap: () => context.push(AppRoutes.adminCreatorApplications),
+            isDark: isDark,
+          ),
+        if (_can('admin'))
+          _AdminSectionCard(
             icon: Icons.account_balance_wallet_rounded,
             color: AppColors.amber,
             title: 'Financials',

@@ -48,14 +48,8 @@ extension ReactionTypeX on ReactionType {
         ),
       };
 
-  /// Accent color for the floating bubble and the tray button.
-  Color get color => switch (this) {
-        // Gold is EcoCast's signature — the primary heart reaction carries
-        // the brand while love/thumbs-up keep their own hues for contrast.
-        ReactionType.heart => AppColors.eco,
-        ReactionType.love => AppColors.rose,
-        ReactionType.thumbsUp => AppColors.sky,
-      };
+  /// Live-room reactions use the requested red animation accent consistently.
+  Color get color => AppColors.red;
 
   /// Human label (tooltip / semantics).
   String get label => switch (this) {
