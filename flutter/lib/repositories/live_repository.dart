@@ -566,10 +566,10 @@ class SupabaseLiveRepository implements LiveRepository {
       return aTime.compareTo(bTime);
     });
     final stageIds = stage.map((m) => m['UserId'] as String).toSet();
-    // Presence is the best current signal; count unique connected listeners,
-    // excluding the host and people currently assigned to the stage. If no
-    // online presence rows are available, fall back to active listener
-    // memberships rather than stale analytics counters.
+    // Presence is the best current signal when it includes listeners; if the
+    // presence feed is missing listener rows (for example during a realtime
+    // reconnect), fall back to active listener memberships rather than stale
+    // analytics counters. Always exclude the host and stage participants.
     final onlineIds = presenceRows
         .map((row) => row['UserId'] as String?)
         .whereType<String>()
@@ -582,7 +582,7 @@ class SupabaseLiveRepository implements LiveRepository {
         .whereType<String>()
         .where((id) => id != hostId)
         .toSet();
-    final listeners = presenceRows.isNotEmpty
+    final listeners = onlineIds.isNotEmpty
         ? onlineIds.length
         : activeListenerIds.length;
     final peak = (a?['PeakListeners'] as num?)?.toInt() ?? listeners;
