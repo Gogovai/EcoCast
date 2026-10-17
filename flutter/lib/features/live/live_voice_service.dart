@@ -333,9 +333,17 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }) async {
     // Re-join only when the room *or the publish grant* changed — a listener
     // approved mid-stream must re-mint a publish-capable token.
+    // A room screen may rebuild many times while the token request,
+    // room connection, and microphone publication are still in flight.
+    // Treat an in-flight connection for the same room/grant as an existing
+    // connection; otherwise each rebuild tears down the previous attempt and
+    // races multiple token requests. That race can leave newly promoted
+    // speakers connected without a published microphone.
     if (_roomId == roomId &&
-        (_room != null || state.isSimulated) &&
-        canPublish == _canPublish) {
+        canPublish == _canPublish &&
+        (state.status == LiveVoiceStatus.connecting ||
+            _room != null ||
+            state.isSimulated)) {
       return;
     }
     await disconnect();
