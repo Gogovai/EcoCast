@@ -54,6 +54,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   LiveComment? _replyTo;
   DateTime? _recordingStartedAt;
   bool _serverRecordingActive = false;
+  bool _recordOperationPending = false;
 
   @override
   void initState() {
@@ -264,6 +265,20 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   }
 
   Future<void> _toggleRecord() async {
+    // Ignore rapid repeat taps while Egress is starting/stopping or a saved
+    // recording is being finalized. Duplicate start calls can orphan Egress
+    // jobs and make the UI's recording state diverge from the server.
+    if (_recordOperationPending) return;
+    _recordOperationPending = true;
+    try {
+      await _toggleRecordImpl();
+    } finally {
+      _recordOperationPending = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _toggleRecordImpl() async {
     final host = ref.read(liveHostProvider).host;
     final wasRecording = host?.isRecording ?? false;
     final client = SupabaseConfig.tryResolveClient();
