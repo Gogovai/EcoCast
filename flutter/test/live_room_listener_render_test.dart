@@ -34,9 +34,14 @@ import 'test_helpers.dart';
 /// Live repository double. [ownerError] reproduces the failing ownership
 /// lookup (RLS denial); [ownerId] lets a test assert the "not the owner" path.
 class _FakeLiveRepository implements LiveRepository {
-  _FakeLiveRepository({this.ownerError = true, this.ownerId});
+  _FakeLiveRepository({
+    this.ownerError = true,
+    this.ownerId,
+    this.joinCompleter,
+  });
   final bool ownerError;
   final String? ownerId;
+  final Completer<void>? joinCompleter;
 
   @override
   Future<String?> hostUserId(int roomId) async {
@@ -47,7 +52,9 @@ class _FakeLiveRepository implements LiveRepository {
   }
 
   @override
-  Future<void> joinRoom(int roomId) async {}
+  Future<void> joinRoom(int roomId) async {
+    if (joinCompleter != null) await joinCompleter!.future;
+  }
 
   @override
   Future<void> leaveRoom(int roomId) async {}
@@ -75,6 +82,16 @@ class _FakeLiveRepository implements LiveRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _JoinFailingLiveRepository extends _FakeLiveRepository {
+  _JoinFailingLiveRepository()
+    : super(ownerError: false, ownerId: 'someone-else');
+
+  @override
+  Future<void> joinRoom(int roomId) async {
+    throw StateError('membership denied');
+  }
 }
 
 /// Host repository double: the room screen only needs the realtime streams
@@ -223,6 +240,51 @@ Future<void> _unmount(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('listener room renders while membership join is still pending', (
+    tester,
+  ) async {
+    final joinCompleter = Completer<void>();
+    await _pumpRoom(
+      tester,
+      repo: _FakeLiveRepository(
+        ownerError: false,
+        ownerId: 'someone-else',
+        joinCompleter: joinCompleter,
+      ),
+    );
+
+    // The room shell must not be held behind an unresolved joinRoom future.
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(find.text('Live chat'), findsOneWidget);
+    expect(find.text('Say something...'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    joinCompleter.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await _unmount(tester);
+  });
+
+  testWidgets('listener room remains visible when membership join fails', (
+    tester,
+  ) async {
+    final repo = _JoinFailingLiveRepository();
+    await _pumpRoom(tester, repo: repo);
+
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(find.text('Live chat'), findsOneWidget);
+    expect(
+      find.text(
+        'You could not join this live room. Check your access and connection, then retry.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Retry join'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
   testWidgets('listener room renders when the ownership lookup throws', (
     tester,
   ) async {
