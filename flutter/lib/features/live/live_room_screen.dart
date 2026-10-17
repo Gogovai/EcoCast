@@ -752,7 +752,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         ),
         if (_membershipFailureMessage != null)
           Positioned(
-            top: MediaQuery.paddingOf(context).padding.top + 8,
+            top: MediaQuery.paddingOf(context).top + 8,
             left: 12,
             right: 12,
             child: Material(
