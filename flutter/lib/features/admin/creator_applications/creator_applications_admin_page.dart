@@ -7,7 +7,8 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/detail_scaffold.dart';
 import '../../../../core/widgets/skeleton.dart';
-import '../admin_provider.dart' show adminCreatorApplicationsProvider;
+import '../admin_provider.dart'
+    show adminCreatorApplicationsProvider, isModeratorProvider;
 import '../../../repositories/creator_application_repository.dart';
 
 /// Creator Applications admin page
@@ -26,6 +27,20 @@ class _CreatorApplicationsAdminPageState
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final permission = ref.watch(isModeratorProvider);
+    if (permission.isLoading) {
+      return const DetailScaffold(
+        title: 'Creator Applications',
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (permission.hasError || permission.value != true) {
+      return const DetailScaffold(
+        title: 'Creator Applications',
+        child: Center(child: Text('You do not have admin access.')),
+      );
+    }
+
     final applicationsFuture = ref.watch(
       adminCreatorApplicationsProvider.future,
     );
