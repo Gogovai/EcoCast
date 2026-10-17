@@ -269,7 +269,10 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         child: SizedBox.expand(
           child: Stack(
             children: [
-              LiveRoomBackgroundAudio(key: ValueKey(widget.room.id)),
+              LiveRoomBackgroundAudio(
+                key: ValueKey(widget.room.id),
+                roomId: widget.room.id,
+              ),
               Positioned.fill(child: _RoomBackdrop(coverUrl: currentCoverUrl)),
               Positioned.fill(
                 child: LayoutBuilder(
@@ -443,8 +446,8 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     try {
       await ref.read(liveHostRepositoryProvider).requestToSpeak(widget.room.id);
       _toast('Request sent. Waiting for the host.');
-    } catch (_) {
-      _toast('Could not send your request.');
+    } catch (error) {
+      _toast(_stageErrorMessage(error, 'Could not send your request.'));
     }
   }
 
@@ -477,9 +480,14 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
           .read(liveHostRepositoryProvider)
           .cancelRequestToSpeak(widget.room.id);
       _toast('Stage request cancelled.');
-    } catch (_) {
-      _toast('Could not cancel the request.');
+    } catch (error) {
+      _toast(_stageErrorMessage(error, 'Could not cancel the request.'));
     }
+  }
+
+  String _stageErrorMessage(Object error, String fallback) {
+    final message = error is StateError ? error.message : null;
+    return message is String && message.isNotEmpty ? message : fallback;
   }
 
   void _toast(String text) {

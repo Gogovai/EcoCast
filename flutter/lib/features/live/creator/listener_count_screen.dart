@@ -38,9 +38,13 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
     final telemetry = ref.watch(liveRoomTelemetryProvider);
     final hostState = ref.watch(liveHostProvider);
     final stats = telemetry.stats;
-    final totalListeners = stats?.listeners ?? 0;
     final requests = hostState.requests;
     final audience = hostState.audience;
+    final totalListeners =
+        stats?.listeners ??
+        audience
+            .where((member) => !member.onStage && member.role != 'host')
+            .length;
 
     final listeners = audience.where(
       (member) => !member.onStage && member.role != 'host',

@@ -8,7 +8,14 @@ import 'comment_moderation_service.dart';
 import 'comment_repository.dart';
 
 class LiveCommentState {
-  const LiveCommentState({this.comments = const [], this.pinnedComment, this.chatMode = ChatMode.normal, this.mutedUsers = const [], this.blockedUsers = const [], this.isSending = false});
+  const LiveCommentState({
+    this.comments = const [],
+    this.pinnedComment,
+    this.chatMode = ChatMode.normal,
+    this.mutedUsers = const [],
+    this.blockedUsers = const [],
+    this.isSending = false,
+  });
   final List<LiveComment> comments;
   final LiveComment? pinnedComment;
   final ChatMode chatMode;
@@ -18,11 +25,32 @@ class LiveCommentState {
 
   List<LiveComment> get visibleComments {
     final list = List<LiveComment>.from(comments);
-    list.sort((a, b) { if (a.isPinned && !b.isPinned) return -1; if (!a.isPinned && b.isPinned) return 1; return b.timestamp.compareTo(a.timestamp); });
+    list.sort((a, b) {
+      if (a.isPinned && !b.isPinned) return -1;
+      if (!a.isPinned && b.isPinned) return 1;
+      return b.timestamp.compareTo(a.timestamp);
+    });
     return list.take(200).toList(growable: false);
   }
 
-  LiveCommentState copyWith({List<LiveComment>? comments, LiveComment? pinnedComment, bool? clearPinned, ChatMode? chatMode, List<MutedUser>? mutedUsers, List<BlockedUser>? blockedUsers, bool? isSending}) => LiveCommentState(comments: comments ?? this.comments, pinnedComment: clearPinned == true ? null : (pinnedComment ?? this.pinnedComment), chatMode: chatMode ?? this.chatMode, mutedUsers: mutedUsers ?? this.mutedUsers, blockedUsers: blockedUsers ?? this.blockedUsers, isSending: isSending ?? this.isSending);
+  LiveCommentState copyWith({
+    List<LiveComment>? comments,
+    LiveComment? pinnedComment,
+    bool? clearPinned,
+    ChatMode? chatMode,
+    List<MutedUser>? mutedUsers,
+    List<BlockedUser>? blockedUsers,
+    bool? isSending,
+  }) => LiveCommentState(
+    comments: comments ?? this.comments,
+    pinnedComment: clearPinned == true
+        ? null
+        : (pinnedComment ?? this.pinnedComment),
+    chatMode: chatMode ?? this.chatMode,
+    mutedUsers: mutedUsers ?? this.mutedUsers,
+    blockedUsers: blockedUsers ?? this.blockedUsers,
+    isSending: isSending ?? this.isSending,
+  );
 }
 
 class LiveCommentNotifier extends Notifier<LiveCommentState> {
@@ -35,7 +63,10 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   final Set<String> _pendingLocalIds = <String>{};
 
   @override
-  LiveCommentState build() { ref.onDispose(_disposeSubscription); return const LiveCommentState(); }
+  LiveCommentState build() {
+    ref.onDispose(_disposeSubscription);
+    return const LiveCommentState();
+  }
 
   void startListening(int roomId) {
     if (_roomId == roomId && _subscription != null) return;
@@ -43,15 +74,15 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     final isResumingRoom = _lastRoomId == roomId;
     final lastCommentTime = isResumingRoom
         ? state.comments
-            .where((comment) => !comment.id.startsWith('local-'))
-            .map((comment) => comment.timestamp)
-            .fold<DateTime?>(
-              null,
-              (latest, timestamp) =>
-                  latest == null || timestamp.isAfter(latest)
-                      ? timestamp
-                      : latest,
-            )
+              .where((comment) => !comment.id.startsWith('local-'))
+              .map((comment) => comment.timestamp)
+              .fold<DateTime?>(
+                null,
+                (latest, timestamp) =>
+                    latest == null || timestamp.isAfter(latest)
+                    ? timestamp
+                    : latest,
+              )
         : null;
     _roomId = roomId;
     _lastRoomId = roomId;
@@ -62,7 +93,14 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     final repo = ref.read(liveCommentRepositoryProvider);
     _subscription = repo
         .resumeCommentStream(roomId, after: lastCommentTime)
-        .listen(_onComment);
+        .listen(
+          _onComment,
+          onError: (Object error, StackTrace stackTrace) {
+            debugPrint(
+              '[live-comment] Realtime stream failed: $error\n$stackTrace',
+            );
+          },
+        );
     _loadInitialState(roomId);
   }
 
@@ -71,21 +109,43 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     _subscription = null;
     _roomId = 0;
   }
-  void _disposeSubscription() { _subscription?.cancel(); _subscription = null; _pendingLocalIds.clear(); }
+
+  void _disposeSubscription() {
+    _subscription?.cancel();
+    _subscription = null;
+    _pendingLocalIds.clear();
+  }
 
   Future<void> _loadInitialState(int roomId) async {
     final repo = ref.read(liveCommentRepositoryProvider);
     try {
-      final results = await Future.wait([repo.getChatMode(roomId), repo.getMutedUsers(roomId), repo.getBlockedUsers()]);
+      final results = await Future.wait([
+        repo.getChatMode(roomId),
+        repo.getMutedUsers(roomId),
+        repo.getBlockedUsers(),
+      ]);
       if (_roomId != roomId) return;
-      state = state.copyWith(chatMode: results[0] as ChatMode, mutedUsers: results[1] as List<MutedUser>, blockedUsers: results[2] as List<BlockedUser>);
-    } catch (_) {}
+      state = state.copyWith(
+        chatMode: results[0] as ChatMode,
+        mutedUsers: results[1] as List<MutedUser>,
+        blockedUsers: results[2] as List<BlockedUser>,
+      );
+    } catch (error, stackTrace) {
+      if (_roomId == roomId) {
+        debugPrint(
+          '[live-comment] Initial room state failed: $error\n$stackTrace',
+        );
+      }
+    }
   }
 
   void _onComment(LiveComment comment) {
     if (comment.roomId != _roomId) return;
     if (comment.isLeave && comment.authorId.isEmpty) {
-      state = state.copyWith(comments: state.comments.where((c) => c.id != comment.id).toList(), clearPinned: state.pinnedComment?.id == comment.id);
+      state = state.copyWith(
+        comments: state.comments.where((c) => c.id != comment.id).toList(),
+        clearPinned: state.pinnedComment?.id == comment.id,
+      );
       return;
     }
     final updated = List<LiveComment>.from(state.comments);
@@ -105,7 +165,10 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     } else {
       updated.add(comment);
     }
-    state = state.copyWith(comments: updated, pinnedComment: comment.isPinned ? comment : state.pinnedComment);
+    state = state.copyWith(
+      comments: updated,
+      pinnedComment: comment.isPinned ? comment : state.pinnedComment,
+    );
   }
 
   /// Index of the in-flight placeholder that [comment] confirms — same author
@@ -130,7 +193,18 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     );
   }
 
-  Future<void> sendComment({int? roomId, required String authorId, required String authorName, required String authorAvatar, required CommentAuthorRole authorRole, required String text, String? replyToId, String? replyToName, List<String> mentionedUserIds = const [], bool isSubscribed = false}) async {
+  Future<void> sendComment({
+    int? roomId,
+    required String authorId,
+    required String authorName,
+    required String authorAvatar,
+    required CommentAuthorRole authorRole,
+    required String text,
+    String? replyToId,
+    String? replyToName,
+    List<String> mentionedUserIds = const [],
+    bool isSubscribed = false,
+  }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isSending) return;
     final targetRoomId = _roomId != 0 ? _roomId : (roomId ?? 0);
@@ -162,7 +236,20 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     state = state.copyWith(isSending: true);
     final repo = ref.read(liveCommentRepositoryProvider);
     final localId = 'local-${DateTime.now().microsecondsSinceEpoch}';
-    final comment = LiveComment(id: localId, clientRef: localId, roomId: targetRoomId, authorId: authorId, authorName: authorName, authorAvatar: authorAvatar, authorRole: authorRole, text: trimmed, timestamp: DateTime.now(), replyToId: replyToId, replyToName: replyToName, mentionedUserIds: mentionedUserIds);
+    final comment = LiveComment(
+      id: localId,
+      clientRef: localId,
+      roomId: targetRoomId,
+      authorId: authorId,
+      authorName: authorName,
+      authorAvatar: authorAvatar,
+      authorRole: authorRole,
+      text: trimmed,
+      timestamp: DateTime.now(),
+      replyToId: replyToId,
+      replyToName: replyToName,
+      mentionedUserIds: mentionedUserIds,
+    );
     // Render the message straight away — the room must never look like the
     // send did nothing while the RPC and its realtime echo are in flight.
     // The echo replaces this placeholder in place (see [_onComment]).
@@ -182,14 +269,22 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     } catch (_) {
       // A rejected send must not leave a ghost message in the feed.
       _pendingLocalIds.remove(localId);
-      state = state.copyWith(comments: state.comments.where((c) => c.feedKey != localId).toList(growable: false));
+      state = state.copyWith(
+        comments: state.comments
+            .where((c) => c.feedKey != localId)
+            .toList(growable: false),
+      );
       rethrow;
-    } finally { state = state.copyWith(isSending: false); }
+    } finally {
+      state = state.copyWith(isSending: false);
+    }
   }
 
   Future<void> pinComment(String id) async {
     await ref.read(liveCommentRepositoryProvider).setPinned(_roomId, id, true);
-    final updated = state.comments.map((comment) => comment.copyWith(isPinned: comment.id == id)).toList(growable: false);
+    final updated = state.comments
+        .map((comment) => comment.copyWith(isPinned: comment.id == id))
+        .toList(growable: false);
     final pinned = updated.where((comment) => comment.id == id).firstOrNull;
     state = state.copyWith(comments: updated, pinnedComment: pinned);
   }
@@ -197,8 +292,15 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   Future<void> unpinComment() async {
     final c = state.pinnedComment;
     if (c == null) return;
-    await ref.read(liveCommentRepositoryProvider).setPinned(_roomId, c.id, false);
-    final updated = state.comments.map((comment) => comment.id == c.id ? comment.copyWith(isPinned: false) : comment).toList(growable: false);
+    await ref
+        .read(liveCommentRepositoryProvider)
+        .setPinned(_roomId, c.id, false);
+    final updated = state.comments
+        .map(
+          (comment) =>
+              comment.id == c.id ? comment.copyWith(isPinned: false) : comment,
+        )
+        .toList(growable: false);
     state = state.copyWith(comments: updated, clearPinned: true);
   }
 
@@ -206,16 +308,41 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     await ref.read(liveCommentRepositoryProvider).deleteComment(_roomId, id);
     final wasPinned = state.pinnedComment?.id == id;
     state = state.copyWith(
-      comments: state.comments.where((comment) => comment.id != id).toList(growable: false),
+      comments: state.comments
+          .where((comment) => comment.id != id)
+          .toList(growable: false),
       clearPinned: wasPinned,
     );
   }
 
-  Future<void> muteUser(String id, {String? reason}) async { final repo = ref.read(liveCommentRepositoryProvider); await repo.muteUser(_roomId, id, reason: reason); state = state.copyWith(mutedUsers: await repo.getMutedUsers(_roomId)); }
-  Future<void> unmuteUser(String id) async { final repo = ref.read(liveCommentRepositoryProvider); await repo.unmuteUser(_roomId, id); state = state.copyWith(mutedUsers: await repo.getMutedUsers(_roomId)); }
-  Future<void> blockUser(String id) async { await ref.read(liveCommentRepositoryProvider).blockUser(id); }
-  Future<void> unblockUser(String id) async { await ref.read(liveCommentRepositoryProvider).unblockUser(id); }
-  Future<void> setChatMode(ChatMode mode) async { final repo = ref.read(liveCommentRepositoryProvider); await repo.setChatMode(_roomId, mode); state = state.copyWith(chatMode: mode); }
+  Future<void> muteUser(String id, {String? reason}) async {
+    final repo = ref.read(liveCommentRepositoryProvider);
+    await repo.muteUser(_roomId, id, reason: reason);
+    state = state.copyWith(mutedUsers: await repo.getMutedUsers(_roomId));
+  }
+
+  Future<void> unmuteUser(String id) async {
+    final repo = ref.read(liveCommentRepositoryProvider);
+    await repo.unmuteUser(_roomId, id);
+    state = state.copyWith(mutedUsers: await repo.getMutedUsers(_roomId));
+  }
+
+  Future<void> blockUser(String id) async {
+    await ref.read(liveCommentRepositoryProvider).blockUser(id);
+  }
+
+  Future<void> unblockUser(String id) async {
+    await ref.read(liveCommentRepositoryProvider).unblockUser(id);
+  }
+
+  Future<void> setChatMode(ChatMode mode) async {
+    final repo = ref.read(liveCommentRepositoryProvider);
+    await repo.setChatMode(_roomId, mode);
+    state = state.copyWith(chatMode: mode);
+  }
 }
 
-final liveCommentProvider = NotifierProvider<LiveCommentNotifier, LiveCommentState>(LiveCommentNotifier.new);
+final liveCommentProvider =
+    NotifierProvider<LiveCommentNotifier, LiveCommentState>(
+      LiveCommentNotifier.new,
+    );

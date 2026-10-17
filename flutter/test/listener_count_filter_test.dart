@@ -47,6 +47,20 @@ const _room = LiveRoom(
 );
 
 void main() {
+  testWidgets('audience roster provides a count while telemetry is unavailable', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [liveHostProvider.overrideWith(_TestLiveHostNotifier.new)],
+        child: const MaterialApp(home: ListenerCountScreen(room: _room)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('3 listening now'), findsOneWidget);
+  });
+
   testWidgets('filter menu limits the roster to verified listeners', (
     tester,
   ) async {

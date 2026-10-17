@@ -95,8 +95,7 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
   }
 
   @override
-  Stream<LiveComment> commentStream(int roomId) =>
-      _createCommentStream(roomId);
+  Stream<LiveComment> commentStream(int roomId) => _createCommentStream(roomId);
 
   @override
   Stream<LiveComment> resumeCommentStream(int roomId, {DateTime? after}) =>
@@ -123,75 +122,110 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
     return dbDateTime(member?['JoinedAt']) ?? DateTime.now().toUtc();
   }
 
-  /// Replays this listener's room history, then subscribes to inserts and
-  /// updates. A resumed feed uses its last comment timestamp; a new feed
-  /// starts at the listener's active membership time.
+  /// Subscribes before replaying this listener's room history so inserts
+  /// cannot be lost while the history query is in flight. A resumed feed uses
+  /// its last comment timestamp; a new feed starts at active membership time.
   Future<void> _setupCommentChannel(
     int roomId,
-    StreamController<LiveComment> controller,
-    {DateTime? after}
-  ) async {
-    final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null || controller.isClosed) return;
-
-    final start = after ?? await _membershipStart(uuid);
-    const pageSize = 200;
-    var offset = 0;
-    while (!controller.isClosed) {
-      final page = await _client
-          .from('live_room_messages')
-          .select(
-            '"Id","UserId","Message","MessageType","IsPinned","ReplyToId","CreatedAt","DeletedAt"',
-          )
-          .eq('RoomId', uuid)
-          .gte('"CreatedAt"', start.toUtc().toIso8601String())
-          .order('"CreatedAt"', ascending: true)
-          .range(offset, offset + pageSize - 1);
-      for (final row in page) {
-        await _emitComment(roomId, uuid, controller, row);
-      }
-      if (page.length < pageSize) break;
-      offset += pageSize;
-    }
-    if (controller.isClosed) return;
-    final channel = _client
-        .channel('live-comments:$roomId')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'live_room_messages',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'RoomId',
-            value: uuid,
-          ),
-          callback: (payload) async {
-            await _emitComment(roomId, uuid, controller, payload.newRecord);
-          },
-        )
-        // UPDATE events handle soft-delete (DeletedAt changes) and pin changes.
-        .onPostgresChanges(
-          event: PostgresChangeEvent.update,
-          schema: 'public',
-          table: 'live_room_messages',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'RoomId',
-            value: uuid,
-          ),
-          callback: (payload) async {
-            await _onCommentUpdated(
-              roomId,
-              uuid,
-              controller,
-              payload.newRecord,
-            );
-          },
-        )
-        .subscribe();
-    controller.onCancel = () {
-      _client.removeChannel(channel);
+    StreamController<LiveComment> controller, {
+    DateTime? after,
+  }) async {
+    RealtimeChannel? channel;
+    var cancelled = false;
+    final subscribed = Completer<void>();
+    controller.onCancel = () async {
+      cancelled = true;
+      if (!subscribed.isCompleted) subscribed.complete();
+      final activeChannel = channel;
+      if (activeChannel != null) await _client.removeChannel(activeChannel);
     };
+
+    try {
+      final uuid = await _roomUuidByPublicId(roomId);
+      if (uuid == null || cancelled || controller.isClosed) return;
+
+      channel = _client
+          .channel('live-comments:$roomId')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'live_room_messages',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'RoomId',
+              value: uuid,
+            ),
+            callback: (payload) async {
+              await _emitComment(roomId, uuid, controller, payload.newRecord);
+            },
+          )
+          // UPDATE events handle soft-delete (DeletedAt changes) and pin changes.
+          .onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'live_room_messages',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'RoomId',
+              value: uuid,
+            ),
+            callback: (payload) async {
+              await _onCommentUpdated(
+                roomId,
+                uuid,
+                controller,
+                payload.newRecord,
+              );
+            },
+          );
+      channel.subscribe((status, error) {
+        if (status == RealtimeSubscribeStatus.subscribed) {
+          if (!subscribed.isCompleted) subscribed.complete();
+          return;
+        }
+        if (cancelled || controller.isClosed) return;
+        if (status == RealtimeSubscribeStatus.channelError ||
+            status == RealtimeSubscribeStatus.timedOut ||
+            status == RealtimeSubscribeStatus.closed) {
+          final failure =
+              error ?? StateError('Live comment Realtime channel $status.');
+          if (!subscribed.isCompleted) {
+            subscribed.completeError(failure);
+          } else {
+            controller.addError(failure);
+          }
+        }
+      });
+
+      await subscribed.future.timeout(const Duration(seconds: 15));
+      if (cancelled || controller.isClosed) return;
+
+      final start = after ?? await _membershipStart(uuid);
+      const pageSize = 200;
+      var offset = 0;
+      while (!cancelled && !controller.isClosed) {
+        final page = await _client
+            .from('live_room_messages')
+            .select(
+              '"Id","UserId","Message","MessageType","IsPinned","ReplyToId","CreatedAt","DeletedAt"',
+            )
+            .eq('RoomId', uuid)
+            .gte('"CreatedAt"', start.toUtc().toIso8601String())
+            .order('"CreatedAt"', ascending: true)
+            .range(offset, offset + pageSize - 1);
+        for (final row in page) {
+          await _emitComment(roomId, uuid, controller, row);
+        }
+        if (page.length < pageSize) break;
+        offset += pageSize;
+      }
+    } catch (error, stackTrace) {
+      final activeChannel = channel;
+      if (activeChannel != null) await _client.removeChannel(activeChannel);
+      if (!cancelled && !controller.isClosed) {
+        controller.addError(error, stackTrace);
+      }
+    }
   }
 
   /// Handles UPDATE events — soft-deletes (DeletedAt != null) and
@@ -528,12 +562,10 @@ class LiveSendException implements Exception {
     'chat_muted' => 'Chat is muted by the host.',
     'slow_mode' =>
       'Slow mode is active. Please wait before sending another message.',
-    'chat_restricted' =>
-      'You cannot send messages in this chat mode.',
+    'chat_restricted' => 'You cannot send messages in this chat mode.',
     'followers_only' =>
       'This room is followers-only. Follow the host to send messages.',
-    'subscribers_only' =>
-      'This room is subscribers-only. Subscribe to the creator to send messages.',
+    'subscribers_only' => 'This room is subscribers-only. Subscribe to the creator to send messages.',
     'reply_cross_room' => 'The message you are replying to was not found.',
     _ => 'Could not send: $reason',
   };

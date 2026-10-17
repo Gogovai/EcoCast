@@ -146,6 +146,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     return row?['Id'] as String?;
   }
 
+  String? _rpcFailureReason(Object? result) {
+    if (result is Map && result['ok'] == true) return null;
+    final reason = result is Map ? result['reason'] : null;
+    return reason is String && reason.isNotEmpty ? reason : 'invalid_response';
+  }
+
   /// Synchronizes the canonical database role with the active LiveKit
   /// participant. LiveKit Cloud revokes stale publish tokens on permission
   /// changes; client-side reconnect logic alone is not an authorization layer.
@@ -722,10 +728,20 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   Future<LiveHostState> inviteSpeaker(int roomId, String userId) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.rpc(
+    final result = await _client.rpc(
       'invite_speaker',
       params: {'p_room_id': uuid, 'p_user_id': userId},
     );
+    final failure = _rpcFailureReason(result);
+    if (failure != null) {
+      throw StateError(switch (failure) {
+        'not_authenticated' => 'Sign in to invite listeners.',
+        'not_authorized' => 'Only the host can invite listeners.',
+        'banned' => 'This listener cannot be invited to the room.',
+        'speaker_limit' => 'The stage is full.',
+        _ => 'Could not invite this listener.',
+      });
+    }
     await _syncLiveKitParticipantRole(roomId, userId);
     return _fetchHostState(roomId, uuid);
   }
@@ -736,10 +752,13 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (uuid == null) throw StateError('Live room $roomId not found.');
     // Use set_member_role which decrements SpeakerCount Ã¢â‚¬â€ a direct UPDATE
     // on the member row would leave the room's SpeakerCount stale.
-    await _client.rpc(
+    final result = await _client.rpc(
       'set_member_role',
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_role': 'listener'},
     );
+    if (_rpcFailureReason(result) != null) {
+      throw StateError('Could not remove this speaker from the stage.');
+    }
     await _syncLiveKitParticipantRole(roomId, userId);
     return _fetchHostState(roomId, uuid);
   }
@@ -765,8 +784,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       'approve_speaker_request',
       params: {'p_room_id': uuid, 'p_request_id': requestId},
     );
-    if (result is Map && result['ok'] == false) {
-      final reason = result['reason'] as String? ?? 'approve_failed';
+    final failure = _rpcFailureReason(result);
+    if (failure != null) {
+      final reason = failure;
       throw StateError(switch (reason) {
         'not_authorized' => 'Only the host can approve speakers.',
         'request_not_found' => 'Request not found.',
@@ -791,8 +811,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       'reject_speaker_request',
       params: {'p_room_id': uuid, 'p_request_id': requestId},
     );
-    if (result is Map && result['ok'] == false) {
-      final reason = result['reason'] as String? ?? 'reject_failed';
+    final failure = _rpcFailureReason(result);
+    if (failure != null) {
+      final reason = failure;
       throw StateError(switch (reason) {
         'not_authorized' => 'Only the host can reject speakers.',
         'request_not_found' => 'Request not found.',
@@ -806,13 +827,14 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<void> requestToSpeak(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
+    if (uuid == null) throw StateError('Live room $roomId not found.');
     final result = await _client.rpc(
       'request_to_speak',
       params: {'p_room_id': uuid},
     );
-    if (result is Map && result['ok'] == false) {
-      final reason = result['reason'] as String? ?? 'request_failed';
+    final failure = _rpcFailureReason(result);
+    if (failure != null) {
+      final reason = failure;
       throw StateError(switch (reason) {
         'stage_requests_disabled' => 'Call-in is turned off right now.',
         'speaker_limit' => 'The stage is full. Try again later.',
@@ -832,12 +854,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<void> cancelRequestToSpeak(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
+    if (uuid == null) throw StateError('Live room $roomId not found.');
     final result = await _client.rpc(
       'cancel_speaker_request',
       params: {'p_room_id': uuid},
     );
-    if (result is Map && result['ok'] == false) {
+    if (_rpcFailureReason(result) != null) {
       throw StateError('Could not cancel the call-in request.');
     }
     _emitStageLocal(roomId, StageStatus.listener);
@@ -846,8 +868,14 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<void> leaveStage(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
-    await _client.rpc('leave_stage', params: {'p_room_id': uuid});
+    if (uuid == null) throw StateError('Live room $roomId not found.');
+    final result = await _client.rpc(
+      'leave_stage',
+      params: {'p_room_id': uuid},
+    );
+    if (_rpcFailureReason(result) != null) {
+      throw StateError('Could not leave the stage.');
+    }
     final userId = _client.auth.currentUser?.id;
     if (userId != null) await _syncLiveKitParticipantRole(roomId, userId);
     _emitStageLocal(roomId, StageStatus.listener);
@@ -865,9 +893,9 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       'set_member_role',
       params: {'p_room_id': uuid, 'p_user_id': userId, 'p_role': role},
     );
-    if (result is Map && result['ok'] == false) {
-      final reason = result['reason'] as String? ?? 'role_change_failed';
-      throw StateError(switch (reason) {
+    final failure = _rpcFailureReason(result);
+    if (failure != null) {
+      throw StateError(switch (failure) {
         'speaker_limit' => 'The stage is full.',
         'not_authorized' => 'Only the host can change member roles.',
         'cannot_change_host' => 'The host role cannot be changed.',

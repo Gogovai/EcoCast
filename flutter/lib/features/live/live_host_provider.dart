@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/supabase_config.dart';
@@ -272,15 +273,34 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
     // Send broadcast notification to the invited listener.
     final client = SupabaseConfig.tryResolveClient();
     if (client != null) {
+      final inviteChannel = client.channel('invites:$_roomId');
       try {
-        client.channel('invites:$_roomId').sendBroadcastMessage(
+        final response = await inviteChannel.sendBroadcastMessage(
           event: 'stage_invite',
           payload: {
             'userId': userId,
             'hostName': state.host?.title ?? 'The host',
           },
         );
-      } catch (_) {}
+        if (response.name != 'ok') {
+          debugPrint(
+            '[live-host] Stage invitation broadcast returned ${response.name}.',
+          );
+        }
+      } catch (error, stackTrace) {
+        debugPrint(
+          '[live-host] Stage invitation broadcast failed: $error\n$stackTrace',
+        );
+      } finally {
+        try {
+          await client.removeChannel(inviteChannel);
+        } catch (error, stackTrace) {
+          debugPrint(
+            '[live-host] Stage invitation channel cleanup failed: '
+            '$error\n$stackTrace',
+          );
+        }
+      }
     }
   }
 
