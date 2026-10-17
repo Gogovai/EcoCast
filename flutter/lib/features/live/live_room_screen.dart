@@ -191,7 +191,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     setState(() {
       _failed = false;
       _resolving = true;
-      _joined = false;
+
       _membershipFailureMessage = null;
       _resolvedRoom = null;
     });
