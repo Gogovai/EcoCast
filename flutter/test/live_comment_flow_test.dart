@@ -269,6 +269,26 @@ void main() {
     });
   });
 
+  test(
+    'duplicate server deliveries do not duplicate a comment in the feed',
+    () async {
+      final repo = _ServerEchoCommentRepository();
+      final container = _containerFor(repo);
+      container.read(liveCommentProvider.notifier).startListening(7);
+
+      final replayedComment = _comment('srv-overlap', 'arrived during replay');
+      repo.pushFromOther(replayedComment);
+      repo.pushFromOther(replayedComment);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      final comments = container.read(liveCommentProvider).comments;
+      expect(
+        comments.where((comment) => comment.id == 'srv-overlap'),
+        hasLength(1),
+      );
+    },
+  );
+
   group('Feed rendering', () {
     testWidgets('a comment that arrives right after a delete still renders', (
       tester,
