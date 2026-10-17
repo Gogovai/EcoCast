@@ -72,6 +72,10 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
         (host) {
           if (_disposed) return;
           state = state.copyWith(host: host, error: null);
+          // The room/member stream also emits when audience membership changes.
+          // Refresh the roster so the clickable listener list stays live rather
+          // than showing only the snapshot loaded when the room was entered.
+          _loadAudience();
         },
         onError: (Object error, StackTrace stack) {
           if (_disposed) return;

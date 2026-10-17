@@ -35,6 +35,7 @@ abstract final class AppRoutes {
   static const String adminModeration = '/admin/moderation';
   static const String adminFinancials = '/admin/financials';
   static const String adminBroadcast = '/admin/broadcast';
+  static const String adminCreatorApplications = '/admin/creator-applications';
   static const String creatorRegister = '/creator-register';
   static const String creatorVerification = '/creator-verification';
   static const String podcastUpload = '/podcast-upload';

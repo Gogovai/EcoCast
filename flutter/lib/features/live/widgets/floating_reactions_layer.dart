@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/platform_icon.dart';
 import '../live_reaction.dart';
 import '../live_reaction_provider.dart';
@@ -202,7 +203,9 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
           child: PlatformIcon(
             icon: b.type.icon,
             size: b.size,
-            color: b.type.color,
+            // Floating reaction trails use the requested red accent,
+            // independent of the tray button's per-reaction theme colors.
+            color: AppColors.coral,
           ),
         ),
       ),

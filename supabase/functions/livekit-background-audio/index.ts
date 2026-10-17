@@ -135,6 +135,37 @@ Deno.serve(async (req: Request) => {
         await dispatches.createDispatch(roomName, "ecocast-background-audio", {
           metadata: JSON.stringify({ room_id: roomName, url: trackUrl, volume, owner_id: user.id }),
         });
+
+        // A successful dispatch request alone does not mean the agent joined
+        // the room or can publish music. Wait briefly for its participant
+        // identity; otherwise fail the request so the app rolls back its
+        // optimistic "playing" state and shows a useful configuration error.
+        let readyPublisher: (typeof participants)[number] | undefined;
+        for (let attempt = 0; attempt < 12; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          const connected = await rooms.listParticipants(roomName);
+          readyPublisher = connected.find((participant) => {
+            try {
+              return JSON.parse(participant.metadata || "{}").ecocast_role === "background_audio_publisher";
+            } catch {
+              return false;
+            }
+          });
+          if (readyPublisher) break;
+        }
+
+        if (!readyPublisher) {
+          return reply(503, {
+            error: "The background-audio agent did not join the room. Verify that the LiveKit background-audio agent is deployed and ready.",
+          });
+        }
+
+        // Deliver the signed command after the publisher is connected so the
+        // exact requested track and volume are applied even if its initial
+        // dispatch metadata was delayed or stale.
+        await rooms.sendData(roomName, packet, DataPacket_Kind.RELIABLE, {
+          destinationIdentities: [readyPublisher.identity],
+        });
       }
     }
     return reply(200, { ok: true, action: playing ? "play" : "pause" });

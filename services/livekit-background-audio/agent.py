@@ -170,6 +170,7 @@ async def entrypoint(ctx: JobContext) -> None:
 
     initial_path = await _download_audio(initial_url)
     current_path = initial_path
+    current_url = initial_url
     player = None
     playback = None
     playback_task = None
@@ -191,7 +192,7 @@ async def entrypoint(ctx: JobContext) -> None:
         command_lock = asyncio.Lock()
 
         async def apply_command(packet: Any, *_: Any) -> None:
-            nonlocal playback, playback_task, current_path
+            nonlocal playback, playback_task, current_path, current_url
             # LiveKit may deliver several room-data callbacks concurrently.
             # Serialize state transitions so two play commands cannot race
             # while replacing the active track or deleting temporary files.
@@ -199,7 +200,7 @@ async def entrypoint(ctx: JobContext) -> None:
                 await _apply_command_serial(packet)
 
         async def _apply_command_serial(packet: Any) -> None:
-            nonlocal playback, playback_task, current_path
+            nonlocal playback, playback_task, current_path, current_url
             command = _decode_signed_command(packet, control_secret)
             if (
                 not command
@@ -225,9 +226,11 @@ async def entrypoint(ctx: JobContext) -> None:
             url = command.get("url")
             try:
                 volume = float(command.get("volume", 0.35))
-                if not 0.0 <= volume <= 1.0:
+                if not 0.0 <= volume <= 1.0 or not _is_allowed_audio_url(url):
                     return
-                new_path = await _download_audio(url)
+                # Volume changes for the same track reuse the validated local
+                # file, rather than downloading it again for every slider move.
+                new_path = current_path if url == current_url else await _download_audio(url)
             except Exception:
                 logger.exception("Could not load requested background audio")
                 return
@@ -238,6 +241,7 @@ async def entrypoint(ctx: JobContext) -> None:
             playback_task = asyncio.create_task(_wait_for_playback(playback))
             old_path = current_path
             current_path = new_path
+            current_url = url
             if old_path != new_path:
                 try:
                     os.unlink(old_path)
