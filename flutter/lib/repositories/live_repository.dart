@@ -531,15 +531,16 @@ class SupabaseLiveRepository implements LiveRepository {
           .select('"UserId","Role","IsMuted","JoinedAt"')
           .eq('RoomId', u)
           .isFilter('"LeftAt"', null),
+      _client
+          .from('live_room_presence')
+          .select('"UserId"')
+          .eq('RoomId', u)
+          .eq('"Status"', 'online'),
     ]);
     final room = results[0] as Map<String, dynamic>?;
     final a = results[1] as Map<String, dynamic>?;
     final members = results[2] as List<dynamic>? ?? [];
-    final listeners =
-        (a?['CurrentListeners'] as num?)?.toInt() ??
-        (room?['ListenerCount'] as num?)?.toInt() ??
-        0;
-    final peak = (a?['PeakListeners'] as num?)?.toInt() ?? listeners;
+    final presenceRows = results[3] as List<dynamic>? ?? [];
     final hostId = room?['HostCreatorId'] as String?;
     final memberList = members.cast<Map<String, dynamic>>();
     final stage = memberList
@@ -564,6 +565,27 @@ class SupabaseLiveRepository implements LiveRepository {
       final bTime = b['JoinedAt']?.toString() ?? '';
       return aTime.compareTo(bTime);
     });
+    final stageIds = stage.map((m) => m['UserId'] as String).toSet();
+    // Presence is the best current signal; count unique connected listeners,
+    // excluding the host and people currently assigned to the stage. If no
+    // online presence rows are available, fall back to active listener
+    // memberships rather than stale analytics counters.
+    final onlineIds = presenceRows
+        .map((row) => row['UserId'] as String?)
+        .whereType<String>()
+        .toSet()
+      ..remove(hostId)
+      ..removeAll(stageIds);
+    final activeListenerIds = memberList
+        .where((m) => m['Role'] == 'listener')
+        .map((m) => m['UserId'] as String?)
+        .whereType<String>()
+        .where((id) => id != hostId)
+        .toSet();
+    final listeners = presenceRows.isNotEmpty
+        ? onlineIds.length
+        : activeListenerIds.length;
+    final peak = (a?['PeakListeners'] as num?)?.toInt() ?? listeners;
     final ids = stage.map((m) => m['UserId'] as String).toList();
     final ps = ids.isEmpty
         ? const []
