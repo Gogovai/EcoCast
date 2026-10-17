@@ -8,6 +8,7 @@ import '../../features/admin/admin_financials_page.dart';
 import '../../features/admin/admin_hub_page.dart';
 import '../../features/admin/admin_moderation_hub.dart';
 import '../../features/admin/admin_users_page.dart';
+import '../../features/admin/creator_applications/creator_applications_admin_page.dart';
 import '../../features/auth/forgot_password_page.dart';
 import '../../features/auth/oauth_callback_page.dart';
 import '../../features/auth/reset_password_page.dart';
@@ -171,6 +172,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.adminModeration, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminModerationHub(), state.uri.toString())),
       GoRoute(path: AppRoutes.adminFinancials, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminFinancialsPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.adminBroadcast, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminBroadcastPage(), state.uri.toString())),
+      GoRoute(path: AppRoutes.adminCreatorApplications, pageBuilder: (_, state) => AppPageTransitions.slideRight(const CreatorApplicationsAdminPage(), state.uri.toString())),
     ],
   );
 });
