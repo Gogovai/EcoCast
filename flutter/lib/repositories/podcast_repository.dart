@@ -436,7 +436,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     '"PublishedAt"',
     '"Tags"',
     '"IsExplicit"',
-    '"AgeRating"',
+    'age_rating',
   ];
 
   static const List<String> _episodeColumns = [
@@ -444,6 +444,26 @@ class SupabasePodcastRepository implements PodcastRepository {
     '"PublicId"',
     '"PodcastId"',
     '"CreatorId"',
+    '"Title"',
+    '"Description"',
+    '"EpisodeNumber"',
+    '"Duration"',
+    '"AudioUrl"',
+    '"ThumbnailUrl"',
+    '"PublishedAt"',
+    '"PlayCount"',
+    '"IsPublished"',
+    '"IsPremium"',
+  ];
+
+  /// Migration-verified subset of [_episodeColumns] for environments that have
+  /// not applied `20261010000000_standalone_episodes.sql` (which adds
+  /// `"CreatorId"`). Losing only the creator attribution beats failing the
+  /// whole episode listing with a schema error.
+  static const List<String> _episodeColumnsPortable = [
+    '"Id"',
+    '"PublicId"',
+    '"PodcastId"',
     '"Title"',
     '"Description"',
     '"EpisodeNumber"',
@@ -568,7 +588,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         creatorUsername: creator?['username'] as String? ?? '',
         ageRating: AgeRating.values.firstWhere(
           (rating) =>
-              rating.name == (row['AgeRating'] as String?)?.toLowerCase(),
+              rating.name == (row['age_rating'] as String?)?.toLowerCase(),
           orElse: () => AgeRating.general,
         ),
         isExplicit: row['IsExplicit'] as bool? ?? false,
@@ -603,13 +623,26 @@ class SupabasePodcastRepository implements PodcastRepository {
     if (podcastUuid == null && (episodeUuids == null || episodeUuids.isEmpty)) {
       return const [];
     }
-    var query = _client.from('episodes').select(_episodeColumns.join(','));
-    if (podcastUuid != null) {
-      query = query.eq('PodcastId', podcastUuid).eq('IsPublished', true);
-    } else {
-      query = query.inFilter('Id', episodeUuids!);
+    Future<List<Map<String, dynamic>>> run(List<String> columns) async {
+      var query = _client.from('episodes').select(columns.join(','));
+      if (podcastUuid != null) {
+        query = query.eq('PodcastId', podcastUuid).eq('IsPublished', true);
+      } else {
+        query = query.inFilter('Id', episodeUuids!);
+      }
+      final rows = await query.order('EpisodeNumber', ascending: false);
+      return rows.map((row) => Map<String, dynamic>.from(row)).toList();
     }
-    final rows = await query.order('EpisodeNumber', ascending: false);
+
+    List<Map<String, dynamic>> rows;
+    try {
+      rows = await run(_episodeColumns);
+    } on PostgrestException catch (e) {
+      debugPrint(
+        '[podcast_repository] episode select fell back to portable columns: ${e.message}',
+      );
+      rows = await run(_episodeColumnsPortable);
+    }
     return rows.map(_episodeFromRow).toList();
   }
 
@@ -2034,7 +2067,7 @@ int _intervalSeconds(Object? value) {
 
 /// Formats whole minutes as `"42 min"` / `"1h 5m"` / `"Ã¢â‚¬â€"`.
 String _formatMinutes(int minutes) {
-  if (minutes <= 0) return 'Ã¢â‚¬â€';
+  if (minutes <= 0) return '—';
   if (minutes >= 60) {
     final h = minutes ~/ 60;
     final m = minutes % 60;

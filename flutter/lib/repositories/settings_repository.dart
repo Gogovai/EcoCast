@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
@@ -47,7 +50,7 @@ class AppSettings {
     this.silenceTrimming = false,
     this.streamingQuality = 'Auto',
     this.wifiOnlyStreaming = false,
-    this.playbackSpeed = '1.0Ãƒâ€”',
+    this.playbackSpeed = '1.0×',
     this.skipForward = '15s',
     // Appearance
     this.accentColor = 'eco',
@@ -420,6 +423,22 @@ class SupabaseSettingsRepository implements SettingsRepository {
     'storage_location',
   ];
 
+  /// Preferences that describe THIS device (download caps, storage location,
+  /// sleep-timer default) instead of the account. They are persisted locally
+  /// so a single absent server column can never blank the whole settings
+  /// screen or reject unrelated saves.
+  static const Set<String> _deviceKeys = {
+    'auto_download_limit',
+    'sleep_timer_default',
+    'storage_location',
+  };
+
+  static const String _devicePrefsKey = 'ecocast.device_settings.v1';
+
+  /// Account-scoped columns only — guaranteed by the migrations.
+  static final List<String> _remoteColumns =
+      _columns.where((c) => !_deviceKeys.contains(c)).toList(growable: false);
+
   String get _userId {
     final user = _client.auth.currentUser;
     if (user == null) {
@@ -522,7 +541,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
         silenceTrimming: row['silence_trimming'] as bool? ?? false,
         streamingQuality: row['streaming_quality'] as String? ?? 'Auto',
         wifiOnlyStreaming: row['wifi_only_streaming'] as bool? ?? false,
-        playbackSpeed: row['playback_speed'] as String? ?? '1.0Ãƒâ€”',
+        playbackSpeed: row['playback_speed'] as String? ?? '1.0×',
         skipForward: row['skip_forward'] as String? ?? '15s',
         accentColor: row['accent_color'] as String? ?? 'eco',
         dynamicColors: row['dynamic_colors'] as bool? ?? false,
@@ -545,10 +564,41 @@ class SupabaseSettingsRepository implements SettingsRepository {
   Future<AppSettings> load() async {
     final row = await _client
         .from('settings')
-        .select(_columns.join(','))
+        .select(_remoteColumns.join(','))
         .eq('user_id', _userId)
         .maybeSingle();
-    return row == null ? const AppSettings() : _fromRow(row);
+    final base = row == null ? const AppSettings() : _fromRow(row);
+    return _withDevicePrefs(base);
+  }
+
+  Future<Map<String, dynamic>> _devicePrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_devicePrefsKey);
+      if (raw == null || raw.isEmpty) return const {};
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<AppSettings> _withDevicePrefs(AppSettings s) async {
+    final prefs = await _devicePrefs();
+    return s.copyWith(
+      autoDownloadLimit:
+          prefs['auto_download_limit'] as String? ?? s.autoDownloadLimit,
+      sleepTimerDefault:
+          prefs['sleep_timer_default'] as String? ?? s.sleepTimerDefault,
+      storageLocation:
+          prefs['storage_location'] as String? ?? s.storageLocation,
+    );
+  }
+
+  Future<void> _writeDevicePrefs(Map<String, dynamic> patch) async {
+    final prefs = await SharedPreferences.getInstance();
+    final merged = <String, dynamic>{...await _devicePrefs(), ...patch};
+    await prefs.setString(_devicePrefsKey, jsonEncode(merged));
   }
 
   @override
@@ -575,13 +625,28 @@ class SupabaseSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> save(AppSettings settings) async {
-    await _client.from('settings').upsert(_toRow(settings));
+    final row = _toRow(settings)
+      ..removeWhere((key, _) => _deviceKeys.contains(key));
+    await _client.from('settings').upsert(row);
+    await _writeDevicePrefs({
+      'auto_download_limit': settings.autoDownloadLimit,
+      'sleep_timer_default': settings.sleepTimerDefault,
+      'storage_location': settings.storageLocation,
+    });
   }
 
   @override
   Future<void> savePatch(Map<String, dynamic> patch) async {
+    final device = <String, dynamic>{};
+    final remote = <String, dynamic>{};
+    patch.forEach((key, value) {
+      (_deviceKeys.contains(key) ? device : remote)[key] = value;
+    });
+    if (device.isNotEmpty) await _writeDevicePrefs(device);
+    if (remote.isEmpty) return;
     // The RPC whitelists every key server-side and rejects unknown columns.
-    final res = await _client.rpc('save_settings', params: {'p_patch': patch});
+    final res =
+        await _client.rpc('save_settings', params: {'p_patch': remote});
     if (res is Map && res['ok'] == false) {
       throw StateError('Settings update rejected: ${res['reason']}');
     }
@@ -589,10 +654,15 @@ class SupabaseSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> reset() async {
-    await _client
-        .from('settings')
-        .update(_toRow(const AppSettings())..remove('user_id'))
-        .eq('user_id', _userId);
+    final row = _toRow(const AppSettings())
+      ..remove('user_id')
+      ..removeWhere((key, _) => _deviceKeys.contains(key));
+    await _client.from('settings').update(row).eq('user_id', _userId);
+    await _writeDevicePrefs({
+      'auto_download_limit': const AppSettings().autoDownloadLimit,
+      'sleep_timer_default': const AppSettings().sleepTimerDefault,
+      'storage_location': const AppSettings().storageLocation,
+    });
   }
 
   @override
@@ -612,7 +682,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
       success: false,
       message: switch (reason) {
         'username_taken' => 'That username is already taken.',
-        'invalid_length' => 'Username must be 3Ã¢â‚¬â€œ24 characters.',
+        'invalid_length' => 'Username must be 3–24 characters.',
         'invalid_chars' => 'Use letters, numbers, dots and underscores only.',
         _ => 'Username could not be changed. Please try again.',
       },
