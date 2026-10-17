@@ -472,13 +472,27 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   }
 
   Future<void> _cancelStage() async {
+    final stage = ref.read(liveStageStatusProvider(widget.room.id)).value;
+    final repository = ref.read(liveHostRepositoryProvider);
+    final voice = ref.read(liveVoiceProvider.notifier);
+    final user = ref.read(currentUserProvider);
+
     try {
-      await ref
-          .read(liveHostRepositoryProvider)
-          .cancelRequestToSpeak(widget.room.id);
-      _toast('Stage request cancelled.');
-    } catch (_) {
-      _toast('Could not cancel the request.');
+      if (stage?.status == StageStatus.speaker) {
+        // Leaving the stage must preserve room membership while revoking the
+        // participant's publish grant and microphone track.
+        await repository.leaveStage(widget.room.id);
+        await voice.setMicrophoneEnabled(false);
+        if (user != null) {
+          await voice.connect(widget.room.id, canPublish: false, user: user);
+        }
+        _toast('You left the stage. You are still in the room.');
+      } else {
+        await repository.cancelRequestToSpeak(widget.room.id);
+        _toast('Stage request cancelled.');
+      }
+    } catch (error) {
+      _toast('Could not update your stage status: $error');
     }
   }
 
@@ -1489,7 +1503,12 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                       onTap: widget.onRequestStage,
                     )
                   else
-                    const SizedBox.shrink()
+                    _CircleActionButton(
+                      icon: Icons.call_end_rounded,
+                      semanticLabel: 'Leave stage',
+                      onTap: widget.onLeaveStage,
+                      active: true,
+                    )
                 else
                   _CircleActionButton(
                     icon: Icons.tune,
