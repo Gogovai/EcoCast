@@ -582,9 +582,10 @@ class SupabaseLiveRepository implements LiveRepository {
         .whereType<String>()
         .where((id) => id != hostId)
         .toSet();
-    final listeners = onlineIds.isNotEmpty
-        ? onlineIds.length
-        : activeListenerIds.length;
+    // Union the authoritative active-membership roster with online
+    // presence. This avoids under-counting when one realtime source is late,
+    // while Set semantics prevent duplicates across the two sources.
+    final listeners = {...activeListenerIds, ...onlineIds}.length;
     final peak = (a?['PeakListeners'] as num?)?.toInt() ?? listeners;
     final ids = stage.map((m) => m['UserId'] as String).toList();
     final ps = ids.isEmpty
