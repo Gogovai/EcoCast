@@ -27,7 +27,9 @@ async function egressRequest(path: string, body: Record<string, unknown>, baseUr
   try { data = JSON.parse(text); } catch { /* Twirp may return plain text errors. */ }
   if (!response.ok) {
     console.error("[livekit-room-recording] Egress request failed", path, response.status, text);
-    throw new Error(typeof data.msg === "string" ? data.msg : `LiveKit Egress request failed (${response.status})`);
+    const message = [data.msg, data.message, data.error]
+      .find((value) => typeof value === "string" && value.trim().length > 0);
+    throw new Error(typeof message === "string" ? message : `LiveKit Egress request failed (${response.status}): ${text.slice(0, 500)}`);
   }
   return data;
 }
@@ -109,24 +111,42 @@ Deno.serve(async (req: Request) => {
         return reply(200, { ok: true, already_recording: true });
       }
       const path = `${user.id}/live_${roomPublicId}_${Date.now()}.mp3`;
+      // The raw LiveKit Twirp endpoint uses protobuf JSON field names. Its
+      // response uses snake_case (egress_id), unlike the JS SDK's camelCase
+      // object properties. Send snake_case explicitly and accept both response
+      // forms so a valid Egress job is not mistaken for a failed recording.
       const result = await egressRequest("StartRoomCompositeEgress", {
-        roomName,
-        audioOnly: true,
-        fileOutputs: [{
-          fileType: "MP3",
+        room_name: roomName,
+        audio_only: true,
+        file_outputs: [{
+          file_type: "MP3",
           filepath: path,
           s3: {
-            accessKey: s3AccessKey,
+            access_key: s3AccessKey,
             secret: s3Secret,
             endpoint: s3Endpoint,
             region: s3Region,
             bucket: s3Bucket,
-            forcePathStyle: true,
+            force_path_style: true,
           },
         }],
       }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
-      const startedId = typeof result.egressId === "string" ? result.egressId : "";
-      if (!startedId) throw new Error("LiveKit did not return an egress ID.");
+      const startedIdValue = [result.egress_id, result.egressId, result.egressID]
+        .find((value) => typeof value === "string" && value.trim().length > 0);
+      const startedId = typeof startedIdValue === "string" ? startedIdValue : "";
+      if (!startedId) {
+        console.error("[livekit-room-recording] Egress start response had no ID", {
+          keys: Object.keys(result),
+          status: result.status,
+          error: result.error,
+          details: result.details,
+        });
+        throw new Error(
+          typeof result.error === "string" && result.error.trim()
+            ? `LiveKit Egress failed to start: ${result.error}`
+            : "LiveKit accepted the start request but returned no egress ID. Check LiveKit Egress service status and logs.",
+        );
+      }
       const { error: metadataError } = await admin.from("live_audio_rooms").update({
         "RecordingMetadata": {
           ...metadata,
@@ -139,7 +159,7 @@ Deno.serve(async (req: Request) => {
       if (metadataError) {
         // Do not leave an untracked Egress process recording indefinitely.
         try {
-          await egressRequest("StopEgress", { egressId: startedId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+          await egressRequest("StopEgress", { egress_id: startedId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
         } catch (stopError) {
           console.error("[livekit-room-recording] failed to stop untracked Egress", stopError);
         }
@@ -160,7 +180,7 @@ Deno.serve(async (req: Request) => {
     let uploaded = await fileExists();
     if (!uploaded && metadata.egress_active === true) {
       try {
-        await egressRequest("StopEgress", { egressId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+        await egressRequest("StopEgress", { egress_id: egressId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
       } catch (error) {
         // A repeated stop can return an error if the first request already
         // completed. Continue checking Storage before treating it as failure.
