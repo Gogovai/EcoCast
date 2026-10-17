@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/detail_scaffold.dart';
-import '../../../../core/widgets/skeleton.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../admin_provider.dart'
     show adminCreatorApplicationsProvider, isModeratorProvider;
 import '../../../repositories/creator_application_repository.dart';
+import '../../../repositories/authentication_repository.dart';
 
 /// Creator Applications admin page
 class CreatorApplicationsAdminPage extends ConsumerStatefulWidget {
@@ -810,4 +811,14 @@ class _DetailRow extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Returns the authenticated reviewer's stable user ID for audit fields.
+String _reviewerId(WidgetRef ref) {
+  final id = ref.read(currentUserProvider)?.id;
+  if (id == null || id.isEmpty) {
+    throw StateError('Your session has expired. Sign in again to review applications.');
+  }
+  return id;
 }
