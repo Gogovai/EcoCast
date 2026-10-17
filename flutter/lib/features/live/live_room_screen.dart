@@ -172,8 +172,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         setState(() {
           _failed = true;
           _resolving = false;
-          _joined = false;
-          _failureMessage = e.toString().replaceFirst('Bad state: ', '');
+              _failureMessage = e.toString().replaceFirst('Bad state: ', '');
         });
     }
   }
