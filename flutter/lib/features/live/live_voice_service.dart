@@ -217,6 +217,14 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   AppUser? _lastUser;
   bool _disposed = false;
 
+  // Serialize in-flight room connections. A widget can request connect from
+  // several rebuilds before disconnect/token mint completes; without this
+  // guard those calls race and can tear down a promoted speaker's microphone.
+  Future<void>? _connectFuture;
+  int? _pendingConnectRoomId;
+  bool? _pendingConnectCanPublish;
+  int _connectGeneration = 0;
+
   /// User's explicit mic intent — survives LiveKit track events so a muted
   /// mic is never force-unpublished-and-republished by the health check.
   bool _userMicEnabled = true;
@@ -330,23 +338,55 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     int roomId, {
     required bool canPublish,
     required AppUser user,
-  }) async {
-    // Re-join only when the room *or the publish grant* changed — a listener
-    // approved mid-stream must re-mint a publish-capable token.
-    // A room screen may rebuild many times while the token request,
-    // room connection, and microphone publication are still in flight.
-    // Treat an in-flight connection for the same room/grant as an existing
-    // connection; otherwise each rebuild tears down the previous attempt and
-    // races multiple token requests. That race can leave newly promoted
-    // speakers connected without a published microphone.
+  }) {
+    final pending = _connectFuture;
+    if (pending != null &&
+        _pendingConnectRoomId == roomId &&
+        _pendingConnectCanPublish == canPublish) {
+      return pending;
+    }
+
     if (_roomId == roomId &&
         canPublish == _canPublish &&
-        (state.status == LiveVoiceStatus.connecting ||
+        (state.status == LiveVoiceStatus.connected ||
             _room != null ||
             state.isSimulated)) {
-      return;
+      return Future<void>.value();
     }
-    await disconnect();
+
+    final generation = ++_connectGeneration;
+    _pendingConnectRoomId = roomId;
+    _pendingConnectCanPublish = canPublish;
+    late final Future<void> future;
+    future = _connectInternal(
+      roomId,
+      canPublish: canPublish,
+      user: user,
+      generation: generation,
+    ).whenComplete(() {
+      if (identical(_connectFuture, future)) {
+        _connectFuture = null;
+        _pendingConnectRoomId = null;
+        _pendingConnectCanPublish = null;
+      }
+    });
+    _connectFuture = future;
+    return future;
+  }
+
+  Future<void> _connectInternal(
+    int roomId, {
+    required bool canPublish,
+    required AppUser user,
+    required int generation,
+  }) async {
+    // A newer connection request supersedes this attempt. Disconnect the
+    // old transport without invalidating the generation owned by this call.
+    await _disconnectCurrent(
+      invalidatePending: false,
+      expectedGeneration: generation,
+    );
+    if (_disposed || generation != _connectGeneration) return;
     final targetRoomId = roomId;
     _roomId = targetRoomId;
     _canPublish = canPublish;
@@ -357,7 +397,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     );
 
     // True when a newer connect/disconnect superseded this one mid-flight.
-    bool stale() => _disposed || _roomId != targetRoomId;
+    bool stale() =>
+        _disposed ||
+        _roomId != targetRoomId ||
+        generation != _connectGeneration;
 
     final client = SupabaseConfig.tryResolveClient();
 
@@ -667,7 +710,18 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }
 
   /// Leaves the current voice room and resets state.
-  Future<void> disconnect() async {
+  Future<void> disconnect() => _disconnectCurrent(invalidatePending: true);
+
+  Future<void> _disconnectCurrent({
+    required bool invalidatePending,
+    int? expectedGeneration,
+  }) async {
+    if (invalidatePending) {
+      _connectGeneration++;
+      _connectFuture = null;
+      _pendingConnectRoomId = null;
+      _pendingConnectCanPublish = null;
+    }
     _cancelEvents?.call();
     _cancelEvents = null;
     _fallbackSub?.cancel();
@@ -682,8 +736,18 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
       room.dispose();
     }
+    // A newer connection may have started while this transport was closing.
+    // Never let an older disconnect reset the newer room's state.
+    if (expectedGeneration != null &&
+        expectedGeneration != _connectGeneration) {
+      return;
+    }
     // Stop background audio on disconnect
     await _bgAudioPublisher?.stopPlaying();
+    if (expectedGeneration != null &&
+        expectedGeneration != _connectGeneration) {
+      return;
+    }
     _roomId = 0;
     _userMicEnabled = true;
     // Only write state when there was something to tear down — this keeps
