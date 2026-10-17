@@ -348,9 +348,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
     if (_roomId == roomId &&
         canPublish == _canPublish &&
-        (state.status == LiveVoiceStatus.connected ||
-            _room != null ||
-            state.isSimulated)) {
+        (state.isSimulated ||
+            (state.status == LiveVoiceStatus.connected && _room != null))) {
       return Future<void>.value();
     }
 
