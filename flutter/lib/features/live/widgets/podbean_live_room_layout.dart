@@ -483,7 +483,9 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         // re-mint a listen-only LiveKit token. The participant stays in-room.
         await voiceNotifier.setMicrophoneEnabled(false);
         await hostRepository.leaveStage(widget.room.id);
-        await voiceNotifier.setPublishEnabled(false);
+        // leaveStage emits the listener state; _ensureVoiceMatchesStage then
+        // reconnects with a listen-only token once, avoiding competing
+        // reconnects from both this handler and the realtime state listener.
         _toast('You left the stage. You are still in the room.');
       } else {
         await hostRepository.cancelRequestToSpeak(widget.room.id);
