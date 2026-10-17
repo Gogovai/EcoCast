@@ -54,6 +54,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   LiveComment? _replyTo;
   DateTime? _recordingStartedAt;
   bool _serverRecordingActive = false;
+  bool _recordOperationPending = false;
 
   @override
   void initState() {
@@ -229,7 +230,13 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                     else
                       _FooterDock(
                         isMicEnabled: isMicEnabled,
-                        isRecording: host?.isRecording ?? false,
+                        // Keep the control in sync with the actual local Egress
+                // lifecycle even if the host-state provider is busy or its
+                // IsRecording update is temporarily rejected.
+                isRecording: (host?.isRecording ?? false) ||
+                    _recordingStartedAt != null ||
+                    _serverRecordingActive ||
+                    LiveRecorder.instance.isRecording,
                         recordingStartedAt: _recordingStartedAt,
                         onCommentTap: () =>
                             setState(() => _commentExpanded = true),
@@ -264,8 +271,25 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   }
 
   Future<void> _toggleRecord() async {
+    // Ignore rapid repeat taps while Egress is starting/stopping or a saved
+    // recording is being finalized. Duplicate start calls can orphan Egress
+    // jobs and make the UI's recording state diverge from the server.
+    if (_recordOperationPending) return;
+    _recordOperationPending = true;
+    try {
+      await _toggleRecordImpl();
+    } finally {
+      _recordOperationPending = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _toggleRecordImpl() async {
     final host = ref.read(liveHostProvider).host;
-    final wasRecording = host?.isRecording ?? false;
+    final wasRecording = (host?.isRecording ?? false) ||
+        _recordingStartedAt != null ||
+        _serverRecordingActive ||
+        LiveRecorder.instance.isRecording;
     final client = SupabaseConfig.tryResolveClient();
 
     if (wasRecording) {
@@ -357,6 +381,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     // Prefer LiveKit Egress: it mixes the host, stage speakers and published
     // background-music track into one server-side audio file.
     var serverStarted = false;
+    Object? serverStartError;
     if (client != null) {
       try {
         final response = await client.functions.invoke(
@@ -369,24 +394,24 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           throw StateError('LiveKit server recording did not start');
         }
       } catch (e) {
-        debugPrint(
-          '[creator_live] server recording unavailable; using local fallback: $e',
-        );
+        serverStartError = e;
+        debugPrint('[creator_live] server recording start failed: $e');
       }
     }
 
     if (!serverStarted && kReleaseMode) {
       // Production recordings must include the whole room mix (host, guests,
-      // and published music). Do not silently create a microphone-only file
-      // when server-side Egress is unavailable.
+      // and published music). Never silently save a microphone-only substitute.
       if (mounted) {
+        final detail = serverStartError?.toString();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Mixed recording unavailable: LiveKit Egress requires S3-compatible storage. '
-              'Configure LIVEKIT_EGRESS_S3_ACCESS_KEY, LIVEKIT_EGRESS_S3_SECRET, '
-              'LIVEKIT_EGRESS_S3_ENDPOINT, and LIVEKIT_EGRESS_S3_REGION in Supabase Edge Function secrets.',
+              detail == null || detail.isEmpty
+                  ? 'Mixed recording could not start. Check the LiveKit Egress service and storage configuration, then try again.'
+                  : 'Mixed recording could not start: $detail',
             ),
+            duration: const Duration(seconds: 8),
           ),
         );
       }
@@ -500,16 +525,20 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     int? episodeId;
     final data = result.data;
     if (data is Map) {
-      episodeId =
-          (data['episode_public_id'] ??
-                  data['episode_id'] ??
-                  data['episodeId'] ??
-                  data['public_id'] ??
-                  data['PublicId'])
-              as int?;
+      final rawEpisodeId = data['episode_public_id'] ??
+          data['episode_id'] ??
+          data['episodeId'] ??
+          data['public_id'] ??
+          data['PublicId'];
+      episodeId = rawEpisodeId is num
+          ? rawEpisodeId.toInt()
+          : int.tryParse(rawEpisodeId?.toString() ?? '');
       final nested = data['episode'];
       if (episodeId == null && nested is Map) {
-        episodeId = (nested['PublicId'] ?? nested['public_id']) as int?;
+        final rawNestedId = nested['PublicId'] ?? nested['public_id'];
+        episodeId = rawNestedId is num
+            ? rawNestedId.toInt()
+            : int.tryParse(rawNestedId?.toString() ?? '');
       }
     }
     if (!mounted) return;
