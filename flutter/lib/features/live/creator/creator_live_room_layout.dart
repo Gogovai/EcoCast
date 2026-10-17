@@ -230,7 +230,13 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                     else
                       _FooterDock(
                         isMicEnabled: isMicEnabled,
-                        isRecording: host?.isRecording ?? false,
+                        // Keep the control in sync with the actual local Egress
+                // lifecycle even if the host-state provider is busy or its
+                // IsRecording update is temporarily rejected.
+                isRecording: (host?.isRecording ?? false) ||
+                    _recordingStartedAt != null ||
+                    _serverRecordingActive ||
+                    LiveRecorder.instance.isRecording,
                         recordingStartedAt: _recordingStartedAt,
                         onCommentTap: () =>
                             setState(() => _commentExpanded = true),
@@ -280,7 +286,10 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
 
   Future<void> _toggleRecordImpl() async {
     final host = ref.read(liveHostProvider).host;
-    final wasRecording = host?.isRecording ?? false;
+    final wasRecording = (host?.isRecording ?? false) ||
+        _recordingStartedAt != null ||
+        _serverRecordingActive ||
+        LiveRecorder.instance.isRecording;
     final client = SupabaseConfig.tryResolveClient();
 
     if (wasRecording) {
@@ -515,16 +524,20 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     int? episodeId;
     final data = result.data;
     if (data is Map) {
-      episodeId =
-          (data['episode_public_id'] ??
-                  data['episode_id'] ??
-                  data['episodeId'] ??
-                  data['public_id'] ??
-                  data['PublicId'])
-              as int?;
+      final rawEpisodeId = data['episode_public_id'] ??
+          data['episode_id'] ??
+          data['episodeId'] ??
+          data['public_id'] ??
+          data['PublicId'];
+      episodeId = rawEpisodeId is num
+          ? rawEpisodeId.toInt()
+          : int.tryParse(rawEpisodeId?.toString() ?? '');
       final nested = data['episode'];
       if (episodeId == null && nested is Map) {
-        episodeId = (nested['PublicId'] ?? nested['public_id']) as int?;
+        final rawNestedId = nested['PublicId'] ?? nested['public_id'];
+        episodeId = rawNestedId is num
+            ? rawNestedId.toInt()
+            : int.tryParse(rawNestedId?.toString() ?? '');
       }
     }
     if (!mounted) return;
