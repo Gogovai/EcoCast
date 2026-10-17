@@ -381,6 +381,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     // Prefer LiveKit Egress: it mixes the host, stage speakers and published
     // background-music track into one server-side audio file.
     var serverStarted = false;
+    Object? serverStartError;
     if (client != null) {
       try {
         final response = await client.functions.invoke(
@@ -393,24 +394,24 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           throw StateError('LiveKit server recording did not start');
         }
       } catch (e) {
-        debugPrint(
-          '[creator_live] server recording unavailable; using local fallback: $e',
-        );
+        serverStartError = e;
+        debugPrint('[creator_live] server recording start failed: $e');
       }
     }
 
     if (!serverStarted && kReleaseMode) {
       // Production recordings must include the whole room mix (host, guests,
-      // and published music). Do not silently create a microphone-only file
-      // when server-side Egress is unavailable.
+      // and published music). Never silently save a microphone-only substitute.
       if (mounted) {
+        final detail = serverStartError?.toString();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Mixed recording unavailable: LiveKit Egress requires S3-compatible storage. '
-              'Configure LIVEKIT_EGRESS_S3_ACCESS_KEY, LIVEKIT_EGRESS_S3_SECRET, '
-              'LIVEKIT_EGRESS_S3_ENDPOINT, and LIVEKIT_EGRESS_S3_REGION in Supabase Edge Function secrets.',
+              detail == null || detail.isEmpty
+                  ? 'Mixed recording could not start. Check the LiveKit Egress service and storage configuration, then try again.'
+                  : 'Mixed recording could not start: $detail',
             ),
+            duration: const Duration(seconds: 8),
           ),
         );
       }
