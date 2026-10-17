@@ -1319,17 +1319,35 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
   }
 
   void _onVolumeChanged(double volume) {
+    // Keep slider drags local. Sending a network request for every pointer
+    // update floods the Edge Function and races LiveKit agent commands.
     setState(() => _bgVolume = volume);
+  }
+
+  Future<void> _saveVolume(double volume) async {
     final host = ref.read(liveHostProvider).host;
-    unawaited(
-      ref
-          .read(liveHostProvider.notifier)
-          .setBackgroundAudio(
-            url: host?.backgroundAudioUrl,
+    final url = host?.backgroundAudioUrl;
+    if (url == null || url.isEmpty) return;
+
+    try {
+      await ref.read(liveHostProvider.notifier).setBackgroundAudio(
+            url: url,
             volume: volume,
-            isPlaying: host?.backgroundAudioPlaying ?? false,
+            isPlaying: host!.backgroundAudioPlaying,
+          );
+      final error = ref.read(liveHostProvider).error;
+      if (error != null) throw StateError(error);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Could not update music volume: $error'),
+            behavior: SnackBarBehavior.floating,
           ),
-    );
+        );
+    }
   }
 
   @override
@@ -1350,7 +1368,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Background music volume control (only when host has set background audio)
-          if (hasBackgroundAudio && widget.isHost) ...[
+          if (hasBackgroundAudio && widget.isHost && !keyboardVisible) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
               child: Row(
@@ -1378,6 +1396,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                         divisions: 20,
                         label: '${(_bgVolume * 100).round()}%',
                         onChanged: _onVolumeChanged,
+                        onChangeEnd: _saveVolume,
                       ),
                     ),
                   ),
