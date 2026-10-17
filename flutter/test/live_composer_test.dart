@@ -551,7 +551,7 @@ void main() {
         // Idle, keyboard hidden: the composer sits exactly one bottom
         // safe-area inset above the physical bottom — not zero, not twice.
         final inputBottomWithoutInset = tester.getRect(_field).bottom;
-        tester.view.padding = const FakeViewPadding(bottom: 34);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 34);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
         expect(

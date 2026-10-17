@@ -912,7 +912,7 @@ class _EpisodeCommentInputState extends ConsumerState<EpisodeCommentInput> {
     // Safe area exactly once — and never on top of an open keyboard.
     final bottomInset = keyboardVisible
         ? AppSpacing.s
-        : media.padding.bottom + AppSpacing.s;
+        : media.viewPadding.bottom + AppSpacing.s;
 
     return Container(
       padding: EdgeInsets.only(
@@ -959,8 +959,7 @@ class _EpisodeCommentInputState extends ConsumerState<EpisodeCommentInput> {
                       border: InputBorder.none,
                       // Visible keyboard focus indicator (a11y).
                       focusedBorder: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(AppRadius.button),
+                        borderRadius: BorderRadius.circular(AppRadius.button),
                         borderSide: BorderSide(
                           color: AppColors.amber,
                           width: 1.25,

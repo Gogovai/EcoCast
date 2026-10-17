@@ -235,10 +235,11 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     final isViewer =
         widget.currentUserRole == CommentAuthorRole.viewer && !canSpeak;
     final media = MediaQuery.of(context);
-    final keyboardVisible = media.viewInsets.bottom > 0;
+    final keyboardVisible =
+        media.viewInsets.bottom > 0 || View.of(context).viewInsets.bottom > 0;
     // The software keyboard already consumes the bottom viewport. Do not add
     // the device's navigation/home-indicator inset on top of that keyboard.
-    final safeBottom = keyboardVisible ? 0.0 : media.padding.bottom;
+    final safeBottom = keyboardVisible ? 0.0 : media.viewPadding.bottom;
     final platform = Theme.of(context).platform;
     final isMobilePlatform =
         platform == TargetPlatform.android || platform == TargetPlatform.iOS;
