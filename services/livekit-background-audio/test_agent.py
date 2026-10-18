@@ -4,7 +4,42 @@ import json
 import unittest
 import time
 
-from agent import _decode_packet, _decode_signed_command, _is_allowed_audio_url
+from agent import _announce_audio_publisher, _decode_packet, _decode_signed_command, _is_allowed_audio_url
+
+
+class _FakeLocalParticipant:
+    def __init__(self, events):
+        self.events = events
+
+    async def set_metadata(self, metadata):
+        self.events.append(("metadata", json.loads(metadata)))
+
+
+class _FakeRoom:
+    def __init__(self, events):
+        self.events = events
+        self.local_participant = _FakeLocalParticipant(events)
+
+    def on(self, event_name, handler):
+        self.events.append(("handler", event_name, handler))
+
+
+class PublisherStartupTests(unittest.TestCase):
+    def test_command_handler_is_registered_before_publisher_is_advertised(self):
+        import asyncio
+
+        events = []
+        room = _FakeRoom(events)
+        handler = lambda *_: None
+
+        asyncio.run(_announce_audio_publisher(room, handler))
+
+        self.assertEqual(events[0], ("handler", "data_received", handler))
+        self.assertEqual(events[1][0], "metadata")
+        self.assertEqual(
+            events[1][1],
+            {"ecocast_role": "background_audio_publisher"},
+        )
 
 
 class DecodePacketTests(unittest.TestCase):
