@@ -155,7 +155,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(95);
+SELECT plan(97);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -478,6 +478,20 @@ SET LOCAL ROLE authenticated;
 
 SELECT is(public.request_withdrawal(100, 'bank', 'acc-123') ->> 'reason', 'not_creator',
   'listener cannot request a withdrawal');
+SELECT throws_ok(
+  $SELECT public.get_engagement_intel('aaaa0000-0000-0000-0000-000000000003'::uuid, 30)$,
+  'not_allowed',
+  'listener cannot read another creator engagement analytics'
+);
+RESET ROLE;
+
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT ok(
+  public.get_engagement_intel('aaaa0000-0000-0000-0000-000000000003'::uuid, 30) IS NOT NULL,
+  'creator can read their own engagement analytics'
+);
 RESET ROLE;
 
 -- ═════════════════════════════════════════════════════════════════════
