@@ -152,3 +152,22 @@ jobs:
             exit 1
           fi
           echo "OK: $(ls migrations/*.sql | wc -l) migrations; pgTAP plan=$plan_count assertions=$assertion_count"
+
+      - name: Install Supabase CLI
+        id: setup-supabase
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase stack and apply migrations
+        working-directory: flutter
+        run: supabase start
+
+      - name: Execute pgTAP database suites
+        working-directory: flutter
+        run: supabase test db
+
+      - name: Stop local Supabase stack
+        if: always() && steps.setup-supabase.outcome == 'success'
+        working-directory: flutter
+        run: supabase stop --no-backup
