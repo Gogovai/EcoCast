@@ -164,6 +164,31 @@ BEGIN
           now(), now(), false, false, false, 0, false, 'normal', now(), true, true, 8)
   ON CONFLICT ("Id") DO NOTHING;
 
+  -- The production start_live_room RPC seeds eight seats. Mirror that here
+  -- because these tests create rooms directly to isolate the membership RPCs.
+  INSERT INTO public.live_callin_slots (room_id, slot_index)
+  SELECT room_id, slot_index
+  FROM unnest(ARRAY[
+    'bbbb0000-0000-0000-0000-000000000011'::uuid,
+    'bbbb0000-0000-0000-0000-000000000012'::uuid
+  ]) AS rooms(room_id)
+  CROSS JOIN generate_series(0, 7) AS seats(slot_index)
+  ON CONFLICT DO NOTHING;
+
+  -- Historical memberships model users who left and later rejoined.
+  INSERT INTO public.live_room_members
+    ("Id", "RoomId", "UserId", "Role", "JoinedAt", "LeftAt", "IsMuted", "CreatedAt", "UpdatedAt")
+  VALUES
+    (gen_random_uuid(), 'bbbb0000-0000-0000-0000-000000000011',
+     'aaaa0000-0000-0000-0000-000000000001', 'listener',
+     now() - interval '2 hours', now() - interval '1 hour', false,
+     now() - interval '2 hours', now() - interval '1 hour'),
+    (gen_random_uuid(), 'bbbb0000-0000-0000-0000-000000000012',
+     'aaaa0000-0000-0000-0000-000000000001', 'listener',
+     now() - interval '2 hours', now() - interval '1 hour', false,
+     now() - interval '2 hours', now() - interval '1 hour')
+  ON CONFLICT DO NOTHING;
+
   -- Host membership row for R1 (the livekit-token mayPublish check also
   -- treats the owner as publish-allowed via HostCreatorId).
   INSERT INTO public.live_room_members ("Id", "RoomId", "UserId", "Role", "JoinedAt",
@@ -173,7 +198,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(102);
+SELECT plan(108);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -588,11 +613,9 @@ RESET ROLE;
 -- J. LIVEKIT — the DB membership/role model the edge function trusts
 --    (publish = host / co_host / speaker only; ended rooms are denied)
 -- ═════════════════════════════════════════════════════════════════════
--- Host: publish is allowed via HostCreatorId + the host membership row
--- (fixture room R1 is hosted by CR; start_live_room is not used — its
--- INSERT omits the NOT-NULL "Id" column which has no default, so that
--- RPC is dead code; the app creates rooms via direct inserts with an
--- explicit id, which the fixtures mirror).
+-- Host: publish is allowed via HostCreatorId + the host membership row.
+-- The app uses start_live_room; these fixtures insert explicit IDs and seed
+-- call-in seats so the membership RPCs can be tested in isolation.
 SELECT is((SELECT "Role" FROM public.live_room_members
            WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
              AND "UserId" = 'aaaa0000-0000-0000-0000-000000000003'),
@@ -616,7 +639,8 @@ RESET ROLE;
 
 SELECT is((SELECT "Role" FROM public.live_room_members
            WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
-             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
+              AND "LeftAt" IS NULL),
   'listener',
   'joiner becomes Role listener → subscribe-only (publish=false)'
 );
@@ -633,9 +657,17 @@ RESET ROLE;
 
 SELECT is((SELECT "Role" FROM public.live_room_members
            WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
-             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
+              AND "LeftAt" IS NULL),
   'speaker',
   'invited member becomes Role speaker → publish=true'
+);
+SELECT is((SELECT count(*) FROM public.live_room_members
+            WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
+              AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
+              AND "LeftAt" IS NULL),
+  1::bigint,
+  'invite updates only the active membership row when history exists'
 );
 
 -- Co-host: host promotes.
@@ -650,9 +682,17 @@ RESET ROLE;
 
 SELECT is((SELECT "Role" FROM public.live_room_members
            WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
-             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
+              AND "LeftAt" IS NULL),
   'co_host',
   'promoted member becomes Role co_host → publish=true'
+);
+SELECT is((SELECT count(*) FROM public.live_room_members
+            WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
+              AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
+              AND "LeftAt" IS NULL),
+  1::bigint,
+  'co-host promotion keeps exactly one active membership row'
 );
 
 -- Non-member: no membership row → no publish (livekit mayPublish=false).
@@ -696,9 +736,39 @@ SELECT is(public.request_to_speak('bbbb0000-0000-0000-0000-000000000011') ->> 'r
   'ended room: request_to_speak denied (not_live)');
 SELECT is(public.send_live_message('bbbb0000-0000-0000-0000-000000000011', 'hi') ->> 'reason', 'not_live',
   'ended room: chat denied (not_live)');
+SELECT is((public.join_live_room('bbbb0000-0000-0000-0000-000000000012') ->> 'ok')::boolean, true,
+  'listener can join the second live room after a prior membership');
 SELECT is((public.request_to_speak('bbbb0000-0000-0000-0000-000000000012') ->> 'ok')::boolean, true,
   'live room: request_to_speak still works (positive control)');
 RESET ROLE;
+
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT is((
+  public.approve_speaker_request(
+    'bbbb0000-0000-0000-0000-000000000012',
+    (SELECT id FROM public.live_speaker_requests
+     WHERE room_id = 'bbbb0000-0000-0000-0000-000000000012'
+       AND user_id = 'aaaa0000-0000-0000-0000-000000000001'
+       AND status = 'pending'
+     ORDER BY created_at DESC LIMIT 1)
+  ) ->> 'ok'
+)::boolean, true, 'host can approve a stage request after listener rejoins');
+RESET ROLE;
+SELECT is((SELECT "Role" FROM public.live_room_members
+           WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000012'
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
+             AND "LeftAt" IS NULL),
+  'speaker',
+  'approved listener becomes an active speaker');
+SELECT is((SELECT count(*) FROM public.live_room_members
+           WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000012'
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
+             AND "LeftAt" IS NULL),
+  1::bigint,
+  'stage approval preserves exactly one active membership row'
+);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- K. STRUCTURAL GUARDS — the protections exist in the authoritative
