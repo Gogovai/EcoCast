@@ -155,7 +155,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(87);
+SELECT plan(95);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
