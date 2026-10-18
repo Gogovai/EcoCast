@@ -881,10 +881,6 @@ SELECT is(
   'RLS is enabled on all six sensitive tables'
 );
 
-SELECT * FROM finish();
-ROLLBACK;
-
-
 -- Public discovery must return only the fields required by the client.
 SELECT ok(
   pg_get_function_result('public.get_live_rooms(text,text,uuid,integer,integer)'::regprocedure) LIKE 'TABLE(%',
@@ -919,3 +915,6 @@ SELECT is(
   true,
   'trusted backend can invoke stale-room cleanup'
 );
+
+SELECT * FROM finish();
+ROLLBACK;
