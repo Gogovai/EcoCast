@@ -179,7 +179,7 @@ class SupabaseLiveRepository implements LiveRepository {
 
     final room = await _client
         .from('live_audio_rooms')
-        .select('"Id","HostCreatorId","IsLocked","Status"')
+        .select('"Id","HostCreatorId","IsLocked","FollowersOnly","Status"')
         .eq('PublicId', roomId)
         .maybeSingle();
     if (room == null || room['Status'] != 'live') {
@@ -189,11 +189,30 @@ class SupabaseLiveRepository implements LiveRepository {
     }
 
     final roomUuid = room['Id'] as String;
-    final isHost = room['HostCreatorId'] == userId;
+    final hostId = room['HostCreatorId'] as String?;
+    final isHost = hostId == userId;
     if (!isHost && room['IsLocked'] == true) {
       throw const LiveRoomAccessException(
         'You do not have access to this live room.',
       );
+    }
+    if (!isHost && room['FollowersOnly'] == true) {
+      if (hostId == null) {
+        throw const LiveRoomAccessException(
+          'This room is restricted to the host\'s followers.',
+        );
+      }
+      final follow = await _client
+          .from('user_follows')
+          .select('follower_id')
+          .eq('follower_id', userId)
+          .eq('following_id', hostId)
+          .maybeSingle();
+      if (follow == null) {
+        throw const LiveRoomAccessException(
+          'Follow the host to join this live room.',
+        );
+      }
     }
 
     final ban = await _client

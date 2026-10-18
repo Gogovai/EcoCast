@@ -161,7 +161,10 @@ BEGIN
           now(), now(), false, false, false, 0, false, 'normal', now(), true, true, 8),
          ('bbbb0000-0000-0000-0000-000000000012', 'aaaa0000-0000-0000-0000-000000000003',
           'Security Room 2', 'talk', 'en', 'live', false, false, 0, 0, 0, 0,
-          now(), now(), false, false, false, 0, false, 'normal', now(), true, true, 8)
+          now(), now(), false, false, false, 0, false, 'normal', now(), true, true, 8),
+          ('bbbb0000-0000-0000-0000-000000000013', 'aaaa0000-0000-0000-0000-000000000003',
+           'Security Room 3', 'talk', 'en', 'live', false, false, 0, 0, 0, 0,
+           now(), now(), false, false, false, 0, true, 'normal', now(), true, true, 8)
   ON CONFLICT ("Id") DO NOTHING;
 
   -- The production start_live_room RPC seeds eight seats. Mirror that here
@@ -170,7 +173,8 @@ BEGIN
   SELECT room_id, slot_index
   FROM unnest(ARRAY[
     'bbbb0000-0000-0000-0000-000000000011'::uuid,
-    'bbbb0000-0000-0000-0000-000000000012'::uuid
+    'bbbb0000-0000-0000-0000-000000000012'::uuid,
+    'bbbb0000-0000-0000-0000-000000000013'::uuid
   ]) AS rooms(room_id)
   CROSS JOIN generate_series(0, 7) AS seats(slot_index)
   ON CONFLICT DO NOTHING;
@@ -198,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(118);
+SELECT plan(121);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -760,6 +764,29 @@ SELECT is((public.join_live_room('bbbb0000-0000-0000-0000-000000000012') ->> 'ok
   'listener can join the second live room after a prior membership');
 SELECT is((public.request_to_speak('bbbb0000-0000-0000-0000-000000000012') ->> 'ok')::boolean, true,
   'live room: request_to_speak still works (positive control)');
+SELECT throws_ok(
+  $q$SELECT public.join_live_room('bbbb0000-0000-0000-0000-000000000013'::uuid)$q$,
+  'This room is for followers only',
+  'non-follower cannot join a followers-only room'
+);
+SELECT is((SELECT count(*) FROM public.live_room_members
+           WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000013'
+             AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
+             AND "LeftAt" IS NULL),
+  0::bigint,
+  'denied followers-only join creates no active membership'
+);
+RESET ROLE;
+
+INSERT INTO public.user_follows (follower_id, following_id)
+VALUES ('aaaa0000-0000-0000-0000-000000000001',
+        'aaaa0000-0000-0000-0000-000000000003')
+ON CONFLICT DO NOTHING;
+SELECT set_config('request.jwt.claims',
+  '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+SELECT is((public.join_live_room('bbbb0000-0000-0000-0000-000000000013'::uuid) ->> 'ok')::boolean, true,
+  'follower can join a followers-only room');
 RESET ROLE;
 
 SELECT set_config('request.jwt.claims',

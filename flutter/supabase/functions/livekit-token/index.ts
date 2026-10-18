@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
   // Validate the room exists (roomName is the live_audio_rooms "Id" uuid).
   const { data: room, error: roomError } = await serviceClient
     .from('live_audio_rooms')
-    .select('"Id","Status","HostCreatorId","IsLocked"')
+    .select('"Id","Status","HostCreatorId","IsLocked","FollowersOnly"')
     .eq('Id', roomName)
     .maybeSingle();
   if (roomError || !room) return json(403, { error: 'Room not found' });
@@ -107,6 +107,20 @@ Deno.serve(async (req) => {
   const isHost = room['HostCreatorId'] === user.id;
   if (!isHost && room['IsLocked'] === true) {
     return json(403, { error: 'This live room is locked' });
+  }
+  if (!isHost && room['FollowersOnly'] === true) {
+    const { data: follow, error: followError } = await serviceClient
+      .from('user_follows')
+      .select('follower_id')
+      .eq('follower_id', user.id)
+      .eq('following_id', room['HostCreatorId'])
+      .maybeSingle();
+    if (followError) {
+      return json(503, { error: 'Could not verify follower-only room access' });
+    }
+    if (!follow) {
+      return json(403, { error: 'Follow the host to join this live room' });
+    }
   }
   let memberRole: string | null = null;
   let memberMuted = false;
