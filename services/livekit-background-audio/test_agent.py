@@ -24,15 +24,13 @@ class _FakeRoom:
         self.events.append(("handler", event_name, handler))
 
 
-class PublisherStartupTests(unittest.TestCase):
-    def test_command_handler_is_registered_before_publisher_is_advertised(self):
-        import asyncio
-
+class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_command_handler_is_registered_before_publisher_is_advertised(self):
         events = []
         room = _FakeRoom(events)
         handler = lambda *_: None
 
-        asyncio.run(_announce_audio_publisher(room, handler))
+        await _announce_audio_publisher(room, handler)
 
         self.assertEqual(events[0], ("handler", "data_received", handler))
         self.assertEqual(events[1][0], "metadata")
