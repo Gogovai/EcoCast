@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(121);
+SELECT plan(124);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -883,3 +883,18 @@ SELECT is(
 
 SELECT * FROM finish();
 ROLLBACK;
+
+
+-- Public discovery must return only the fields required by the client.
+SELECT ok(
+  pg_get_function_result('public.get_live_rooms(text,text,uuid,integer,integer)'::regprocedure) LIKE 'TABLE(%',
+  'live room discovery returns an explicit safe column list'
+);
+SELECT ok(
+  position('RecordingMetadata' in pg_get_function_result('public.get_live_rooms(text,text,uuid,integer,integer)'::regprocedure)) = 0,
+  'live room discovery does not expose recording metadata'
+);
+SELECT ok(
+  position('BackgroundAudioUrl' in pg_get_function_result('public.get_live_rooms(text,text,uuid,integer,integer)'::regprocedure)) = 0,
+  'live room discovery does not expose the background audio source URL'
+);
