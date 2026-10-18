@@ -49,6 +49,14 @@ def _decode_packet(packet: Any) -> dict[str, Any] | None:
         return None
 
 
+async def _announce_audio_publisher(room: Any, handler: Any) -> None:
+    """Register command handling before exposing this participant as ready."""
+    room.on("data_received", handler)
+    await room.local_participant.set_metadata(
+        json.dumps({"ecocast_role": "background_audio_publisher"})
+    )
+
+
 def _decode_signed_command(packet: Any, secret: str) -> dict[str, Any] | None:
     """Verify a server-signed envelope before trusting a room data packet."""
     envelope = _decode_packet(packet)
@@ -175,9 +183,6 @@ async def entrypoint(ctx: JobContext) -> None:
     playback_task = None
     try:
         await ctx.connect()
-        await ctx.room.local_participant.set_metadata(
-            json.dumps({"ecocast_role": "background_audio_publisher"})
-        )
 
         player = BackgroundAudioPlayer()
         await player.start(room=ctx.room)
@@ -245,7 +250,9 @@ async def entrypoint(ctx: JobContext) -> None:
                     pass
             logger.info("Background audio updated")
 
-        ctx.room.on("data_received", apply_command)
+        # The Edge Function treats this metadata as proof that the worker is
+        # ready to receive targeted volume/play commands.
+        await _announce_audio_publisher(ctx.room, apply_command)
         await ctx.wait_for_disconnect()
     finally:
         if playback is not None:
