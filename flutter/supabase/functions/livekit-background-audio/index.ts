@@ -112,19 +112,19 @@ Deno.serve(async (req: Request) => {
     }));
     const participants = await rooms.listParticipants(roomName);
     const publisher = participants.find((participant) => {
-      try { return JSON.parse(participant.metadata || "{}").ecocast_role === "background_audio_publisher"; }
-      catch { return false; }
+      try {
+        return JSON.parse(participant.metadata || "{}").ecocast_role === "background_audio_publisher";
+      } catch {
+        return false;
+      }
     });
     if (publisher) {
-      // Do not broadcast the signed command to listeners: a listener could
-      // capture and replay a valid host command. Deliver it only to the
-      // background-audio publisher participant.
+      // Deliver the signed command only to the trusted audio publisher.
       await rooms.sendData(roomName, packet, DataPacket_Kind.RELIABLE, {
         destinationIdentities: [publisher.identity],
       });
     } else {
-      // Refresh a pending dispatch with the newest URL/volume, and cancel it
-      // when the host pauses before the agent has finished joining.
+      // Replace any pending job with the latest requested track/volume.
       const existing = await dispatches.listDispatch(roomName);
       for (const item of existing) {
         if (item.agentName === "ecocast-background-audio") {
@@ -133,34 +133,49 @@ Deno.serve(async (req: Request) => {
       }
       if (playing) {
         await dispatches.createDispatch(roomName, "ecocast-background-audio", {
-          metadata: JSON.stringify({ room_id: roomName, url: trackUrl, volume, owner_id: user.id }),
+          metadata: JSON.stringify({
+            room_id: roomName,
+            url: trackUrl,
+            volume,
+            owner_id: user.id,
+            command_id: command.command_id,
+          }),
         });
       }
     }
 
-    // Dispatch creation only queues an agent job; it does not prove that an
-    // agent connected or published music. Wait briefly for the actual audio
-    // publisher track so the UI cannot report success for a silent room.
-    if (playing) {
-      const hasAudioPublisher = (current: typeof participants) =>
+    // Confirm the worker applied this exact command. Track publication alone
+    // can succeed even if the decoder/playback task has already failed.
+    if (publisher || playing) {
+      const expectedState = playing ? "playing" : "paused";
+      const hasAcknowledgedAudioState = (current: typeof participants) =>
         current.some((participant) => {
           try {
             const metadata = JSON.parse(participant.metadata || "{}");
-            return metadata.ecocast_role === "background_audio_publisher" &&
+            if (
+              metadata.ecocast_role !== "background_audio_publisher" ||
+              metadata.ecocast_audio_state !== expectedState ||
+              metadata.ecocast_command_id !== command.command_id
+            ) {
+              return false;
+            }
+            return expectedState !== "playing" ||
               (participant.tracks ?? []).some((track) => track.type === TrackType.AUDIO);
           } catch {
             return false;
           }
         });
 
-      let ready = hasAudioPublisher(await rooms.listParticipants(roomName));
+      let ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
       for (let attempt = 0; attempt < 20 && !ready; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 500));
-        ready = hasAudioPublisher(await rooms.listParticipants(roomName));
+        ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
       }
       if (!ready) {
         return reply(503, {
-          error: "Background audio agent did not publish an audio track. Check the LiveKit agent deployment and its logs.",
+          error: playing
+            ? "Background audio playback was not confirmed. Check the LiveKit agent and selected audio file."
+            : "Background audio pause was not confirmed. Check the LiveKit agent.",
         });
       }
     }
