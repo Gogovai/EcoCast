@@ -173,7 +173,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(100);
+SELECT plan(102);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -523,6 +523,20 @@ SELECT ok(
 SELECT ok(
   public.get_episode_stats('cccc0000-0000-0000-0000-000000000021'::uuid) IS NOT NULL,
   'creator can read their own draft episode stats'
+);
+SELECT is(
+  (SELECT status::text FROM public.moderation_queue
+   WHERE content_id = 'bbbb0000-0000-0000-0000-000000000021'::uuid
+     AND content_type = 'podcast'::public.moderation_content_type),
+  'auto_approved',
+  'draft podcast insert creates a moderation queue record'
+);
+SELECT is(
+  (SELECT status::text FROM public.moderation_queue
+   WHERE content_id = 'cccc0000-0000-0000-0000-000000000021'::uuid
+     AND content_type = 'episode'::public.moderation_content_type),
+  'auto_approved',
+  'draft episode insert creates a moderation queue record'
 );
 RESET ROLE;
 
