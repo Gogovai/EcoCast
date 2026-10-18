@@ -49,12 +49,30 @@ def _decode_packet(packet: Any) -> dict[str, Any] | None:
         return None
 
 
-async def _announce_audio_publisher(room: Any, handler: Any) -> None:
-    """Register command handling before exposing this participant as ready."""
-    room.on("data_received", handler)
+def _publisher_metadata(audio_state: str, command_id: str | None = None) -> dict[str, str]:
+    metadata = {
+        "ecocast_role": "background_audio_publisher",
+        "ecocast_audio_state": audio_state,
+    }
+    if command_id:
+        metadata["ecocast_command_id"] = command_id
+    return metadata
+
+
+async def _set_publisher_state(
+    room: Any, audio_state: str, command_id: str | None = None
+) -> None:
     await room.local_participant.set_metadata(
-        json.dumps({"ecocast_role": "background_audio_publisher"})
+        json.dumps(_publisher_metadata(audio_state, command_id))
     )
+
+
+async def _announce_audio_publisher(
+    room: Any, handler: Any, command_id: str | None = None
+) -> None:
+    """Register command handling before exposing confirmed playback as ready."""
+    room.on("data_received", handler)
+    await _set_publisher_state(room, "playing", command_id)
 
 
 def _decode_signed_command(packet: Any, secret: str) -> dict[str, Any] | None:
@@ -158,6 +176,9 @@ async def entrypoint(ctx: JobContext) -> None:
     initial_url = metadata.get("url")
     owner_id = metadata.get("owner_id")
     room_name = metadata.get("room_id")
+    initial_command_id = metadata.get("command_id")
+    if not isinstance(initial_command_id, str) or not initial_command_id:
+        initial_command_id = None
     control_secret = os.environ.get("LIVEKIT_API_SECRET", "")
     try:
         initial_volume = float(metadata.get("volume", 0.35))
@@ -190,7 +211,15 @@ async def entrypoint(ctx: JobContext) -> None:
             AudioConfig(initial_path, volume=max(0.0, min(1.0, initial_volume))),
             loop=True,
         )
-        playback_task = asyncio.create_task(_wait_for_playback(playback))
+        playback_task = asyncio.create_task(
+            _wait_for_playback(playback, ctx.room, initial_command_id)
+        )
+        # Give the decoder a short window to fail before the Edge Function
+        # receives a "playing" acknowledgement. A published track alone is
+        # not evidence that the selected audio is actually being rendered.
+        await asyncio.sleep(0.75)
+        if playback_task.done():
+            raise RuntimeError("Background audio playback ended during startup")
 
         seen_command_ids: set[str] = set()
         command_lock = asyncio.Lock()
@@ -222,7 +251,11 @@ async def entrypoint(ctx: JobContext) -> None:
                 seen_command_ids.add(command_id)
             action = command.get("action")
             if action == "pause":
+                if playback_task is not None:
+                    playback_task.cancel()
+                    await asyncio.gather(playback_task, return_exceptions=True)
                 playback.stop()
+                await _set_publisher_state(ctx.room, "paused", command_id)
                 logger.info("Background audio paused")
                 return
             if action != "play":
@@ -235,12 +268,22 @@ async def entrypoint(ctx: JobContext) -> None:
                 new_path = await _download_audio(url)
             except Exception:
                 logger.exception("Could not load requested background audio")
+                await _set_publisher_state(ctx.room, "error", command_id)
                 return
+            if playback_task is not None:
+                playback_task.cancel()
+                await asyncio.gather(playback_task, return_exceptions=True)
             playback.stop()
-            playback_task.cancel()
-            await asyncio.gather(playback_task, return_exceptions=True)
             playback = player.play(AudioConfig(new_path, volume=volume), loop=True)
-            playback_task = asyncio.create_task(_wait_for_playback(playback))
+            playback_task = asyncio.create_task(
+                _wait_for_playback(playback, ctx.room, command_id)
+            )
+            await asyncio.sleep(0.75)
+            if playback_task.done():
+                await _set_publisher_state(ctx.room, "error", command_id)
+                logger.error("Requested background audio failed during startup")
+                return
+            await _set_publisher_state(ctx.room, "playing", command_id)
             old_path = current_path
             current_path = new_path
             if old_path != new_path:
@@ -252,14 +295,16 @@ async def entrypoint(ctx: JobContext) -> None:
 
         # The Edge Function treats this metadata as proof that the worker is
         # ready to receive targeted volume/play commands.
-        await _announce_audio_publisher(ctx.room, apply_command)
+        await _announce_audio_publisher(
+            ctx.room, apply_command, initial_command_id
+        )
         await ctx.wait_for_disconnect()
     finally:
-        if playback is not None:
-            playback.stop()
         if playback_task is not None:
             playback_task.cancel()
             await asyncio.gather(playback_task, return_exceptions=True)
+        if playback is not None:
+            playback.stop()
         if player is not None:
             await player.aclose()
         for temporary_path in {initial_path, current_path}:
@@ -268,13 +313,26 @@ async def entrypoint(ctx: JobContext) -> None:
             except OSError:
                 pass
 
-async def _wait_for_playback(handle: Any) -> None:
+async def _wait_for_playback(
+    handle: Any, room: Any, command_id: str | None
+) -> None:
     try:
         await handle
     except asyncio.CancelledError:
         raise
     except Exception:
         logger.exception("Background audio playback failed")
+        try:
+            await _set_publisher_state(room, "error", command_id)
+        except Exception:
+            logger.exception("Could not report background audio playback failure")
+    else:
+        # Looping playback should not end unless it was intentionally stopped.
+        logger.error("Background audio playback ended unexpectedly")
+        try:
+            await _set_publisher_state(room, "error", command_id)
+        except Exception:
+            logger.exception("Could not report ended background audio playback")
 
 
 if __name__ == "__main__":

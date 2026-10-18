@@ -4,7 +4,7 @@ import json
 import unittest
 import time
 
-from agent import _announce_audio_publisher, _decode_packet, _decode_signed_command, _is_allowed_audio_url
+from agent import _announce_audio_publisher, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _publisher_metadata
 
 
 class _FakeLocalParticipant:
@@ -30,13 +30,34 @@ class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
         room = _FakeRoom(events)
         handler = lambda *_: None
 
-        await _announce_audio_publisher(room, handler)
+        await _announce_audio_publisher(room, handler, command_id="command-1")
 
         self.assertEqual(events[0], ("handler", "data_received", handler))
         self.assertEqual(events[1][0], "metadata")
         self.assertEqual(
             events[1][1],
-            {"ecocast_role": "background_audio_publisher"},
+            {
+                "ecocast_role": "background_audio_publisher",
+                "ecocast_audio_state": "playing",
+                "ecocast_command_id": "command-1",
+            },
+        )
+
+    def test_publisher_metadata_reports_state_and_command_ack(self):
+        self.assertEqual(
+            _publisher_metadata("error", "command-2"),
+            {
+                "ecocast_role": "background_audio_publisher",
+                "ecocast_audio_state": "error",
+                "ecocast_command_id": "command-2",
+            },
+        )
+        self.assertEqual(
+            _publisher_metadata("paused"),
+            {
+                "ecocast_role": "background_audio_publisher",
+                "ecocast_audio_state": "paused",
+            },
         )
 
 
