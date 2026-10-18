@@ -74,6 +74,24 @@ BEGIN
                           || '{"role":"admin"}'::jsonb
   WHERE id = 'aaaa0000-0000-0000-0000-000000000001';
 
+  -- Draft podcast/episode used to verify private episode-stat authorization.
+  INSERT INTO public.podcasts
+    ("Id", "CreatorId", "Title", "Category", "Language", "IsPublic", "IsVerified",
+     "FollowersCount", "EpisodeCount", "TotalPlays", "CreatedAt", "Status")
+  VALUES
+    ('bbbb0000-0000-0000-0000-000000000021',
+     'aaaa0000-0000-0000-0000-000000000003',
+     'Security Test Draft Podcast', 'test', 'en', false, false, 0, 0, 0, now(), 'draft')
+  ON CONFLICT ("Id") DO NOTHING;
+
+  INSERT INTO public.episodes
+    ("Id", "PodcastId", "Title", "Status", "PlayCount", "IsPublished", "CreatedAt")
+  VALUES
+    ('cccc0000-0000-0000-0000-000000000021',
+     'bbbb0000-0000-0000-0000-000000000021',
+     'Security Test Draft Episode', 'draft', 0, false, now())
+  ON CONFLICT ("Id") DO NOTHING;
+
   -- Coin wallets: A = 1000, B = 500, CR = 0.
   INSERT INTO public.coins ("Id", "UserId", "Balance", "Diamonds", "TotalPurchased", "TotalSpent",
                             "Currency", "LastUpdatedAt", "CreatedAt", "UpdatedAt")
@@ -155,7 +173,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(97);
+SELECT plan(100);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -365,6 +383,11 @@ SELECT ok((SELECT count(*) FROM public.live_audio_rooms) >= 2,
   'anon can still read public room listings (positive control)');
 SELECT is(has_function_privilege('anon', 'join_live_room(uuid)', 'EXECUTE'), false,
   'anon cannot execute room RPCs');
+SELECT throws_ok(
+  $q$SELECT public.get_episode_stats('cccc0000-0000-0000-0000-000000000021'::uuid)$q$,
+  'not_allowed',
+  'anonymous caller cannot read draft episode stats'
+);
 RESET ROLE;
 
 -- ═════════════════════════════════════════════════════════════════════
@@ -479,9 +502,14 @@ SET LOCAL ROLE authenticated;
 SELECT is(public.request_withdrawal(100, 'bank', 'acc-123') ->> 'reason', 'not_creator',
   'listener cannot request a withdrawal');
 SELECT throws_ok(
-  $SELECT public.get_engagement_intel('aaaa0000-0000-0000-0000-000000000003'::uuid, 30)$,
+  $q$SELECT public.get_engagement_intel('aaaa0000-0000-0000-0000-000000000003'::uuid, 30)$q$,
   'not_allowed',
   'listener cannot read another creator engagement analytics'
+);
+SELECT throws_ok(
+  $q$SELECT public.get_episode_stats('cccc0000-0000-0000-0000-000000000021'::uuid)$q$,
+  'not_allowed',
+  'listener cannot read another creator draft episode stats'
 );
 RESET ROLE;
 
@@ -491,6 +519,10 @@ SET LOCAL ROLE authenticated;
 SELECT ok(
   public.get_engagement_intel('aaaa0000-0000-0000-0000-000000000003'::uuid, 30) IS NOT NULL,
   'creator can read their own engagement analytics'
+);
+SELECT ok(
+  public.get_episode_stats('cccc0000-0000-0000-0000-000000000021'::uuid) IS NOT NULL,
+  'creator can read their own draft episode stats'
 );
 RESET ROLE;
 
