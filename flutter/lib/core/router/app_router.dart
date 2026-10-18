@@ -176,3 +176,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// Minimum admin permission tier required to open each admin route. Returns
+/// `null` for non-admin locations.
+String? requiredAdminTierForLocation(String location) => switch (location) {
+  AppRoutes.admin || AppRoutes.adminModeration => 'moderator',
+  AppRoutes.adminDashboard ||
+  AppRoutes.adminUsers ||
+  AppRoutes.adminFinancials => 'admin',
+  AppRoutes.adminBroadcast => 'super_admin',
+  _ => null,
+};

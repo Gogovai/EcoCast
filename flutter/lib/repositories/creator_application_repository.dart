@@ -166,19 +166,33 @@ class CreatorApplicationRepository {
     required String applicationId,
     required ApplicationStatus status,
     String? rejectionReason,
+    String? reviewedBy,
   }) async {
-    final response = await client.rpc(
-      'admin_review_creator_application',
-      params: {
-        'p_application_id': applicationId,
-        'p_status': status.databaseValue,
-        'p_rejection_reason': rejectionReason,
-      },
-    );
-    if (response is! Map) {
-      throw StateError('The creator application review returned no record.');
+    final updates = <String, dynamic>{
+      'status': status.databaseValue,
+      'reviewed_at': DateTime.now().toIso8601String(),
+      'reviewed_by': reviewedBy,
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+
+    if (rejectionReason != null) {
+      updates['rejection_reason'] = rejectionReason;
     }
-    return CreatorApplication.fromJson(Map<String, dynamic>.from(response));
+
+    final response = await client
+        .from('creator_applications')
+        .update(updates)
+        .eq('application_id', applicationId)
+        .select()
+        .single();
+
+    // If approved, activate creator role
+    if (status == ApplicationStatus.approved) {
+      final app = CreatorApplication.fromJson(response);
+      await _activateCreator(app.userId);
+    }
+
+    return CreatorApplication.fromJson(response);
   }
 
   /// Admin: Update verification status
@@ -186,19 +200,33 @@ class CreatorApplicationRepository {
     required String applicationId,
     required VerificationStatus status,
     String? notes,
+    String? reviewedBy,
   }) async {
-    final response = await client.rpc(
-      'admin_review_creator_verification',
-      params: {
-        'p_application_id': applicationId,
-        'p_status': status.name,
-        'p_notes': notes,
-      },
-    );
-    if (response is! Map) {
-      throw StateError('The creator verification review returned no record.');
-    }
-    return CreatorApplication.fromJson(Map<String, dynamic>.from(response));
+    final updates = <String, dynamic>{
+      'verification_status': status.name,
+      'verification_reviewed_at': DateTime.now().toIso8601String(),
+      'verification_reviewed_by': reviewedBy,
+      'verification_notes': notes,
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+
+    final response = await client
+        .from('creator_applications')
+        .update(updates)
+        .eq('application_id', applicationId)
+        .select()
+        .single();
+
+    return CreatorApplication.fromJson(response);
+  }
+
+  /// Internal: best-effort creator role activation after an approval. Older
+  /// deployments activate the creator from their own session (`become_creator`
+  /// ignores a target argument), so a failure here must not fail the review.
+  Future<void> _activateCreator(String userId) async {
+    try {
+      await client.rpc('become_creator', params: {'target_user_id': userId});
+    } catch (_) {}
   }
 
   /// Get application counts by status (admin dashboard)

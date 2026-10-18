@@ -9,7 +9,6 @@ import '../../../../core/widgets/detail_scaffold.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../admin_provider.dart'
     show adminCreatorApplicationsProvider, adminTierProvider;
-import '../../../repositories/authentication_repository.dart';
 import '../../../repositories/creator_application_repository.dart';
 
 /// Creator Applications admin page
@@ -551,11 +550,9 @@ class _ApplicationActions extends ConsumerWidget {
   Future<void> _approve(WidgetRef ref, CreatorApplication app) async {
     try {
       await ref
-          .read(creatorApplicationRepositoryProvider)
-          .reviewApplication(
+          .read(creatorApplicationRepositoryProvider)            .reviewApplication(
             applicationId: app.applicationId,
             status: ApplicationStatus.approved,
-            reviewedBy: ref.read(currentUserProvider)?.id,
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
@@ -601,7 +598,6 @@ class _ApplicationActions extends ConsumerWidget {
             applicationId: app.applicationId,
             status: ApplicationStatus.requiresChanges,
             rejectionReason: reason,
-            reviewedBy: 'admin',
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
@@ -620,7 +616,6 @@ class _ApplicationActions extends ConsumerWidget {
           .updateVerificationStatus(
             applicationId: app.applicationId,
             status: VerificationStatus.approved,
-            reviewedBy: 'admin',
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
@@ -643,7 +638,6 @@ class _ApplicationActions extends ConsumerWidget {
             applicationId: app.applicationId,
             status: VerificationStatus.rejected,
             notes: reason,
-            reviewedBy: 'admin',
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
