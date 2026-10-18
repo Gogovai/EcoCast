@@ -613,11 +613,9 @@ RESET ROLE;
 -- J. LIVEKIT — the DB membership/role model the edge function trusts
 --    (publish = host / co_host / speaker only; ended rooms are denied)
 -- ═════════════════════════════════════════════════════════════════════
--- Host: publish is allowed via HostCreatorId + the host membership row
--- (fixture room R1 is hosted by CR; start_live_room is not used — its
--- INSERT omits the NOT-NULL "Id" column which has no default, so that
--- RPC is dead code; the app creates rooms via direct inserts with an
--- explicit id, which the fixtures mirror).
+-- Host: publish is allowed via HostCreatorId + the host membership row.
+-- The app uses start_live_room; these fixtures insert explicit IDs and seed
+-- call-in seats so the membership RPCs can be tested in isolation.
 SELECT is((SELECT "Role" FROM public.live_room_members
            WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
              AND "UserId" = 'aaaa0000-0000-0000-0000-000000000003'),
