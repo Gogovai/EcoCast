@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(125);
+SELECT plan(128);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -902,4 +902,20 @@ SELECT ok(
 SELECT lives_ok(
   $q$SELECT public.end_stale_rooms(interval '100 years')$q$,
   'stale-room cleanup executes with UUID host IDs'
+);
+
+SELECT is(
+  has_function_privilege('anon', 'public.end_stale_rooms(interval)', 'EXECUTE'),
+  false,
+  'anonymous callers cannot invoke stale-room cleanup directly'
+);
+SELECT is(
+  has_function_privilege('authenticated', 'public.end_stale_rooms(interval)', 'EXECUTE'),
+  false,
+  'authenticated callers cannot invoke stale-room cleanup directly'
+);
+SELECT is(
+  has_function_privilege('service_role', 'public.end_stale_rooms(interval)', 'EXECUTE'),
+  true,
+  'trusted backend can invoke stale-room cleanup'
 );
