@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(124);
+SELECT plan(125);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -897,4 +897,9 @@ SELECT ok(
 SELECT ok(
   position('BackgroundAudioUrl' in pg_get_function_result('public.get_live_rooms(text,text,uuid,integer,integer)'::regprocedure)) = 0,
   'live room discovery does not expose the background audio source URL'
+);
+
+SELECT lives_ok(
+  $q$SELECT public.end_stale_rooms(interval '100 years')$q$,
+  'stale-room cleanup executes with UUID host IDs'
 );
