@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(128);
+SELECT plan(130);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -914,6 +914,30 @@ SELECT is(
   has_function_privilege('service_role', 'public.end_stale_rooms(interval)', 'EXECUTE'),
   true,
   'trusted backend can invoke stale-room cleanup'
+);
+
+
+-- Trending-search suggestions only expose queries with sufficient aggregate volume.
+INSERT INTO public.search_trends (query, search_count, first_seen_at, last_searched_at)
+VALUES
+  ('ecocast-privacy-low-probe', 1, now(), now()),
+  ('ecocast-privacy-high-probe', 3, now(), now())
+ON CONFLICT (query) DO UPDATE
+SET search_count = EXCLUDED.search_count,
+    first_seen_at = EXCLUDED.first_seen_at,
+    last_searched_at = EXCLUDED.last_searched_at;
+
+SELECT is(
+  (SELECT count(*) FROM public.get_trending_searches(25)
+   WHERE query = 'ecocast-privacy-low-probe'),
+  0::bigint,
+  'low-volume search terms are not exposed as public trending suggestions'
+);
+SELECT is(
+  (SELECT search_count FROM public.get_trending_searches(25)
+   WHERE query = 'ecocast-privacy-high-probe'),
+  3::bigint,
+  'search terms are exposed only after aggregate count reaches three'
 );
 
 SELECT * FROM finish();
