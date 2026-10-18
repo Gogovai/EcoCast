@@ -67,6 +67,13 @@ BEGIN
     email = EXCLUDED.email, username = EXCLUDED.username,
     full_name = EXCLUDED.full_name, role = EXCLUDED.role, updated_at = now();
 
+  -- Simulate a malicious user setting their own editable Auth metadata to
+  -- claim an admin role. The public.users.role remains the trusted listener role.
+  UPDATE auth.users
+  SET raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb)
+                          || '{"role":"admin"}'::jsonb
+  WHERE id = 'aaaa0000-0000-0000-0000-000000000001';
+
   -- Coin wallets: A = 1000, B = 500, CR = 0.
   INSERT INTO public.coins ("Id", "UserId", "Balance", "Diamonds", "TotalPurchased", "TotalSpent",
                             "Currency", "LastUpdatedAt", "CreatedAt", "UpdatedAt")
@@ -148,7 +155,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(86);
+SELECT plan(87);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -502,6 +509,8 @@ SELECT throws_ok(
   'forbidden',
   'non-admin is rejected by admin RPCs'
 );
+SELECT is(public.is_admin('aaaa0000-0000-0000-0000-000000000001'::uuid), false,
+  'user-editable Auth metadata cannot grant administrator privileges');
 SELECT is(public.has_admin_permission('admin'), false,
   'non-admin fails has_admin_permission(''admin'')');
 SELECT is((SELECT count(*) FROM public.platform_revenue), 0::bigint,
