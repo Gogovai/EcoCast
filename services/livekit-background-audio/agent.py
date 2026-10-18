@@ -175,9 +175,6 @@ async def entrypoint(ctx: JobContext) -> None:
     playback_task = None
     try:
         await ctx.connect()
-        await ctx.room.local_participant.set_metadata(
-            json.dumps({"ecocast_role": "background_audio_publisher"})
-        )
 
         player = BackgroundAudioPlayer()
         await player.start(room=ctx.room)
@@ -245,7 +242,14 @@ async def entrypoint(ctx: JobContext) -> None:
                     pass
             logger.info("Background audio updated")
 
+        # Advertise the publisher only after the command handler is ready. The
+        # Edge Function discovers this metadata and sends targeted volume/play
+        # commands; publishing it earlier creates a startup window where those
+        # commands can be sent before this participant can receive them.
         ctx.room.on("data_received", apply_command)
+        await ctx.room.local_participant.set_metadata(
+            json.dumps({"ecocast_role": "background_audio_publisher"})
+        )
         await ctx.wait_for_disconnect()
     finally:
         if playback is not None:
