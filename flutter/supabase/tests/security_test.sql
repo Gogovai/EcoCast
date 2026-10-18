@@ -198,7 +198,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(108);
+SELECT plan(118);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -408,6 +408,26 @@ SELECT ok((SELECT count(*) FROM public.live_audio_rooms) >= 2,
   'anon can still read public room listings (positive control)');
 SELECT is(has_function_privilege('anon', 'join_live_room(uuid)', 'EXECUTE'), false,
   'anon cannot execute room RPCs');
+SELECT is(has_function_privilege('anon', 'public.cancel_fan_club_membership(uuid)', 'EXECUTE'), false,
+  'anon cannot cancel a fan club membership');
+SELECT is(has_function_privilege('authenticated', 'public.cancel_fan_club_membership(uuid)', 'EXECUTE'), true,
+  'authenticated users can cancel their own fan club membership');
+SELECT is(has_function_privilege('anon', 'public.join_fan_club(uuid)', 'EXECUTE'), false,
+  'anon cannot join a fan club');
+SELECT is(has_function_privilege('authenticated', 'public.join_fan_club(uuid)', 'EXECUTE'), true,
+  'authenticated users can join a fan club');
+SELECT is(has_function_privilege('anon', 'public.send_super_chat(bigint,text,integer)', 'EXECUTE'), false,
+  'anon cannot send super chats');
+SELECT is(has_function_privilege('authenticated', 'public.send_super_chat(bigint,text,integer)', 'EXECUTE'), true,
+  'authenticated users can send super chats');
+SELECT is(has_function_privilege('anon', 'public.community_like_counter()', 'EXECUTE'), false,
+  'anon cannot call the community like trigger directly');
+SELECT is(has_function_privilege('authenticated', 'public.community_like_counter()', 'EXECUTE'), false,
+  'authenticated users cannot call the community like trigger directly');
+SELECT is(has_function_privilege('anon', 'public.community_reply_counter()', 'EXECUTE'), false,
+  'anon cannot call the community reply trigger directly');
+SELECT is(has_function_privilege('authenticated', 'public.community_reply_counter()', 'EXECUTE'), false,
+  'authenticated users cannot call the community reply trigger directly');
 SELECT throws_ok(
   $q$SELECT public.get_episode_stats('cccc0000-0000-0000-0000-000000000021'::uuid)$q$,
   'not_allowed',
