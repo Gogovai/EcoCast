@@ -144,6 +144,65 @@ class DecodePacketTests(unittest.TestCase):
             )
         )
 
+    def test_accepts_valid_signed_volume_command(self):
+        command = {
+            "type": "ecocast.background_audio",
+            "action": "volume",
+            "url": "https://rxhtbajuimtfnjbqhfji.supabase.co/storage/v1/object/public/audio/test/song.mp3",
+            "volume": 0.2,
+            "requested_by": "host-user-id",
+            "room_name": "live-room-uuid",
+            "issued_at": int(time.time()),
+            "command_id": "volume-command-1",
+        }
+        payload = json.dumps(command, separators=(",", ":"))
+        signature = hmac.new(b"test-secret", payload.encode(), hashlib.sha256).hexdigest()
+        envelope = {
+            "type": "ecocast.background_audio_command",
+            "payload": payload,
+            "signature": signature,
+        }
+        self.assertEqual(
+            _decode_signed_command(json.dumps(envelope).encode(), "test-secret"),
+            command,
+        )
+
+    def test_rejects_unsupported_signed_audio_action(self):
+        command = {
+            "type": "ecocast.background_audio",
+            "action": "delete-room",
+            "room_name": "live-room-uuid",
+            "issued_at": int(time.time()),
+            "command_id": "invalid-command",
+        }
+        payload = json.dumps(command, separators=(",", ":"))
+        signature = hmac.new(b"test-secret", payload.encode(), hashlib.sha256).hexdigest()
+        envelope = {
+            "type": "ecocast.background_audio_command",
+            "payload": payload,
+            "signature": signature,
+        }
+        self.assertIsNone(_decode_signed_command(json.dumps(envelope).encode(), "test-secret"))
+
+    def test_rejects_invalid_volume_command(self):
+        command = {
+            "type": "ecocast.background_audio",
+            "action": "volume",
+            "volume": 1.5,
+            "requested_by": "host-user-id",
+            "room_name": "live-room-uuid",
+            "issued_at": int(time.time()),
+            "command_id": "invalid-volume",
+        }
+        payload = json.dumps(command, separators=(",", ":"))
+        signature = hmac.new(b"test-secret", payload.encode(), hashlib.sha256).hexdigest()
+        envelope = {
+            "type": "ecocast.background_audio_command",
+            "payload": payload,
+            "signature": signature,
+        }
+        self.assertIsNone(_decode_signed_command(json.dumps(envelope).encode(), "test-secret"))
+
     def test_rejects_stale_signed_control_packet(self):
         command = {
             "type": "ecocast.background_audio",
