@@ -67,9 +67,3 @@ class LiveRoomReaction { const LiveRoomReaction({required this.userId,required t
 class LiveViewerEvent { const LiveViewerEvent({required this.id,required this.name,required this.avatar,required this.joined,required this.timestamp}); final String id,name,avatar; final bool joined; final DateTime timestamp; }
 class ListenerViewer { const ListenerViewer({required this.id,required this.name,required this.avatar}); final String id,name,avatar; }
 int parseListeners(String value) => int.tryParse(value.replaceAll(',', '')) ?? 0;
-
-LiveRoomStats fallbackRoomStats(LiveRoom room) => LiveRoomStats(
-  listeners: parseListeners(room.listeners), peakListeners: parseListeners(room.listeners), online: parseListeners(room.listeners),
-  startedAt: DateTime.now().subtract(const Duration(minutes: 5)), network: NetworkQuality.excellent, hostSpeaking: true,
-  speakers: [LiveSpeaker(id: room.host.id.toString(), name: room.host.name, avatar: room.host.avatar, isHost: true, speaking: true)],
-);

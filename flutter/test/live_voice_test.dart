@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'package:ecocast/core/services/app_user.dart';
+import 'package:ecocast/features/live/live_background_audio_publisher.dart';
 import 'package:ecocast/features/live/live_voice_service.dart';
 import 'package:ecocast/features/live/widgets/mic_device_sheet.dart';
 
@@ -14,70 +17,131 @@ const AppUser _demoUser = AppUser(
   fullName: 'Demo Creator',
 );
 
-const _builtIn = MediaDevice('built-in', 'Built-in Microphone', 'audioinput', 'g1');
+const _builtIn = MediaDevice(
+  'built-in',
+  'Built-in Microphone',
+  'audioinput',
+  'g1',
+);
 const _usb = MediaDevice('usb', 'USB Microphone', 'audioinput', 'g2');
 
+class _BlockingBackgroundAudioPublisher implements BackgroundAudioPublisher {
+  Completer<void>? nextStopGate;
+  Completer<void>? stopStarted;
+
+  @override
+  bool get isPlaying => false;
+
+  @override
+  double get volume => 1;
+
+  @override
+  bool get isPaused => false;
+
+  @override
+  Stream<BackgroundAudioState> get stateStream => const Stream.empty();
+
+  @override
+  Future<bool> startPlaying(
+    String url, {
+    double volume = 1,
+    bool loop = true,
+  }) async => false;
+
+  @override
+  Future<void> stopPlaying() async {
+    final gate = nextStopGate;
+    nextStopGate = null;
+    if (gate != null) {
+      stopStarted?.complete();
+      await gate.future;
+    }
+  }
+
+  @override
+  Future<void> setVolume(double volume) async {}
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> resume() async {}
+
+  @override
+  void dispose() {}
+}
+
 void main() {
-  test('refreshInputDevices lists and keeps selection across refreshes',
-      () async {
-    final container = ProviderContainer(overrides: [
-      liveVoiceProvider.overrideWith(
-        () => LiveVoiceNotifier(
-          inputDevicesSource: () async => [_builtIn, _usb],
-          selectInputDeviceSource: (_) async {},
-        ),
-      ),
-    ]);
-    addTearDown(container.dispose);
-    final notifier = container.read(liveVoiceProvider.notifier);
+  test(
+    'refreshInputDevices lists and keeps selection across refreshes',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          liveVoiceProvider.overrideWith(
+            () => LiveVoiceNotifier(
+              inputDevicesSource: () async => [_builtIn, _usb],
+              selectInputDeviceSource: (_) async {},
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(liveVoiceProvider.notifier);
 
-    await notifier.refreshInputDevices();
-    expect(container.read(liveVoiceProvider).inputDevices, [_builtIn, _usb]);
-    expect(container.read(liveVoiceProvider).selectedInputDevice, isNull);
+      await notifier.refreshInputDevices();
+      expect(container.read(liveVoiceProvider).inputDevices, [_builtIn, _usb]);
+      expect(container.read(liveVoiceProvider).selectedInputDevice, isNull);
 
-    await notifier.selectInputDevice(_usb);
-    expect(
-      container.read(liveVoiceProvider).selectedInputDevice?.deviceId,
-      'usb',
-    );
+      await notifier.selectInputDevice(_usb);
+      expect(
+        container.read(liveVoiceProvider).selectedInputDevice?.deviceId,
+        'usb',
+      );
 
-    // A refresh keeps the selection when the device is still connected.
-    await notifier.refreshInputDevices();
-    expect(
-      container.read(liveVoiceProvider).selectedInputDevice?.deviceId,
-      'usb',
-    );
-  });
+      // A refresh keeps the selection when the device is still connected.
+      await notifier.refreshInputDevices();
+      expect(
+        container.read(liveVoiceProvider).selectedInputDevice?.deviceId,
+        'usb',
+      );
+    },
+  );
 
-  test('refreshInputDevices drops a selection when the device unplugs',
-      () async {
-    var devices = [_builtIn, _usb];
-    final container = ProviderContainer(overrides: [
-      liveVoiceProvider.overrideWith(
-        () => LiveVoiceNotifier(
-          inputDevicesSource: () async => devices,
-          selectInputDeviceSource: (_) async {},
-        ),
-      ),
-    ]);
-    addTearDown(container.dispose);
-    final notifier = container.read(liveVoiceProvider.notifier);
+  test(
+    'refreshInputDevices drops a selection when the device unplugs',
+    () async {
+      var devices = [_builtIn, _usb];
+      final container = ProviderContainer(
+        overrides: [
+          liveVoiceProvider.overrideWith(
+            () => LiveVoiceNotifier(
+              inputDevicesSource: () async => devices,
+              selectInputDeviceSource: (_) async {},
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(liveVoiceProvider.notifier);
 
-    await notifier.selectInputDevice(_usb);
-    devices = [_builtIn]; // USB unplugged
-    await notifier.refreshInputDevices();
-    expect(container.read(liveVoiceProvider).inputDevices, [_builtIn]);
-    expect(container.read(liveVoiceProvider).selectedInputDevice, isNull);
-  });
+      await notifier.selectInputDevice(_usb);
+      devices = [_builtIn]; // USB unplugged
+      await notifier.refreshInputDevices();
+      expect(container.read(liveVoiceProvider).inputDevices, [_builtIn]);
+      expect(container.read(liveVoiceProvider).selectedInputDevice, isNull);
+    },
+  );
 
   test('simulated connect still works', () async {
-    final container = ProviderContainer(overrides: [
-      liveVoiceProvider.overrideWith(
-        () => LiveVoiceNotifier(
-          permissionStatusSource: () async => PermissionStatus.granted,
+    final container = ProviderContainer(
+      overrides: [
+        liveVoiceProvider.overrideWith(
+          () => LiveVoiceNotifier(
+            permissionStatusSource: () async => PermissionStatus.granted,
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
     addTearDown(container.dispose);
     await container
         .read(liveVoiceProvider.notifier)
@@ -124,15 +188,17 @@ void main() {
     expect(replaced.error, 'new failure');
   });
 
-  test('native permanently-denied mic permission blocks publish connect',
-      () async {
-    final container = ProviderContainer(overrides: [
-      liveVoiceProvider.overrideWith(
-        () => LiveVoiceNotifier(
-          permissionStatusSource: () async => PermissionStatus.permanentlyDenied,
+  test('native permanently-denied mic permission blocks publish connect', () async {
+    final container = ProviderContainer(
+      overrides: [
+        liveVoiceProvider.overrideWith(
+          () => LiveVoiceNotifier(
+            permissionStatusSource: () async =>
+                PermissionStatus.permanentlyDenied,
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
     addTearDown(container.dispose);
     await container
         .read(liveVoiceProvider.notifier)
@@ -147,39 +213,80 @@ void main() {
     expect(state.micEnabled, isFalse);
   });
 
-  test('listener connect with denied mic still connects (no mic needed)',
-      () async {
-    final container = ProviderContainer(overrides: [
-      liveVoiceProvider.overrideWith(
-        () => LiveVoiceNotifier(
-          permissionStatusSource: () async => PermissionStatus.permanentlyDenied,
+  test('an older teardown cannot clear a newer room connection', () async {
+    final publisher = _BlockingBackgroundAudioPublisher();
+    final container = ProviderContainer(
+      overrides: [
+        backgroundAudioPublisherProvider.overrideWithValue(publisher),
+        liveVoiceProvider.overrideWith(
+          () => LiveVoiceNotifier(
+            permissionStatusSource: () async => PermissionStatus.granted,
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
     addTearDown(container.dispose);
-    await container
-        .read(liveVoiceProvider.notifier)
-        .connect(1, canPublish: false, user: _demoUser);
+    final notifier = container.read(liveVoiceProvider.notifier);
+
+    await notifier.connect(1, canPublish: false, user: _demoUser);
+
+    final oldTeardownGate = Completer<void>();
+    publisher.nextStopGate = oldTeardownGate;
+    publisher.stopStarted = Completer<void>();
+    final oldAttempt = notifier.connect(2, canPublish: false, user: _demoUser);
+    await publisher.stopStarted!.future;
+
+    await notifier.connect(3, canPublish: false, user: _demoUser);
+    expect(container.read(liveVoiceProvider).isConnected, isTrue);
+
+    oldTeardownGate.complete();
+    await oldAttempt;
+
     final state = container.read(liveVoiceProvider);
-    // Listeners never touch the mic path.
-    expect(state.isConnected, true);
-    expect(state.isSimulated, true);
-    expect(state.micEnabled, isFalse);
-    expect(state.canPublish, isFalse);
+    expect(state.status, LiveVoiceStatus.connected);
+    expect(state.isConnected, isTrue);
   });
+
+  test(
+    'listener connect with denied mic still connects (no mic needed)',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          liveVoiceProvider.overrideWith(
+            () => LiveVoiceNotifier(
+              permissionStatusSource: () async =>
+                  PermissionStatus.permanentlyDenied,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(liveVoiceProvider.notifier)
+          .connect(1, canPublish: false, user: _demoUser);
+      final state = container.read(liveVoiceProvider);
+      // Listeners never touch the mic path.
+      expect(state.isConnected, true);
+      expect(state.isSimulated, true);
+      expect(state.micEnabled, isFalse);
+      expect(state.canPublish, isFalse);
+    },
+  );
 
   testWidgets('mic device sheet lists mics and selects one', (tester) async {
     var selectedId = '';
-    final container = ProviderContainer(overrides: [
-      liveVoiceProvider.overrideWith(
-        () => LiveVoiceNotifier(
-          inputDevicesSource: () async => [_builtIn, _usb],
-          selectInputDeviceSource: (device) async {
-            selectedId = device.deviceId;
-          },
+    final container = ProviderContainer(
+      overrides: [
+        liveVoiceProvider.overrideWith(
+          () => LiveVoiceNotifier(
+            inputDevicesSource: () async => [_builtIn, _usb],
+            selectInputDeviceSource: (device) async {
+              selectedId = device.deviceId;
+            },
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
     addTearDown(container.dispose);
 
     await container.read(liveVoiceProvider.notifier).refreshInputDevices();
@@ -223,43 +330,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('mic device sheet explains the default mic when none enumerated',
-      (tester) async {
-    final container = ProviderContainer(overrides: [
-      liveVoiceProvider.overrideWith(
-        () => LiveVoiceNotifier(inputDevicesSource: () async => const []),
-      ),
-    ]);
-    addTearDown(container.dispose);
+  testWidgets(
+    'mic device sheet explains the default mic when none enumerated',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          liveVoiceProvider.overrideWith(
+            () => LiveVoiceNotifier(inputDevicesSource: () async => const []),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    await container.read(liveVoiceProvider.notifier).refreshInputDevices();
+      await container.read(liveVoiceProvider.notifier).refreshInputDevices();
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => Center(
-                child: ElevatedButton(
-                  onPressed: () => showMicDeviceSheet(context),
-                  child: const Text('open'),
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: ElevatedButton(
+                    onPressed: () => showMicDeviceSheet(context),
+                    child: const Text('open'),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
+      );
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
 
-    expect(
-      find.textContaining('default microphone'),
-      findsWidgets,
-    );
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.textContaining('default microphone'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

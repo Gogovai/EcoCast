@@ -360,6 +360,7 @@ void main() {
     expect(find.text('Could not join this live room'), findsNothing);
     // The room itself is on screen.
     expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(find.text('Stage details are unavailable.'), findsWidgets);
     expect(find.text('Live chat'), findsOneWidget);
     expect(find.text('Say something...'), findsOneWidget);
     expect(tester.takeException(), isNull);

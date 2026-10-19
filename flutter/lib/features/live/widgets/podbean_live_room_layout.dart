@@ -231,8 +231,10 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     final telemetry = ref.watch(liveRoomTelemetryProvider);
     // Telemetry is enhancement data, not a prerequisite for rendering the
     // room. Realtime/RLS failures and web builds can legitimately leave it
-    // unavailable while the room, chat, and controls are still usable.
-    final stats = telemetry.stats ?? fallbackRoomStats(widget.room);
+    // unavailable while the room, chat, and controls are still usable. When
+    // that happens the stage details stay honest instead of falling back to
+    // fabricated statistics.
+    final stats = telemetry.stats;
     final stage = ref.watch(liveStageStatusProvider(widget.room.id)).value;
     final voice = ref.watch(liveVoiceProvider);
     final currentCoverUrl = hostState.host == null
@@ -252,12 +254,16 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     else
       _watchListenerInvites();
     final voiceSpeaking = voice.speaking;
-    final speakers = [
-      for (final s in stats.speakers)
-        s.speaking || voiceSpeaking.contains(s.id)
-            ? s.copyWith(speaking: true)
-            : s,
-    ];
+    // Null means the stage composition is unknown (telemetry unavailable); an
+    // empty list would wrongly claim that nobody is on stage.
+    final speakers = stats == null
+        ? null
+        : [
+            for (final s in stats.speakers)
+              s.speaking || voiceSpeaking.contains(s.id)
+                  ? s.copyWith(speaking: true)
+                  : s,
+          ];
     void toggleStats() => setState(() {
       _showStats = !_showStats;
     });
@@ -533,9 +539,9 @@ class _MobileRoom extends StatelessWidget {
     required this.onToggleStats,
   });
   final LiveRoom room;
-  final LiveRoomStats stats;
+  final LiveRoomStats? stats;
   final LiveHostState? hostState;
-  final List<LiveSpeaker> speakers;
+  final List<LiveSpeaker>? speakers;
   final bool isHost;
   final LiveVoiceState voice;
   final LiveStageStatus? stage;
@@ -569,9 +575,15 @@ class _MobileRoom extends StatelessWidget {
           children: [
             _Header(room: room, stats: stats, isHost: isHost, onExit: onExit),
             SizedBox(height: compact ? 2 : 6),
-            _LiveStageHeader(stats: stats),
+                      _LiveStageHeader(speakers: speakers),
             SizedBox(height: compact ? 2 : 6),
-            _SpeakerGrid(speakers: speakers, slots: 10, compact: compact),
+            if (speakers != null)
+              _SpeakerGrid(speakers: speakers!, slots: 10, compact: compact)
+            else
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('Stage details are unavailable.', style: _T.muted),
+              ),
             SizedBox(height: compact ? 2 : 8),
             _BibleVerseCard(roomId: room.id, isHost: isHost),
             SizedBox(height: compact ? 2 : 6),
@@ -643,9 +655,9 @@ class _DesktopRoom extends StatelessWidget {
     required this.onToggleStats,
   });
   final LiveRoom room;
-  final LiveRoomStats stats;
+  final LiveRoomStats? stats;
   final LiveHostState? hostState;
-  final List<LiveSpeaker> speakers;
+  final List<LiveSpeaker>? speakers;
   final bool isHost;
   final LiveVoiceState voice;
   final LiveStageStatus? stage;
@@ -691,9 +703,18 @@ class _DesktopRoom extends StatelessWidget {
                         onExit: onExit,
                       ),
                       const SizedBox(height: 8),
-                      _LiveStageHeader(stats: stats),
+            _LiveStageHeader(speakers: speakers),
                       const SizedBox(height: 10),
-                      _SpeakerGrid(speakers: speakers, slots: 10),
+                      if (speakers != null)
+                        _SpeakerGrid(speakers: speakers!, slots: 10)
+                      else
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            'Stage details are unavailable.',
+                            style: _T.muted,
+                          ),
+                        ),
                       const SizedBox(height: 14),
                       _BibleVerseCard(roomId: room.id, isHost: isHost),
                       const SizedBox(height: 10),
@@ -742,6 +763,7 @@ class _DesktopRoom extends StatelessWidget {
                 width: 320,
                 child: _GlassPanel(
                   child: _DesktopSidePanel(
+                    room: room,
                     speakers: speakers,
                     stats: stats,
                     hostState: hostState,
@@ -758,12 +780,14 @@ class _DesktopRoom extends StatelessWidget {
 
 class _DesktopSidePanel extends StatelessWidget {
   const _DesktopSidePanel({
+    required this.room,
     required this.speakers,
     required this.stats,
     required this.hostState,
   });
-  final List<LiveSpeaker> speakers;
-  final LiveRoomStats stats;
+  final LiveRoom room;
+  final List<LiveSpeaker>? speakers;
+  final LiveRoomStats? stats;
   final LiveHostState? hostState;
   @override
   Widget build(BuildContext context) => Column(
@@ -773,7 +797,13 @@ class _DesktopSidePanel extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(14, 14, 14, 8),
         child: Text('Co-hosts / Speakers', style: _T.section),
       ),
-      _SpeakerGrid(speakers: speakers, slots: 10, compact: true),
+      if (speakers != null)
+        _SpeakerGrid(speakers: speakers!, slots: 10, compact: true)
+      else
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text('Stage details are unavailable.', style: _T.muted),
+        ),
       const Divider(height: 22, color: _Live.border),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -804,7 +834,10 @@ class _DesktopSidePanel extends StatelessWidget {
             const SizedBox(width: 6),
             const Text('Connected', style: _T.muted),
             const Spacer(),
-            Text('${stats.listeners} listeners', style: _T.muted),
+            Text(
+              '${stats?.listeners ?? parseListeners(room.listeners)} listeners',
+              style: _T.muted,
+            ),
           ],
         ),
       ),
@@ -821,7 +854,7 @@ class _Header extends ConsumerWidget {
     required this.onExit,
   });
   final LiveRoom room;
-  final LiveRoomStats stats;
+  final LiveRoomStats? stats;
   final bool isHost;
   final VoidCallback onExit;
   @override
@@ -875,7 +908,7 @@ class _Header extends ConsumerWidget {
                             const SizedBox(width: 3),
                             Expanded(
                               child: Text(
-                                '${room.host.name.split(' ').first} · ${formatCompact(stats.listeners)} listening',
+                                '${room.host.name.split(' ').first} · ${formatCompact(stats?.listeners ?? parseListeners(room.listeners))} listening',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: _T.headerSubtitle,
@@ -944,9 +977,9 @@ class _StatPill extends StatelessWidget {
 
 // ── LIVE STAGE section header ──────────────────────────────────────────────
 class _LiveStageHeader extends StatelessWidget {
-  const _LiveStageHeader({required this.stats});
-  final LiveRoomStats stats;
-  int get _liveCount => stats.speakers.length;
+  const _LiveStageHeader({required this.speakers});
+  final List<LiveSpeaker>? speakers;
+  int get _liveCount => speakers?.length ?? 0;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -961,7 +994,9 @@ class _LiveStageHeader extends StatelessWidget {
               const Text('LIVE STAGE', style: _T.liveStageLabel),
               const SizedBox(height: 2),
               Text(
-                '${stats.speakers.length} ${stats.speakers.length == 1 ? 'voice' : 'voices'} in conversation',
+                speakers == null
+                    ? 'Stage details are unavailable.'
+                    : '${speakers!.length} ${speakers!.length == 1 ? 'voice' : 'voices'} in conversation',
                 style: _T.liveStageHeading,
               ),
             ],
@@ -974,7 +1009,10 @@ class _LiveStageHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: _Live.border),
           ),
-          child: Text('$_liveCount / 10 live', style: _T.liveCountPill),
+          child: Text(
+            speakers == null ? '- / 10' : '$_liveCount / 10 live',
+            style: _T.liveCountPill,
+          ),
         ),
       ],
     ),

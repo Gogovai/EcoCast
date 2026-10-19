@@ -72,6 +72,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   bool _roomEnded = false;
   bool _effectiveIsHost = false;
   bool _stageCanPublish = false;
+  int? _stageStatusSyncRoomId;
   int _stageAudioSyncGeneration = 0;
   int _entryGeneration = 0;
   int _membershipAttemptGeneration = 0;
@@ -926,8 +927,19 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         (previous, next) {
           next.whenData((stage) => unawaited(_syncStageAudio(stage)));
         },
-        fireImmediately: true,
       );
+      // Riverpod 3 removed `ref.listen`'s `fireImmediately`, but an already
+      // resolved stage state must still be applied on the first build (for
+      // example a promotion that arrived while this screen was mounted).
+      // `_syncStageAudio` is idempotent - it exits when the voice transport
+      // already matches the stage grant - so applying the current value once
+      // per room is safe.
+      if (_stageStatusSyncRoomId != room.id) {
+        _stageStatusSyncRoomId = room.id;
+        ref
+            .read(liveStageStatusProvider(room.id))
+            .whenData((stage) => unawaited(_syncStageAudio(stage)));
+      }
     }
     // Auto-close when host ends room
     if (!_effectiveIsHost) {
