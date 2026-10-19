@@ -183,6 +183,42 @@ void main() {
     expect(retried.micEnabled, isTrue);
   });
 
+  test('publish readiness requires a real microphone track for speakers', () {
+    const grantedWithoutTrack = LiveVoiceState(
+      status: LiveVoiceStatus.connected,
+      canPublish: true,
+      micEnabled: true,
+      localAudioPublished: false,
+    );
+    expect(
+      grantedWithoutTrack.isReadyForPublishRole(true, hasRoom: true),
+      isFalse,
+    );
+
+    const publishedSpeaker = LiveVoiceState(
+      status: LiveVoiceStatus.connected,
+      canPublish: true,
+      micEnabled: true,
+      localAudioPublished: true,
+    );
+    expect(
+      publishedSpeaker.isReadyForPublishRole(true, hasRoom: true),
+      isTrue,
+    );
+
+    // Simulated tests intentionally do not create a native/WebRTC track.
+    const simulatedSpeaker = LiveVoiceState(
+      status: LiveVoiceStatus.connected,
+      canPublish: true,
+      micEnabled: true,
+      isSimulated: true,
+    );
+    expect(
+      simulatedSpeaker.isReadyForPublishRole(true, hasRoom: false),
+      isTrue,
+    );
+  });
+
   test('copyWith remote-audio flags update independently', () async {
     const state = LiveVoiceState();
     expect(state.remoteAudioPlaying, isFalse);

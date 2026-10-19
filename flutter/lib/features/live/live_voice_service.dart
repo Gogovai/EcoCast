@@ -116,6 +116,23 @@ class LiveVoiceState {
 
   bool get isConnected => status == LiveVoiceStatus.connected;
 
+  /// Whether the transport is truly ready for the requested publish role.
+  ///
+  /// A connected LiveKit session and a publish grant do not prove that the
+  /// microphone track is enabled and published. Real rooms must have a live
+  /// local audio publication before stage synchronization can be considered
+  /// complete. Simulated test/demo sessions have no physical track by design.
+  bool isReadyForPublishRole(bool enabled, {required bool hasRoom}) {
+    if (status != LiveVoiceStatus.connected || canPublish != enabled) {
+      return false;
+    }
+    if (isSimulated) return true;
+    if (!hasRoom) return false;
+    return enabled
+        ? micEnabled && localAudioPublished
+        : !micEnabled;
+  }
+
   /// Sentinel for [copyWith] to explicitly clear [selectedInputDevice] back
   /// to null (a plain null argument would be ignored by the `??` fallback).
   static const MediaDevice clearInputDevice = MediaDevice('', '', '', null);
@@ -694,9 +711,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     // though no LiveKit room or microphone track is active. Only skip this
     // operation when the transport is genuinely connected in the requested
     // role; otherwise allow the stage transition to retry the connection.
-    if (state.canPublish == enabled &&
-        state.status == LiveVoiceStatus.connected &&
-        (_room != null || state.isSimulated)) {
+    if (state.isReadyForPublishRole(enabled, hasRoom: _room != null)) {
       return;
     }
     if (enabled) {
