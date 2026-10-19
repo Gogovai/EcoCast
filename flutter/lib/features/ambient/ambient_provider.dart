@@ -46,8 +46,9 @@ class AmbientState {
       isPlaying: isPlaying ?? this.isPlaying,
       position: position ?? this.position,
       sleepMinutes: clearSleep ? null : (sleepMinutes ?? this.sleepMinutes),
-      sleepRemaining:
-          clearSleep ? null : (sleepRemaining ?? this.sleepRemaining),
+      sleepRemaining: clearSleep
+          ? null
+          : (sleepRemaining ?? this.sleepRemaining),
       error: clearError ? null : (error ?? this.error),
     );
   }
@@ -84,20 +85,27 @@ class AmbientNotifier extends Notifier<AmbientState> {
 
   Future<void> play(AmbientSound sound) async {
     _stopTicker();
+    final url = sound.streamUrl;
+    if (url == null || url.isEmpty) {
+      // No stream to play: keep the previous sound from continuing under a
+      // UI that reports the new sound as unavailable.
+      await stop();
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        sound: sound,
+        isPlaying: false,
+        position: Duration.zero,
+        error: '${sound.name} is not available to play yet.',
+      );
+      return;
+    }
+
     state = state.copyWith(
       sound: sound,
-      isPlaying: true,
+      isPlaying: false,
       position: Duration.zero,
       clearError: true,
     );
-
-    final url = sound.streamUrl;
-    if (url == null) {
-      // Demo catalogue: no remote loop to stream, so drive the position from
-      // a ticker. Everything else (sleep timer, controls) behaves the same.
-      _startTicker();
-      return;
-    }
 
     try {
       final player = _ensurePlayer();
@@ -108,6 +116,7 @@ class AmbientNotifier extends Notifier<AmbientState> {
         if (!ref.mounted) return;
         state = state.copyWith(position: p);
       });
+      state = state.copyWith(isPlaying: true, clearError: true);
       unawaited(player.play());
       _startTicker();
     } catch (e) {
@@ -129,13 +138,32 @@ class AmbientNotifier extends Notifier<AmbientState> {
   Future<void> resume() async {
     final sound = state.sound;
     if (sound == null) return;
+    if (sound.streamUrl == null || sound.streamUrl!.isEmpty) {
+      await play(sound);
+      return;
+    }
     if (state.sleepRemaining != null &&
         state.sleepRemaining! <= Duration.zero) {
       return;
     }
-    state = state.copyWith(isPlaying: true);
-    await _player?.play();
-    _startTicker();
+    final player = _player;
+    if (player == null) {
+      await play(sound);
+      return;
+    }
+    try {
+      await player.play();
+      if (!ref.mounted) return;
+      state = state.copyWith(isPlaying: true, clearError: true);
+      _startTicker();
+    } catch (error) {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        isPlaying: false,
+        error: 'Could not resume ${sound.name}.',
+      );
+      debugPrint('[ambient] resume failed: $error');
+    }
   }
 
   Future<void> stop() async {
@@ -182,12 +210,7 @@ class AmbientNotifier extends Notifier<AmbientState> {
       return;
     }
 
-    // No sleep timer. Only the demo ticker (no real player attached) has to
-    // advance the position — a real player reports it through its own
-    // positionStream.
-    if (_player == null) {
-      state = state.copyWith(position: state.position + _oneSecond);
-    }
+    // Playback position comes only from the audio player's position stream.
   }
 
   static const Duration _oneSecond = Duration(seconds: 1);
@@ -195,5 +218,6 @@ class AmbientNotifier extends Notifier<AmbientState> {
   ja.AudioPlayer _ensurePlayer() => _player ??= ja.AudioPlayer();
 }
 
-final ambientProvider =
-    NotifierProvider<AmbientNotifier, AmbientState>(AmbientNotifier.new);
+final ambientProvider = NotifierProvider<AmbientNotifier, AmbientState>(
+  AmbientNotifier.new,
+);

@@ -91,8 +91,7 @@ class _AmbientPageState extends ConsumerState<AmbientPage> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: sounds.length,
-                gridDelegate:
-                    const SliverGridDelegateWithMaxCrossAxisExtent(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 190,
                   mainAxisSpacing: AppSpacing.m,
                   crossAxisSpacing: AppSpacing.m,
@@ -118,6 +117,27 @@ class _AmbientPageState extends ConsumerState<AmbientPage> {
             ],
           ),
         ),
+        if (state.sound != null)
+          if (state.error != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.l,
+                0,
+                AppSpacing.l,
+                AppSpacing.s,
+              ),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  state.error!,
+                  style: const TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.caption,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
         if (state.sound != null)
           _NowPlayingBar(
             state: state,
@@ -176,7 +196,7 @@ class _PremiumBanner extends StatelessWidget {
               isPremium
                   ? 'Premium+ active — the whole library is unlocked.'
                   : 'Free listeners get a starter set. Premium+ unlocks all '
-                      '${ambientSounds.length} sounds.',
+                        '${ambientSounds.length} sounds.',
               style: const TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.caption,
@@ -227,7 +247,9 @@ class _SoundCard extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: playing ? AppColors.amberSoft : AppColors.surfaceSubtle,
+                    color: playing
+                        ? AppColors.amberSoft
+                        : AppColors.surfaceSubtle,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -241,8 +263,8 @@ class _SoundCard extends StatelessWidget {
                   locked
                       ? Icons.lock_rounded
                       : (playing
-                          ? Icons.volume_up_rounded
-                          : Icons.play_arrow_rounded),
+                            ? Icons.volume_up_rounded
+                            : Icons.play_arrow_rounded),
                   size: 18,
                   color: locked
                       ? AppColors.textTertiary

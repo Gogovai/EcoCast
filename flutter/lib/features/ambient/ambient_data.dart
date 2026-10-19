@@ -7,10 +7,8 @@ import 'package:flutter/material.dart';
 /// unlimited ambient sounds"), so every entry carries [isFree] to mark the
 /// small free allowance.
 ///
-/// [streamUrl] is null for the bundled demo catalogue: the engine then runs a
-/// silent ticker so the UI (progress, sleep timer, queue) is exercisable
-/// without network audio — the same graceful degradation the episode player
-/// uses when an episode has no `audioUrl`.
+/// Entries without a [streamUrl] remain visible but cannot be played. They
+/// need a real audio source before playback can be offered.
 @immutable
 class AmbientSound {
   const AmbientSound({
@@ -34,7 +32,7 @@ class AmbientSound {
   /// Available without a Premium+ subscription.
   final bool isFree;
 
-  /// Remote loop to stream; null in demo mode.
+  /// Remote loop to stream. Null means the sound is not yet playable.
   final String? streamUrl;
 }
 
