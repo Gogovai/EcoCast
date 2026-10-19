@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import tempfile
 import time
@@ -101,6 +102,18 @@ def _decode_signed_command(packet: Any, secret: str) -> dict[str, Any] | None:
         return None
     room_name = command.get("room_name")
     if not isinstance(room_name, str) or not room_name or len(room_name) > 256:
+        return None
+    action = command.get("action")
+    if action not in {"play", "pause", "volume"}:
+        return None
+    if action in {"play", "volume"}:
+        try:
+            volume = float(command.get("volume"))
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(volume) or not 0.0 <= volume <= 1.0:
+            return None
+    if action == "play" and not _is_allowed_audio_url(command.get("url")):
         return None
     return command
 
