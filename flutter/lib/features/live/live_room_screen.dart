@@ -96,6 +96,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
   Future<void> _resolveAndEnter() async {
     final generation = ++_entryGeneration;
+    _stageCanPublish = false;
+    _stageAudioSyncGeneration++;
     try {
       var room = widget.room;
       if (room == null && widget.roomId != null)
