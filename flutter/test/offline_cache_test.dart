@@ -17,6 +17,7 @@ class _FakeSource extends CacheSyncSource {
   final Map<CacheArea, Map<String, dynamic>> data;
   final List<String> fetched = [];
   final List<CacheArea> pushed = [];
+  bool acknowledgePush = true;
 
   @override
   Future<Map<String, dynamic>?> fetchHome() async {
@@ -49,8 +50,9 @@ class _FakeSource extends CacheSyncSource {
   }
 
   @override
-  Future<void> pushDirty(CacheArea area, CachedEntry<dynamic> entry) async {
+  Future<bool> pushDirty(CacheArea area, CachedEntry<dynamic> entry) async {
     pushed.add(area);
+    return acknowledgePush;
   }
 }
 
@@ -281,6 +283,33 @@ void main() {
       expect(home?['hero'], 'old'); // untouched
     });
 
+    test('unavailable fetch reports skipped instead of synced', () async {
+      final repo = HiveOfflineCacheRepository();
+      addTearDown(repo.close);
+      final coordinator = OfflineSyncCoordinator(
+        cache: repo,
+        source: CacheSyncSource(),
+      );
+      addTearDown(coordinator.dispose);
+
+      expect(await coordinator.syncArea(CacheArea.home), SyncStatus.skipped);
+      expect(await coordinator.syncAll(), SyncStatus.partial);
+    });
+
+    test('unacknowledged dirty push remains dirty and fails sync', () async {
+      final repo = HiveOfflineCacheRepository();
+      addTearDown(repo.close);
+      await repo.write(CacheArea.settings, CacheArea.singleKey, {
+        'theme': 'dark',
+      }, dirty: true);
+      final source = _FakeSource()..acknowledgePush = false;
+      final coordinator = OfflineSyncCoordinator(cache: repo, source: source);
+      addTearDown(coordinator.dispose);
+
+      expect(await coordinator.syncArea(CacheArea.settings), SyncStatus.failed);
+      expect(await repo.dirtyEntries(CacheArea.settings), hasLength(1));
+    });
+
     test('collection areas re-fetch each cached key', () async {
       final repo = HiveOfflineCacheRepository();
       addTearDown(repo.close);
@@ -349,40 +378,42 @@ void main() {
       await controller.close();
     });
 
-    test('discover cache round-trips trending searches, rooms and last results',
-        () async {
-      final repo = HiveOfflineCacheRepository();
-      addTearDown(repo.close);
+    test(
+      'discover cache round-trips trending searches, rooms and last results',
+      () async {
+        final repo = HiveOfflineCacheRepository();
+        addTearDown(repo.close);
 
-      final payload = DiscoverCachePayload(
-        trendingSearches: const [
-          TrendingSearch(query: 'ai', searchCount: 42),
-        ],
-        trendingRooms: const [
-          DiscoverLiveRoom(
-            id: 1,
-            title: 'Nightly Tech Live',
-            hostName: 'Priya Nair',
-            hostAvatar: '',
-            category: 'Technology',
-            listenerCount: 987,
-          ),
-        ],
-        lastResults: const DiscoverSearchResults(
-          hashtags: [
-            DiscoverHashtag(tag: 'AI', usageCount: 3, trendingScore: 1),
+        final payload = DiscoverCachePayload(
+          trendingSearches: const [
+            TrendingSearch(query: 'ai', searchCount: 42),
           ],
-        ),
-      );
+          trendingRooms: const [
+            DiscoverLiveRoom(
+              id: 1,
+              title: 'Nightly Tech Live',
+              hostName: 'Priya Nair',
+              hostAvatar: '',
+              category: 'Technology',
+              listenerCount: 987,
+            ),
+          ],
+          lastResults: const DiscoverSearchResults(
+            hashtags: [
+              DiscoverHashtag(tag: 'AI', usageCount: 3, trendingScore: 1),
+            ],
+          ),
+        );
 
-      await saveDiscoverCache(repo, payload);
-      final loaded = await loadDiscoverCache(repo);
+        await saveDiscoverCache(repo, payload);
+        final loaded = await loadDiscoverCache(repo);
 
-      expect(loaded, isNotNull);
-      expect(loaded!.trendingSearches?.first.query, 'ai');
-      expect(loaded.trendingRooms?.first.title, 'Nightly Tech Live');
-      expect(loaded.trendingRooms?.first.listenerCount, 987);
-      expect(loaded.lastResults?.hashtags.first.tag, 'AI');
-    });
+        expect(loaded, isNotNull);
+        expect(loaded!.trendingSearches?.first.query, 'ai');
+        expect(loaded.trendingRooms?.first.title, 'Nightly Tech Live');
+        expect(loaded.trendingRooms?.first.listenerCount, 987);
+        expect(loaded.lastResults?.hashtags.first.tag, 'AI');
+      },
+    );
   });
 }

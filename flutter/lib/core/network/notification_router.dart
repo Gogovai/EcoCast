@@ -41,9 +41,18 @@ class NotificationRouter {
     _tapSub = FirebaseMessaging.onMessageOpenedApp.listen(onTap);
 
     // Cold-start from terminated state.
-    FirebaseMessaging.instance.getInitialMessage().then((msg) {
-      if (msg != null) onTap(msg);
-    });
+    unawaited(
+      FirebaseMessaging.instance
+          .getInitialMessage()
+          .then<void>((message) {
+            if (message != null) onTap(message);
+          })
+          .catchError((Object error, StackTrace stackTrace) {
+            debugPrint(
+              'NotificationRouter: failed to read initial notification: $error',
+            );
+          }),
+    );
   }
 
   /// Logs foreground messages to Analytics (silent — no UI disruption).
@@ -71,7 +80,13 @@ class NotificationRouter {
       parameters: {'type': type, 'id': id ?? ''},
     );
 
-    if (!SupabaseConfig.isConfigured) return;
+    if (!SupabaseConfig.isConfigured) {
+      debugPrint(
+        'NotificationRouter: backend unavailable; opening notifications.',
+      );
+      router.go('/notifications');
+      return;
+    }
 
     switch (type) {
       case 'new_episode':
@@ -100,12 +115,10 @@ class NotificationRouter {
   }
 }
 
-/// Provider — created lazily after `GoRouter` is available.
-final notificationRouterProvider = Provider<NotificationRouter>((ref) {
-  // We need a GoRouter instance; the provider consumer is responsible for
-  // passing it in or using a wrapper.  For simplicity, this provider is
-  // not auto-started — call `.start()` from the shell widget.
-  throw UnimplementedError(
-    'Use NotificationRouter(router: goRouter) directly.',
-  );
-});
+/// Creates and starts a notification router for the active app router.
+final notificationRouterProvider =
+    Provider.family<NotificationRouter, GoRouter>((ref, router) {
+      final notificationRouter = NotificationRouter(router: router)..start();
+      ref.onDispose(notificationRouter.dispose);
+      return notificationRouter;
+    });

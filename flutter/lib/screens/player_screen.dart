@@ -77,6 +77,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     _buildArtwork(artwork),
                     const SizedBox(height: 28),
                     _buildTitleSection(title, podcastName, creator, podcast),
+                    if (player.error != null) ...[
+                      const SizedBox(height: 12),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          player.error!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     _buildSeekBar(player, episode),
                     const SizedBox(height: 20),
@@ -316,11 +330,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         _buildSkipButton(
           label: '15',
           isRewind: true,
-          onPressed: episode == null ? null : () => ref.read(playerProvider.notifier).skipBack(),
+          onPressed: episode == null
+              ? null
+              : () => ref.read(playerProvider.notifier).skipBack(),
         ),
         const SizedBox(width: 20),
         GestureDetector(
-          onTap: episode == null ? null : () => ref.read(playerProvider.notifier).togglePlay(),
+          onTap: episode == null
+              ? null
+              : () => ref.read(playerProvider.notifier).togglePlay(),
           child: Container(
             width: 72,
             height: 72,
@@ -346,7 +364,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         _buildSkipButton(
           label: '30',
           isRewind: false,
-          onPressed: episode == null ? null : () => ref.read(playerProvider.notifier).skipForward(),
+          onPressed: episode == null
+              ? null
+              : () => ref.read(playerProvider.notifier).skipForward(),
         ),
       ],
     );
@@ -393,7 +413,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           icon: Icons.shuffle,
           label: 'Shuffle',
           isActive: player.shuffle,
-          onTap: episode == null ? null : () => ref.read(playerProvider.notifier).toggleShuffle(),
+          onTap: episode == null
+              ? null
+              : () => ref.read(playerProvider.notifier).toggleShuffle(),
         ),
         _buildSecondaryButton(
           icon: player.repeat == PlayerRepeatMode.one
@@ -401,7 +423,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               : Icons.repeat,
           label: 'Repeat',
           isActive: player.repeat != PlayerRepeatMode.off,
-          onTap: episode == null ? null : () => ref.read(playerProvider.notifier).cycleRepeat(),
+          onTap: episode == null
+              ? null
+              : () => ref.read(playerProvider.notifier).cycleRepeat(),
         ),
         _buildSecondaryButton(
           icon: Icons.timer_outlined,
@@ -455,7 +479,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.speed, size: 20, color: isActive ? AppColors.accent : AppColors.textSecondary),
+          Icon(
+            Icons.speed,
+            size: 20,
+            color: isActive ? AppColors.accent : AppColors.textSecondary,
+          ),
           const SizedBox(height: 4),
           Text(
             speedText,
@@ -484,7 +512,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           icon: player.isLiked ? Icons.favorite : Icons.favorite_border,
           label: 'Like',
           isActive: player.isLiked,
-          onTap: episode == null ? null : () => ref.read(playerProvider.notifier).toggleLike(),
+          onTap: episode == null
+              ? null
+              : () => ref.read(playerProvider.notifier).toggleLike(),
         ),
         _buildActionButton(
           icon: Icons.queue_music,
@@ -745,7 +775,9 @@ class _SpeedBottomSheetState extends State<_SpeedBottomSheet> {
                       inactiveTrackColor: AppColors.surfaceSubtle,
                       thumbColor: AppColors.accent,
                       trackHeight: 4,
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 8,
+                      ),
                     ),
                     child: Slider(
                       value: _selectedSpeed,
@@ -780,9 +812,14 @@ class _SpeedBottomSheetState extends State<_SpeedBottomSheet> {
                 return GestureDetector(
                   onTap: () => setState(() => _selectedSpeed = speed),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.amber : AppColors.surfaceSubtle,
+                      color: isSelected
+                          ? AppColors.amber
+                          : AppColors.surfaceSubtle,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -791,7 +828,9 @@ class _SpeedBottomSheetState extends State<_SpeedBottomSheet> {
                         fontFamily: AppTypography.fontFamily,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: isSelected ? Colors.black : AppColors.textPrimary,
+                        color: isSelected
+                            ? Colors.black
+                            : AppColors.textPrimary,
                       ),
                     ),
                   ),
@@ -896,14 +935,14 @@ class _SleepTimerBottomSheet extends StatelessWidget {
               return ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
-                  isActive ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  isActive
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
                   color: isActive ? AppColors.accent : AppColors.textDim,
                 ),
                 title: Text(
                   preset.$2,
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                  ),
+                  style: TextStyle(fontFamily: AppTypography.fontFamily),
                 ),
                 onTap: () => onSelected(preset.$1),
               );
@@ -911,14 +950,16 @@ class _SleepTimerBottomSheet extends StatelessWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(
-                currentMinutes == -1 ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                color: currentMinutes == -1 ? AppColors.accent : AppColors.textDim,
+                currentMinutes == -1
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: currentMinutes == -1
+                    ? AppColors.accent
+                    : AppColors.textDim,
               ),
               title: const Text(
                 'End of Episode',
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                ),
+                style: TextStyle(fontFamily: AppTypography.fontFamily),
               ),
               onTap: () => onSelected(-1),
             ),
@@ -1092,7 +1133,9 @@ class _QueueBottomSheetState extends ConsumerState<_QueueBottomSheet> {
               children: [
                 IconButton(
                   icon: Icon(Icons.close, size: 18, color: AppColors.textDim),
-                  onPressed: () => ref.read(playerProvider.notifier).removeFromQueue(episode),
+                  onPressed: () => ref
+                      .read(playerProvider.notifier)
+                      .removeFromQueue(episode),
                 ),
                 const Icon(
                   Icons.drag_handle,

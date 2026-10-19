@@ -72,8 +72,7 @@ class _MainShellState extends ConsumerState<MainShell> {
 
     // Wire notification taps to GoRouter navigation.
     final router = GoRouter.of(context);
-    _notificationRouter = NotificationRouter(router: router);
-    _notificationRouter!.start();
+    _notificationRouter = ref.read(notificationRouterProvider(router));
   }
 
   void _showForegroundNotification(RemoteMessage msg) {

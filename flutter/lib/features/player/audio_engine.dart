@@ -113,7 +113,9 @@ class EcoCastAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
-    await _player.setShuffleModeEnabled(shuffleMode == AudioServiceShuffleMode.all);
+    await _player.setShuffleModeEnabled(
+      shuffleMode == AudioServiceShuffleMode.all,
+    );
   }
 
   @override
@@ -135,8 +137,7 @@ class EcoCastAudioHandler extends BaseAudioHandler with SeekHandler {
 /// Initializes `audio_service` exactly once (no-op on web/test platforms
 /// where it is unavailable) and re-broadcasts the player's position /
 /// duration / playing state on simple streams the player provider listens
-/// to. When the engine is unavailable (no audio URL, tests, unsupported
-/// platform) the player provider falls back to its simulated transport.
+/// to. When the engine is unavailable, playback remains stopped.
 class EcoCastAudioEngine {
   EcoCastAudioEngine._();
 
@@ -204,6 +205,7 @@ class EcoCastAudioEngine {
     if (!_initialized) await init();
     await _handler?.play();
   }
+
   Future<void> pause() async => _handler?.pause();
   Future<void> stop() async => _handler?.stop();
 
@@ -227,8 +229,8 @@ class EcoCastAudioEngine {
       one
           ? AudioServiceRepeatMode.one
           : all
-              ? AudioServiceRepeatMode.all
-              : AudioServiceRepeatMode.none,
+          ? AudioServiceRepeatMode.all
+          : AudioServiceRepeatMode.none,
     );
   }
 

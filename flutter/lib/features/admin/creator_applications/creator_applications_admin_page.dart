@@ -40,7 +40,9 @@ class _CreatorApplicationsAdminPageState
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Text('Could not verify administrator permissions: ${tierAsync.error}'),
+            child: Text(
+              'Could not verify administrator permissions: ${tierAsync.error}',
+            ),
           ),
         ),
       );
@@ -52,7 +54,9 @@ class _CreatorApplicationsAdminPageState
         child: Center(
           child: Padding(
             padding: EdgeInsets.all(AppSpacing.xl),
-            child: Text('Administrator access is required to review creator applications.'),
+            child: Text(
+              'Administrator access is required to review creator applications.',
+            ),
           ),
         ),
       );
@@ -550,16 +554,16 @@ class _ApplicationActions extends ConsumerWidget {
   Future<void> _approve(WidgetRef ref, CreatorApplication app) async {
     try {
       await ref
-          .read(creatorApplicationRepositoryProvider)            .reviewApplication(
+          .read(creatorApplicationRepositoryProvider)
+          .reviewApplication(
             applicationId: app.applicationId,
             status: ApplicationStatus.approved,
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -575,14 +579,12 @@ class _ApplicationActions extends ConsumerWidget {
             applicationId: app.applicationId,
             status: ApplicationStatus.rejected,
             rejectionReason: reason,
-            reviewedBy: 'admin',
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -602,9 +604,8 @@ class _ApplicationActions extends ConsumerWidget {
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -620,9 +621,8 @@ class _ApplicationActions extends ConsumerWidget {
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -642,9 +642,8 @@ class _ApplicationActions extends ConsumerWidget {
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }

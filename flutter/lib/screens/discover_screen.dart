@@ -137,9 +137,15 @@ class DiscoverScreen extends ConsumerWidget {
                 ),
               if (hero.isEmpty &&
                   live.isEmpty &&
-                  recommended.isEmpty &&
+                  (creatorMode || recommended.isEmpty) &&
+                  continueItems.isEmpty &&
                   trending.isEmpty &&
-                  creators.isEmpty)
+                  !(newEpisodes.isLoading ||
+                      newEpisodes.hasError ||
+                      newEpisodes.asData?.value.isNotEmpty == true) &&
+                  creators.isEmpty &&
+                  categories.isEmpty &&
+                  recent.isEmpty)
                 const SliverFillRemaining(child: DiscoveryEmptyState()),
               const SliverToBoxAdapter(child: SizedBox(height: 128)),
             ],

@@ -13,6 +13,34 @@ import '../features/live/live_host_data.dart';
 import 'live_presence.dart';
 import 'podcast_repository.dart' show photoIdFromUrl;
 
+/// Resolves the current user's stage state from the two server records that
+/// describe it: their membership role and their latest call-in request.
+///
+/// The membership row is authoritative for *presence on stage*: leaving the
+/// stage (or being demoted) sets `Role = 'listener'` but leaves the accepted
+/// request row as `approved` history. Treating that history as proof of stage
+/// presence resurrected the "Leave Stage" button on the next realtime member
+/// event, so the resolved state must never map `approved` to `speaker` on its
+/// own.
+LiveStageStatus resolveLiveStageStatus({
+  String? role,
+  bool isMuted = false,
+  String? requestStatus,
+}) {
+  if (role == 'host' || role == 'co_host' || role == 'speaker') {
+    return LiveStageStatus(StageStatus.speaker, isMuted: isMuted);
+  }
+  switch (requestStatus) {
+    case 'pending':
+      return const LiveStageStatus(StageStatus.pending);
+    case 'rejected':
+      return const LiveStageStatus(StageStatus.rejected);
+    default:
+      // `approved` (already left/demoted) is history, not stage presence.
+      return const LiveStageStatus(StageStatus.listener);
+  }
+}
+
 /// Abstract interface for host/co-host live-room controls.
 ///
 /// No backend calls yet Ã¢â‚¬â€ [MockLiveHostRepository] simulates the host state,
@@ -837,6 +865,11 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final controller = _stageControllers[roomId];
     if (controller == null || controller.isClosed) return;
     if (userId.isEmpty) return;
+    // The cached controller belongs to *this client's* stage state. Host
+    // actions target other participants (approve/remove/invite), and those
+    // transitions reach the affected client through Realtime — pushing them
+    // here would overwrite the host's own state with someone else's.
+    if (userId != _client.auth.currentUser?.id) return;
     controller.add(LiveStageStatus(status));
   }
 
@@ -918,12 +951,22 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) return;
     await _client.rpc('leave_stage', params: {'p_room_id': uuid});
+    // The database role is now `listener`; reflect that locally before any
+    // LiveKit permission sync so a failed sync can never leave the UI stuck
+    // on stage.
     final userId = _client.auth.currentUser?.id;
     if (userId != null) {
-      await _syncLiveKitParticipantRole(roomId, userId);
       _emitStageRemote(roomId, userId, StageStatus.listener);
     }
     _emitStageLocal(roomId, StageStatus.listener);
+    if (userId != null) {
+      try {
+        await _syncLiveKitParticipantRole(roomId, userId);
+      } catch (_) {
+        // Best-effort: the fresh-token reconnect path re-syncs LiveKit
+        // permissions, and the DB role already denies publishing.
+      }
+    }
   }
 
   @override
@@ -1141,8 +1184,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       final role = member?['Role'] as String?;
       if (role == 'host' || role == 'co_host' || role == 'speaker') {
         controller.add(
-          LiveStageStatus(
-            StageStatus.speaker,
+          resolveLiveStageStatus(
+            role: role,
             isMuted: member?['IsMuted'] as bool? ?? false,
           ),
         );
@@ -1156,13 +1199,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           .order('created_at', ascending: false)
           .limit(1)
           .maybeSingle();
-      final requestStatus = request?['status'] as String?;
-      controller.add(switch (requestStatus) {
-        'approved' => LiveStageStatus(StageStatus.speaker),
-        'rejected' => const LiveStageStatus(StageStatus.rejected),
-        'pending' => const LiveStageStatus(StageStatus.pending),
-        _ => const LiveStageStatus(StageStatus.listener),
-      });
+      controller.add(
+        resolveLiveStageStatus(
+          role: role,
+          requestStatus: request?['status'] as String?,
+        ),
+      );
     }
 
     // Providers subscribe asynchronously and re-subscribe when the room screen
@@ -1183,11 +1225,12 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       if (record['user_id'] != userId) return;
       switch (record['status'] as String?) {
         case 'approved':
-          controller.add(LiveStageStatus(StageStatus.speaker));
         case 'rejected':
-          controller.add(const LiveStageStatus(StageStatus.rejected));
         case 'pending':
-          controller.add(const LiveStageStatus(StageStatus.pending));
+          // Re-read the membership row: an `approved` request is terminal
+          // history once the speaker leaves or is demoted, and only the member
+          // role can prove whether they are still on stage.
+          unawaited(emitCurrent());
         default:
           break;
       }

@@ -180,6 +180,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     this.permissionStatusSource,
     this.permissionRequestSource,
     this.openSettingsCallback,
+    this.simulatedConnectDelay = const Duration(milliseconds: 150),
   });
 
   /// Enumerates the microphones connected to this device. Defaults to the
@@ -204,6 +205,15 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// platform channel; tests inject a fake.
   final Future<PermissionStatus> Function()? permissionRequestSource;
 
+  /// Delay used by the simulated (demo/test) connection path. Tests override
+  /// it to make interleaved connection attempts deterministic.
+  final Duration simulatedConnectDelay;
+
+  /// Test hook awaited instead of [simulatedConnectDelay] when set, so a test
+  /// can hold one connection attempt open while a newer one completes.
+  @visibleForTesting
+  Future<void> Function(bool canPublish)? simulatedConnectHook;
+
   Room? _room;
 
   /// The current LiveKit room (if connected). Used by the recorder.
@@ -214,6 +224,12 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   Timer? _micHealthTimer;
   Timer? _reconnectTimer;
   int _roomId = 0;
+
+  /// Monotonic token identifying the newest connection attempt. Every
+  /// [connect] and [disconnect] bumps it so an older attempt that is still
+  /// awaiting I/O can never publish state or replace the current room — even
+  /// when it targets the same room id but a different publish grant.
+  int _connectionGeneration = 0;
   bool _canPublish = false;
   AppUser? _lastUser;
   bool _disposed = false;
@@ -349,7 +365,16 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             state.isSimulated)) {
       return;
     }
-    await disconnect();
+    // Reserve this attempt's generation before teardown. A second connect
+    // can begin while disconnect awaits transport cleanup; without the
+    // reservation, a slower first teardown could receive the newer token and
+    // replace the later request when it finally resumes.
+    final generation = ++_connectionGeneration;
+    await _disconnectCurrent(
+      invalidatePending: false,
+      expectedGeneration: generation,
+    );
+    if (_disposed || generation != _connectionGeneration) return;
     final targetRoomId = roomId;
     _roomId = targetRoomId;
     _canPublish = canPublish;
@@ -360,7 +385,14 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     );
 
     // True when a newer connect/disconnect superseded this one mid-flight.
-    bool stale() => _disposed || _roomId != targetRoomId;
+    // The generation check is essential: a stage promotion reconnects to the
+    // *same* room id with `canPublish: true`, so a room-id comparison alone
+    // would let the superseded listener attempt finish last and overwrite the
+    // speaker's connection (leaving an approved speaker with no live mic).
+    bool stale() =>
+        _disposed ||
+        generation != _connectionGeneration ||
+        _roomId != targetRoomId;
 
     final client = SupabaseConfig.tryResolveClient();
 
@@ -427,7 +459,12 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
       );
       _room = room;
-      _cancelEvents = room.events.listen(_onRoomEvent);
+      // Ignore events from a transport that has already been replaced so a
+      // stale room can never drive the current room's state.
+      _cancelEvents = room.events.listen((event) {
+        if (!identical(_room, room)) return;
+        _onRoomEvent(event);
+      });
 
       await room.connect(token.$1, token.$2);
       if (stale()) {
@@ -670,7 +707,15 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }
 
   /// Leaves the current voice room and resets state.
-  Future<void> disconnect() async {
+  Future<void> disconnect() => _disconnectCurrent(invalidatePending: true);
+
+  Future<void> _disconnectCurrent({
+    required bool invalidatePending,
+    int? expectedGeneration,
+  }) async {
+    if (invalidatePending) {
+      _connectionGeneration++;
+    }
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _cancelEvents?.call();
@@ -687,8 +732,16 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
       room.dispose();
     }
+    if (expectedGeneration != null &&
+        expectedGeneration != _connectionGeneration) {
+      return;
+    }
     // Stop background audio on disconnect
     await _bgAudioPublisher?.stopPlaying();
+    if (expectedGeneration != null &&
+        expectedGeneration != _connectionGeneration) {
+      return;
+    }
     _roomId = 0;
     _userMicEnabled = true;
     // Only write state when there was something to tear down — this keeps
@@ -738,7 +791,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }) async {
     final room = _room;
     if (room == null) {
-      debugPrint('[bg_audio] Cannot start background audio: not connected to room');
+      debugPrint(
+        '[bg_audio] Cannot start background audio: not connected to room',
+      );
       return false;
     }
     final publisher = _bgAudioPublisher;
@@ -792,7 +847,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
   /// Stream of background audio publishing state changes.
   Stream<BackgroundAudioState> get backgroundAudioStateStream =>
-      _bgAudioPublisher?.stateStream ?? const Stream<BackgroundAudioState>.empty();
+      _bgAudioPublisher?.stateStream ??
+      const Stream<BackgroundAudioState>.empty();
 
   /// Sets the playback volume (0.0–1.0) for a remote speaker's audio track.
   /// Called by the host to independently control each speaker's volume.
@@ -985,7 +1041,12 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     bool canPublish, {
     required bool Function() stale,
   }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    final hook = simulatedConnectHook;
+    if (hook != null) {
+      await hook(canPublish);
+    } else {
+      await Future<void>.delayed(simulatedConnectDelay);
+    }
     if (stale()) return;
     state = LiveVoiceState(
       status: LiveVoiceStatus.connected,
@@ -1020,7 +1081,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           final hasRemote = room != null && _hasRemoteAudioTrack(room);
           // Check if this is the background audio track from the agent
           final participantMetadata = e.participant.metadata ?? '{}';
-          final isBackgroundAudio = participantMetadata.contains('background_audio_publisher');
+          final isBackgroundAudio = participantMetadata.contains(
+            'background_audio_publisher',
+          );
           state = state.copyWith(
             remoteAudioPlaying: hasRemote && (room.canPlaybackAudio),
             needsAudioUnlock: hasRemote && !(room.canPlaybackAudio),
@@ -1032,7 +1095,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             // the transport listen-only without ever granting the mic.
             unawaited(room.startAudio());
           }
-          _log('remote audio subscribed from=${e.participant.identity} isBackgroundAudio=$isBackgroundAudio');
+          _log(
+            'remote audio subscribed from=${e.participant.identity} isBackgroundAudio=$isBackgroundAudio',
+          );
         }
       case TrackUnsubscribedEvent e:
         if (e.track.kind == TrackType.AUDIO) {
@@ -1131,7 +1196,9 @@ final liveVoiceProvider = NotifierProvider<LiveVoiceNotifier, LiveVoiceState>(
 
 /// Stream provider for background audio publishing state.
 /// Allows UI to react to real-time publishing state changes.
-final backgroundAudioStateProvider = StreamProvider<BackgroundAudioState>((ref) {
+final backgroundAudioStateProvider = StreamProvider<BackgroundAudioState>((
+  ref,
+) {
   final notifier = ref.watch(liveVoiceProvider.notifier);
   return notifier.backgroundAudioStateStream;
 });

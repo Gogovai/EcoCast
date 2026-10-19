@@ -13,6 +13,7 @@ import '../repositories/podcast_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'library_load_widgets.dart';
 
 final _historyProvider = FutureProvider<List<LibraryHistoryEntry>>((ref) {
   return ref.watch(podcastRepositoryProvider).getHistoryEntries();
@@ -44,9 +45,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final history = ref.watch(_historyProvider).value ?? const [];
-    final playlists = ref.watch(_libraryPlaylistsProvider).value ?? const [];
-    final downloads = ref.watch(_downloadsProvider).value ?? const [];
+    final history = ref.watch(_historyProvider);
+    final playlists = ref.watch(_libraryPlaylistsProvider);
+    final downloads = ref.watch(_downloadsProvider);
 
     // Which sections each tab shows — tabs are real filters, not decoration.
     final showHistory =
@@ -67,49 +68,88 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         child: ResponsiveFrame(
           child: Column(
             children: [
-            _LibraryHeader(
-              selected: _tab,
-              onTab: _setTab,
-              onSearch: () => context.push(AppRoutes.search),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 150),
-                children: [
-                  if (showHistory)
-                    _RecentActivity(
-                      entries: history,
-                      onPodcastTap: (podcast) => context.push(
-                        AppRoutes.podcast.replaceFirst(':id', '${podcast.id}'),
-                      ),
-                      onEpisodeTap: (entry) async {
-                        final podcast = entry.podcast;
-                        if (podcast == null) return;
-                        await playEpisode(context, ref, podcast, entry.episode);
-                      },
-                    ),
-                  if (showPodcasts) const _SavedPodcasts(),
-                  if (showPlaylists)
-                    _YourPlaylists(
-                      playlists: playlists,
-                      onPlaylistTap: (playlist) => context.push(
-                        AppRoutes.playlist.replaceFirst(
-                          ':id',
-                          '${playlist.id}',
+              _LibraryHeader(
+                selected: _tab,
+                onTab: _setTab,
+                onSearch: () => context.push(AppRoutes.search),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 150),
+                  children: [
+                    if (showHistory)
+                      history.when(
+                        loading: () => const LibraryLoadingWidget(
+                          label: 'Recent Activity',
+                        ),
+                        error: (error, stackTrace) => LibraryLoadErrorWidget(
+                          label: 'Recent Activity',
+                          onRetry: () => ref.invalidate(_historyProvider),
+                        ),
+                        data: (entries) => _RecentActivity(
+                          entries: entries,
+                          onPodcastTap: (podcast) => context.push(
+                            AppRoutes.podcast.replaceFirst(
+                              ':id',
+                              '${podcast.id}',
+                            ),
+                          ),
+                          onEpisodeTap: (entry) async {
+                            final podcast = entry.podcast;
+                            if (podcast == null) return;
+                            await playEpisode(
+                              context,
+                              ref,
+                              podcast,
+                              entry.episode,
+                            );
+                          },
                         ),
                       ),
-                    ),
-                  if (showDownloads)
-                    _RecentlyDownloaded(
-                      downloads: downloads,
-                      onPlay: (d) async =>
-                          playEpisode(context, ref, d.podcast, d.episode),
-                    ),
-                ],
+                    if (showPodcasts) const _SavedPodcastsWidget(),
+                    if (showPlaylists)
+                      playlists.when(
+                        loading: () =>
+                            const LibraryLoadingWidget(label: 'Your Playlists'),
+                        error: (error, stackTrace) => LibraryLoadErrorWidget(
+                          label: 'Your Playlists',
+                          onRetry: () =>
+                              ref.invalidate(_libraryPlaylistsProvider),
+                        ),
+                        data: (items) => _YourPlaylists(
+                          playlists: items,
+                          onPlaylistTap: (playlist) => context.push(
+                            AppRoutes.playlist.replaceFirst(
+                              ':id',
+                              '${playlist.id}',
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (showDownloads)
+                      downloads.when(
+                        loading: () => const LibraryLoadingWidget(
+                          label: 'Recently Downloaded',
+                        ),
+                        error: (error, stackTrace) => LibraryLoadErrorWidget(
+                          label: 'Recently Downloaded',
+                          onRetry: () => ref.invalidate(_downloadsProvider),
+                        ),
+                        data: (items) => _RecentlyDownloaded(
+                          downloads: items,
+                          onPlay: (download) async => playEpisode(
+                            context,
+                            ref,
+                            download.podcast,
+                            download.episode,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         ),
       ),
     );
@@ -181,7 +221,10 @@ class _LibraryHeader extends StatelessWidget {
               ],
             ),
           ),
-          Container(height: 0.5, color: AppColors.border.withValues(alpha: 0.5)),
+          Container(
+            height: 0.5,
+            color: AppColors.border.withValues(alpha: 0.5),
+          ),
         ],
       ),
     );
@@ -209,16 +252,16 @@ class _LibTab extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-            color: purple
-                ? AppColors.evergreenBright
-                : (active ? AppColors.textPrimary : AppColors.textTertiary),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              color: purple
+                  ? AppColors.evergreenBright
+                  : (active ? AppColors.textPrimary : AppColors.textTertiary),
+            ),
           ),
-        ),
         ],
       ),
     );
@@ -297,9 +340,7 @@ class _RecentActivity extends StatelessWidget {
     final podcast = entry.podcast;
     final cover = artworkUrl(podcast?.cover ?? '', width: 200);
     return GestureDetector(
-      onTap: podcast == null
-          ? null
-          : () => onPodcastTap(podcast),
+      onTap: podcast == null ? null : () => onPodcastTap(podcast),
       child: GlassPanel(
         radius: 16,
         padding: const EdgeInsets.all(12),
@@ -336,7 +377,9 @@ class _RecentActivity extends StatelessWidget {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.evergreen.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(6),
@@ -367,8 +410,11 @@ class _RecentActivity extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.play_arrow_rounded,
-                            size: 14, color: AppColors.evergreenBright),
+                        const Icon(
+                          Icons.play_arrow_rounded,
+                          size: 14,
+                          color: AppColors.evergreenBright,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           'Resume',
@@ -395,10 +441,7 @@ class _RecentActivity extends StatelessWidget {
 }
 
 class _YourPlaylists extends StatelessWidget {
-  const _YourPlaylists({
-    required this.playlists,
-    required this.onPlaylistTap,
-  });
+  const _YourPlaylists({required this.playlists, required this.onPlaylistTap});
 
   final List<Playlist> playlists;
   final ValueChanged<Playlist> onPlaylistTap;
@@ -502,10 +545,7 @@ class _YourPlaylists extends StatelessWidget {
 }
 
 class _RecentlyDownloaded extends StatelessWidget {
-  const _RecentlyDownloaded({
-    required this.downloads,
-    required this.onPlay,
-  });
+  const _RecentlyDownloaded({required this.downloads, required this.onPlay});
 
   final List<LibraryDownload> downloads;
   final ValueChanged<LibraryDownload> onPlay;
@@ -561,7 +601,9 @@ class _RecentlyDownloaded extends StatelessWidget {
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 2),
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: AppColors.green.withValues(
                                       alpha: 0.1,
@@ -570,8 +612,11 @@ class _RecentlyDownloaded extends StatelessWidget {
                                   ),
                                   child: const Row(
                                     children: [
-                                      Icon(Icons.check_circle_outline,
-                                          size: 10, color: AppColors.green),
+                                      Icon(
+                                        Icons.check_circle_outline,
+                                        size: 10,
+                                        color: AppColors.green,
+                                      ),
                                       SizedBox(width: 4),
                                       Text(
                                         'Offline',
@@ -626,100 +671,110 @@ final _savedPodcastsProvider = FutureProvider<List<Podcast>>((ref) async {
   final following = await repo.getFollowingPodcasts();
   // Merge, keeping unique podcasts (bookmark takes precedence in order).
   final seen = <int>{};
-  return [
-    ...bookmarked,
-    ...following,
-  ].where((p) => seen.add(p.id)).toList();
+  return [...bookmarked, ...following].where((p) => seen.add(p.id)).toList();
 });
 
 /// Podcasts the listener saved (bookmarked or followed) — replaces the old
 /// static "Archived Content" placeholder with real saved-show data.
-class _SavedPodcasts extends ConsumerWidget {
-  const _SavedPodcasts();
+class _SavedPodcastsWidget extends ConsumerWidget {
+  const _SavedPodcastsWidget();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final saved = ref.watch(_savedPodcastsProvider).value ?? const <Podcast>[];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(bottom: 16),
-            child: _SectionLabel(label: 'Saved Podcasts'),
+    return ref
+        .watch(_savedPodcastsProvider)
+        .when(
+          loading: () => const LibraryLoadingWidget(label: 'Saved Podcasts'),
+          error: (error, stackTrace) => LibraryLoadErrorWidget(
+            label: 'Saved Podcasts',
+            onRetry: () => ref.invalidate(_savedPodcastsProvider),
           ),
-          if (saved.isEmpty)
-            Text(
-              'No saved podcasts yet — bookmark or follow shows to find them here.',
-              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
-            )
-          else
-            SizedBox(
-              height: 200,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 0),
-                itemCount: saved.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 16),
-                itemBuilder: (context, index) {
-                  final p = saved[index];
-                  final cover = artworkUrl(p.cover, width: 300);
-                  return GestureDetector(
-                    onTap: () => context.push(
-                      AppRoutes.podcast.replaceFirst(':id', '${p.id}'),
+          data: (saved) => Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 16),
+                  child: _SectionLabel(label: 'Saved Podcasts'),
+                ),
+                if (saved.isEmpty)
+                  Text(
+                    'No saved podcasts yet — bookmark or follow shows to find them here.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textTertiary,
                     ),
-                    child: SizedBox(
-                      width: 144,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (cover.isEmpty)
-                            Container(
-                              width: 144,
-                              height: 144,
-                              decoration: BoxDecoration(
-                                color: AppColors.evergreen.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            )
-                          else
-                            ArtworkImage(
-                              url: cover,
-                              width: 144,
-                              height: 144,
-                              radius: 16,
-                            ),
-                          const SizedBox(height: 12),
-                          Text(
-                            p.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                  )
+                else
+                  SizedBox(
+                    height: 200,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 0),
+                      itemCount: saved.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 16),
+                      itemBuilder: (context, index) {
+                        final p = saved[index];
+                        final cover = artworkUrl(p.cover, width: 300);
+                        return GestureDetector(
+                          onTap: () => context.push(
+                            AppRoutes.podcast.replaceFirst(':id', '${p.id}'),
+                          ),
+                          child: SizedBox(
+                            width: 144,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (cover.isEmpty)
+                                  Container(
+                                    width: 144,
+                                    height: 144,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.evergreen.withValues(
+                                        alpha: 0.2,
+                                      ),
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                  )
+                                else
+                                  ArtworkImage(
+                                    url: cover,
+                                    width: 144,
+                                    height: 144,
+                                    radius: 16,
+                                  ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  p.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  p.creator,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: AppColors.textTertiary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            p.creator,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: AppColors.textTertiary,
-                            ),
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
+                  ),
+              ],
             ),
-        ],
-      ),
-    );
+          ),
+        );
   }
 }
