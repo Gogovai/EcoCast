@@ -29,26 +29,55 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test
+      # An EMPTY --dart-define overrides the production fallback in
+      # supabase_config.dart (defaultValue only applies when the define is
+      # absent), which makes the auth client POST to the app's own origin and
+      # fail sign-in with HTTP 405. Only pass defines that are actually set,
+      # mirroring flutter/build.sh.
       - name: Build web JavaScript
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
-        run: flutter build web --release --no-tree-shake-icons \
-          --dart-define=APP_ENV=production \
-          --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
-          --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
-          --dart-define=LIVEKIT_URL="${LIVEKIT_URL}"
+        run: |
+          set -euo pipefail
+          DEFINES=(--dart-define=APP_ENV=production)
+          if [[ -n "${SUPABASE_URL}" || -n "${SUPABASE_ANON_KEY}" ]]; then
+            if [[ -z "${SUPABASE_URL}" || -z "${SUPABASE_ANON_KEY}" ]]; then
+              echo "SUPABASE_URL and SUPABASE_ANON_KEY must both be set." >&2
+              exit 1
+            fi
+            DEFINES+=(
+              --dart-define=SUPABASE_URL="${SUPABASE_URL}"
+              --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}"
+            )
+          fi
+          if [[ -n "${LIVEKIT_URL}" ]]; then
+            DEFINES+=(--dart-define=LIVEKIT_URL="${LIVEKIT_URL}")
+          fi
+          flutter build web --release --no-tree-shake-icons "${DEFINES[@]}"
       - name: Build web WebAssembly
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
-        run: flutter build web --release --wasm --no-tree-shake-icons \
-          --dart-define=APP_ENV=production \
-          --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
-          --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
-          --dart-define=LIVEKIT_URL="${LIVEKIT_URL}"
+        run: |
+          set -euo pipefail
+          DEFINES=(--dart-define=APP_ENV=production)
+          if [[ -n "${SUPABASE_URL}" || -n "${SUPABASE_ANON_KEY}" ]]; then
+            if [[ -z "${SUPABASE_URL}" || -z "${SUPABASE_ANON_KEY}" ]]; then
+              echo "SUPABASE_URL and SUPABASE_ANON_KEY must both be set." >&2
+              exit 1
+            fi
+            DEFINES+=(
+              --dart-define=SUPABASE_URL="${SUPABASE_URL}"
+              --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}"
+            )
+          fi
+          if [[ -n "${LIVEKIT_URL}" ]]; then
+            DEFINES+=(--dart-define=LIVEKIT_URL="${LIVEKIT_URL}")
+          fi
+          flutter build web --release --wasm --no-tree-shake-icons "${DEFINES[@]}"
       - name: Build Android APK
         run: flutter build apk --debug
 
