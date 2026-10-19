@@ -690,7 +690,15 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   Future<void> setPublishEnabled(bool enabled) async {
     final user = _lastUser;
     if (user == null || _roomId == 0) return;
-    if (state.canPublish == enabled) return;
+    // A failed connection can retain the requested canPublish value even
+    // though no LiveKit room or microphone track is active. Only skip this
+    // operation when the transport is genuinely connected in the requested
+    // role; otherwise allow the stage transition to retry the connection.
+    if (state.canPublish == enabled &&
+        state.status == LiveVoiceStatus.connected &&
+        (_room != null || state.isSimulated)) {
+      return;
+    }
     if (enabled) {
       // Force reconnection to trigger the mic permission check.
       final targetRoomId = _roomId;
