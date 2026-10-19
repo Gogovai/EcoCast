@@ -1,16 +1,12 @@
 import 'dart:async';
-import 'dart:developer' show log;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart' show immutable;
 
 /// Interface for background audio playback state.
-/// On web, this could be extended to publish to LiveKit.
-/// On native, this tracks local playback intent which is synced via database.
+/// Room music must use the host's server-side LiveKit publisher.
 abstract class BackgroundAudioPublisher {
-  /// Starts playing the audio at [url] locally.
-  /// On web with proper implementation, this could also publish to LiveKit.
-  /// Returns true if playback started successfully.
+  /// Starts room audio at [url], returning true only after playback starts.
   Future<bool> startPlaying(String url, {double volume = 1.0, bool loop = true});
 
   /// Stops playing background audio.
@@ -25,7 +21,7 @@ abstract class BackgroundAudioPublisher {
   /// Resumes playback.
   Future<void> resume();
 
-  /// Whether background audio is currently playing locally.
+  /// Whether background audio is currently playing.
   bool get isPlaying;
 
   /// Current playback volume.
@@ -71,110 +67,85 @@ class BackgroundAudioState {
   }
 }
 
-/// Base implementation using just_audio for local playback.
-/// This is used on all platforms for local background music.
-class LocalBackgroundAudioPublisher implements BackgroundAudioPublisher {
-  LocalBackgroundAudioPublisher();
+/// Unavailable fallback: this client-side interface cannot publish room audio.
+class UnavailableBackgroundAudioPublisher implements BackgroundAudioPublisher {
+  UnavailableBackgroundAudioPublisher();
 
   final _controller = StreamController<BackgroundAudioState>.broadcast();
   bool _disposed = false;
-
-  // Uses the existing LiveRoomBackgroundAudio widget for actual playback
-  // This class just tracks state for the control panel
-
-  String? _currentUrl;
-  double _volume = 1.0;
-  bool _isPaused = false;
-  bool _isPlaying = false;
+  BackgroundAudioState _state = const BackgroundAudioState();
 
   @override
-  bool get isPlaying => _isPlaying;
+  bool get isPlaying => _state.isPlaying;
 
   @override
-  double get volume => _volume;
+  double get volume => _state.volume;
 
   @override
-  bool get isPaused => _isPaused;
+  bool get isPaused => _state.isPaused;
 
   @override
   Stream<BackgroundAudioState> get stateStream => _controller.stream;
 
   @override
-  Future<bool> startPlaying(String url, {double volume = 1.0, bool loop = true}) async {
-    if (_isPlaying && _currentUrl == url) {
-      await setVolume(volume);
-      return true;
-    }
-
-    try {
-      _volume = volume.clamp(0.0, 1.0);
-      _currentUrl = url;
-      _isPaused = false;
-      _isPlaying = true;
-      _emitState();
-      log('[bg_audio_publisher] Local playback started: $url', name: 'bg_audio');
-      return true;
-    } catch (e, stack) {
-      log('[bg_audio_publisher] Failed to start local playback: $e\n$stack', name: 'bg_audio');
-      _isPlaying = false;
-      _emitState(error: 'Failed to start playback: $e');
-      return false;
-    }
+  Future<bool> startPlaying(
+    String url, {
+    double volume = 1.0,
+    bool loop = true,
+  }) async {
+    _emitState(
+      _state.copyWith(
+        isPlaying: false,
+        isPaused: false,
+        error: 'Room music must be started through the host audio controls.',
+      ),
+    );
+    return false;
   }
 
   @override
   Future<void> stopPlaying() async {
-    _isPlaying = false;
-    _currentUrl = null;
-    _emitState();
+    _emitState(_state.copyWith(isPlaying: false, isPaused: false));
   }
 
   @override
   Future<void> setVolume(double volume) async {
-    _volume = volume.clamp(0.0, 1.0);
-    _emitState();
+    _emitState(_state.copyWith(volume: volume.clamp(0.0, 1.0)));
   }
 
   @override
   Future<void> pause() async {
-    if (_isPlaying && !_isPaused) {
-      _isPaused = true;
-      _emitState();
-    }
+    _emitState(_state.copyWith(isPlaying: false, isPaused: false));
   }
 
   @override
   Future<void> resume() async {
-    if (_isPlaying && _isPaused) {
-      _isPaused = false;
-      _emitState();
-    }
+    _emitState(
+      _state.copyWith(
+        isPlaying: false,
+        isPaused: false,
+        error: 'Room music must be started through the host audio controls.',
+      ),
+    );
   }
 
   @override
   void dispose() {
     if (!_disposed) {
       _disposed = true;
-      unawaited(stopPlaying());
       _controller.close();
     }
   }
 
-  void _emitState({String? error}) {
+  void _emitState(BackgroundAudioState next) {
     if (!_disposed && !_controller.isClosed) {
-      _controller.add(BackgroundAudioState(
-        isPlaying: _isPlaying,
-        volume: _volume,
-        isPaused: _isPaused,
-        error: error,
-      ));
+      _state = next;
+      _controller.add(_state);
     }
   }
 }
 
 /// Provider for the background audio publisher.
 final backgroundAudioPublisherProvider = Provider<BackgroundAudioPublisher>((_) {
-  // TODO: On web with LiveKit SDK support, return a publishing implementation
-  // For now, use local playback on all platforms
-  return LocalBackgroundAudioPublisher();
+  return UnavailableBackgroundAudioPublisher();
 });

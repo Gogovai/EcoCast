@@ -149,8 +149,73 @@ void main() {
     final state = container.read(liveVoiceProvider);
     expect(state.isConnected, true);
     expect(state.isSimulated, true);
-    expect(state.micEnabled, true);
+    expect(state.micEnabled, false);
+    expect(state.localAudioPublished, false);
   });
+
+  test(
+    'a listener cannot enable a microphone without stage permission',
+    () async {
+      final container = ProviderContainer(
+        overrides: [liveVoiceProvider.overrideWith(() => LiveVoiceNotifier())],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(liveVoiceProvider.notifier);
+
+      await notifier.connect(1, canPublish: false, user: _demoUser);
+      await notifier.setMicrophoneEnabled(true);
+
+      final state = container.read(liveVoiceProvider);
+      expect(state.micEnabled, isFalse);
+      expect(state.localAudioPublished, isFalse);
+      expect(
+        state.error,
+        'You need stage approval before turning on your microphone.',
+      );
+    },
+  );
+
+  test('a simulated speaker cannot report a published microphone', () async {
+    final container = ProviderContainer(
+      overrides: [
+        liveVoiceProvider.overrideWith(
+          () => LiveVoiceNotifier(
+            permissionStatusSource: () async => PermissionStatus.granted,
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(liveVoiceProvider.notifier);
+
+    await notifier.connect(1, canPublish: true, user: _demoUser);
+    await notifier.setMicrophoneEnabled(true);
+
+    final state = container.read(liveVoiceProvider);
+    expect(state.isSimulated, isTrue);
+    expect(state.micEnabled, isFalse);
+    expect(state.localAudioPublished, isFalse);
+    expect(state.error, contains('Live audio is not connected'));
+  });
+
+  test(
+    'the unavailable background publisher never reports playback success',
+    () async {
+      final publisher = UnavailableBackgroundAudioPublisher();
+      addTearDown(publisher.dispose);
+      final stateEvent = publisher.stateStream.first;
+
+      final started = await publisher.startPlaying(
+        'https://audio.example/song.mp3',
+      );
+      final state = await stateEvent;
+
+      expect(started, isFalse);
+      expect(publisher.isPlaying, isFalse);
+      expect(state.isPlaying, isFalse);
+      expect(state.error, contains('host audio controls'));
+    },
+  );
 
   test('copyWith remote-audio flags update independently', () async {
     const state = LiveVoiceState();

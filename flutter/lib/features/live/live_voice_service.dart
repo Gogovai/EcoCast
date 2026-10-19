@@ -659,24 +659,31 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   Future<void> unlockAudio() async {
     final room = _room;
     if (room == null) {
-      // Nothing connected (tests / detached room): clear the banner so the
-      // UI never gets stuck on an unlock prompt that cannot be satisfied.
-      state = state.copyWith(needsAudioUnlock: false);
+      state = state.copyWith(
+        remoteAudioPlaying: false,
+        needsAudioUnlock: false,
+      );
       return;
     }
     try {
       await room.startAudio();
-      // Once the user has tapped, always clear the banner.  The browser
-      // gesture satisfies the autoplay policy; canPlaybackAudio may still
-      // report false for a few frames while LiveKit subscribes the track.
+      final hasRemoteAudio = _hasRemoteAudioTrack(room);
+      final audioPlaying = hasRemoteAudio && room.canPlaybackAudio;
       state = state.copyWith(
-        remoteAudioPlaying: true,
-        needsAudioUnlock: false,
+        remoteAudioPlaying: audioPlaying,
+        needsAudioUnlock: hasRemoteAudio && !room.canPlaybackAudio,
         remoteAudioFailed: false,
       );
+      if (hasRemoteAudio && !audioPlaying) {
+        _log('Audio unlock requested but LiveKit playback is not active');
+      }
     } catch (e) {
       _log('unlockAudio failed: $e');
-      state = state.copyWith(needsAudioUnlock: true, remoteAudioFailed: true);
+      state = state.copyWith(
+        remoteAudioPlaying: false,
+        needsAudioUnlock: _hasRemoteAudioTrack(room),
+        remoteAudioFailed: true,
+      );
     }
   }
 
@@ -868,15 +875,48 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// re-derived from the real publication objects — LiveKit also emits
   /// TrackMuted/TrackUnmuted events which converge on the same value.
   Future<void> setMicrophoneEnabled(bool enabled) async {
-    _userMicEnabled = enabled;
     final room = _room;
     final local = room?.localParticipant;
-    if (local == null) {
-      // Not connected (or simulated): mirror the flag, never touch
-      // canPublish — a listener must not become publishable by accident.
-      state = state.copyWith(micEnabled: enabled);
+    if (room == null || local == null) {
+      if (!enabled) {
+        _userMicEnabled = false;
+        state = state.copyWith(
+          micEnabled: false,
+          localAudioPublished: false,
+          error: LiveVoiceState.clearError,
+        );
+        return;
+      }
+
+      _userMicEnabled = false;
+      final error = state.canPublish
+          ? 'Live audio is not connected. Rejoin the room before turning on your microphone.'
+          : 'You need stage approval before turning on your microphone.';
+      state = state.copyWith(
+        micEnabled: false,
+        localAudioPublished: false,
+        error: error,
+      );
+      _log(
+        'microphone enable rejected without a publish-capable room connection',
+      );
       return;
     }
+    if (enabled && !state.canPublish) {
+      _userMicEnabled = false;
+      try {
+        await local.setMicrophoneEnabled(false);
+      } catch (e) {
+        _log('unauthorized microphone disable failed: $e');
+      }
+      state = state.copyWith(
+        micEnabled: false,
+        localAudioPublished: false,
+        error: 'You need stage approval before turning on your microphone.',
+      );
+      return;
+    }
+    _userMicEnabled = enabled;
     try {
       final selected = state.selectedInputDevice;
       await local.setMicrophoneEnabled(
@@ -885,16 +925,18 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             ? AudioCaptureOptions(deviceId: selected.deviceId)
             : null,
       );
+      final published = _localAudioPublished(room, state.canPublish);
       state = state.copyWith(
-        micEnabled: enabled,
-        localAudioPublished: _localAudioPublished(room!, state.canPublish),
+        micEnabled: published,
+        localAudioPublished: published,
+        error: LiveVoiceState.clearError,
       );
     } catch (e) {
       _log('setMicrophoneEnabled($enabled) failed: $e');
+      final published = _localAudioPublished(room, state.canPublish);
       state = state.copyWith(
-        micEnabled: !enabled && state.canPublish
-            ? _localAudioPublished(room!, state.canPublish)
-            : state.micEnabled,
+        micEnabled: published,
+        localAudioPublished: published,
         error: enabled
             ? 'Your microphone could not be turned on. Please try again.'
             : LiveVoiceState.clearError,
@@ -1022,7 +1064,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     if (stale()) return;
     state = LiveVoiceState(
       status: LiveVoiceStatus.connected,
-      micEnabled: canPublish,
+      micEnabled: false,
       canPublish: canPublish,
       speaking: const {},
       isSimulated: true,
