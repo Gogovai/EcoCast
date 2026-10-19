@@ -9,14 +9,22 @@ check which section it is in first.
 
 ## 0. Latest application-wide audit (2026-10-19)
 
+`MERGE_VERIFICATION_2026-10-19.md` — documents how the audit fixes were
+reconciled onto `master` (`728d536`, fast-forward, no history rewrite): the
+honest-playback and stage-details fixes, the CI `--dart-define` fix, and the
+repair of a compile break that had landed on master without CI coverage. Read
+this first for what is now on `master`; the audit branch remains as a
+historical record.
+
 `FORENSIC_AUDIT_2026-10-19.md` — end-to-end audit of the Live Room state
 machine, audio paths, CI and deployment status. It records the fixes verified
-in this pass (stage state, connection generation, CI credentials) and, just as
+in that pass (stage state, connection generation, CI credentials) and, just as
 importantly, the blockers that prevent a release: GitHub Actions is stopped by
 an account billing failure, the background-audio worker is not deployed, six
 `master` migrations are pending in production, and audible audio has not been
-verified on devices. Read its verdict before relying on the older documents
-below; the audited branch is also diverged from `origin/master`.
+verified on devices. It describes the audited branch
+(`audit/production-readiness-20261018`, also pushed and preserved); see the
+merge verification document for how its findings map onto `master` today.
 
 ---
 
