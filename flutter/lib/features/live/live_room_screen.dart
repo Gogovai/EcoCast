@@ -14,6 +14,7 @@ import '../../repositories/live_repository.dart';
 import 'comments/comments.dart';
 import 'creator/creator_live_room_layout.dart';
 import 'live_data.dart';
+import 'live_host_data.dart';
 import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
 import 'live_recorder.dart';
@@ -70,6 +71,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   bool _membershipMayExist = false;
   bool _roomEnded = false;
   bool _effectiveIsHost = false;
+  bool _stageCanPublish = false;
+  int _stageAudioSyncGeneration = 0;
   int _entryGeneration = 0;
   int _membershipAttemptGeneration = 0;
   String? _membershipFailureMessage;
@@ -93,6 +96,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
   Future<void> _resolveAndEnter() async {
     final generation = ++_entryGeneration;
+    _stageCanPublish = false;
+    _stageAudioSyncGeneration++;
     try {
       var room = widget.room;
       if (room == null && widget.roomId != null)
@@ -337,7 +342,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       return;
     }
     try {
-      await _voice.connect(room.id, canPublish: _effectiveIsHost, user: user);
+      await _voice.connect(
+        room.id,
+        canPublish: _effectiveIsHost || _stageCanPublish,
+        user: user,
+      );
       final voiceState = ref.read(liveVoiceProvider);
       if (voiceState.status == LiveVoiceStatus.error)
         throw StateError(voiceState.error ?? 'Live audio connection failed');
@@ -349,6 +358,53 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           () => _voiceFailureMessage =
               'Live audio is unavailable. The room is still open.',
         );
+    }
+  }
+
+  /// Keeps the LiveKit publish grant aligned with the authoritative stage
+  /// membership. Being promoted in the database alone does not start the
+  /// microphone: the participant must reconnect with a publish-capable token
+  /// and explicitly publish a local track. A host-enforced mute keeps the
+  /// participant connected as a listener until unmuted.
+  Future<void> _syncStageAudio(LiveStageStatus stage) async {
+    _stageCanPublish = stage.isOnStage && !stage.isMuted;
+    if (!mounted ||
+        !_roomVisible ||
+        !_membershipJoined ||
+        _effectiveIsHost) {
+      return;
+    }
+
+    final current = ref.read(liveVoiceProvider);
+    final target = _stageCanPublish;
+    if (current.status == LiveVoiceStatus.connected &&
+        current.canPublish == target) {
+      return;
+    }
+
+    final generation = ++_stageAudioSyncGeneration;
+    try {
+      await _voice.setPublishEnabled(target);
+      if (!mounted || generation != _stageAudioSyncGeneration) return;
+      final next = ref.read(liveVoiceProvider);
+      if (next.status == LiveVoiceStatus.error) {
+        setState(() {
+          _voiceFailureMessage = next.error ??
+              (target
+                  ? 'Stage microphone could not be enabled. Please retry audio.'
+                  : 'Stage audio permissions could not be updated. Please retry audio.');
+        });
+      } else {
+        setState(() => _voiceFailureMessage = null);
+      }
+    } catch (error) {
+      if (!mounted || generation != _stageAudioSyncGeneration) return;
+      debugPrint('[live_room] stage audio synchronization failed: $error');
+      setState(() {
+        _voiceFailureMessage = target
+            ? 'Could not enable your stage microphone. Check microphone permission and retry audio.'
+            : 'Could not update stage audio permissions. Please retry audio.';
+      });
     }
   }
 
@@ -858,6 +914,19 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
             strokeWidth: 2.5,
           ),
         ),
+      );
+    }
+    // A listener can be promoted or demoted while this screen remains
+    // mounted. Keep LiveKit's actual publish grant and microphone lifecycle
+    // synchronized with the realtime stage state instead of connecting once
+    // as a listener and never upgrading the transport.
+    if (!_effectiveIsHost) {
+      ref.listen<AsyncValue<LiveStageStatus>>(
+        liveStageStatusProvider(room.id),
+        (previous, next) {
+          next.whenData((stage) => unawaited(_syncStageAudio(stage)));
+        },
+        fireImmediately: true,
       );
     }
     // Auto-close when host ends room
