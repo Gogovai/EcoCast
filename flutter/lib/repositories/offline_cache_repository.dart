@@ -374,7 +374,7 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
 
 // ── Sync status / network ───────────────────────────────────────────
 
-enum SyncStatus { idle, syncing, synced, failed, offline }
+enum SyncStatus { idle, syncing, synced, partial, skipped, failed, offline }
 
 /// Connectivity abstraction — injectable so tests (and later a real
 /// `connectivity_plus` wiring) can drive the coordinator deterministically.
@@ -412,8 +412,7 @@ class ConnectivityPlusNetworkStatus implements NetworkStatus {
 
   bool _online = true;
   StreamSubscription<List<ConnectivityResult>>? _subscription;
-  final StreamController<bool> _controller =
-      StreamController<bool>.broadcast();
+  final StreamController<bool> _controller = StreamController<bool>.broadcast();
 
   @override
   bool get isOnline => _online;
@@ -464,7 +463,8 @@ class StreamNetworkStatus implements NetworkStatus {
 /// Fetchers the coordinator uses to refresh each cache area from the
 /// network. Methods return `null` when the fetch can't complete (offline /
 /// failure) — the cache then keeps its existing copy. Subclasses override
-/// only what they can serve; the base is a no-op placeholder.
+/// only what they can serve. A `null` response means that area was not
+/// refreshed, and unsupported writes are never acknowledged.
 class CacheSyncSource {
   Future<Map<String, dynamic>?> fetchHome() async => null;
   Future<Map<String, dynamic>?> fetchDiscover() async => null;
@@ -476,8 +476,12 @@ class CacheSyncSource {
   Future<Map<String, dynamic>?> fetchProfile() async => null;
   Future<Map<String, dynamic>?> fetchSettings() async => null;
 
-  /// Upload a locally-changed entry (user-owned areas). No-op by default.
-  Future<void> pushDirty(CacheArea area, CachedEntry<dynamic> entry) async {}
+  /// Upload a locally-changed entry (user-owned areas).
+  ///
+  /// Returns true only when the backend confirms the write. Sources without
+  /// a write implementation must leave the entry dirty.
+  Future<bool> pushDirty(CacheArea area, CachedEntry<dynamic> entry) async =>
+      false;
 }
 
 /// Supabase-backed sync source: serves fresh JSON payloads for the areas
@@ -487,22 +491,49 @@ class CacheSyncSource {
 /// coordinator keep the existing cached copy.
 class SupabaseCacheSyncSource extends CacheSyncSource {
   SupabaseCacheSyncSource({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
   static const List<String> _podcastColumns = [
-    '"Id"', '"PublicId"', '"Title"', '"Subtitle"', '"Description"',
-    '"Category"', '"Language"', '"Country"', '"CoverImageUrl"',
-    '"BannerImageUrl"', '"IsPublic"', '"IsVerified"', '"FollowersCount"',
-    '"EpisodeCount"', '"TotalPlays"', '"Status"', '"ScheduledFor"',
-    '"PublishedAt"', '"IsExplicit"', '"Tags"', '"CreatedAt"', '"UpdatedAt"',
+    '"Id"',
+    '"PublicId"',
+    '"Title"',
+    '"Subtitle"',
+    '"Description"',
+    '"Category"',
+    '"Language"',
+    '"Country"',
+    '"CoverImageUrl"',
+    '"BannerImageUrl"',
+    '"IsPublic"',
+    '"IsVerified"',
+    '"FollowersCount"',
+    '"EpisodeCount"',
+    '"TotalPlays"',
+    '"Status"',
+    '"ScheduledFor"',
+    '"PublishedAt"',
+    '"IsExplicit"',
+    '"Tags"',
+    '"CreatedAt"',
+    '"UpdatedAt"',
   ];
 
   static const List<String> _episodeColumns = [
-    '"Id"', '"PublicId"', '"PodcastId"', '"Title"', '"EpisodeNumber"',
-    '"Description"', '"AudioUrl"', '"Duration"', '"PlayCount"',
-    '"PublishedAt"', '"IsPublished"', '"CreatedAt"', '"UpdatedAt"',
+    '"Id"',
+    '"PublicId"',
+    '"PodcastId"',
+    '"Title"',
+    '"EpisodeNumber"',
+    '"Description"',
+    '"AudioUrl"',
+    '"Duration"',
+    '"PlayCount"',
+    '"PublishedAt"',
+    '"IsPublished"',
+    '"CreatedAt"',
+    '"UpdatedAt"',
   ];
 
   @override
@@ -510,15 +541,15 @@ class SupabaseCacheSyncSource extends CacheSyncSource {
     final publicId = int.tryParse(podcastId);
     return publicId != null
         ? await _client
-            .from('podcasts')
-            .select(_podcastColumns.join(','))
-            .eq('PublicId', publicId)
-            .maybeSingle()
+              .from('podcasts')
+              .select(_podcastColumns.join(','))
+              .eq('PublicId', publicId)
+              .maybeSingle()
         : await _client
-            .from('podcasts')
-            .select(_podcastColumns.join(','))
-            .eq('Id', podcastId)
-            .maybeSingle();
+              .from('podcasts')
+              .select(_podcastColumns.join(','))
+              .eq('Id', podcastId)
+              .maybeSingle();
   }
 
   @override
@@ -545,7 +576,8 @@ class SupabaseCacheSyncSource extends CacheSyncSource {
     return _client
         .from('profiles')
         .select(
-            'id,display_name,username,bio,avatar_url,cover_url,website,contact_email,country,created_at')
+          'id,display_name,username,bio,avatar_url,cover_url,website,contact_email,country,created_at',
+        )
         .eq('id', user.id)
         .maybeSingle();
   }
@@ -624,12 +656,20 @@ class OfflineSyncCoordinator {
     if (status.value == SyncStatus.syncing) return status.value;
     _setStatus(SyncStatus.syncing);
     var failed = false;
+    var skipped = false;
     for (final area in CacheArea.values) {
       final result = await syncArea(area);
       if (result == SyncStatus.failed) failed = true;
+      if (result == SyncStatus.skipped) skipped = true;
     }
     if (_disposed) return SyncStatus.idle;
-    _setStatus(failed ? SyncStatus.failed : SyncStatus.synced);
+    _setStatus(
+      failed
+          ? SyncStatus.failed
+          : skipped
+          ? SyncStatus.partial
+          : SyncStatus.synced,
+    );
     return status.value;
   }
 
@@ -639,28 +679,31 @@ class OfflineSyncCoordinator {
     try {
       if (area.isUserOwned) {
         for (final entry in await cache.dirtyEntries(area)) {
-          await source.pushDirty(area, entry);
+          final acknowledged = await source.pushDirty(area, entry);
+          if (!acknowledged) return SyncStatus.failed;
           await cache.setDirty(area, _entryKey(area, entry), dirty: false);
         }
       }
 
+      var refreshed = false;
       if (area.isCollection) {
         for (final key in await cache.keys(area)) {
-          await _fetchAndStore(area, key);
+          refreshed = await _fetchAndStore(area, key) || refreshed;
         }
       } else {
-        await _fetchAndStore(area, CacheArea.singleKey);
+        refreshed = await _fetchAndStore(area, CacheArea.singleKey);
       }
-      return SyncStatus.synced;
+      return refreshed ? SyncStatus.synced : SyncStatus.skipped;
     } catch (_) {
       return SyncStatus.failed;
     }
   }
 
-  Future<void> _fetchAndStore(CacheArea area, String key) async {
+  Future<bool> _fetchAndStore(CacheArea area, String key) async {
     final fresh = await _fetch(area, key);
-    if (fresh == null) return; // offline / no source — keep cached copy
+    if (fresh == null) return false; // Keep the cached copy when not refreshed.
     await cache.write<Map<String, dynamic>>(area, key, fresh, dirty: false);
+    return true;
   }
 
   Future<Map<String, dynamic>?> _fetch(CacheArea area, String key) =>
