@@ -217,6 +217,71 @@ void main() {
     },
   );
 
+  test(
+    'setPublishEnabled retries when publish state is stale after an error',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          liveVoiceProvider.overrideWith(
+            () => LiveVoiceNotifier(
+              permissionStatusSource: () async => PermissionStatus.granted,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(liveVoiceProvider.notifier);
+
+      await notifier.connect(1, canPublish: true, user: _demoUser);
+      expect(container.read(liveVoiceProvider).isConnected, isTrue);
+
+      notifier.state = const LiveVoiceState(
+        status: LiveVoiceStatus.error,
+        canPublish: true,
+        error: 'simulated transport failure',
+      );
+      await notifier.setPublishEnabled(true);
+
+      final retried = container.read(liveVoiceProvider);
+      expect(retried.isConnected, isTrue);
+      expect(retried.canPublish, isTrue);
+      expect(retried.micEnabled, isFalse);
+      expect(retried.localAudioPublished, isFalse);
+    },
+  );
+
+  test('publish readiness requires a real microphone track for speakers', () {
+    const grantedWithoutTrack = LiveVoiceState(
+      status: LiveVoiceStatus.connected,
+      canPublish: true,
+      micEnabled: true,
+      localAudioPublished: false,
+    );
+    expect(
+      grantedWithoutTrack.isReadyForPublishRole(true, hasRoom: true),
+      isFalse,
+    );
+
+    const publishedSpeaker = LiveVoiceState(
+      status: LiveVoiceStatus.connected,
+      canPublish: true,
+      micEnabled: true,
+      localAudioPublished: true,
+    );
+    expect(publishedSpeaker.isReadyForPublishRole(true, hasRoom: true), isTrue);
+
+    const simulatedSpeaker = LiveVoiceState(
+      status: LiveVoiceStatus.connected,
+      canPublish: true,
+      micEnabled: false,
+      isSimulated: true,
+    );
+    expect(
+      simulatedSpeaker.isReadyForPublishRole(true, hasRoom: false),
+      isTrue,
+    );
+  });
+
   test('copyWith remote-audio flags update independently', () async {
     const state = LiveVoiceState();
     expect(state.remoteAudioPlaying, isFalse);
