@@ -1000,7 +1000,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                       child: Text(
                         _membershipPending
                             ? 'Joining the live room…'
-                            : _membershipFailureMessage!,
+                            // Defensive: never force-unwrap the failure
+                            // message. A missing message must not crash the
+                            // room; fall back to the shared copy.
+                            : (_membershipFailureMessage ??
+                                  'Could not join this live room'),
                         style: const TextStyle(color: Colors.white),
                       ),
                     ),
