@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
     const dispatches = new AgentDispatchClient(serverUrl, lkKey, lkSecret);
     const command = {
       type: "ecocast.background_audio",
-      action: playing ? "play" : "pause",
+      action: body.action === "volume" && playing ? "volume" : playing ? "play" : "pause",
       url: trackUrl || null,
       volume,
       requested_by: user.id,
