@@ -258,6 +258,36 @@ async def entrypoint(ctx: JobContext) -> None:
                 await _set_publisher_state(ctx.room, "paused", command_id)
                 logger.info("Background audio paused")
                 return
+            if action == "volume":
+                # Reuse the already downloaded file. Re-downloading and decoding
+                # the entire song on every slider movement caused audible gaps
+                # and made the volume control feel unresponsive.
+                if playback is None or not current_path or not os.path.isfile(current_path):
+                    await _set_publisher_state(ctx.room, "error", command_id)
+                    logger.error("Cannot update background audio volume without an active track")
+                    return
+                try:
+                    volume = float(command.get("volume", 0.35))
+                except (TypeError, ValueError):
+                    return
+                if not 0.0 <= volume <= 1.0:
+                    return
+                if playback_task is not None:
+                    playback_task.cancel()
+                    await asyncio.gather(playback_task, return_exceptions=True)
+                playback.stop()
+                playback = player.play(AudioConfig(current_path, volume=volume), loop=True)
+                playback_task = asyncio.create_task(
+                    _wait_for_playback(playback, ctx.room, command_id)
+                )
+                await asyncio.sleep(0.25)
+                if playback_task.done():
+                    await _set_publisher_state(ctx.room, "error", command_id)
+                    logger.error("Background audio volume update failed during restart")
+                    return
+                await _set_publisher_state(ctx.room, "playing", command_id)
+                logger.info("Background audio volume updated")
+                return
             if action != "play":
                 return
             url = command.get("url")
