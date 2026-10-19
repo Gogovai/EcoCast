@@ -7,6 +7,19 @@ check which section it is in first.
 
 ---
 
+## 0. Latest application-wide audit (2026-10-19)
+
+`FORENSIC_AUDIT_2026-10-19.md` — end-to-end audit of the Live Room state
+machine, audio paths, CI and deployment status. It records the fixes verified
+in this pass (stage state, connection generation, CI credentials) and, just as
+importantly, the blockers that prevent a release: GitHub Actions is stopped by
+an account billing failure, the background-audio worker is not deployed, six
+`master` migrations are pending in production, and audible audio has not been
+verified on devices. Read its verdict before relying on the older documents
+below; the audited branch is also diverged from `origin/master`.
+
+---
+
 ## 1. Current production status (authoritative today)
 
 These documents reflect the code as of **August 16, 2026** and are the ones
