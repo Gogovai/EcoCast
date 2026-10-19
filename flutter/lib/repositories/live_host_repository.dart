@@ -967,6 +967,16 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         .eq('"Id"', uuid)
         .maybeSingle();
 
+    final previousUrl = previous?['BackgroundAudioUrl'] as String?;
+    final previousPlaying = previous?['BackgroundAudioPlaying'] == true;
+    // A volume slider update should not trigger a fresh download/decode of the
+    // same song. Keep play/pause and track selection as separate commands.
+    final action = shouldPlay && previousPlaying && previousUrl == url
+        ? 'volume'
+        : shouldPlay
+        ? 'play'
+        : 'pause';
+
     await _patchRoom(roomId, {
       'BackgroundAudioUrl': url,
       'BackgroundAudioVolume': volume,
