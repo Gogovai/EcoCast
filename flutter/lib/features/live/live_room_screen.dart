@@ -378,8 +378,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
     final current = ref.read(liveVoiceProvider);
     final target = _stageCanPublish;
-    if (current.status == LiveVoiceStatus.connected &&
-        current.canPublish == target) {
+    // Do not skip stage recovery just because the participant has a
+    // publish grant. A real speaker must also have an enabled, published mic
+    // track; otherwise setPublishEnabled must reconnect and publish it.
+    if (current.isReadyForPublishRole(target, hasRoom: _voice.room != null)) {
       return;
     }
 
