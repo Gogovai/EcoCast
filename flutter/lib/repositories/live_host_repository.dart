@@ -993,6 +993,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           'url': url,
           'volume': volume,
           'is_playing': shouldPlay,
+          'action': action,
         },
       );
     } catch (error) {
