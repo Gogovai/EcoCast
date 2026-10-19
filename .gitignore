@@ -131,10 +131,18 @@ analyze-current.txt
 # QA passes. These are machine-local artifacts, not app source.
 .e2e_fresh_profile/
 E2E_TEST_REPORT.json
+E2E_FOLLOW_REPORT.json
+E2E_LISTENER_REPORT.json
 e2e_*.js
 test_e2e_*.js
 probe_*.js
 probe_*.ts
+probe_*.py
+fix_moji_strings*.js
+*_analyze.txt
+*_tests.txt
+master_versions.txt
+migration_list.txt
 tool/
 /*.png
 /*.xml
