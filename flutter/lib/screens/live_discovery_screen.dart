@@ -596,140 +596,181 @@ class _TrendingNow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final list = rooms.length <= 1 ? rooms : rooms.skip(1).toList();
+    final displayed = list.take(4).toList();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.only(bottom: 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(
-            padding: EdgeInsets.only(bottom: 16),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: SectionHeader(title: 'Trending Now', actionLabel: 'See all'),
           ),
-          if (list.isEmpty)
-            Text(
-              'No live rooms right now — start one!',
-              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+          if (displayed.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                'No live rooms right now — start one!',
+                style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+              ),
             )
           else
-            for (final room in list.take(4)) ...[
-              GestureDetector(
-                onTap: () => onEnter(context, room),
-                child: GlassPanel(
-                  padding: const EdgeInsets.all(LiveRoomCardMetrics.padding),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (room.coverUrl?.isNotEmpty == true) ...[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: AspectRatio(
-                            aspectRatio: 16 / 9,
-                            child: Image.network(
-                              room.coverUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => Container(
-                                color: AppColors.surfaceSubtle,
-                                child: const Center(
-                                  child: Icon(Icons.live_tv_rounded,
-                                      color: AppColors.textDim, size: 24),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          AvatarStack(
-                            urls: [
-                              avatarUrl(
-                                room.host.avatar.isEmpty
-                                    ? '1494790108377-be9c29b29330'
-                                    : room.host.avatar,
-                                width: 100,
-                              ),
-                            ],
-                            extraLabel: '+${room.listeners}',
-                          ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
+            SizedBox(
+              height: 278,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                itemCount: displayed.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 14),
+                itemBuilder: (context, index) {
+                  final room = displayed[index];
+                  final radius = BorderRadius.circular(16);
+                  return SizedBox(
+                    width: 260,
+                    child: Material(
+                      color: AppColors.surface,
+                      borderRadius: radius,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => onEnter(context, room),
+                        borderRadius: radius,
+                        child: Container(
                           decoration: BoxDecoration(
-                            color: AppColors.red.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: AppColors.red.withValues(alpha: 0.2),
-                            ),
+                            borderRadius: radius,
+                            border: Border.all(color: AppColors.border),
                           ),
-                          child: const Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Icon(Icons.radio, size: 10, color: AppColors.red),
-                              SizedBox(width: 4),
-                              Text(
-                                'LIVE',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.red,
+                              AspectRatio(
+                                aspectRatio: 16 / 9,
+                                child: room.coverUrl?.isNotEmpty == true
+                                    ? Image.network(
+                                        room.coverUrl!,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => const ColoredBox(
+                                          color: AppColors.surfaceSubtle,
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.graphic_eq_rounded,
+                                              color: AppColors.textDim,
+                                              size: 28,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : const ColoredBox(
+                                        color: AppColors.surfaceSubtle,
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.graphic_eq_rounded,
+                                            color: AppColors.textDim,
+                                            size: 28,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.red.withValues(alpha: 0.1),
+                                              borderRadius: BorderRadius.circular(999),
+                                              border: Border.all(
+                                                color: AppColors.red.withValues(alpha: 0.24),
+                                              ),
+                                            ),
+                                            child: const Text(
+                                              'LIVE',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.red,
+                                              ),
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          const Icon(
+                                            Icons.people_outline_rounded,
+                                            size: 14,
+                                            color: AppColors.textTertiary,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '${room.listeners}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.textTertiary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        room.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.2,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Hosted by ${room.host.name}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textTertiary,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              room.category,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: AppColors.textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                          const Icon(
+                                            Icons.arrow_forward_rounded,
+                                            size: 15,
+                                            color: AppColors.evergreenBright,
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      room.title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        height: 1.3,
-                        color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Hosted by ${room.host.name}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textTertiary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            _RoomTag(label: room.category),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            Text(
-                              'Enter',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            SizedBox(width: 4),
-                            Icon(Icons.arrow_forward_rounded,
-                                size: 12, color: AppColors.textPrimary),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
-            const SizedBox(height: 16),
-          ],
         ],
       ),
     );
