@@ -11,6 +11,32 @@ import '../../features/home/home_data.dart' show Podcast;
 import '../../features/home/home_models.dart' show HomeLiveRoom;
 import '../../features/podcast/podcast_data.dart' show Episode;
 
+/// Shared responsive sizing for every left-aligned discovery grid. Keep the
+/// breakpoints and gutters identical across podcasts, episodes, creators and
+/// live rooms so shelves never drift out of alignment.
+class DiscoveryGridMetrics {
+  static const double horizontalPadding = 20;
+  static const double spacing = 14;
+
+  static int columnsFor(double availableWidth) => availableWidth >= 1050
+      ? 5
+      : availableWidth >= 760
+      ? 4
+      : availableWidth >= 500
+      ? 3
+      : 2;
+
+  static double cardWidthFor(double maxWidth) {
+    final available = (maxWidth - horizontalPadding * 2)
+        .clamp(0.0, double.infinity)
+        .toDouble();
+    final columns = columnsFor(available);
+    return ((available - spacing * (columns - 1)) / columns)
+        .clamp(112.0, 220.0)
+        .toDouble();
+  }
+}
+
 /// Base card dimensions for discovery grid
 class DiscoveryCardDimensions {
   static const double cardWidth = 150;
