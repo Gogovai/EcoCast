@@ -53,35 +53,6 @@ class SupabaseReactionRepository implements ReactionRepository {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null || controller.isClosed) return;
 
-    // Load recent reactions for history/counters. Live animation delivery uses
-    // Broadcast so it does not depend on table-publication configuration.
-    try {
-      final recent = await _client
-          .from('live_room_reactions')
-          .select('"ReactionType","CreatedAt"')
-          .eq('RoomId', uuid)
-          .order('"CreatedAt"', ascending: false)
-          .limit(40);
-      if (recent.isNotEmpty && !controller.isClosed) {
-        controller.add(
-          recent.reversed
-              .map(
-                (row) => LiveReaction(
-                  id: _nextId(roomId),
-                  type: _typeFrom(row['ReactionType'] as String?),
-                  timestamp: dbDateTime(row['CreatedAt']) ?? DateTime.now(),
-                ),
-              )
-              .toList(growable: false),
-        );
-      }
-    } catch (error) {
-      // A history query failure must not prevent live reactions.
-      // ignore: avoid_print
-      print('[live_reaction] recent reaction load failed: $error');
-    }
-    if (controller.isClosed) return;
-
     final myId = _client.auth.currentUser?.id;
     final channel = _client.channel('live-reactions:$roomId');
     _channels[roomId] = channel;
@@ -121,6 +92,34 @@ class SupabaseReactionRepository implements ReactionRepository {
       }
       await _client.removeChannel(channel);
     };
+
+    // Start the live subscription before querying history so reactions sent
+    // during room entry are not lost while the recent-reaction query is slow.
+    try {
+      final recent = await _client
+          .from('live_room_reactions')
+          .select('"ReactionType","CreatedAt"')
+          .eq('RoomId', uuid)
+          .order('"CreatedAt"', ascending: false)
+          .limit(40);
+      if (recent.isNotEmpty && !controller.isClosed) {
+        controller.add(
+          recent.reversed
+              .map(
+                (row) => LiveReaction(
+                  id: _nextId(roomId),
+                  type: _typeFrom(row['ReactionType'] as String?),
+                  timestamp: dbDateTime(row['CreatedAt']) ?? DateTime.now(),
+                ),
+              )
+              .toList(growable: false),
+        );
+      }
+    } catch (error) {
+      // A history query failure must not prevent live reactions.
+      // ignore: avoid_print
+      print('[live_reaction] recent reaction load failed: $error');
+    }
   }
 
   int _nextId(int roomId) {
