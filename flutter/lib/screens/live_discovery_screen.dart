@@ -832,22 +832,22 @@ class _PeopleYouFollow extends ConsumerWidget {
           child: SectionHeader(title: 'From People You Follow'),
         ),
         SizedBox(
-          height: LiveRoomCardMetrics.height,
+          height: 278,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: mine.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 16),
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
             itemBuilder: (context, index) {
               final room = mine[index];
               return GestureDetector(
                 onTap: () => onEnter(context, room),
                 child: Container(
-                  width: LiveRoomCardMetrics.width,
-                  padding: const EdgeInsets.all(LiveRoomCardMetrics.padding),
+                  width: 260,
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(LiveRoomCardMetrics.radius),
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.border),
                   ),
                   child: Column(
@@ -889,6 +889,29 @@ class _PeopleYouFollow extends ConsumerWidget {
                                     ),
                                   ),
                                 ),
+                              Positioned(
+                                left: 8,
+                                top: 8,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.red,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Text(
+                                    'LIVE',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.5,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
                               const Positioned(
                                 right: 6,
                                 bottom: 6,
