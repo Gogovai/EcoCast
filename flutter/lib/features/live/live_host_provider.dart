@@ -200,8 +200,16 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
   Future<void> startLive() =>
       _apply(() => ref.read(liveHostRepositoryProvider).startLive(_roomId));
 
-  Future<void> endLive() =>
-      _apply(() => ref.read(liveHostRepositoryProvider).endLive(_roomId));
+  Future<void> endLive() async {
+    // Other host-control calls use a single-flight guard. Wait for that
+    // operation to settle rather than silently skipping the critical end-live
+    // mutation when the creator taps End during a pending control update.
+    while (!_disposed && state.busy) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (_disposed) return;
+    await _apply(() => ref.read(liveHostRepositoryProvider).endLive(_roomId));
+  }
 
   Future<void> setMicMuted(bool muted) => _apply(
         () => ref.read(liveHostRepositoryProvider).setMicMuted(_roomId, muted),
