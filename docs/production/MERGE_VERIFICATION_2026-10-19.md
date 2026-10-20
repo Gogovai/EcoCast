@@ -112,3 +112,94 @@ deploy check.
   here for how each item is handled on master.
 - `E2E_*` artifacts and QA logs are intentionally **not** committed (tokens /
   scratch output; see `.gitignore`).
+
+---
+
+## 6. Live audio and recording follow-up — 2026-10-20
+
+Merged `fix/live-audio-state-truthfulness` into `master` without rewriting
+history:
+
+| Ref | Before | After |
+|---|---|---|
+| `origin/master` | `4e5ee5a` | `08d236e` (fast-forward) |
+| `fix/live-audio-state-truthfulness` | `ef02041` | `08d236e`, pushed |
+
+The branch had already reconciled an earlier `origin/master` (`4b869f0`); this
+merge brought master's parallel live-room work (`4e5ee5a`) and the remaining
+fixes together.
+
+### Root causes fixed
+
+1. **Approved speaker not audible.** The stage stream and live-stats stream
+   subscribed to channel names that did not match the canonical room channels,
+   and role changes could be missed between membership and speaker-request
+   events. Both repositories now use the canonical channel names
+   (`live-stage-status:<roomUuid>`, `live-stats-members:<roomUuid>`) and re-read
+   membership before granting audio. On-stage listeners got real mic/unmute and
+   Leave Stage controls, and reconnect is driven by the authoritative stage
+   state (`forceReconnect`).
+2. **`invalid token: revoked` on stage rejoin.** `livekit-server-sdk@2.10.1`
+   minted LiveKit grants with `nbf: 0` and no `jti`. After
+   `livekit-sync-participant-role` updated permissions, LiveKit revoked tokens
+   whose `nbf` predated the update, so the next reconnect failed. `livekit-token`
+   now re-signs the grant with `nbf = issuedAt` and a unique `jti` (the SDK
+   2.15.4 behaviour) using `jose`.
+3. **`HTTP 500: LiveKit did not return an egress ID`.** Egress was configured
+   with Supabase's new-format storage keys, which Storage rejects for S3
+   session authentication (`SignatureDoesNotMatch … session token should be a
+   valid JWT token`). `livekit-room-recording` now supports
+   `LIVEKIT_EGRESS_S3_MODE=session` (`access_key` = project ref, `secret` =
+   legacy anon JWT, `session_token` = legacy service-role JWT), validates the
+   mode/credentials, fails fast when Egress does not start, reports Egress
+   status on failure, and keeps stop requests idempotent: while the upload is
+   still pending it returns `202` so the client can retry, and it returns a
+   meaningful error if Egress reports `EGRESS_FAILED`/`EGRESS_ABORTED`.
+
+### Verification on merged master
+
+| Gate | Command | Result |
+|---|---|---|
+| Static analysis | `flutter analyze` | **PASS** — "No issues found!" |
+| Unit/widget tests | `flutter test` | **PASS** — 154 tests |
+| Edge type check | `npx -y deno check --no-lock …` | **PASS** for `livekit-token` and `livekit-room-recording` |
+| Live E2E (local release build, production origin) | `node test_e2e_listener_verify.js` | **31 passed / 2 failed** |
+
+The two failures are the pre-existing participants-list name-display checks
+(`e2e-listener` names not rendered in the card); they are unrelated to audio or
+recording and were not changed here.
+
+Live evidence from the final runs:
+
+- Host audio reaches listeners (Web Audio peak 1.0); an approved speaker
+  publishes a real track and the host receives it; mute drops the peak below
+  0.01 and unmute restores it above 0.02.
+- After the `nbf`/`jti` fix, leaving the stage and reconnecting succeeds with
+  `canPublish=false` and remote host audio still audible — no `revoked` error.
+- Mixed recording start/stop/finalize produced
+  `EG_SeuAs3h4bTDs` / 104,227 bytes with `RecordingMetadata.egress_active=false`
+  on the merged function; the preceding run produced `EG_WFPbnyKLVez4` /
+  129,723 bytes. Three consecutive recording runs finalized successfully.
+
+### Deployment state
+
+- `livekit-token` and `livekit-room-recording` were deployed to project
+  `rxhtbajuimtfnjbqhfji` from `flutter/supabase/functions` (the canonical copy;
+  root `supabase/functions` mirrors are byte-identical).
+- Egress secrets were set through `supabase secrets set --env-file` and are
+  server-side only. Names: `LIVEKIT_EGRESS_S3_MODE`,
+  `LIVEKIT_EGRESS_S3_SESSION_SECRET`, `LIVEKIT_EGRESS_S3_SESSION_TOKEN`. The
+  older static S3 pair is inert in session mode. No secret values are recorded
+  in the repository or this document. Credentials pasted into chat during
+  debugging should still be rotated.
+
+### Remaining blockers (unchanged)
+
+- GitHub Actions is still billing-blocked; the new worker deploy workflow and
+  the recording/token functions were verified by manual deploy, not CI.
+- The background-audio worker is still not deployed, so live music remains
+  unverified.
+- Master's migrations remain unapplied to the linked production database.
+- Audio was measured through Web Audio energy in headless Chromium; no physical
+  device or acoustic pass has been performed.
+
