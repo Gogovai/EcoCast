@@ -745,11 +745,11 @@ class _CreatorsGrid extends StatelessWidget {
     final normalizedDisplayName = (currentDisplayName ?? '')
         .trim()
         .toLowerCase()
-        .replaceAll(RegExp(r'\\s+'), ' ');
+        .replaceAll(RegExp(r'\s+'), ' ');
     final filteredItems = items.where((creator) {
       final creatorHandle = normalizeHandle(creator.handle);
       final creatorName = creator.name.trim().toLowerCase()
-          .replaceAll(RegExp(r'\\s+'), ' ');
+          .replaceAll(RegExp(r'\s+'), ' ');
       // Prefer the stable handle. If Google/OAuth profile setup has not yet
       // supplied a username, fall back to the current display name so a
       // creator is not prompted to follow their own account.
