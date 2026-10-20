@@ -31,7 +31,9 @@ double _discoveryCardWidth(double maxWidth) {
       : available >= 500
       ? 3
       : 2;
-  return ((available - 14 * (columns - 1)) / columns).clamp(128.0, 220.0);
+  return ((available - 14 * (columns - 1)) / columns)
+      .clamp(128.0, 220.0)
+      .toDouble();
 }
 
 final _discoverCategoriesProvider = FutureProvider<List<DiscoverCategory>>(
@@ -526,14 +528,15 @@ class _LiveRoomsGrid extends ConsumerWidget {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 1100
+            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity);
+            final columns = availableWidth >= 1050
                 ? 4
-                : constraints.maxWidth >= 720
+                : availableWidth >= 680
                 ? 3
                 : 2;
             final gap = 14.0;
             final width =
-                (constraints.maxWidth - gap * (columns - 1)) / columns;
+                (availableWidth - gap * (columns - 1)) / columns;
             return DiscoveryGrid(
               spacing: gap,
               runSpacing: 18,
@@ -594,14 +597,17 @@ class _PodcastsGrid extends StatelessWidget {
         DiscoverySectionHeader(title: title, onSeeAll: onSeeAll),
         LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 1100
+            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity);
+            final columns = availableWidth >= 1050
                 ? 5
-                : constraints.maxWidth >= 720
+                : availableWidth >= 760
                 ? 4
+                : availableWidth >= 500
+                ? 3
                 : 2;
             final gap = 14.0;
             final width =
-                (constraints.maxWidth - gap * (columns - 1)) / columns;
+                (availableWidth - gap * (columns - 1)) / columns;
             return DiscoveryGrid(
               spacing: gap,
               runSpacing: 18,
