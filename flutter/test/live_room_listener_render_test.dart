@@ -246,6 +246,7 @@ class _FailedLiveVoiceNotifier extends LiveVoiceNotifier {
   Future<void> connect(
     int roomId, {
     required bool canPublish,
+    bool forceReconnect = false,
     required AppUser user,
   }) async {
     throw StateError('LiveKit connection failed');

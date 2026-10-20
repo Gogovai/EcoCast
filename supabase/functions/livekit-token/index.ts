@@ -19,6 +19,7 @@
 
 import { AccessToken } from 'npm:livekit-server-sdk@2.10.1';
 import { TrackSource } from 'npm:@livekit/protocol';
+import { SignJWT, decodeJwt } from 'npm:jose@5';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const livekitUrl = Deno.env.get('LIVEKIT_URL') ?? '';
@@ -61,6 +62,24 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
+// LiveKit revokes tokens issued before a participant's permission update and
+// uses the JWT `nbf` claim to decide whether a credential predates that
+// revocation. The SDK (2.10.x) pins `nbf` to 0 (the Unix epoch), so every
+// freshly minted token looks older than any permission change and is rejected
+// with "invalid token: revoked" after a promote/mute/leave-stage sync. It also
+// omits `jti`, so two mints in the same second are byte-identical and a retry
+// reuses the revoked token. Re-sign the same claims with the issuance time in
+// `nbf` (matching SDK 2.15.4+ behavior) and a unique `jti`.
+async function withUniqueJti(token: string, apiSecret: string) {
+  const payload = decodeJwt(token);
+  const issuedAt = Math.floor(Date.now() / 1000);
+  return await new SignJWT(payload)
+    .setProtectedHeader({ alg: 'HS256' })
+    .setNotBefore(issuedAt)
+    .setJti(crypto.randomUUID())
+    .sign(new TextEncoder().encode(apiSecret));
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', {
@@ -98,7 +117,7 @@ Deno.serve(async (req) => {
   // Validate the room exists (roomName is the live_audio_rooms "Id" uuid).
   const { data: room, error: roomError } = await serviceClient
     .from('live_audio_rooms')
-    .select('"Id","Status","HostCreatorId","IsLocked"')
+    .select('"Id","Status","HostCreatorId","IsLocked","FollowersOnly"')
     .eq('Id', roomName)
     .maybeSingle();
   if (roomError || !room) return json(403, { error: 'Room not found' });
@@ -107,6 +126,20 @@ Deno.serve(async (req) => {
   const isHost = room['HostCreatorId'] === user.id;
   if (!isHost && room['IsLocked'] === true) {
     return json(403, { error: 'This live room is locked' });
+  }
+  if (!isHost && room['FollowersOnly'] === true) {
+    const { data: follow, error: followError } = await serviceClient
+      .from('user_follows')
+      .select('follower_id')
+      .eq('follower_id', user.id)
+      .eq('following_id', room['HostCreatorId'])
+      .maybeSingle();
+    if (followError) {
+      return json(503, { error: 'Could not verify follower-only room access' });
+    }
+    if (!follow) {
+      return json(403, { error: 'Follow the host to join this live room' });
+    }
   }
   let memberRole: string | null = null;
   let memberMuted = false;
@@ -173,6 +206,6 @@ Deno.serve(async (req) => {
     canPublishSources: canPublish ? [TrackSource.MICROPHONE] : [],
   });
 
-  const token = await at.toJwt();
+  const token = await withUniqueJti(await at.toJwt(), livekitApiSecret);
   return json(200, { token, url: livekitUrl });
 });
