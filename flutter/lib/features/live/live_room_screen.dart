@@ -722,6 +722,15 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           recording.mimeType,
         );
       }
+    } else if (LiveRecorder.instance.isRecording) {
+      // The server Egress is the authoritative mixed recording. Stop any
+      // local capture to release the microphone, but never publish it as a
+      // misleading second recording when server recovery is required.
+      try {
+        await LiveRecorder.instance.stop();
+      } catch (error) {
+        debugPrint('[live_room] local recording cleanup failed: $error');
+      }
     }
 
     await ref.read(liveHostProvider.notifier).endLive();
