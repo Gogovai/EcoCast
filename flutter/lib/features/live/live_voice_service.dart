@@ -961,8 +961,11 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       final selected = state.selectedInputDevice;
       await local.setMicrophoneEnabled(
         enabled,
-        audioCaptureOptions: enabled && selected != null
-            ? _audioCaptureOptions(selected.deviceId)
+        // Always request browser/OS voice processing, even when the user has
+        // not explicitly selected an input device. Without this, the first
+        // stage publication could bypass echo cancellation and noise control.
+        audioCaptureOptions: enabled
+            ? _audioCaptureOptions(selected?.deviceId)
             : null,
       );
       final published = _localAudioPublished(room, state.canPublish);
