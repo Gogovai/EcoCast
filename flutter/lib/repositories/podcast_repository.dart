@@ -456,10 +456,9 @@ class SupabasePodcastRepository implements PodcastRepository {
     '"IsPremium"',
   ];
 
-  /// Migration-verified subset of [_episodeColumns] for environments that have
-  /// not applied `20261010000000_standalone_episodes.sql` (which adds
-  /// `"CreatorId"`). Losing only the creator attribution beats failing the
-  /// whole episode listing with a schema error.
+  /// Migration-verified subset of [_episodeColumns] for older environments
+  /// that have not applied the standalone-episode schema migration. Losing only
+  /// creator attribution beats failing the whole episode listing with a schema error.
   static const List<String> _episodeColumnsPortable = [
     '"Id"',
     '"PublicId"',
