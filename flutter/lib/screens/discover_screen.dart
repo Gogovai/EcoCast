@@ -753,9 +753,11 @@ class _CreatorsGrid extends StatelessWidget {
       // Prefer the stable handle. If Google/OAuth profile setup has not yet
       // supplied a username, fall back to the current display name so a
       // creator is not prompted to follow their own account.
-      if (normalizedUsername.isNotEmpty) {
+      if (normalizedUsername.isNotEmpty && creatorHandle.isNotEmpty) {
         return creatorHandle != normalizedUsername;
       }
+      // If the recommendation has no usable handle, fall back to the display
+      // name even when the current account already has a username.
       return normalizedDisplayName.isEmpty ||
           creatorName != normalizedDisplayName;
     }).toList();
