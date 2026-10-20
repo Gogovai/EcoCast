@@ -340,12 +340,26 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       await local.setMicrophoneEnabled(false);
       await local.setMicrophoneEnabled(
         true,
-        audioCaptureOptions: AudioCaptureOptions(deviceId: device.deviceId),
+        audioCaptureOptions: _audioCaptureOptions(device.deviceId),
       );
     } catch (_) {
       // Keep the last known state — the next unmute applies the device.
     }
   }
+
+  /// Uses explicit voice-processing settings for clearer speech and to reduce
+  /// acoustic feedback when devices are in the same room. Platform support can
+  /// vary, but LiveKit applies the supported echo/noise/gain controls.
+  AudioCaptureOptions _audioCaptureOptions([String? deviceId]) =>
+      AudioCaptureOptions(
+        deviceId: deviceId,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        highPassFilter: true,
+        voiceIsolation: true,
+        typingNoiseDetection: true,
+      );
 
   /// Joins the voice room for [roomId] (re-connects if the room changed).
   ///
@@ -514,7 +528,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           await local.setMicrophoneEnabled(
             true,
             audioCaptureOptions: selected != null
-                ? AudioCaptureOptions(deviceId: selected.deviceId)
+                ? _audioCaptureOptions(selected.deviceId)
                 : null,
           );
           if (!_localAudioPublished(room, canPublish)) {
@@ -645,7 +659,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       await local.setMicrophoneEnabled(
         true,
         audioCaptureOptions: selected != null
-            ? AudioCaptureOptions(deviceId: selected.deviceId)
+            ? _audioCaptureOptions(selected.deviceId)
             : null,
       );
       _log('Mic track re-published successfully');
@@ -905,7 +919,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       await local.setMicrophoneEnabled(
         enabled,
         audioCaptureOptions: enabled && selected != null
-            ? AudioCaptureOptions(deviceId: selected.deviceId)
+            ? _audioCaptureOptions(selected.deviceId)
             : null,
       );
       state = state.copyWith(
