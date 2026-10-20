@@ -54,7 +54,8 @@ class FcmService {
     if (_started) return;
     _started = true;
 
-    // Mobile-only for now — web requires service-worker setup.
+    // Web push uses the checked-in Firebase messaging service worker.
+    // A Firebase Web Push (VAPID) key is still required at build time.
     if (!kIsWeb && !Platform.isAndroid && !Platform.isIOS) return;
 
     // Demo mode (no real Supabase credentials) has no auth state to bind to.
@@ -109,14 +110,14 @@ class FcmService {
   Future<void> _onAuthenticated() async {
     if (!_firebaseReady) return;
 
-    if (Platform.isIOS) {
-      // iOS permission prompt (alert/badge/sound).
+    if (kIsWeb || Platform.isIOS) {
+      // Browser and iOS notification permission is managed by Firebase.
       final settings = await FirebaseMessaging.instance
           .requestPermission(alert: true, badge: true, sound: true);
       final status = settings.authorizationStatus;
       if (status != AuthorizationStatus.authorized &&
           status != AuthorizationStatus.provisional) {
-        debugPrint('FcmService: iOS notification permission not granted.');
+        debugPrint('FcmService: notification permission not granted.');
         return;
       }
     } else {
@@ -154,6 +155,17 @@ class FcmService {
   Future<String?> _deviceToken() async {
     try {
       final messaging = FirebaseMessaging.instance;
+      if (kIsWeb) {
+        const vapidKey = String.fromEnvironment('FCM_VAPID_KEY');
+        if (vapidKey.isEmpty) {
+          debugPrint(
+            'FcmService: web push token not registered; '
+            'build with --dart-define=FCM_VAPID_KEY=<Firebase Web Push key>.',
+          );
+          return null;
+        }
+        return await messaging.getToken(vapidKey: vapidKey);
+      }
       if (Platform.isIOS) {
         var token = await messaging.getAPNSToken();
         for (var i = 0; i < 10 && token == null; i++) {
@@ -169,7 +181,8 @@ class FcmService {
     }
   }
 
-  String get _platformName => Platform.isIOS ? 'ios' : 'android';
+  String get _platformName =>
+      kIsWeb ? 'web' : (Platform.isIOS ? 'ios' : 'android');
 
   /// Registers [token] only when an authenticated Supabase user exists.
   Future<void> _onToken(String token, {required String platform}) async {
