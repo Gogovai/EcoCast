@@ -119,6 +119,16 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
   String _friendlyError(Object error) {
     final raw = error.toString();
     if (raw.startsWith('Bad state: ')) return raw.substring(11);
+
+    // A music file may upload successfully while the separate LiveKit audio
+    // worker fails to join or acknowledge playback. Do not hide that failure
+    // behind the generic live-controls message.
+    final normalized = raw.toLowerCase();
+    if (normalized.contains('background audio') ||
+        normalized.contains('livekit-background-audio') ||
+        normalized.contains('status: 503')) {
+      return 'The music file may have uploaded, but LiveKit did not confirm playback. The background-audio worker needs attention; try again after it is available.';
+    }
     return 'Live controls could not be updated. Please try again.';
   }
 
