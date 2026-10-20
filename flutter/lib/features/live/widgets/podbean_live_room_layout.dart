@@ -270,10 +270,11 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
                         ),
                 ),
               ),
-              if (!widget.isHost)
-                Positioned.fill(
-                  child: FloatingReactionsLayer(roomId: widget.room.id),
-                ),
+              // The host and every listener subscribe to the same room-wide
+              // reaction feed, so animations appear on every participant's UI.
+              Positioned.fill(
+                child: FloatingReactionsLayer(roomId: widget.room.id),
+              ),
               if (voice.needsAudioUnlock)
                 const Positioned(
                   top: 12,
