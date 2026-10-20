@@ -357,7 +357,6 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         noiseSuppression: true,
         autoGainControl: true,
         highPassFilter: true,
-        voiceIsolation: true,
         typingNoiseDetection: true,
       );
 
