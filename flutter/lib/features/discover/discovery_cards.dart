@@ -428,9 +428,7 @@ class PodcastCard extends StatelessWidget {
             width: width,
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: Border.all(
-                color: AppColors.coral.withValues(alpha: 0.24),
-              ),
+              border: Border.all(color: AppColors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
