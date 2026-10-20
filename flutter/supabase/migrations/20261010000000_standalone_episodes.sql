@@ -19,7 +19,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $episode_owner$
 BEGIN
   IF NEW."CreatorId" IS NULL AND NEW."PodcastId" IS NOT NULL THEN
     SELECT p."CreatorId" INTO NEW."CreatorId"
@@ -28,7 +28,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$episode_owner$;
 
 DROP TRIGGER IF EXISTS trg_populate_episode_creator_id ON public.episodes;
 CREATE TRIGGER trg_populate_episode_creator_id
@@ -54,7 +54,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $episode_count$
 DECLARE
   v_old_podcast_id uuid;
   v_new_podcast_id uuid;
@@ -93,7 +93,7 @@ BEGIN
 
   RETURN NULL;
 END;
-$;
+$episode_count$;
 
 DROP TRIGGER IF EXISTS trg_sync_podcast_episode_count ON public.episodes;
 CREATE TRIGGER trg_sync_podcast_episode_count
