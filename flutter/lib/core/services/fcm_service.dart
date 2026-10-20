@@ -55,7 +55,7 @@ class FcmService {
     _started = true;
 
     // Web push uses the checked-in Firebase messaging service worker.
-    // A Firebase Web Push (VAPID) key is still required at build time.
+    // A custom Firebase Web Push (VAPID) key can be injected at build time.
     if (!kIsWeb && !Platform.isAndroid && !Platform.isIOS) return;
 
     // Demo mode (no real Supabase credentials) has no auth state to bind to.
