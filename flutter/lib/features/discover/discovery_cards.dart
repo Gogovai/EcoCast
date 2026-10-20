@@ -838,13 +838,30 @@ class DiscoveryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: padding,
-      child: Wrap(
-        alignment: WrapAlignment.start,
-        runAlignment: WrapAlignment.start,
-        crossAxisAlignment: WrapCrossAlignment.start,
-        spacing: spacing,
-        runSpacing: runSpacing,
-        children: children,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final availableWidth = constraints.maxWidth;
+          final columns = DiscoveryGridMetrics.columnsFor(availableWidth);
+          final maxRowWidth =
+              columns * 220.0 + spacing * (columns - 1);
+          // Cap the grid to the selected number of card columns. Without this
+          // constraint, a Wrap could fit a sixth card on wide monitors even
+          // though the responsive width calculation was designed for five.
+          return Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: availableWidth.clamp(0.0, maxRowWidth).toDouble(),
+              child: Wrap(
+                alignment: WrapAlignment.start,
+                runAlignment: WrapAlignment.start,
+                crossAxisAlignment: WrapCrossAlignment.start,
+                spacing: spacing,
+                runSpacing: runSpacing,
+                children: children,
+              ),
+            ),
+          );
+        },
       ),
     );
   }
