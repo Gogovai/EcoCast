@@ -1540,13 +1540,25 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                       semanticLabel: 'Request to speak',
                       onTap: widget.onRequestStage,
                     )
-                  else
+                  else ...[
+                    _CircleActionButton(
+                      icon: widget.voice.micEnabled
+                          ? Icons.mic
+                          : Icons.mic_off_rounded,
+                      semanticLabel: widget.voice.micEnabled
+                          ? 'Mute microphone'
+                          : 'Unmute microphone',
+                      onTap: widget.onToggleMic,
+                      active: !widget.voice.micEnabled,
+                    ),
+                    const SizedBox(width: 6),
                     _CircleActionButton(
                       icon: Icons.call_end_rounded,
                       semanticLabel: 'Leave stage',
                       onTap: widget.onLeaveStage,
                       active: true,
-                    )
+                    ),
+                  ]
                 else
                   _CircleActionButton(
                     icon: Icons.tune,

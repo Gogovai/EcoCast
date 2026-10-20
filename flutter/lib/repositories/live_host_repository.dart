@@ -1045,62 +1045,89 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     int roomId,
     StreamController<LiveStageStatus> controller,
   ) async {
+    debugPrint('[stage] setup invoked room=$roomId');
     final uuid = await _roomUuidByPublicId(roomId);
     final userId = _client.auth.currentUser?.id;
+    debugPrint(
+      '[stage] setup room=$roomId uuid=$uuid user=$userId '
+      'closed=${controller.isClosed}',
+    );
     if (uuid == null || userId == null || controller.isClosed) return;
 
     Future<void> emitCurrent() async {
       if (!controller.hasListener || controller.isClosed) return;
-      // The join RPC closes prior memberships, but defensive: a legacy
-      // duplicate active row would make `.maybeSingle()` throw a 406
-      // (object+json requires exactly one row), so pin to the newest.
-      final member = await _client
-          .from('live_room_members')
-          .select('"Role","IsMuted"')
-          .eq('RoomId', uuid)
-          .eq('UserId', userId)
-          .isFilter('"LeftAt"', null)
-          .order('"JoinedAt"', ascending: false)
-          .limit(1)
-          .maybeSingle();
-      final role = member?['Role'] as String?;
-      if (role == 'host' || role == 'co_host' || role == 'speaker') {
-        controller.add(
-          LiveStageStatus(
-            StageStatus.speaker,
-            isMuted: member?['IsMuted'] as bool? ?? false,
-          ),
+      try {
+        // The join RPC closes prior memberships, but defensive: a legacy
+        // duplicate active row would make `.maybeSingle()` throw a 406
+        // (object+json requires exactly one row), so pin to the newest.
+        final member = await _client
+            .from('live_room_members')
+            .select('"Role","IsMuted","IsForceMuted"')
+            .eq('RoomId', uuid)
+            .eq('UserId', userId)
+            .isFilter('"LeftAt"', null)
+            .order('"JoinedAt"', ascending: false)
+            .limit(1)
+            .maybeSingle();
+        final role = member?['Role'] as String?;
+        if (role == 'host' || role == 'co_host' || role == 'speaker') {
+          debugPrint('[stage] emit room=$roomId role=$role');
+          controller.add(
+            LiveStageStatus(
+              StageStatus.speaker,
+              isMuted:
+                  (member?['IsMuted'] as bool?) == true ||
+                  (member?['IsForceMuted'] as bool?) == true,
+            ),
+          );
+          return;
+        }
+        final pending = await _client
+            .from('live_speaker_requests')
+            .select('status')
+            .eq('room_id', uuid)
+            .eq('user_id', userId)
+            .eq('status', 'pending')
+            .order('created_at', ascending: false)
+            .limit(1)
+            .maybeSingle();
+        debugPrint(
+          '[stage] emit room=$roomId role=$role pending=${pending != null}',
         );
-        return;
+        controller.add(
+          pending == null
+              ? const LiveStageStatus(StageStatus.listener)
+              : const LiveStageStatus(StageStatus.pending),
+        );
+      } catch (error) {
+        debugPrint('[stage] emit failed room=$roomId: $error');
+        rethrow;
       }
-      final pending = await _client
-          .from('live_speaker_requests')
-          .select('status')
-          .eq('room_id', uuid)
-          .eq('user_id', userId)
-          .eq('status', 'pending')
-          .order('created_at', ascending: false)
-          .limit(1)
-          .maybeSingle();
-      controller.add(
-        pending == null
-            ? const LiveStageStatus(StageStatus.listener)
-            : const LiveStageStatus(StageStatus.pending),
-      );
     }
 
     await emitCurrent();
     if (controller.isClosed) return;
 
     void onMemberChange(Map<String, dynamic> record) {
+      debugPrint(
+        '[stage] member event room=$roomId user=${record['UserId']} '
+        'keys=${record.keys.take(4).toList()}',
+      );
       if (record['UserId'] == userId) emitCurrent();
     }
 
     void onRequestChange(Map<String, dynamic> record) {
+      debugPrint(
+        '[stage] request event room=$roomId user=${record['user_id']} '
+        'status=${record['status']}',
+      );
       if (record['user_id'] != userId) return;
       switch (record['status'] as String?) {
         case 'approved':
-          controller.add(LiveStageStatus(StageStatus.speaker));
+          // Approval and membership changes can arrive on separate Realtime
+          // channels. Re-read the canonical membership before granting a mic,
+          // including host-enforced mute flags.
+          unawaited(emitCurrent());
         case 'rejected':
           controller.add(const LiveStageStatus(StageStatus.rejected));
         case 'pending':
@@ -1111,7 +1138,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     }
 
     final channel = _client
-        .channel('live-stage:$roomId')
+        .channel('live-stage-status:$roomId')
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
           schema: 'public',

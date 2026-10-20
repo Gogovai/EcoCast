@@ -250,6 +250,42 @@ void main() {
     },
   );
 
+  test(
+    'overlapping stage reconnects keep the room ID for later role changes',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          liveVoiceProvider.overrideWith(
+            () => LiveVoiceNotifier(
+              permissionStatusSource: () async => PermissionStatus.granted,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(liveVoiceProvider.notifier);
+
+      await notifier.connect(1, canPublish: false, user: _demoUser);
+      notifier.state = const LiveVoiceState(
+        status: LiveVoiceStatus.error,
+        canPublish: true,
+        error: 'simulated transport failure',
+      );
+
+      await Future.wait([
+        notifier.setPublishEnabled(true),
+        notifier.setPublishEnabled(true),
+      ]);
+      await notifier.setPublishEnabled(false);
+
+      final state = container.read(liveVoiceProvider);
+      expect(state.isConnected, isTrue);
+      expect(state.canPublish, isFalse);
+      expect(state.micEnabled, isFalse);
+      expect(state.localAudioPublished, isFalse);
+    },
+  );
+
   test('publish readiness requires a real microphone track for speakers', () {
     const grantedWithoutTrack = LiveVoiceState(
       status: LiveVoiceStatus.connected,

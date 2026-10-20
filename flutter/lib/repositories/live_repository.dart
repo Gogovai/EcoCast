@@ -509,7 +509,7 @@ class SupabaseLiveRepository implements LiveRepository {
         )
         .subscribe();
     final ch2 = _client
-        .channel('live-stage:$id')
+        .channel('live-stats-members:$id')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',

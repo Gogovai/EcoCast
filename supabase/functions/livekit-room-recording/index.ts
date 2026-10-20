@@ -13,6 +13,24 @@ function reply(status: number, body: Record<string, unknown>) {
 function livekitHttpUrl(value: string) {
   return value.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:").replace(/\/$/, "");
 }
+function egressIdFrom(value: unknown): string | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  for (const key of ["egress_id", "egressId", "egressID"]) {
+    const id = record[key];
+    if (typeof id === "string" && id.trim()) return id.trim();
+  }
+  for (const key of ["egress_info", "egressInfo", "data", "result"]) {
+    const id = egressIdFrom(record[key]);
+    if (id) return id;
+  }
+  return null;
+}
+function safeEgressCode(value: unknown): string {
+  return typeof value === "string" && /^[A-Z0-9_]+$/i.test(value)
+    ? value
+    : "unknown";
+}
 async function egressRequest(path: string, body: Record<string, unknown>, baseUrl: string, key: string, secret: string) {
   const token = new AccessToken(key, secret, { identity: "ecocast-egress-control", ttl: "5m" });
   token.addGrant({ roomRecord: true });
@@ -26,12 +44,22 @@ async function egressRequest(path: string, body: Record<string, unknown>, baseUr
   let data: Record<string, unknown> = {};
   try { data = JSON.parse(text); } catch { /* Twirp may return plain text errors. */ }
   if (!response.ok) {
-    console.error("[livekit-room-recording] Egress request failed", path, response.status, text);
-    const message = [data.msg, data.message, data.error]
-      .find((value) => typeof value === "string" && value.trim().length > 0);
-    throw new Error(typeof message === "string" ? message : `LiveKit Egress request failed (${response.status}): ${text.slice(0, 500)}`);
+    const code = safeEgressCode(data.code);
+    console.error("[livekit-room-recording] Egress request failed", path, response.status, code);
+    throw new Error(
+      `LiveKit Egress ${path} failed (HTTP ${response.status}, ${code}). Check Egress service health and storage configuration.`,
+    );
   }
   return data;
+}
+
+// Reads a single Egress job so a start request can detect a job that LiveKit
+// accepted (it returned an ID) but that immediately failed, e.g. because the
+// storage credentials were rejected.
+async function listEgress(egressId: string, baseUrl: string, key: string, secret: string) {
+  const data = await egressRequest("ListEgress", { egress_id: egressId }, baseUrl, key, secret);
+  const items = Array.isArray(data.items) ? data.items as Record<string, unknown>[] : [];
+  return items.find((entry) => entry.egress_id === egressId || entry.egressId === egressId) ?? null;
 }
 
 Deno.serve(async (req: Request) => {
@@ -49,6 +77,18 @@ Deno.serve(async (req: Request) => {
     const s3Endpoint = Deno.env.get("LIVEKIT_EGRESS_S3_ENDPOINT") ?? "";
     const s3Region = Deno.env.get("LIVEKIT_EGRESS_S3_REGION") ?? "";
     const s3Bucket = Deno.env.get("LIVEKIT_EGRESS_S3_BUCKET") || "audio";
+    // Supabase Storage S3 can also be authenticated with a session token
+    // (`access_key` = project ref, `secret` = legacy anon JWT, `session_token` =
+    // a signed JWT). This avoids long-lived S3 access keys that can be deleted
+    // or rotated independently of this function. New-format publishable keys
+    // are NOT valid here: Storage only accepts the legacy anon JWT as the
+    // secret, so allow explicit overrides and reject non-JWT values.
+    const s3Mode = Deno.env.get("LIVEKIT_EGRESS_S3_MODE") ?? "static";
+    const isJwt = (value: string) => value.startsWith("eyJ") && value.split(".").length === 3;
+    const s3SessionSecretEnv = Deno.env.get("LIVEKIT_EGRESS_S3_SESSION_SECRET") ?? "";
+    const s3SessionTokenEnv = Deno.env.get("LIVEKIT_EGRESS_S3_SESSION_TOKEN") ?? "";
+    const s3SessionSecret = isJwt(s3SessionSecretEnv) ? s3SessionSecretEnv : isJwt(anonKey) ? anonKey : "";
+    const s3SessionToken = isJwt(s3SessionTokenEnv) ? s3SessionTokenEnv : isJwt(serviceKey) ? serviceKey : "";
     if (![supabaseUrl, anonKey, serviceKey, livekitUrl, livekitKey, livekitSecret].every(Boolean)) {
       return reply(503, { error: "LiveKit recording is not configured on the server." });
     }
@@ -94,7 +134,10 @@ Deno.serve(async (req: Request) => {
       } catch (error) {
         const message = String(error).toLowerCase();
         if (!message.includes("not found") && !message.includes("404") && !message.includes("does not exist")) {
-          console.error("[livekit-room-recording] DeleteRoom failed", error);
+          console.error(
+            "[livekit-room-recording] DeleteRoom failed",
+            error instanceof Error ? error.name : "unknown error",
+          );
           throw error;
         }
       }
@@ -102,15 +145,36 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "start") {
-      if (!s3AccessKey || !s3Secret || !s3Endpoint || !s3Region) {
+      if (s3Mode !== "static" && s3Mode !== "session") {
         return reply(503, {
-          error: "LiveKit Egress storage is not configured. Set LIVEKIT_EGRESS_S3_ACCESS_KEY, LIVEKIT_EGRESS_S3_SECRET, LIVEKIT_EGRESS_S3_ENDPOINT, and LIVEKIT_EGRESS_S3_REGION.",
+          error: "LIVEKIT_EGRESS_S3_MODE must be static or session.",
+        });
+      }
+      if (!s3Endpoint || !s3Region || (s3Mode !== "session" && (!s3AccessKey || !s3Secret))) {
+        return reply(503, {
+          error: "LiveKit Egress storage is not configured. Set LIVEKIT_EGRESS_S3_ENDPOINT and LIVEKIT_EGRESS_S3_REGION, plus either a static S3 key pair or LIVEKIT_EGRESS_S3_MODE=session.",
+        });
+      }
+      if (s3Mode === "session" && (!s3SessionSecret || !s3SessionToken)) {
+        return reply(503, {
+          error: "Supabase S3 session authentication requires the legacy anon JWT (LIVEKIT_EGRESS_S3_SESSION_SECRET) and a signed JWT session token (LIVEKIT_EGRESS_S3_SESSION_TOKEN).",
         });
       }
       if (egressId && storagePath && metadata.egress_active === true) {
         return reply(200, { ok: true, already_recording: true });
       }
       const path = `${user.id}/live_${roomPublicId}_${Date.now()}.mp3`;
+      const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
+      const s3Credentials = s3Mode === "session"
+        ? {
+            access_key: projectRef,
+            secret: s3SessionSecret,
+            session_token: s3SessionToken,
+          }
+        : {
+            access_key: s3AccessKey,
+            secret: s3Secret,
+          };
       // The raw LiveKit Twirp endpoint uses protobuf JSON field names. Its
       // response uses snake_case (egress_id), unlike the JS SDK's camelCase
       // object properties. Send snake_case explicitly and accept both response
@@ -122,8 +186,7 @@ Deno.serve(async (req: Request) => {
           file_type: "MP3",
           filepath: path,
           s3: {
-            access_key: s3AccessKey,
-            secret: s3Secret,
+            ...s3Credentials,
             endpoint: s3Endpoint,
             region: s3Region,
             bucket: s3Bucket,
@@ -131,20 +194,69 @@ Deno.serve(async (req: Request) => {
           },
         }],
       }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
-      const startedIdValue = [result.egress_id, result.egressId, result.egressID]
-        .find((value) => typeof value === "string" && value.trim().length > 0);
-      const startedId = typeof startedIdValue === "string" ? startedIdValue : "";
+      const startedId = egressIdFrom(result);
       if (!startedId) {
         console.error("[livekit-room-recording] Egress start response had no ID", {
           keys: Object.keys(result),
-          status: result.status,
-          error: result.error,
-          details: result.details,
+          status: safeEgressCode(result.status),
+          code: safeEgressCode(result.code),
+          nestedKeys: ["egress_info", "egressInfo", "data", "result"]
+            .filter((key) =>
+              result[key] &&
+              typeof result[key] === "object" &&
+              !Array.isArray(result[key])
+            )
+            .map((key) => ({
+              field: key,
+              keys: Object.keys(result[key] as Record<string, unknown>),
+            })),
         });
         throw new Error(
-          typeof result.error === "string" && result.error.trim()
-            ? `LiveKit Egress failed to start: ${result.error}`
-            : "LiveKit accepted the start request but returned no egress ID. Check LiveKit Egress service status and logs.",
+          `LiveKit returned no Egress ID (status: ${safeEgressCode(result.status)}, code: ${safeEgressCode(result.code)}). Check LiveKit Egress service health and logs.`,
+        );
+      }
+      // A returned ID is not proof the recording is healthy: Egress can accept
+      // the job and fail moments later (bad storage credentials, egress service
+      // outage). Surface that instead of marking the room as recording.
+      let lastError: string | null = null;
+      let confirmedActive = false;
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const job = await listEgress(startedId, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret)
+          .catch((error) => {
+            console.warn(
+              "[livekit-room-recording] Egress status check failed",
+              error instanceof Error ? error.name : "unknown error",
+            );
+            return null;
+          });
+        const state = typeof job?.status === "string" ? job.status : "";
+        if (state === "EGRESS_FAILED" || state === "EGRESS_ABORTED") {
+          lastError = state;
+          break;
+        }
+        if (state === "EGRESS_ACTIVE" || state === "EGRESS_STARTING") {
+          confirmedActive = true;
+          break;
+        }
+        if (state === "EGRESS_COMPLETE") {
+          lastError = "EGRESS_COMPLETE";
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      if (lastError || !confirmedActive) {
+        try {
+          await egressRequest("StopEgress", { egress_id: startedId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+        } catch (stopError) {
+          console.error(
+            "[livekit-room-recording] failed to stop failed Egress",
+            stopError instanceof Error ? stopError.name : "unknown error",
+          );
+        }
+        throw new Error(
+          lastError
+            ? `LiveKit Egress did not remain active (${lastError}). Check Egress service health and storage configuration.`
+            : "LiveKit returned an Egress ID, but its active state could not be confirmed. The recording was not marked active.",
         );
       }
       const { error: metadataError } = await admin.from("live_audio_rooms").update({
@@ -161,7 +273,10 @@ Deno.serve(async (req: Request) => {
         try {
           await egressRequest("StopEgress", { egress_id: startedId }, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
         } catch (stopError) {
-          console.error("[livekit-room-recording] failed to stop untracked Egress", stopError);
+          console.error(
+            "[livekit-room-recording] failed to stop untracked Egress",
+            stopError instanceof Error ? stopError.name : "unknown error",
+          );
         }
         throw new Error("Recording started, but room metadata could not be saved.");
       }
@@ -184,7 +299,10 @@ Deno.serve(async (req: Request) => {
       } catch (error) {
         // A repeated stop can return an error if the first request already
         // completed. Continue checking Storage before treating it as failure.
-        console.warn("[livekit-room-recording] StopEgress returned an error; checking upload", error);
+        console.warn(
+          "[livekit-room-recording] StopEgress returned an error; checking upload",
+          error instanceof Error ? error.name : "unknown error",
+        );
       }
     }
 
@@ -194,7 +312,19 @@ Deno.serve(async (req: Request) => {
       uploaded = await fileExists();
     }
     if (!uploaded) {
-      return reply(504, { error: "LiveKit stopped the recording but the audio file has not appeared in Storage yet. Retry End Recording; the recording metadata was retained." });
+      let egressStatus = "";
+      try {
+        const job = await listEgress(egressId, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+        egressStatus = safeEgressCode(job?.status);
+      } catch (statusError) {
+        console.warn(
+          "[livekit-room-recording] Egress status check failed after upload timeout",
+          statusError instanceof Error ? statusError.name : "unknown error",
+        );
+      }
+      return reply(504, {
+        error: `LiveKit stopped the recording but the audio file has not appeared in Storage yet.${egressStatus !== "unknown" ? ` Egress status: ${egressStatus}.` : ""} Retry End Recording; the recording metadata was retained.`,
+      });
     }
     const stoppedAt = metadata.egress_active === true || typeof metadata.egress_stopped_at !== "string"
       ? new Date().toISOString()
@@ -231,7 +361,10 @@ Deno.serve(async (req: Request) => {
       duration_seconds: durationSeconds,
     });
   } catch (error) {
-    console.error("[livekit-room-recording]", error);
+    console.error(
+      "[livekit-room-recording] request failed",
+      error instanceof Error ? error.name : "unknown error",
+    );
     return reply(500, { error: error instanceof Error ? error.message : "Server recording request failed." });
   }
 });

@@ -927,7 +927,13 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       ref.listen<AsyncValue<LiveStageStatus>>(
         liveStageStatusProvider(room.id),
         (previous, next) {
-          next.whenData((stage) => unawaited(_syncStageAudio(stage)));
+          next.whenData((stage) {
+            debugPrint(
+              '[stage] screen room=${room.id} status=${stage.status} '
+              'muted=${stage.isMuted}',
+            );
+            unawaited(_syncStageAudio(stage));
+          });
         },
       );
       // Riverpod 3 removed `ref.listen`'s `fireImmediately`, but an already

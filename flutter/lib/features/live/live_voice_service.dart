@@ -128,9 +128,7 @@ class LiveVoiceState {
     }
     if (isSimulated) return true;
     if (!hasRoom) return false;
-    return enabled
-        ? micEnabled && localAudioPublished
-        : !micEnabled;
+    return enabled ? micEnabled && localAudioPublished : !micEnabled;
   }
 
   /// Sentinel for [copyWith] to explicitly clear [selectedInputDevice] back
@@ -355,6 +353,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     int roomId, {
     required bool canPublish,
     required AppUser user,
+    bool forceReconnect = false,
   }) {
     final pending = _connectFuture;
     if (pending != null &&
@@ -363,7 +362,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       return pending;
     }
 
-    if (_roomId == roomId &&
+    if (!forceReconnect &&
+        _roomId == roomId &&
         canPublish == _canPublish &&
         (state.isSimulated ||
             (state.status == LiveVoiceStatus.connected && _room != null))) {
@@ -374,18 +374,19 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     _pendingConnectRoomId = roomId;
     _pendingConnectCanPublish = canPublish;
     late final Future<void> future;
-    future = _connectInternal(
-      roomId,
-      canPublish: canPublish,
-      user: user,
-      generation: generation,
-    ).whenComplete(() {
-      if (identical(_connectFuture, future)) {
-        _connectFuture = null;
-        _pendingConnectRoomId = null;
-        _pendingConnectCanPublish = null;
-      }
-    });
+    future =
+        _connectInternal(
+          roomId,
+          canPublish: canPublish,
+          user: user,
+          generation: generation,
+        ).whenComplete(() {
+          if (identical(_connectFuture, future)) {
+            _connectFuture = null;
+            _pendingConnectRoomId = null;
+            _pendingConnectCanPublish = null;
+          }
+        });
     _connectFuture = future;
     return future;
   }
@@ -722,16 +723,16 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       return;
     }
     if (enabled) {
-      // Force reconnection to trigger the mic permission check.
+      // Force reconnection to trigger the mic permission check and repair a
+      // missing local track without mutating the room ID used by concurrent
+      // stage updates.
       final targetRoomId = _roomId;
-      _roomId = 0; // ensures connect() won't early-return
-      try {
-        await connect(targetRoomId, canPublish: true, user: user);
-      } catch (e) {
-        // Restore room ID so subsequent calls don't target room 0.
-        _roomId = targetRoomId;
-        rethrow;
-      }
+      await connect(
+        targetRoomId,
+        canPublish: true,
+        user: user,
+        forceReconnect: true,
+      );
     } else {
       final targetRoomId = _roomId;
       await connect(targetRoomId, canPublish: false, user: user);
@@ -801,7 +802,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }) async {
     final room = _room;
     if (room == null) {
-      debugPrint('[bg_audio] Cannot start background audio: not connected to room');
+      debugPrint(
+        '[bg_audio] Cannot start background audio: not connected to room',
+      );
       return false;
     }
     final publisher = _bgAudioPublisher;
@@ -855,7 +858,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
   /// Stream of background audio publishing state changes.
   Stream<BackgroundAudioState> get backgroundAudioStateStream =>
-      _bgAudioPublisher?.stateStream ?? const Stream<BackgroundAudioState>.empty();
+      _bgAudioPublisher?.stateStream ??
+      const Stream<BackgroundAudioState>.empty();
 
   /// Sets the playback volume (0.0–1.0) for a remote speaker's audio track.
   /// Called by the host to independently control each speaker's volume.
@@ -1118,7 +1122,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           final hasRemote = room != null && _hasRemoteAudioTrack(room);
           // Check if this is the background audio track from the agent
           final participantMetadata = e.participant.metadata ?? '{}';
-          final isBackgroundAudio = participantMetadata.contains('background_audio_publisher');
+          final isBackgroundAudio = participantMetadata.contains(
+            'background_audio_publisher',
+          );
           state = state.copyWith(
             remoteAudioPlaying: hasRemote && (room.canPlaybackAudio),
             needsAudioUnlock: hasRemote && !(room.canPlaybackAudio),
@@ -1130,7 +1136,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             // the transport listen-only without ever granting the mic.
             unawaited(room.startAudio());
           }
-          _log('remote audio subscribed from=${e.participant.identity} isBackgroundAudio=$isBackgroundAudio');
+          _log(
+            'remote audio subscribed from=${e.participant.identity} isBackgroundAudio=$isBackgroundAudio',
+          );
         }
       case TrackUnsubscribedEvent e:
         if (e.track.kind == TrackType.AUDIO) {
@@ -1226,7 +1234,9 @@ final liveVoiceProvider = NotifierProvider<LiveVoiceNotifier, LiveVoiceState>(
 
 /// Stream provider for background audio publishing state.
 /// Allows UI to react to real-time publishing state changes.
-final backgroundAudioStateProvider = StreamProvider<BackgroundAudioState>((ref) {
+final backgroundAudioStateProvider = StreamProvider<BackgroundAudioState>((
+  ref,
+) {
   final notifier = ref.watch(liveVoiceProvider.notifier);
   return notifier.backgroundAudioStateStream;
 });
