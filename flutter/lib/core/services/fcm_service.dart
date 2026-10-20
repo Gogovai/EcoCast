@@ -29,7 +29,7 @@ import '../config/supabase_config.dart';
 ///     dropped in.
 ///   • Android registers the FCM token; iOS registers the raw APNs device
 ///     token (delivered by push-notify via APNs HTTP/2 with an ES256 JWT).
-///   • Web is skipped (needs a service-worker setup).
+///   • Web registers an FCM token when the service worker and VAPID key are configured.
 class FcmService {
   FcmService({required this.notifications});
 
