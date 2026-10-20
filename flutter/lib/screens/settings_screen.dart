@@ -223,7 +223,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 unawaited(
                                   ref
                                       .read(fcmServiceProvider)
-                                      .requestPermissionAndRegister(),
+                                      .requestPermissionAndRegister()
+                                      .then<void>((_) {}),
                                 );
                               }
                               _patch({'push_enabled': v});
