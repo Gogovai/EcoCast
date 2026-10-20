@@ -16,11 +16,29 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
+// Keep notification destinations aligned with the Flutter router.
+function notificationUrl(data = {}) {
+  if (data.url) return data.url;
+
+  const type = String(data.type || '').toLowerCase();
+  if (type === 'live' || type === 'live_started') {
+    const roomId = data.room_id || data.roomId;
+    if (roomId) return `/live-room/${encodeURIComponent(roomId)}`;
+  }
+
+  if (type === 'newepisode' || type === 'new_episode') {
+    const podcastId = data.podcast_id || data.podcastId;
+    if (podcastId) return `/podcast/${encodeURIComponent(podcastId)}`;
+  }
+
+  return '/notifications';
+}
+
 // Handle background messages.
 messaging.onBackgroundMessage((payload) => {
   const title = payload.notification?.title || 'EcoCast';
   const body = payload.notification?.body || '';
-  const url = payload.data?.url || '/live';
+  const url = notificationUrl(payload.data || {});
 
   self.registration.showNotification(title, {
     body,

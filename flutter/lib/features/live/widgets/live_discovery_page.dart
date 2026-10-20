@@ -270,7 +270,7 @@ class _LiveDiscoveryPageState extends ConsumerState<LiveDiscoveryPage> {
           const SizedBox(height: AppSpacing.m),
           // ── Horizontal card list ────────────────────────────
           SizedBox(
-            height: 240,
+            height: 292,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -342,14 +342,24 @@ class _LiveDiscoveryPageState extends ConsumerState<LiveDiscoveryPage> {
           // ── Responsive grid ─────────────────────────────────
           LayoutBuilder(
             builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 1050
+                  ? 4
+                  : constraints.maxWidth >= 680
+                  ? 3
+                  : 2;
+              final cardAspectRatio = constraints.maxWidth < 500
+                  ? 0.60
+                  : constraints.maxWidth < 850
+                  ? 0.66
+                  : 0.70;
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
                   mainAxisSpacing: AppSpacing.m,
                   crossAxisSpacing: AppSpacing.m,
-                  childAspectRatio: 0.75,
+                  childAspectRatio: cardAspectRatio,
                 ),
                 itemCount: section.rooms.length,
                 itemBuilder: (context, i) {

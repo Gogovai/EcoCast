@@ -21,6 +21,21 @@ import '../repositories/podcast_repository.dart';
 import '../responsive/responsive.dart';
 import 'main_shell.dart';
 
+/// Computes a consistent card width for a left-aligned responsive grid.
+double _discoveryCardWidth(double maxWidth) {
+  final available = (maxWidth - 40).clamp(0.0, double.infinity);
+  final columns = available >= 1050
+      ? 5
+      : available >= 760
+      ? 4
+      : available >= 500
+      ? 3
+      : 2;
+  return ((available - 14 * (columns - 1)) / columns)
+      .clamp(128.0, 220.0)
+      .toDouble();
+}
+
 final _discoverCategoriesProvider = FutureProvider<List<DiscoverCategory>>(
   (ref) => ref.watch(podcastRepositoryProvider).getDiscoverCategories(),
 );
@@ -513,14 +528,15 @@ class _LiveRoomsGrid extends ConsumerWidget {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 1100
+            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity).toDouble();
+            final columns = availableWidth >= 1050
                 ? 4
-                : constraints.maxWidth >= 720
+                : availableWidth >= 680
                 ? 3
                 : 2;
             final gap = 14.0;
             final width =
-                (constraints.maxWidth - gap * (columns - 1)) / columns;
+                (availableWidth - gap * (columns - 1)) / columns;
             return DiscoveryGrid(
               spacing: gap,
               runSpacing: 18,
@@ -581,14 +597,17 @@ class _PodcastsGrid extends StatelessWidget {
         DiscoverySectionHeader(title: title, onSeeAll: onSeeAll),
         LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 1100
+            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity).toDouble();
+            final columns = availableWidth >= 1050
                 ? 5
-                : constraints.maxWidth >= 720
+                : availableWidth >= 760
                 ? 4
+                : availableWidth >= 500
+                ? 3
                 : 2;
             final gap = 14.0;
             final width =
-                (constraints.maxWidth - gap * (columns - 1)) / columns;
+                (availableWidth - gap * (columns - 1)) / columns;
             return DiscoveryGrid(
               spacing: gap,
               runSpacing: 18,
@@ -631,21 +650,24 @@ class _EpisodesGrid extends ConsumerWidget {
     return Column(
       children: [
         DiscoverySectionHeader(title: title),
-        DiscoveryGrid(
-          children: displayItems
-              .map(
-                (e) => EpisodeCard(
-                  episode: e.episode,
-                  podcast: e.podcast,
-                  progress: e.progress > 0 ? e.progress : null,
-                  onTap: e.podcast == null
-                      ? null
-                      : () => ref
-                            .read(playerProvider.notifier)
-                            .resumeFrom(e.podcast!, e.episode, e.position),
-                ),
-              )
-              .toList(),
+        LayoutBuilder(
+          builder: (context, constraints) => DiscoveryGrid(
+            children: displayItems
+                .map(
+                  (e) => EpisodeCard(
+                    episode: e.episode,
+                    podcast: e.podcast,
+                    width: _discoveryCardWidth(constraints.maxWidth),
+                    progress: e.progress > 0 ? e.progress : null,
+                    onTap: e.podcast == null
+                        ? null
+                        : () => ref
+                              .read(playerProvider.notifier)
+                              .resumeFrom(e.podcast!, e.episode, e.position),
+                  ),
+                )
+                .toList(),
+          ),
         ),
         const SizedBox(height: 22),
       ],
@@ -678,26 +700,29 @@ class _NewEpisodesGrid extends ConsumerWidget {
         return Column(
           children: [
             const DiscoverySectionHeader(title: 'New episodes'),
-            DiscoveryGrid(
-              children: entries.take(10).map((entry) {
-                final episodeArtwork = entry.episode.artworkUrl;
-                return DiscoveryCard(
-                  coverUrl: episodeArtwork != null && episodeArtwork.isNotEmpty
-                      ? episodeArtwork
-                      : entry.podcast.cover,
-                  title: entry.episode.title,
-                  subtitle: entry.podcast.id == 0
-                      ? entry.podcast.creator
-                      : entry.podcast.title,
-                  metadata: _formatDuration(entry.episode.durationSeconds ?? 0),
-                  onTap: () => playEpisodeAndOpen(
-                    context,
-                    ref,
-                    entry.podcast,
-                    entry.episode,
-                  ),
-                );
-              }).toList(),
+            LayoutBuilder(
+              builder: (context, constraints) => DiscoveryGrid(
+                children: entries.take(10).map((entry) {
+                  final episodeArtwork = entry.episode.artworkUrl;
+                  return DiscoveryCard(
+                    coverUrl: episodeArtwork != null && episodeArtwork.isNotEmpty
+                        ? episodeArtwork
+                        : entry.podcast.cover,
+                    title: entry.episode.title,
+                    subtitle: entry.podcast.id == 0
+                        ? entry.podcast.creator
+                        : entry.podcast.title,
+                    metadata: _formatDuration(entry.episode.durationSeconds ?? 0),
+                    width: _discoveryCardWidth(constraints.maxWidth),
+                    onTap: () => playEpisodeAndOpen(
+                      context,
+                      ref,
+                      entry.podcast,
+                      entry.episode,
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
             const SizedBox(height: 22),
           ],
@@ -725,15 +750,14 @@ class _CreatorsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final normalizedUsername = currentUsername?.trim().toLowerCase();
-    final filteredItems = items
-        .where(
-          (creator) =>
-              normalizedUsername == null ||
-              creator.handle.trim().toLowerCase() !=
-                  '@$normalizedUsername',
-        )
-        .toList();
+    String normalizeHandle(String? value) =>
+        (value ?? '').trim().toLowerCase().replaceFirst(RegExp(r'^@'), '');
+    final normalizedUsername = normalizeHandle(currentUsername);
+    final filteredItems = items.where((creator) {
+      final creatorHandle = normalizeHandle(creator.handle);
+      // Handle values are not consistently stored with the @ prefix.
+      return normalizedUsername.isEmpty || creatorHandle != normalizedUsername;
+    }).toList();
     if (filteredItems.isEmpty) return const SizedBox.shrink();
     return Column(
       children: [
@@ -741,25 +765,27 @@ class _CreatorsGrid extends StatelessWidget {
           title: 'Creators to follow',
           onSeeAll: () => context.push('${AppRoutes.discover}?filter=creators'),
         ),
-        DiscoveryGrid(
-          children: filteredItems
-              .map(
-                (c) => DiscoveryCard(
-                  coverUrl: c.avatar,
-                  title: c.name,
-                  subtitle: c.handle,
-                  metadata: '${c.followers} followers',
-                  width: 140,
-                  badge: c.verified ? '✓' : null,
-                  onTap: () => context.push(
-                    AppRoutes.publicProfile.replaceFirst(
-                      ':username',
-                      c.handle.replaceFirst('@', ''),
+        LayoutBuilder(
+          builder: (context, constraints) => DiscoveryGrid(
+            children: filteredItems
+                .map(
+                  (c) => DiscoveryCard(
+                    coverUrl: c.avatar,
+                    title: c.name,
+                    subtitle: c.handle,
+                    metadata: '${c.followers} followers',
+                    width: _discoveryCardWidth(constraints.maxWidth),
+                    badge: c.verified ? '✓' : null,
+                    onTap: () => context.push(
+                      AppRoutes.publicProfile.replaceFirst(
+                        ':username',
+                        c.handle.replaceFirst('@', ''),
+                      ),
                     ),
                   ),
-                ),
-              )
-              .toList(),
+                )
+                .toList(),
+          ),
         ),
         const SizedBox(height: 28),
       ],
@@ -777,18 +803,20 @@ class _CategoriesGrid extends StatelessWidget {
     return Column(
       children: [
         const DiscoverySectionHeader(title: 'Browse categories'),
-        DiscoveryGrid(
-          children: items
-              .map(
-                (c) => DiscoveryCard(
-                  coverUrl: '',
-                  title: c.name,
-                  subtitle: '${c.podcastCount} shows',
-                  width: 148,
-                  onTap: () => context.push(AppRoutes.search, extra: c.name),
-                ),
-              )
-              .toList(),
+        LayoutBuilder(
+          builder: (context, constraints) => DiscoveryGrid(
+            children: items
+                .map(
+                  (c) => DiscoveryCard(
+                    coverUrl: '',
+                    title: c.name,
+                    subtitle: '${c.podcastCount} shows',
+                    width: _discoveryCardWidth(constraints.maxWidth),
+                    onTap: () => context.push(AppRoutes.search, extra: c.name),
+                  ),
+                )
+                .toList(),
+          ),
         ),
         const SizedBox(height: 28),
       ],

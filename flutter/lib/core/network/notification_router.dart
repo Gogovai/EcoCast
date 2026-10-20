@@ -70,7 +70,7 @@ class NotificationRouter {
   /// Routes a notification tap to the correct screen.
   void onTap(RemoteMessage message) {
     final data = message.data;
-    final type = data['type'] as String? ?? '';
+    final type = (data['type'] as String? ?? '').toLowerCase();
     final id = data['id'] as String?;
 
     debugPrint('NotificationRouter: tap type=$type id=$id');
@@ -90,17 +90,46 @@ class NotificationRouter {
 
     switch (type) {
       case 'new_episode':
-        if (id != null) router.go('/podcast/$id');
+      case 'newepisode':
+        final podcastId =
+            data['podcastId'] as String? ??
+            data['podcast_id'] as String? ??
+            id;
+        if (podcastId != null && podcastId.isNotEmpty) {
+          router.go('/podcast/$podcastId');
+        } else {
+          router.go('/notifications');
+        }
       case 'episode_comment':
-        if (id != null) router.go('/podcast/$id');
+      case 'episodecomment':
+        final podcastId =
+            data['podcastId'] as String? ??
+            data['podcast_id'] as String? ??
+            id;
+        if (podcastId != null && podcastId.isNotEmpty) {
+          router.go('/podcast/$podcastId');
+        } else {
+          router.go('/notifications');
+        }
+      case 'live':
       case 'live_started':
-        final roomId = data['roomId'] as String?;
-        if (roomId != null) router.go('/live-room/$roomId');
+      case 'livestarted':
+        final roomId =
+            data['roomId'] as String? ??
+            data['room_id'] as String? ??
+            id;
+        if (roomId != null && roomId.isNotEmpty) {
+          router.go('/live-room/$roomId');
+        } else {
+          router.go('/notifications');
+        }
       case 'gift_received':
+      case 'giftreceived':
         router.go('/wallet');
       case 'follow':
         router.go('/profile');
       case 'comment_reply':
+      case 'commentreply':
         router.go('/notifications');
       case 'moderation':
         router.go('/admin/moderation');

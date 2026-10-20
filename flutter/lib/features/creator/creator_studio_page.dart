@@ -530,81 +530,90 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
         children: [
           _SectionTitle(title: 'Quick Actions'),
           const SizedBox(height: AppSpacing.m),
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 4,
-            mainAxisSpacing: AppSpacing.s,
-            crossAxisSpacing: AppSpacing.s,
-            childAspectRatio: 0.85,
-            children: [
-              _ActionTile(
-                icon: Icons.upload_rounded,
-                label: 'Upload\nPodcast',
-                color: AppColors.eco,
-                onTap: () => context.push(AppRoutes.podcastUpload),
-              ),
-              _ActionTile(
-                icon: Icons.mic_rounded,
-                label: 'Create\nEpisode',
-                color: AppColors.coral,
-                onTap: () => context.push(AppRoutes.episodeUpload),
-              ),
-              _ActionTile(
-                icon: Icons.live_tv_rounded,
-                label: 'Go\nLive',
-                color: AppColors.coralHot,
-                onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(1),
-              ),
-              _ActionTile(
-                icon: Icons.library_music_rounded,
-                label: 'Manage\nPodcasts',
-                color: AppColors.indigo,
-                onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(3),
-              ),
-              _ActionTile(
-                icon: Icons.attach_money_rounded,
-                label: 'View\nEarnings',
-                color: AppColors.gold,
-                onTap: () => context.push(AppRoutes.analytics),
-              ),
-              _ActionTile(
-                icon: Icons.account_balance_wallet_rounded,
-                label: 'Withdraw',
-                color: AppColors.ecoLight,
-                onTap: () => context.push(AppRoutes.withdrawal),
-              ),
-              _ActionTile(
-                icon: Icons.comment_rounded,
-                label: 'Manage\nComments',
-                color: AppColors.sky,
-                onTap: () => context.push(AppRoutes.creatorComments),
-              ),
-              _ActionTile(
-                icon: Icons.people_rounded,
-                label: 'Manage\nFollowers',
-                color: AppColors.violet,
-                onTap: () => context.push(AppRoutes.creatorFollowers),
-              ),
-              _ActionTile(
-                icon: Icons.favorite_rounded,
-                label: 'Patron\nProgram',
-                color: AppColors.coral,
-                onTap: () => context.push(AppRoutes.patronProgram),
-              ),
-              _ActionTile(
-                icon: Icons.campaign_rounded,
-                label: 'Ad\nMarketplace',
-                color: AppColors.indigo,
-                onTap: () => context.push(AppRoutes.adMarketplace),
-              ),
-              _ActionTile(
-                icon: Icons.groups_rounded,
-                label: 'Fan\nClub',
-                color: AppColors.violet,
-                onTap: () => context.push(AppRoutes.fanClub),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 1000
+                  ? 4
+                  : constraints.maxWidth >= 650
+                  ? 3
+                  : 2;
+              return GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: columns,
+                mainAxisSpacing: AppSpacing.s,
+                crossAxisSpacing: AppSpacing.s,
+                childAspectRatio: 1.45,
+                children: [
+                  _ActionTile(
+                    icon: Icons.upload_rounded,
+                    label: 'Upload\nPodcast',
+                    color: AppColors.eco,
+                    onTap: () => context.push(AppRoutes.podcastUpload),
+                  ),
+                  _ActionTile(
+                    icon: Icons.mic_rounded,
+                    label: 'Create\nEpisode',
+                    color: AppColors.coral,
+                    onTap: () => context.push(AppRoutes.episodeUpload),
+                  ),
+                  _ActionTile(
+                    icon: Icons.live_tv_rounded,
+                    label: 'Go\nLive',
+                    color: AppColors.coralHot,
+                    onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(1),
+                  ),
+                  _ActionTile(
+                    icon: Icons.library_music_rounded,
+                    label: 'Manage\nPodcasts',
+                    color: AppColors.indigo,
+                    onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(3),
+                  ),
+                  _ActionTile(
+                    icon: Icons.attach_money_rounded,
+                    label: 'View\nEarnings',
+                    color: AppColors.gold,
+                    onTap: () => context.push(AppRoutes.analytics),
+                  ),
+                  _ActionTile(
+                    icon: Icons.account_balance_wallet_rounded,
+                    label: 'Withdraw',
+                    color: AppColors.ecoLight,
+                    onTap: () => context.push(AppRoutes.withdrawal),
+                  ),
+                  _ActionTile(
+                    icon: Icons.comment_rounded,
+                    label: 'Manage\nComments',
+                    color: AppColors.sky,
+                    onTap: () => context.push(AppRoutes.creatorComments),
+                  ),
+                  _ActionTile(
+                    icon: Icons.people_rounded,
+                    label: 'Manage\nFollowers',
+                    color: AppColors.violet,
+                    onTap: () => context.push(AppRoutes.creatorFollowers),
+                  ),
+                  _ActionTile(
+                    icon: Icons.favorite_rounded,
+                    label: 'Patron\nProgram',
+                    color: AppColors.coral,
+                    onTap: () => context.push(AppRoutes.patronProgram),
+                  ),
+                  _ActionTile(
+                    icon: Icons.campaign_rounded,
+                    label: 'Ad\nMarketplace',
+                    color: AppColors.indigo,
+                    onTap: () => context.push(AppRoutes.adMarketplace),
+                  ),
+                  _ActionTile(
+                    icon: Icons.groups_rounded,
+                    label: 'Fan\nClub',
+                    color: AppColors.violet,
+                    onTap: () => context.push(AppRoutes.fanClub),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -1209,8 +1218,9 @@ class _ActionTileState extends State<_ActionTile> {
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.m),
+            border: Border.all(color: AppColors.border),
           ),
-          padding: const EdgeInsets.all(AppSpacing.xs),
+          padding: const EdgeInsets.all(AppSpacing.s),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

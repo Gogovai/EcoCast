@@ -547,8 +547,28 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
 
   @override
   Future<CreatorProfileSettings> changeAvatar(String? url) async {
-    await _client.from('users').update({'avatar_url': url}).eq('id', _userId);
-    return _applyProfile({'avatar_url': url});
+    // Persist to the canonical profile table first. A legacy users-table
+    // mismatch must not prevent the app's actual profile picture changing.
+    final settings = await _applyProfile({'avatar_url': url});
+
+    // Keep legacy rows synchronized when supported, without failing a save
+    // that has already succeeded in the canonical profile table.
+    try {
+      await _client.from('users').update({'avatar_url': url}).eq('id', _userId);
+    } catch (error) {
+      debugPrint('Profile avatar saved; legacy users sync skipped: $error');
+    }
+
+    // Some avatar surfaces fall back to OAuth metadata. Update that fallback
+    // too so refreshing a Google session cannot resurrect the old picture.
+    try {
+      await _client.auth.updateUser(
+        UserAttributes(data: {'avatar_url': url, 'picture': url}),
+      );
+    } catch (error) {
+      debugPrint('Profile avatar saved; auth metadata sync skipped: $error');
+    }
+    return settings;
   }
 
   @override

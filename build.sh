@@ -40,6 +40,11 @@ if [[ "${USE_SUPABASE_OVERRIDES}" == true ]]; then
   )
 fi
 
+# Browser push uses the public Firebase Web Push key when configured.
+if [ -n "${FCM_VAPID_KEY:-}" ]; then
+  DEFINES+=(--dart-define=FCM_VAPID_KEY="${FCM_VAPID_KEY}")
+fi
+
 # Build for web
 flutter build web --release \
   --no-tree-shake-icons \

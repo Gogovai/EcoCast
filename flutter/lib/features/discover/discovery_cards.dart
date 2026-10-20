@@ -122,12 +122,18 @@ class DiscoveryCard extends StatelessWidget {
       button: onTap != null,
       enabled: onTap != null,
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.m),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.m),
-          child: SizedBox(
+          child: Container(
             width: width,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.m),
+              border: Border.all(color: AppColors.border),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -220,12 +226,18 @@ class EpisodeCard extends ConsumerWidget {
       button: onTap != null,
       enabled: onTap != null,
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.m),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.m),
-          child: SizedBox(
+          child: Container(
             width: compact ? 132 : width,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.m),
+              border: Border.all(color: AppColors.border),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -416,9 +428,7 @@ class PodcastCard extends StatelessWidget {
             width: width,
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: Border.all(
-                color: AppColors.coral.withValues(alpha: 0.24),
-              ),
+              border: Border.all(color: AppColors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -802,7 +812,14 @@ class DiscoveryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: padding,
-      child: Wrap(spacing: spacing, runSpacing: runSpacing, children: children),
+      child: Wrap(
+        alignment: WrapAlignment.start,
+        runAlignment: WrapAlignment.start,
+        crossAxisAlignment: WrapCrossAlignment.start,
+        spacing: spacing,
+        runSpacing: runSpacing,
+        children: children,
+      ),
     );
   }
 }
