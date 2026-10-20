@@ -157,14 +157,12 @@ class FcmService {
       final messaging = FirebaseMessaging.instance;
       if (kIsWeb) {
         const vapidKey = String.fromEnvironment('FCM_VAPID_KEY');
-        if (vapidKey.isEmpty) {
-          debugPrint(
-            'FcmService: web push token not registered; '
-            'build with --dart-define=FCM_VAPID_KEY=<Firebase Web Push key>.',
-          );
-          return null;
-        }
-        return await messaging.getToken(vapidKey: vapidKey);
+        // Firebase can use the project's default VAPID key when no custom
+        // key is injected. Deployments may override it with the public Web
+        // Push key from Firebase Console using --dart-define.
+        return await messaging.getToken(
+          vapidKey: vapidKey.isEmpty ? null : vapidKey,
+        );
       }
       if (Platform.isIOS) {
         var token = await messaging.getAPNSToken();
