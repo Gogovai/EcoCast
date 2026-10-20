@@ -62,7 +62,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   bool _hasRefreshedCover = false;
   final Set<String> _knownRequestIds = <String>{};
   bool _requestsInitialized = false;
-  bool _voiceRoleChangePending = false;
   Timer? _greetingTimer;
   Timer? _coverRefreshTimer;
   RealtimeChannel? _inviteChannel;
@@ -145,66 +144,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     } catch (_) {}
   }
 
-  void _ensureVoiceMatchesStage(
-    LiveStageStatus? stage,
-    LiveVoiceState voice,
-    bool isHost,
-    List<LiveSpeaker> roomSpeakers,
-  ) {
-    final userId = ref.read(currentUserProvider)?.id;
-    final myStageRows = roomSpeakers.where((speaker) => speaker.id == userId);
-    final mutedOnStage = myStageRows.any(
-      (speaker) => speaker.isMuted || speaker.isForceMuted,
-    );
-    final shouldPublish =
-        isHost || (stage?.status == StageStatus.speaker && !mutedOnStage);
-    final notifier = ref.read(liveVoiceProvider.notifier);
-    final user = ref.read(currentUserProvider);
-
-    if (shouldPublish) {
-      if (!voice.canPublish || !voice.isConnected) {
-        if (user == null) return;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          notifier.connect(widget.room.id, canPublish: true, user: user);
-        });
-      }
-      return;
-    }
-
-    // Revoking stage access must revoke the LiveKit publish grant too. Merely
-    // hiding the microphone button leaves an approved speaker's published mic
-    // active after the host demotes them.
-    if (voice.canPublish &&
-        stage != null &&
-        !shouldPublish &&
-        !_voiceRoleChangePending) {
-      if (user == null) return;
-      _voiceRoleChangePending = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) {
-          _voiceRoleChangePending = false;
-          return;
-        }
-        try {
-          await notifier.setMicrophoneEnabled(false);
-          await notifier.connect(widget.room.id, canPublish: false, user: user);
-        } finally {
-          _voiceRoleChangePending = false;
-        }
-      });
-      return;
-    }
-
-    if (!voice.isConnected && voice.status == LiveVoiceStatus.idle) {
-      if (user == null) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        notifier.connect(widget.room.id, canPublish: false, user: user);
-      });
-    }
-  }
-
   void _toggleMic() {
     final voice = ref.read(liveVoiceProvider);
     ref
@@ -243,12 +182,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     final displayedRoom = hostState.host?.title.isNotEmpty == true
         ? widget.room.copyWith(title: hostState.host!.title)
         : widget.room;
-    _ensureVoiceMatchesStage(
-      stage,
-      voice,
-      widget.isHost,
-      hostState.host?.stage ?? const <LiveSpeaker>[],
-    );
     if (widget.isHost)
       _watchHostRequests(hostState.requests);
     else
@@ -1540,13 +1473,28 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                       semanticLabel: 'Request to speak',
                       onTap: widget.onRequestStage,
                     )
-                  else
+                  else ...[
+                    _CircleActionButton(
+                      icon: (widget.voice.micEnabled && widget.stage?.isMuted != true)
+                          ? Icons.mic_rounded
+                          : Icons.mic_off_rounded,
+                      semanticLabel: widget.stage?.isMuted == true
+                          ? 'Microphone muted by the host'
+                          : widget.voice.micEnabled
+                              ? 'Mute microphone'
+                              : 'Turn microphone on',
+                      onTap: widget.stage?.isMuted == true
+                          ? () {}
+                          : widget.onToggleMic,
+                      active: !widget.voice.micEnabled || widget.stage?.isMuted == true,
+                    ),
                     _CircleActionButton(
                       icon: Icons.call_end_rounded,
                       semanticLabel: 'Leave stage',
                       onTap: widget.onLeaveStage,
                       active: true,
-                    )
+                    ),
+                  ]
                 else
                   _CircleActionButton(
                     icon: Icons.tune,
