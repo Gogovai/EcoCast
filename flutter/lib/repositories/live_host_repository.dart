@@ -579,7 +579,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
 
     final rows = await _client
         .from('live_room_members')
-        .select('"UserId","Role","IsMuted","JoinedAt"')
+        .select('"UserId","Role","IsMuted","IsForceMuted","JoinedAt"')
         .eq('RoomId', uuid)
         .isFilter('"LeftAt"', null);
     if (rows.isEmpty) return const [];
@@ -623,6 +623,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         role: role,
         onStage: role == 'host' || role == 'co_host' || role == 'speaker',
         muted: row['IsMuted'] as bool? ?? false,
+        forceMuted: row['IsForceMuted'] as bool? ?? false,
         following: followers.contains(uid),
         isVerified: creator?['is_verified'] as bool? ?? false,
         isCreator: creator != null,
@@ -1056,7 +1057,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       // (object+json requires exactly one row), so pin to the newest.
       final member = await _client
           .from('live_room_members')
-          .select('"Role","IsMuted"')
+          .select('"Role","IsMuted","IsForceMuted"')
           .eq('RoomId', uuid)
           .eq('UserId', userId)
           .isFilter('"LeftAt"', null)
@@ -1068,7 +1069,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         controller.add(
           LiveStageStatus(
             StageStatus.speaker,
-            isMuted: member?['IsMuted'] as bool? ?? false,
+            isMuted: (member?['IsMuted'] as bool? ?? false) ||
+                (member?['IsForceMuted'] as bool? ?? false),
           ),
         );
         return;
