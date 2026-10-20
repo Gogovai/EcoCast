@@ -210,13 +210,24 @@ async def entrypoint(ctx: JobContext) -> None:
         logger.error("LIVEKIT_API_SECRET is unavailable; refusing unsigned room controls")
         return
 
-    initial_path = await _download_audio(initial_url)
-    current_path = initial_path
+    # Join the room before network I/O. A slow Storage download must not leave
+    # the dispatched LiveKit job waiting outside its room-connect lifecycle.
+    # Report a precise startup failure in worker logs and clean up temporary
+    # files on every failure path.
+    initial_path: str | None = None
+    current_path: str | None = None
     player = None
     playback = None
     playback_task = None
     try:
         await ctx.connect()
+        try:
+            initial_path = await _download_audio(initial_url)
+        except Exception:
+            logger.exception("Could not download initial background audio track")
+            await _set_publisher_state(ctx.room, "error", initial_command_id)
+            return
+        current_path = initial_path
 
         player = BackgroundAudioPlayer()
         await player.start(room=ctx.room)
@@ -350,7 +361,7 @@ async def entrypoint(ctx: JobContext) -> None:
             playback.stop()
         if player is not None:
             await player.aclose()
-        for temporary_path in {initial_path, current_path}:
+        for temporary_path in {path for path in (initial_path, current_path) if path}:
             try:
                 os.unlink(temporary_path)
             except OSError:
