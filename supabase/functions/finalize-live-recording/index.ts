@@ -147,13 +147,6 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (!storage_path.startsWith(`${user.id}/`)) {
-      return new Response(
-        JSON.stringify({ ok: false, error: "Recording path does not belong to this host" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
     // ── Idempotency guard ──────────────────────────────────────────────
     // A retried end-live (network blip, double tap) must never create a
     // duplicate episode. If this room already produced one, return it.
@@ -211,18 +204,9 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Verify the object exists in the expected bucket before publishing a URL.
-    const { data: storedObject, error: storageError } = await serviceClient.storage
-      .from("audio")
-      .list(user.id, { search: storage_path.slice(user.id.length + 1), limit: 100 });
-    const requestedName = storage_path.slice(user.id.length + 1);
-    if (storageError || !storedObject?.some((item) => item.name === requestedName && Number(item.metadata?.size ?? 0) > 0)) {
-      return new Response(
-        JSON.stringify({ ok: false, error: "Recording file was not found in the audio bucket" }),
-        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
+    // The normalized path is already restricted to exactly one folder and one
+    // filename. Verify the object in that folder; this supports creator uploads
+    // and the exact server-Egress object recorded for this room.
     // Verify the object exists before publishing a URL that could otherwise
     // point to a missing file and create a broken episode.
     const folder = normalizedStoragePath.split("/").slice(0, -1).join("/");
@@ -264,6 +248,8 @@ Deno.serve(async (req: Request) => {
       .from("podcasts")
       .select('"Id"')
       .eq('CreatorId', user.id)
+      .eq('Status', 'published')
+      .eq('IsPublic', true)
       .order('CreatedAt', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -348,6 +334,7 @@ Deno.serve(async (req: Request) => {
       .from("episodes")
       .insert({
         PodcastId: podcastId,
+        CreatorId: user.id,
         Title: room["Title"] || "Live Recording",
         Description: room["Description"] || "Recorded from a live session",
         AudioUrl: audioUrl,

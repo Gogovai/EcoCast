@@ -383,25 +383,50 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   }
 
   Future<void> _acceptInvite() async {
-    final stage = ref.read(liveStageStatusProvider(widget.room.id)).value;
-    if (stage?.status == StageStatus.speaker) {
-      _toast('You are on stage.');
-      return;
-    }
-    final user = ref.read(currentUserProvider);
-    if (user == null) return;
+    final roomId = widget.room.id;
+    // Re-read canonical stage membership in case the realtime invite arrived
+    // before the membership update reached this client.
+    ref.invalidate(liveStageStatusProvider(roomId));
     try {
-      await ref
-          .read(liveVoiceProvider.notifier)
-          .connect(widget.room.id, canPublish: true, user: user);
-      final voice = ref.read(liveVoiceProvider);
-      if (!voice.isConnected || !voice.canPublish) {
-        _toast(voice.error ?? 'Could not connect audio.');
+      final stage = await ref
+          .read(liveStageStatusProvider(roomId).future)
+          .timeout(const Duration(seconds: 5));
+      if (stage.status != StageStatus.speaker) {
+        _toast('The stage invitation could not be confirmed. Please ask the host to invite you again.');
         return;
       }
-      _toast('Joined the stage.');
-    } catch (_) {
-      _toast('Could not connect audio.');
+      if (stage.isMuted) {
+        _toast('You are on stage, but the host has muted your microphone.');
+        return;
+      }
+
+      // LiveRoomScreen is the single owner of LiveKit role transitions. It
+      // listens to liveStageStatusProvider and enables/reconnects the local
+      // microphone. Avoid a second concurrent connect() here, which can race
+      // the screen's stage synchronization and leave the mic unpublished.
+      for (var attempt = 0; attempt < 30; attempt++) {
+        if (!mounted) return;
+        final voice = ref.read(liveVoiceProvider);
+        final notifier = ref.read(liveVoiceProvider.notifier);
+        if (voice.isReadyForPublishRole(
+              true,
+              hasRoom: notifier.room != null,
+            ) &&
+            voice.micEnabled &&
+            voice.localAudioPublished) {
+          _toast('Joined the stage. Your microphone is on.');
+          return;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+
+      final voice = ref.read(liveVoiceProvider);
+      _toast(
+        voice.error ??
+            'You are on stage, but microphone audio is not ready. Check microphone permission and retry audio.',
+      );
+    } catch (error) {
+      _toast('Could not join stage audio: $error');
     }
   }
 
@@ -1453,7 +1478,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   },
                 ),
               ),
-              if (!_focused || !keyboardVisible) ...[
+              if (!_focused || !keyboardVisible || (!widget.isHost && isOnStage)) ...[
                 const SizedBox(width: 6),
                 if (!widget.isHost)
                   if (isPending)

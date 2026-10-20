@@ -159,7 +159,7 @@ abstract class PodcastRepository {
   /// what they already listened to. Falls back to trending for new users.
   Future<List<Podcast>> getRecommendedPodcasts();
 
-  /// Latest episodes from followed podcasts (for "New Episodes" home section).
+  /// Latest public episodes for the Discover "New Episodes" shelf.
   Future<List<NewEpisodeEntry>> getNewEpisodes({int limit = 10});
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Search Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -456,10 +456,9 @@ class SupabasePodcastRepository implements PodcastRepository {
     '"IsPremium"',
   ];
 
-  /// Migration-verified subset of [_episodeColumns] for environments that have
-  /// not applied `20261010000000_standalone_episodes.sql` (which adds
-  /// `"CreatorId"`). Losing only the creator attribution beats failing the
-  /// whole episode listing with a schema error.
+  /// Migration-verified subset of [_episodeColumns] for older environments
+  /// that have not applied the standalone-episode schema migration. Losing only
+  /// creator attribution beats failing the whole episode listing with a schema error.
   static const List<String> _episodeColumnsPortable = [
     '"Id"',
     '"PublicId"',
@@ -946,50 +945,54 @@ class SupabasePodcastRepository implements PodcastRepository {
     if (limit <= 0) return const [];
 
     final entries = <({Map<String, dynamic> row, Podcast podcast})>[];
-    final uid = _client.auth.currentUser?.id;
-    if (uid != null) {
-      final followRows = await _client
-          .from('podcast_follows')
-          .select('podcast_id')
-          .eq('user_id', uid);
-      final followedPodcastUuids = followRows
-          .map((row) => row['podcast_id'] as String?)
-          .whereType<String>()
-          .toSet()
-          .toList();
 
-      if (followedPodcastUuids.isNotEmpty) {
-        final podcastRows = await _client
-            .from('podcasts')
-            .select(_podcastColumns.join(','))
-            .inFilter('Id', followedPodcastUuids)
-            .eq('Status', 'published')
-            .eq('IsPublic', true);
-        final podcasts = await _mapPodcastRows(podcastRows);
-        final podcastsByUuid = <String, Podcast>{
-          for (var i = 0; i < podcastRows.length && i < podcasts.length; i++)
-            podcastRows[i]['Id'] as String: podcasts[i],
-        };
-        final podcastUuids = podcastsByUuid.keys.toList();
-        if (podcastUuids.isNotEmpty) {
-          final episodeRows = await _client
-              .from('episodes')
-              .select(_episodeColumns.join(','))
-              .inFilter('PodcastId', podcastUuids)
-              .eq('IsPublished', true)
-              .eq('Status', 'published')
-              .eq('IsPremium', false)
-              .not('AudioUrl', 'is', null)
-              .order('PublishedAt', ascending: false)
-              .limit(limit);
-          for (final row in episodeRows) {
-            final podcast = podcastsByUuid[row['PodcastId'] as String];
-            if (podcast != null) entries.add((row: row, podcast: podcast));
-          }
-        }
-      }
+    // Discover's New Episodes shelf is a public discovery feed, not a
+    // followed-only feed. Join public shows at query time so new recordings
+    // surface even when the listener does not follow their show.
+    final linkedRows = await _client
+        .from('episodes')
+        .select(
+          '${_episodeColumns.join(',')},'
+          'podcasts!inner(${_podcastColumns.join(',')})',
+        )
+        .eq('IsPublished', true)
+        .eq('Status', 'published')
+        .eq('IsPremium', false)
+        .not('AudioUrl', 'is', null)
+        .eq('podcasts.Status', 'published')
+        .eq('podcasts.IsPublic', true)
+        .order('PublishedAt', ascending: false)
+        .limit(limit);
+
+    final normalizedLinkedRows = linkedRows
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+    final nestedPodcastRows = normalizedLinkedRows
+        .map((row) => row['podcasts'])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+    final mappedPodcasts = await _mapPodcastRows(nestedPodcastRows);
+    final podcastsByUuid = <String, Podcast>{};
+    for (var i = 0; i < nestedPodcastRows.length && i < mappedPodcasts.length; i++) {
+      final id = nestedPodcastRows[i]['Id'] as String?;
+      if (id != null) podcastsByUuid[id] = mappedPodcasts[i];
     }
 
+    for (final rawRow in normalizedLinkedRows) {
+      final row = Map<String, dynamic>.from(rawRow);
+      final nested = row['podcasts'];
+      if (nested is! Map) continue;
+      final podcastId = nested['Id'] as String?;
+      if (podcastId == null) continue;
+      final podcast = podcastsByUuid[podcastId];
+      if (podcast == null) continue;
+      row.remove('podcasts');
+      entries.add((row: row, podcast: podcast));
+    }
+
+    // Standalone episodes have no parent podcast, but are still public
+    // discoverable audio and must appear in the same latest-episodes shelf.
     final standaloneRows = await _client
         .from('episodes')
         .select(_episodeColumns.join(','))
@@ -1017,10 +1020,10 @@ class SupabasePodcastRepository implements PodcastRepository {
     }
 
     for (final row in standaloneRows) {
-      final episode = _episodeFromRow(row);
+      final episode = _episodeFromRow(Map<String, dynamic>.from(row));
       final creator = creators[row['CreatorId'] as String? ?? ''];
       entries.add((
-        row: row,
+        row: Map<String, dynamic>.from(row),
         podcast: Podcast(
           id: 0,
           title: 'Standalone episode',
