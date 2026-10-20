@@ -564,12 +564,27 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     dynamic response;
     Object? stopError;
     var stopped = false;
-    for (var attempt = 0; attempt < 2; attempt++) {
+    // Egress may need time to finish writing the MP3 after StopEgress. The
+    // function returns HTTP 202 with the retained path while upload is pending,
+    // so retry the idempotent stop/status check rather than timing out the call.
+    for (var attempt = 0; attempt < 4; attempt++) {
       try {
         response = await client.functions.invoke(
           'livekit-room-recording',
           body: {'action': 'stop', 'room_id': roomId},
         );
+        final responseData = response.data;
+        if (responseData is Map && responseData['pending'] == true) {
+          stopError = StateError(
+            'The mixed recording is still uploading '
+            '(${responseData['egress_status'] ?? 'status unavailable'}).',
+          );
+          if (attempt < 3) {
+            await Future<void>.delayed(const Duration(seconds: 1));
+            continue;
+          }
+          break;
+        }
         stopped = true;
         break;
       } on FunctionException catch (error) {
@@ -578,12 +593,12 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       } catch (error) {
         stopError = error;
       }
-      if (attempt == 0) {
-        await Future<void>.delayed(const Duration(seconds: 2));
+      if (attempt < 3) {
+        await Future<void>.delayed(const Duration(seconds: 1));
       }
     }
     if (!stopped) {
-      throw StateError('Server recording stop failed after retry: $stopError');
+      throw StateError('Server recording stop failed after retries: $stopError');
     }
 
     final data = response.data;
@@ -603,7 +618,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     Object? finalizationError;
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
-        await client.functions.invoke(
+        final result = await client.functions.invoke(
           'finalize-live-recording',
           body: {
             'room_id': roomId,
@@ -615,6 +630,13 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                 .toList(growable: false),
           },
         );
+        final resultData = result.data;
+        if (resultData is Map && resultData['ok'] == false) {
+          throw StateError(
+            resultData['error']?.toString() ??
+                'The recording service rejected finalization.',
+          );
+        }
         return true;
       } catch (error) {
         finalizationError = error;
@@ -685,16 +707,15 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       debugPrint(
         '[live_room] server recording finalization before room end failed: $error',
       );
-      if (!automatic) {
-        _toast(
-          'The mixed recording could not be finalized. Try ending the room again.',
-        );
-        return;
-      }
-      _toast(
-        'The session limit was reached, but the server recording may need recovery.',
-      );
+      // A recording failure must never keep the live room open. Keep the
+      // server Egress metadata intact, end the room for all participants, and
+      // make a best-effort recovery attempt after LiveKit has been closed.
       serverRecordingRecoveryNeeded = true;
+      _toast(
+        automatic
+            ? 'The session limit was reached. The room will close; its recording may need recovery.'
+            : 'The room will close now. The mixed recording could not be finalized and will need recovery.',
+      );
     }
 
     await _stopBackgroundAudioBeforeEnd(roomId);
@@ -708,13 +729,30 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     if (!serverRecordingFinalized &&
         !serverRecordingRecoveryNeeded &&
         LiveRecorder.instance.isRecording) {
-      final recording = await LiveRecorder.instance.stop();
-      if (recording != null) {
-        await _uploadRecording(
-          recording.bytes,
-          recording.durationSeconds,
-          recording.mimeType,
-        );
+      try {
+        final recording = await LiveRecorder.instance.stop();
+        if (recording != null) {
+          await _uploadRecording(
+            recording.bytes,
+            recording.durationSeconds,
+            recording.mimeType,
+          );
+        }
+      } catch (error) {
+        // Local recording is a fallback only. Never let a failed local stop
+        // or upload prevent the room status update and LiveKit disconnection.
+        serverRecordingRecoveryNeeded = true;
+        debugPrint('[live_room] local recording finalization failed: $error');
+        _toast('The room will close, but its recording needs recovery.');
+      }
+    } else if (LiveRecorder.instance.isRecording) {
+      // The server Egress is the authoritative mixed recording. Stop any
+      // local capture to release the microphone, but never publish it as a
+      // misleading second recording when server recovery is required.
+      try {
+        await LiveRecorder.instance.stop();
+      } catch (error) {
+        debugPrint('[live_room] local recording cleanup failed: $error');
       }
     }
 

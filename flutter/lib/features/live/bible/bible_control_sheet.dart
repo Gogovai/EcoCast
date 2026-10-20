@@ -191,8 +191,10 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
 
   void _displayOnScreen() {
     if (_searchResult == null) return;
-    Navigator.pop(context);
+    // Publish the scripture before dismissing the sheet so the room overlay
+    // updates as the modal route is being removed.
     ref.read(scriptureBroadcastProvider.notifier).broadcast(_searchResult!);
+    Navigator.of(context).pop();
   }
 
   // ── Quick access tap ─────────────────────────────────────────────
@@ -205,7 +207,6 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
   // ── Recent tap ───────────────────────────────────────────────────
 
   void _recentTap(BibleVerse verse) {
-    Navigator.pop(context);
     final passage = ScripturePassage(
       version: verse.version,
       book: verse.book,
@@ -215,6 +216,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
       verses: [verse],
     );
     ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+    Navigator.of(context).pop();
   }
 
   // ═══════════════════════════════════════════════════════════════════
