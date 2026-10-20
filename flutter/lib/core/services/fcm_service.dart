@@ -105,6 +105,16 @@ class FcmService {
     }
   }
 
+  /// Requests notification permission from a user-initiated settings action
+  /// and registers the current device token. Returns false when Firebase,
+  /// Supabase auth, or browser/OS permission is unavailable.
+  Future<bool> requestPermissionAndRegister() async {
+    final client = SupabaseConfig.tryResolveClient();
+    if (!_firebaseReady || client?.auth.currentUser == null) return false;
+    await _onAuthenticated();
+    return _currentToken != null;
+  }
+
   /// Requests notification permission and registers the current device
   /// token for the signed-in user.
   Future<void> _onAuthenticated() async {
@@ -157,9 +167,16 @@ class FcmService {
       final messaging = FirebaseMessaging.instance;
       if (kIsWeb) {
         const vapidKey = String.fromEnvironment('FCM_VAPID_KEY');
-        // Firebase can use the project's default VAPID key when no custom
-        // key is injected. Deployments may override it with the public Web
-        // Push key from Firebase Console using --dart-define.
+        // Chrome/Web Push requires the public VAPID key from Firebase
+        // Console. Keep the fallback attempt for projects whose SDK config
+        // already supplies a default, but make missing deployment config
+        // visible in logs instead of silently treating push as configured.
+        if (vapidKey.isEmpty) {
+          debugPrint(
+            'FcmService: FCM_VAPID_KEY is empty; configure the Firebase Web '
+            'Push public key with --dart-define=FCM_VAPID_KEY=...',
+          );
+        }
         return await messaging.getToken(
           vapidKey: vapidKey.isEmpty ? null : vapidKey,
         );
