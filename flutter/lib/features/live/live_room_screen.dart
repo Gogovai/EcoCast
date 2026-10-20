@@ -714,13 +714,21 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     if (!serverRecordingFinalized &&
         !serverRecordingRecoveryNeeded &&
         LiveRecorder.instance.isRecording) {
-      final recording = await LiveRecorder.instance.stop();
-      if (recording != null) {
-        await _uploadRecording(
-          recording.bytes,
-          recording.durationSeconds,
-          recording.mimeType,
-        );
+      try {
+        final recording = await LiveRecorder.instance.stop();
+        if (recording != null) {
+          await _uploadRecording(
+            recording.bytes,
+            recording.durationSeconds,
+            recording.mimeType,
+          );
+        }
+      } catch (error) {
+        // Local recording is a fallback only. Never let a failed local stop
+        // or upload prevent the room status update and LiveKit disconnection.
+        serverRecordingRecoveryNeeded = true;
+        debugPrint('[live_room] local recording finalization failed: $error');
+        _toast('The room will close, but its recording needs recovery.');
       }
     } else if (LiveRecorder.instance.isRecording) {
       // The server Egress is the authoritative mixed recording. Stop any
