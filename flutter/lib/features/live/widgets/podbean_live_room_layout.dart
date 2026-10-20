@@ -57,12 +57,11 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   LiveComment? _replyTo;
   bool _chatVisible = true;
   bool _showStats = false;
-  bool _showGreeting = false; // Default to hidden, only show if host sets a message and user hasn't dismissed
+  bool _showGreeting = false;
   bool _greetingDismissed = false;
   bool _hasRefreshedCover = false;
   final Set<String> _knownRequestIds = <String>{};
   bool _requestsInitialized = false;
-  bool _voiceRoleChangePending = false;
   Timer? _greetingTimer;
   Timer? _coverRefreshTimer;
   RealtimeChannel? _inviteChannel;
@@ -74,18 +73,12 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   @override
   void initState() {
     super.initState();
-    // Only show greeting if host has set a message and user hasn't dismissed it
-    final host = ref.read(liveHostProvider).host;
-    if (!widget.isHost &&
-        host?.greetingMessage.trim().isNotEmpty == true &&
-        host?.greetingMessage !=
-            'Welcome to the room — settle in and share what you notice.') {
+    // Every listener receives a personalized welcome on room entry. A
+    // custom host greeting replaces the default text when host state arrives.
+    if (!widget.isHost) {
       _showGreeting = true;
       _greetingTimer = Timer(const Duration(seconds: 15), () {
-        if (mounted)
-          setState(() {
-            _showGreeting = false;
-          });
+        if (mounted) setState(() => _showGreeting = false);
       });
     }
     // Periodically refresh the room cover URL so backdrop changes made by
@@ -145,66 +138,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     } catch (_) {}
   }
 
-  void _ensureVoiceMatchesStage(
-    LiveStageStatus? stage,
-    LiveVoiceState voice,
-    bool isHost,
-    List<LiveSpeaker> roomSpeakers,
-  ) {
-    final userId = ref.read(currentUserProvider)?.id;
-    final myStageRows = roomSpeakers.where((speaker) => speaker.id == userId);
-    final mutedOnStage = myStageRows.any(
-      (speaker) => speaker.isMuted || speaker.isForceMuted,
-    );
-    final shouldPublish =
-        isHost || (stage?.status == StageStatus.speaker && !mutedOnStage);
-    final notifier = ref.read(liveVoiceProvider.notifier);
-    final user = ref.read(currentUserProvider);
-
-    if (shouldPublish) {
-      if (!voice.canPublish || !voice.isConnected) {
-        if (user == null) return;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          notifier.connect(widget.room.id, canPublish: true, user: user);
-        });
-      }
-      return;
-    }
-
-    // Revoking stage access must revoke the LiveKit publish grant too. Merely
-    // hiding the microphone button leaves an approved speaker's published mic
-    // active after the host demotes them.
-    if (voice.canPublish &&
-        stage != null &&
-        !shouldPublish &&
-        !_voiceRoleChangePending) {
-      if (user == null) return;
-      _voiceRoleChangePending = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) {
-          _voiceRoleChangePending = false;
-          return;
-        }
-        try {
-          await notifier.setMicrophoneEnabled(false);
-          await notifier.connect(widget.room.id, canPublish: false, user: user);
-        } finally {
-          _voiceRoleChangePending = false;
-        }
-      });
-      return;
-    }
-
-    if (!voice.isConnected && voice.status == LiveVoiceStatus.idle) {
-      if (user == null) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        notifier.connect(widget.room.id, canPublish: false, user: user);
-      });
-    }
-  }
-
   void _toggleMic() {
     final voice = ref.read(liveVoiceProvider);
     ref
@@ -243,12 +176,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     final displayedRoom = hostState.host?.title.isNotEmpty == true
         ? widget.room.copyWith(title: hostState.host!.title)
         : widget.room;
-    _ensureVoiceMatchesStage(
-      stage,
-      voice,
-      widget.isHost,
-      hostState.host?.stage ?? const <LiveSpeaker>[],
-    );
     if (widget.isHost)
       _watchHostRequests(hostState.requests);
     else
@@ -343,10 +270,11 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
                         ),
                 ),
               ),
-              if (!widget.isHost)
-                Positioned.fill(
-                  child: FloatingReactionsLayer(roomId: widget.room.id),
-                ),
+              // The host and every listener subscribe to the same room-wide
+              // reaction feed, so animations appear on every participant's UI.
+              Positioned.fill(
+                child: FloatingReactionsLayer(roomId: widget.room.id),
+              ),
               if (voice.needsAudioUnlock)
                 const Positioned(
                   top: 12,
@@ -587,11 +515,12 @@ class _MobileRoom extends StatelessWidget {
             SizedBox(height: compact ? 2 : 8),
             _BibleVerseCard(roomId: room.id, isHost: isHost),
             SizedBox(height: compact ? 2 : 6),
-            if (showGreeting &&
-                (hostState?.greetingMessage.isNotEmpty ?? false))
+            if (showGreeting)
               _WelcomeBanner(
-                message: hostState?.greetingMessage ?? '',
-                userName: userName,
+                message: hostState?.greetingMessage.trim().isNotEmpty == true
+                    ? hostState!.greetingMessage.trim()
+                    : 'Thanks for joining the live room. Feel free to join the conversation!',
+                userName: userName.trim().isEmpty ? 'Listener' : userName.trim(),
                 onDismiss: onDismissGreeting,
               ),
             Expanded(
@@ -1542,14 +1471,18 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                     )
                   else ...[
                     _CircleActionButton(
-                      icon: widget.voice.micEnabled
-                          ? Icons.mic
+                      icon: (widget.voice.micEnabled && widget.stage?.isMuted != true)
+                          ? Icons.mic_rounded
                           : Icons.mic_off_rounded,
-                      semanticLabel: widget.voice.micEnabled
-                          ? 'Mute microphone'
-                          : 'Unmute microphone',
-                      onTap: widget.onToggleMic,
-                      active: !widget.voice.micEnabled,
+                      semanticLabel: widget.stage?.isMuted == true
+                          ? 'Microphone muted by the host'
+                          : widget.voice.micEnabled
+                              ? 'Mute microphone'
+                              : 'Turn microphone on',
+                      onTap: widget.stage?.isMuted == true
+                          ? () {}
+                          : widget.onToggleMic,
+                      active: !widget.voice.micEnabled || widget.stage?.isMuted == true,
                     ),
                     const SizedBox(width: 6),
                     _CircleActionButton(

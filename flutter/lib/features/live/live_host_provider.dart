@@ -72,6 +72,11 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
         (host) {
           if (_disposed) return;
           state = state.copyWith(host: host, error: null);
+          // The host stream emits when live_room_members changes, but the
+          // audience roster is loaded separately. Refresh it on each roster
+          // update so newly joined listeners immediately appear in Invite to
+          // Stage instead of waiting for a host action or reopening the panel.
+          unawaited(_loadAudience());
         },
         onError: (Object error, StackTrace stack) {
           if (_disposed) return;
@@ -114,6 +119,16 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
   String _friendlyError(Object error) {
     final raw = error.toString();
     if (raw.startsWith('Bad state: ')) return raw.substring(11);
+
+    // A music file may upload successfully while the separate LiveKit audio
+    // worker fails to join or acknowledge playback. Do not hide that failure
+    // behind the generic live-controls message.
+    final normalized = raw.toLowerCase();
+    if (normalized.contains('background audio') ||
+        normalized.contains('livekit-background-audio') ||
+        normalized.contains('status: 503')) {
+      return 'The music file may have uploaded, but LiveKit did not confirm playback. The background-audio worker needs attention; try again after it is available.';
+    }
     return 'Live controls could not be updated. Please try again.';
   }
 
@@ -185,8 +200,16 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
   Future<void> startLive() =>
       _apply(() => ref.read(liveHostRepositoryProvider).startLive(_roomId));
 
-  Future<void> endLive() =>
-      _apply(() => ref.read(liveHostRepositoryProvider).endLive(_roomId));
+  Future<void> endLive() async {
+    // Other host-control calls use a single-flight guard. Wait for that
+    // operation to settle rather than silently skipping the critical end-live
+    // mutation when the creator taps End during a pending control update.
+    while (!_disposed && state.busy) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (_disposed) return;
+    await _apply(() => ref.read(liveHostRepositoryProvider).endLive(_roomId));
+  }
 
   Future<void> setMicMuted(bool muted) => _apply(
         () => ref.read(liveHostRepositoryProvider).setMicMuted(_roomId, muted),

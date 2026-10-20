@@ -39,6 +39,9 @@ async function egressRequest(path: string, body: Record<string, unknown>, baseUr
     method: "POST",
     headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    // Egress control RPCs should respond quickly; do not let a network stall
+    // consume the Edge Function execution window and turn into a 40s 504.
+    signal: AbortSignal.timeout(12000),
   });
   const text = await response.text();
   let data: Record<string, unknown> = {};
@@ -306,24 +309,37 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Wait for Egress to finish uploading the MP3 file to Supabase Storage.
-    for (let attempt = 0; !uploaded && attempt < 24; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+    // Keep each Edge Function invocation below its execution deadline. The
+    // client retries this idempotent stop request while Egress finishes
+    // uploading; return the retained path so recovery never loses the file.
+    for (let attempt = 0; !uploaded && attempt < 5; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
       uploaded = await fileExists();
     }
     if (!uploaded) {
-      let egressStatus = "";
+      let egressStatus = "unknown";
+      let egressError = "";
       try {
         const job = await listEgress(egressId, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
         egressStatus = safeEgressCode(job?.status);
+        if (typeof job?.error === "string") egressError = job.error.slice(0, 300);
       } catch (statusError) {
         console.warn(
-          "[livekit-room-recording] Egress status check failed after upload timeout",
+          "[livekit-room-recording] Egress status check failed after upload poll",
           statusError instanceof Error ? statusError.name : "unknown error",
         );
       }
-      return reply(504, {
-        error: `LiveKit stopped the recording but the audio file has not appeared in Storage yet.${egressStatus !== "unknown" ? ` Egress status: ${egressStatus}.` : ""} Retry End Recording; the recording metadata was retained.`,
+      if (egressStatus === "EGRESS_FAILED" || egressStatus === "EGRESS_ABORTED") {
+        return reply(500, {
+          error: `LiveKit Egress failed (${egressStatus})${egressError ? `: ${egressError}` : ""}. The recording metadata was retained for recovery.`,
+        });
+      }
+      return reply(202, {
+        ok: true,
+        pending: true,
+        storage_path: storagePath,
+        egress_status: egressStatus,
+        message: "Recording is still uploading. Retry the stop request to check finalization.",
       });
     }
     const stoppedAt = metadata.egress_active === true || typeof metadata.egress_stopped_at !== "string"
