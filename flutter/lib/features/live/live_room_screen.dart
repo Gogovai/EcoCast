@@ -603,7 +603,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     Object? finalizationError;
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
-        await client.functions.invoke(
+        final result = await client.functions.invoke(
           'finalize-live-recording',
           body: {
             'room_id': roomId,
@@ -615,6 +615,13 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                 .toList(growable: false),
           },
         );
+        final resultData = result.data;
+        if (resultData is Map && resultData['ok'] == false) {
+          throw StateError(
+            resultData['error']?.toString() ??
+                'The recording service rejected finalization.',
+          );
+        }
         return true;
       } catch (error) {
         finalizationError = error;
@@ -685,16 +692,15 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       debugPrint(
         '[live_room] server recording finalization before room end failed: $error',
       );
-      if (!automatic) {
-        _toast(
-          'The mixed recording could not be finalized. Try ending the room again.',
-        );
-        return;
-      }
-      _toast(
-        'The session limit was reached, but the server recording may need recovery.',
-      );
+      // A recording failure must never keep the live room open. Keep the
+      // server Egress metadata intact, end the room for all participants, and
+      // make a best-effort recovery attempt after LiveKit has been closed.
       serverRecordingRecoveryNeeded = true;
+      _toast(
+        automatic
+            ? 'The session limit was reached. The room will close; its recording may need recovery.'
+            : 'The room will close now. The mixed recording could not be finalized and will need recovery.',
+      );
     }
 
     await _stopBackgroundAudioBeforeEnd(roomId);
