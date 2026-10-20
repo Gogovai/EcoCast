@@ -527,9 +527,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           }
           await local.setMicrophoneEnabled(
             true,
-            audioCaptureOptions: selected != null
-                ? _audioCaptureOptions(selected.deviceId)
-                : null,
+            audioCaptureOptions: _audioCaptureOptions(selected?.deviceId),
           );
           if (!_localAudioPublished(room, canPublish)) {
             throw StateError('LiveKit did not publish the microphone track.');
@@ -658,9 +656,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       final selected = state.selectedInputDevice;
       await local.setMicrophoneEnabled(
         true,
-        audioCaptureOptions: selected != null
-            ? _audioCaptureOptions(selected.deviceId)
-            : null,
+        audioCaptureOptions: _audioCaptureOptions(selected?.deviceId),
       );
       _log('Mic track re-published successfully');
     } catch (e) {
