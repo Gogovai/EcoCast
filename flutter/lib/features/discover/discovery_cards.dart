@@ -168,7 +168,7 @@ class DiscoveryCard extends StatelessWidget {
                 SizedBox(
                   height: DiscoveryCardDimensions.metadataHeight,
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.start,
