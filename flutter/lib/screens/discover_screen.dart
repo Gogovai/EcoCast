@@ -49,8 +49,8 @@ class DiscoverScreen extends ConsumerWidget {
         ref.watch(recentlyPlayedProvider).value ?? const <ContinueEntry>[];
     final newEpisodes = ref.watch(newEpisodesProvider);
     final live = ref.watch(liveNowProvider).value ?? const <HomeLiveRoom>[];
-    final creators =
-        ref.watch(popularCreatorsProvider).value ?? const <Creator>[];
+    final creatorsAsync = ref.watch(popularCreatorsProvider);
+    final creators = creatorsAsync.value ?? const <Creator>[];
     final categories =
         ref.watch(_discoverCategoriesProvider).value ??
         const <DiscoverCategory>[];
@@ -76,12 +76,12 @@ class DiscoverScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (hero.isNotEmpty)
+              if (!creatorMode && hero.isNotEmpty)
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
                   sliver: SliverToBoxAdapter(child: _Hero(item: hero.first)),
                 ),
-              if (live.isNotEmpty)
+              if (!creatorMode && live.isNotEmpty)
                 SliverToBoxAdapter(child: _LiveRoomsGrid(rooms: live)),
               if (!creatorMode && recommended.isNotEmpty)
                 SliverToBoxAdapter(
@@ -92,7 +92,7 @@ class DiscoverScreen extends ConsumerWidget {
                         context.push(AppRoutes.search, extra: 'For you'),
                   ),
                 ),
-              if (continueItems.isNotEmpty)
+              if (!creatorMode && continueItems.isNotEmpty)
                 SliverToBoxAdapter(
                   child: _EpisodesGrid(
                     title: 'Continue listening',
@@ -108,10 +108,11 @@ class DiscoverScreen extends ConsumerWidget {
                         context.push(AppRoutes.search, extra: 'Trending now'),
                   ),
                 ),
-              SliverToBoxAdapter(
-                child: _NewEpisodesGrid(episodes: newEpisodes),
-              ),
-              if (trending.isNotEmpty && !trendingMode)
+              if (!creatorMode)
+                SliverToBoxAdapter(
+                  child: _NewEpisodesGrid(episodes: newEpisodes),
+                ),
+              if (!creatorMode && trending.isNotEmpty && !trendingMode)
                 SliverToBoxAdapter(
                   child: _PodcastsGrid(
                     title: 'Trending podcasts',
@@ -129,9 +130,9 @@ class DiscoverScreen extends ConsumerWidget {
                     currentUsername: user?.username,
                   ),
                 ),
-              if (categories.isNotEmpty)
+              if (!creatorMode && categories.isNotEmpty)
                 SliverToBoxAdapter(child: _CategoriesGrid(items: categories)),
-              if (recent.isNotEmpty)
+              if (!creatorMode && recent.isNotEmpty)
                 SliverToBoxAdapter(
                   child: _EpisodesGrid(
                     title: 'Recently played',
@@ -139,17 +140,19 @@ class DiscoverScreen extends ConsumerWidget {
                     maxItems: 5,
                   ),
                 ),
-              if (hero.isEmpty &&
-                  live.isEmpty &&
-                  (creatorMode || recommended.isEmpty) &&
-                  continueItems.isEmpty &&
-                  trending.isEmpty &&
-                  !(newEpisodes.isLoading ||
-                      newEpisodes.hasError ||
-                      newEpisodes.asData?.value.isNotEmpty == true) &&
-                  creators.isEmpty &&
-                  categories.isEmpty &&
-                  recent.isEmpty)
+              if (creatorMode
+                  ? (!creatorsAsync.isLoading && creators.isEmpty)
+                  : hero.isEmpty &&
+                        live.isEmpty &&
+                        recommended.isEmpty &&
+                        continueItems.isEmpty &&
+                        trending.isEmpty &&
+                        !(newEpisodes.isLoading ||
+                            newEpisodes.hasError ||
+                            newEpisodes.asData?.value.isNotEmpty == true) &&
+                        creators.isEmpty &&
+                        categories.isEmpty &&
+                        recent.isEmpty)
                 const SliverFillRemaining(child: DiscoveryEmptyState()),
               const SliverToBoxAdapter(child: SizedBox(height: 128)),
             ],
