@@ -111,8 +111,13 @@ class FcmService {
   Future<bool> requestPermissionAndRegister() async {
     final client = SupabaseConfig.tryResolveClient();
     if (!_firebaseReady || client?.auth.currentUser == null) return false;
-    await _onAuthenticated();
-    return _currentToken != null;
+    try {
+      await _onAuthenticated();
+      return _currentToken != null;
+    } catch (error) {
+      debugPrint('FcmService: explicit push registration failed: $error');
+      return false;
+    }
   }
 
   /// Requests notification permission and registers the current device
