@@ -725,15 +725,14 @@ class _CreatorsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final normalizedUsername = currentUsername?.trim().toLowerCase();
-    final filteredItems = items
-        .where(
-          (creator) =>
-              normalizedUsername == null ||
-              creator.handle.trim().toLowerCase() !=
-                  '@$normalizedUsername',
-        )
-        .toList();
+    String normalizeHandle(String? value) =>
+        (value ?? '').trim().toLowerCase().replaceFirst(RegExp(r'^@'), '');
+    final normalizedUsername = normalizeHandle(currentUsername);
+    final filteredItems = items.where((creator) {
+      final creatorHandle = normalizeHandle(creator.handle);
+      // Handle values are not consistently stored with the @ prefix.
+      return normalizedUsername.isEmpty || creatorHandle != normalizedUsername;
+    }).toList();
     if (filteredItems.isEmpty) return const SizedBox.shrink();
     return Column(
       children: [
