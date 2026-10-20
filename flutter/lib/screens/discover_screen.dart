@@ -517,15 +517,10 @@ class _LiveRoomsGrid extends ConsumerWidget {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity).toDouble();
-            final columns = availableWidth >= 1050
-                ? 4
-                : availableWidth >= 680
-                ? 3
-                : 2;
-            final gap = 14.0;
-            final width =
-                (availableWidth - gap * (columns - 1)) / columns;
+            const gap = DiscoveryGridMetrics.spacing;
+            final width = DiscoveryGridMetrics.cardWidthFor(
+              constraints.maxWidth,
+            );
             return DiscoveryGrid(
               spacing: gap,
               runSpacing: 18,
