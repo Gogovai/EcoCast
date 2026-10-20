@@ -530,14 +530,21 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
         children: [
           _SectionTitle(title: 'Quick Actions'),
           const SizedBox(height: AppSpacing.m),
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 4,
-            mainAxisSpacing: AppSpacing.s,
-            crossAxisSpacing: AppSpacing.s,
-            childAspectRatio: 0.85,
-            children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 1000
+                  ? 4
+                  : constraints.maxWidth >= 650
+                  ? 3
+                  : 2;
+              return GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: columns,
+                mainAxisSpacing: AppSpacing.s,
+                crossAxisSpacing: AppSpacing.s,
+                childAspectRatio: 1.45,
+                children: [
               _ActionTile(
                 icon: Icons.upload_rounded,
                 label: 'Upload\nPodcast',
@@ -604,7 +611,9 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                 color: AppColors.violet,
                 onTap: () => context.push(AppRoutes.fanClub),
               ),
-            ],
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -1209,8 +1218,9 @@ class _ActionTileState extends State<_ActionTile> {
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.m),
+            border: Border.all(color: AppColors.border),
           ),
-          padding: const EdgeInsets.all(AppSpacing.xs),
+          padding: const EdgeInsets.all(AppSpacing.s),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
