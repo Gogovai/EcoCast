@@ -80,13 +80,13 @@ jobs:
       # generated config. Switch to its branch so status-retry can read
       # the livekit.toml created above.
       - name: Check out generated agent config
-        if: inputs.operation == 'create'
+        if: steps.operation.outputs.operation == 'create'
         uses: actions/checkout@v4
         with:
           ref: livekit-agent-config-${{ github.run_id }}
 
       - name: Wait for LiveKit agent readiness
-        if: inputs.operation == 'create'
+        if: steps.operation.outputs.operation == 'create'
         uses: livekit/deploy-action@v2.12.2
         env:
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
