@@ -528,7 +528,7 @@ class _LiveRoomsGrid extends ConsumerWidget {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity);
+            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity).toDouble();
             final columns = availableWidth >= 1050
                 ? 4
                 : availableWidth >= 680
@@ -597,7 +597,7 @@ class _PodcastsGrid extends StatelessWidget {
         DiscoverySectionHeader(title: title, onSeeAll: onSeeAll),
         LayoutBuilder(
           builder: (context, constraints) {
-            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity);
+            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity).toDouble();
             final columns = availableWidth >= 1050
                 ? 5
                 : availableWidth >= 760
