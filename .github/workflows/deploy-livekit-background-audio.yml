@@ -1,6 +1,14 @@
 name: Deploy EcoCast LiveKit background-audio agent
 
 on:
+  # Keep the LiveKit publisher in sync with master. If the agent has never
+  # been created, the first master deployment creates it and opens a PR for
+  # the generated livekit.toml; subsequent source updates deploy the agent.
+  push:
+    branches: [master]
+    paths:
+      - "services/livekit-background-audio/**"
+      - ".github/workflows/deploy-livekit-background-audio.yml"
   workflow_dispatch:
     inputs:
       operation:
@@ -28,6 +36,18 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Select agent operation
+        id: operation
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "operation=${{ inputs.operation }}" >> "$GITHUB_OUTPUT"
+          elif [[ -f services/livekit-background-audio/livekit.toml ]]; then
+            echo "operation=deploy" >> "$GITHUB_OUTPUT"
+          else
+            echo "operation=create" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create or deploy LiveKit Cloud agent
         id: livekit
         uses: livekit/deploy-action@v2.12.2
@@ -38,14 +58,14 @@ jobs:
           SECRET_LIST: LIVEKIT_API_SECRET=${{ secrets.LIVEKIT_API_SECRET }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          OPERATION: ${{ inputs.operation }}
+          OPERATION: ${{ steps.operation.outputs.operation }}
           WORKING_DIRECTORY: services/livekit-background-audio
 
       # The create operation generates livekit.toml in the runner workspace.
       # Preserve it in the repository so future deploy/status runs can resolve
       # the agent ID. This step is a no-op when the file has not changed.
       - name: Open PR for generated LiveKit agent config
-        if: inputs.operation == 'create'
+        if: steps.operation.outputs.operation == 'create'
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
