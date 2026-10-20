@@ -178,7 +178,7 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
               border: Border.all(color: AppColors.border),
             ),
             child: Row(
@@ -203,7 +203,7 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
               border: Border.all(color: AppColors.border),
             ),
             child: Column(

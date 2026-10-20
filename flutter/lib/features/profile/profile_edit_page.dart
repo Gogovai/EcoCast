@@ -11,6 +11,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/skeleton.dart';
 import '../creator/creator_profile_data.dart';
+import '../home/home_provider.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/creator_profile_repository.dart';
 
@@ -319,8 +320,14 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       // 4. Avatar (if changed).
       if (_avatarChanged) {
         await repo.changeAvatar(_avatarPreview);
-        await ref.read(authUserProvider.notifier).refreshCurrentUser();
       }
+
+      // Refresh the canonical signed-in identity and discovery header after
+      // every profile save, not only avatar changes. Otherwise screens that
+      // hold the pre-edit OAuth/cache snapshot can restore the old picture or
+      // display name when the editor closes.
+      await ref.read(authUserProvider.notifier).refreshCurrentUser();
+      ref.invalidate(homeUserProvider);
 
       if (mounted) {
         _toast(context, 'Profile updated');

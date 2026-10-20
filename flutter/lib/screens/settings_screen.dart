@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/services/fcm_service.dart';
 import '../core/services/app_user.dart';
 import '../data/ecocast.dart';
 import '../features/settings/settings_provider.dart';
@@ -213,7 +216,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             weeklyDigest: _settings.weeklyDigest,
                             systemAnnouncements: _settings.systemAnnouncements,
                             gifts: _settings.giftAlerts,
-                            onPushEnabled: (v) => _patch({'push_enabled': v}),
+                            onPushEnabled: (v) {
+                              // The browser may require notification permission
+                              // to be requested directly from this user gesture.
+                              if (v) {
+                                unawaited(
+                                  ref
+                                      .read(fcmServiceProvider)
+                                      .requestPermissionAndRegister()
+                                      .then<void>((_) {}),
+                                );
+                              }
+                              _patch({'push_enabled': v});
+                            },
                             onNewEpisodes: (v) =>
                                 _patch({'new_episode_alerts': v}),
                             onNewFollowers: (v) =>

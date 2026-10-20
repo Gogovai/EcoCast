@@ -18,7 +18,6 @@ import '../repositories/live_host_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
-import '../features/live/widgets/live_room_card.dart';
 import 'live_discovery_sheets.dart';
 
 class LiveDiscoveryScreen extends ConsumerWidget {
@@ -832,87 +831,95 @@ class _PeopleYouFollow extends ConsumerWidget {
           child: SectionHeader(title: 'From People You Follow'),
         ),
         SizedBox(
-          height: LiveRoomCardMetrics.height,
+          height: 278,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: mine.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 16),
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
             itemBuilder: (context, index) {
               final room = mine[index];
               return GestureDetector(
                 onTap: () => onEnter(context, room),
                 child: Container(
-                  width: LiveRoomCardMetrics.width,
-                  padding: const EdgeInsets.all(LiveRoomCardMetrics.padding),
+                  width: 260,
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(LiveRoomCardMetrics.radius),
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.border),
                   ),
                   child: Column(
                     children: [
-                      if (room.coverUrl?.isNotEmpty == true) ...[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: AspectRatio(
-                            aspectRatio: 16 / 9,
-                            child: Stack(
-                              children: [
+                      // Keep artwork geometry identical across every live
+                      // card. A missing cover uses the same 16:9 tile instead
+                      // of switching to a circular avatar and shifting all
+                      // metadata and actions out of alignment.
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: AspectRatio(
+                          aspectRatio: 16 / 9,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (room.coverUrl?.isNotEmpty == true)
                                 Image.network(
                                   room.coverUrl!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Container(
+                                  errorBuilder: (_, _, _) => const ColoredBox(
                                     color: AppColors.surfaceSubtle,
-                                    child: const Center(
-                                      child: Icon(Icons.live_tv_rounded,
-                                          color: AppColors.textDim, size: 24),
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.live_tv_rounded,
+                                        color: AppColors.textDim,
+                                        size: 24,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                const ColoredBox(
+                                  color: AppColors.surfaceSubtle,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.live_tv_rounded,
+                                      color: AppColors.textDim,
+                                      size: 24,
                                     ),
                                   ),
                                 ),
-                                const Positioned(
-                                  right: 6,
-                                  bottom: 6,
-                                  child: _LiveDot(),
+                              Positioned(
+                                left: 8,
+                                top: 8,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.red,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Text(
+                                    'LIVE',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.5,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
-                              ],
-                            ),
+                              ),
+                              const Positioned(
+                                right: 6,
+                                bottom: 6,
+                                child: _LiveDot(),
+                              ),
+                            ],
                           ),
                         ),
-                      ] else
-                        Stack(
-                          children: [
-                            Container(
-                              width: 80,
-                              height: 80,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: AppColors.evergreen,
-                                  width: 2,
-                                ),
-                              ),
-                              child: ClipOval(
-                                child: Image.network(
-                                  avatarUrl(
-                                    room.host.avatar.isEmpty
-                                        ? '1494790108377-be9c29b29330'
-                                        : room.host.avatar,
-                                    width: 150,
-                                  ),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      ColoredBox(color: AppColors.surfaceSubtle),
-                                ),
-                              ),
-                            ),
-                            const Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: _LiveDot(),
-                            ),
-                          ],
-                        ),
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         room.host.name,

@@ -506,6 +506,17 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
   Future<CreatorProfileSettings> _applyProfile(
     Map<String, dynamic> patch,
   ) async {
+    // Google/OAuth accounts created before profile provisioning was repaired
+    // can still arrive without a public profile row. The UPDATE below would
+    // silently affect zero rows in that case, making the UI appear to save
+    // while the old avatar reappears on the next screen.
+    try {
+      await _client.rpc('ensure_user_profile');
+    } catch (error) {
+      // Existing rows can still be edited if this idempotent repair RPC is
+      // unavailable in a local/test environment.
+      debugPrint('Profile provisioning check skipped: $error');
+    }
     await _client.from('profiles').update(patch).eq('id', _userId);
     return getSettings();
   }

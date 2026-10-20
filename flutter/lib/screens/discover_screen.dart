@@ -22,19 +22,8 @@ import '../responsive/responsive.dart';
 import 'main_shell.dart';
 
 /// Computes a consistent card width for a left-aligned responsive grid.
-double _discoveryCardWidth(double maxWidth) {
-  final available = (maxWidth - 40).clamp(0.0, double.infinity);
-  final columns = available >= 1050
-      ? 5
-      : available >= 760
-      ? 4
-      : available >= 500
-      ? 3
-      : 2;
-  return ((available - 14 * (columns - 1)) / columns)
-      .clamp(128.0, 220.0)
-      .toDouble();
-}
+double _discoveryCardWidth(double maxWidth) =>
+    DiscoveryGridMetrics.cardWidthFor(maxWidth);
 
 final _discoverCategoriesProvider = FutureProvider<List<DiscoverCategory>>(
   (ref) => ref.watch(podcastRepositoryProvider).getDiscoverCategories(),
@@ -60,8 +49,8 @@ class DiscoverScreen extends ConsumerWidget {
         ref.watch(recentlyPlayedProvider).value ?? const <ContinueEntry>[];
     final newEpisodes = ref.watch(newEpisodesProvider);
     final live = ref.watch(liveNowProvider).value ?? const <HomeLiveRoom>[];
-    final creators =
-        ref.watch(popularCreatorsProvider).value ?? const <Creator>[];
+    final creatorsAsync = ref.watch(popularCreatorsProvider);
+    final creators = creatorsAsync.value ?? const <Creator>[];
     final categories =
         ref.watch(_discoverCategoriesProvider).value ??
         const <DiscoverCategory>[];
@@ -87,12 +76,12 @@ class DiscoverScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (hero.isNotEmpty)
+              if (!creatorMode && hero.isNotEmpty)
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
                   sliver: SliverToBoxAdapter(child: _Hero(item: hero.first)),
                 ),
-              if (live.isNotEmpty)
+              if (!creatorMode && live.isNotEmpty)
                 SliverToBoxAdapter(child: _LiveRoomsGrid(rooms: live)),
               if (!creatorMode && recommended.isNotEmpty)
                 SliverToBoxAdapter(
@@ -103,7 +92,7 @@ class DiscoverScreen extends ConsumerWidget {
                         context.push(AppRoutes.search, extra: 'For you'),
                   ),
                 ),
-              if (continueItems.isNotEmpty)
+              if (!creatorMode && continueItems.isNotEmpty)
                 SliverToBoxAdapter(
                   child: _EpisodesGrid(
                     title: 'Continue listening',
@@ -119,10 +108,11 @@ class DiscoverScreen extends ConsumerWidget {
                         context.push(AppRoutes.search, extra: 'Trending now'),
                   ),
                 ),
-              SliverToBoxAdapter(
-                child: _NewEpisodesGrid(episodes: newEpisodes),
-              ),
-              if (trending.isNotEmpty && !trendingMode)
+              if (!creatorMode)
+                SliverToBoxAdapter(
+                  child: _NewEpisodesGrid(episodes: newEpisodes),
+                ),
+              if (!creatorMode && trending.isNotEmpty && !trendingMode)
                 SliverToBoxAdapter(
                   child: _PodcastsGrid(
                     title: 'Trending podcasts',
@@ -140,9 +130,9 @@ class DiscoverScreen extends ConsumerWidget {
                     currentUsername: user?.username,
                   ),
                 ),
-              if (categories.isNotEmpty)
+              if (!creatorMode && categories.isNotEmpty)
                 SliverToBoxAdapter(child: _CategoriesGrid(items: categories)),
-              if (recent.isNotEmpty)
+              if (!creatorMode && recent.isNotEmpty)
                 SliverToBoxAdapter(
                   child: _EpisodesGrid(
                     title: 'Recently played',
@@ -150,17 +140,19 @@ class DiscoverScreen extends ConsumerWidget {
                     maxItems: 5,
                   ),
                 ),
-              if (hero.isEmpty &&
-                  live.isEmpty &&
-                  (creatorMode || recommended.isEmpty) &&
-                  continueItems.isEmpty &&
-                  trending.isEmpty &&
-                  !(newEpisodes.isLoading ||
-                      newEpisodes.hasError ||
-                      newEpisodes.asData?.value.isNotEmpty == true) &&
-                  creators.isEmpty &&
-                  categories.isEmpty &&
-                  recent.isEmpty)
+              if (creatorMode
+                  ? (!creatorsAsync.isLoading && creators.isEmpty)
+                  : hero.isEmpty &&
+                        live.isEmpty &&
+                        recommended.isEmpty &&
+                        continueItems.isEmpty &&
+                        trending.isEmpty &&
+                        !(newEpisodes.isLoading ||
+                            newEpisodes.hasError ||
+                            newEpisodes.asData?.value.isNotEmpty == true) &&
+                        creators.isEmpty &&
+                        categories.isEmpty &&
+                        recent.isEmpty)
                 const SliverFillRemaining(child: DiscoveryEmptyState()),
               const SliverToBoxAdapter(child: SizedBox(height: 128)),
             ],
@@ -528,15 +520,10 @@ class _LiveRoomsGrid extends ConsumerWidget {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity).toDouble();
-            final columns = availableWidth >= 1050
-                ? 4
-                : availableWidth >= 680
-                ? 3
-                : 2;
-            final gap = 14.0;
-            final width =
-                (availableWidth - gap * (columns - 1)) / columns;
+            const gap = DiscoveryGridMetrics.spacing;
+            final width = DiscoveryGridMetrics.cardWidthFor(
+              constraints.maxWidth,
+            );
             return DiscoveryGrid(
               spacing: gap,
               runSpacing: 18,
@@ -743,20 +730,39 @@ class _NewEpisodesGrid extends ConsumerWidget {
 }
 
 class _CreatorsGrid extends StatelessWidget {
-  const _CreatorsGrid({required this.items, this.currentUsername});
+  const _CreatorsGrid({
+    required this.items,
+    this.currentUsername,
+    this.currentDisplayName,
+  });
 
   final List<Creator> items;
   final String? currentUsername;
+  final String? currentDisplayName;
 
   @override
   Widget build(BuildContext context) {
     String normalizeHandle(String? value) =>
         (value ?? '').trim().toLowerCase().replaceFirst(RegExp(r'^@'), '');
     final normalizedUsername = normalizeHandle(currentUsername);
+    final normalizedDisplayName = (currentDisplayName ?? '')
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'\s+'), ' ');
     final filteredItems = items.where((creator) {
       final creatorHandle = normalizeHandle(creator.handle);
-      // Handle values are not consistently stored with the @ prefix.
-      return normalizedUsername.isEmpty || creatorHandle != normalizedUsername;
+      final creatorName = creator.name.trim().toLowerCase()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      // Prefer the stable handle. If Google/OAuth profile setup has not yet
+      // supplied a username, fall back to the current display name so a
+      // creator is not prompted to follow their own account.
+      if (normalizedUsername.isNotEmpty && creatorHandle.isNotEmpty) {
+        return creatorHandle != normalizedUsername;
+      }
+      // If the recommendation has no usable handle, fall back to the display
+      // name even when the current account already has a username.
+      return normalizedDisplayName.isEmpty ||
+          creatorName != normalizedDisplayName;
     }).toList();
     if (filteredItems.isEmpty) return const SizedBox.shrink();
     return Column(
