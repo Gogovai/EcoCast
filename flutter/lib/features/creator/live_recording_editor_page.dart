@@ -177,9 +177,9 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.eco.withValues(alpha: 0.08),
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.eco.withValues(alpha: 0.2)),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               children: [
@@ -198,50 +198,63 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
               ],
             ),
           ),
-          const SizedBox(height: 24),
-          TextField(
-            controller: _titleController,
-            maxLength: 200,
-            decoration: const InputDecoration(
-              labelText: 'Title',
-              border: OutlineInputBorder(),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
             ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _descriptionController,
-            maxLength: 5000,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              labelText: 'Description',
-              alignLabelWithHint: true,
-              border: OutlineInputBorder(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _titleController,
+                  maxLength: 200,
+                  decoration: const InputDecoration(
+                    labelText: 'Title',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _descriptionController,
+                  maxLength: 5000,
+                  maxLines: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'Description',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _tagsController,
+                  decoration: const InputDecoration(
+                    labelText: 'Tags',
+                    hintText: 'live, interview, music',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_error!, style: const TextStyle(color: Colors.red)),
+                ],
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: _saving ? null : () => _save(publish: true),
+                  icon: const Icon(Icons.public_rounded),
+                  label: Text(_saving ? 'Saving...' : 'Publish publicly'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : () => _save(publish: false),
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Save draft'),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _tagsController,
-            decoration: const InputDecoration(
-              labelText: 'Tags',
-              hintText: 'live, interview, music',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Colors.red)),
-          ],
-          const SizedBox(height: 28),
-          FilledButton.icon(
-            onPressed: _saving ? null : () => _save(publish: true),
-            icon: const Icon(Icons.public_rounded),
-            label: Text(_saving ? 'Saving...' : 'Publish publicly'),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _saving ? null : () => _save(publish: false),
-            icon: const Icon(Icons.save_outlined),
-            label: const Text('Save draft'),
           ),
         ],
       ),
