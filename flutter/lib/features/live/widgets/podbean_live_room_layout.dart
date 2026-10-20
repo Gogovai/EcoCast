@@ -57,7 +57,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   LiveComment? _replyTo;
   bool _chatVisible = true;
   bool _showStats = false;
-  bool _showGreeting = false; // Default to hidden, only show if host sets a message and user hasn't dismissed
+  bool _showGreeting = false;
   bool _greetingDismissed = false;
   bool _hasRefreshedCover = false;
   final Set<String> _knownRequestIds = <String>{};
@@ -73,18 +73,12 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   @override
   void initState() {
     super.initState();
-    // Only show greeting if host has set a message and user hasn't dismissed it
-    final host = ref.read(liveHostProvider).host;
-    if (!widget.isHost &&
-        host?.greetingMessage.trim().isNotEmpty == true &&
-        host?.greetingMessage !=
-            'Welcome to the room — settle in and share what you notice.') {
+    // Every listener receives a personalized welcome on room entry. A
+    // custom host greeting replaces the default text when host state arrives.
+    if (!widget.isHost) {
       _showGreeting = true;
       _greetingTimer = Timer(const Duration(seconds: 15), () {
-        if (mounted)
-          setState(() {
-            _showGreeting = false;
-          });
+        if (mounted) setState(() => _showGreeting = false);
       });
     }
     // Periodically refresh the room cover URL so backdrop changes made by
@@ -520,11 +514,12 @@ class _MobileRoom extends StatelessWidget {
             SizedBox(height: compact ? 2 : 8),
             _BibleVerseCard(roomId: room.id, isHost: isHost),
             SizedBox(height: compact ? 2 : 6),
-            if (showGreeting &&
-                (hostState?.greetingMessage.isNotEmpty ?? false))
+            if (showGreeting)
               _WelcomeBanner(
-                message: hostState?.greetingMessage ?? '',
-                userName: userName,
+                message: hostState?.greetingMessage.trim().isNotEmpty == true
+                    ? hostState!.greetingMessage.trim()
+                    : 'Thanks for joining the live room. Feel free to join the conversation!',
+                userName: userName.trim().isEmpty ? 'Listener' : userName.trim(),
                 onDismiss: onDismissGreeting,
               ),
             Expanded(
