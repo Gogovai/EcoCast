@@ -22,19 +22,8 @@ import '../responsive/responsive.dart';
 import 'main_shell.dart';
 
 /// Computes a consistent card width for a left-aligned responsive grid.
-double _discoveryCardWidth(double maxWidth) {
-  final available = (maxWidth - 40).clamp(0.0, double.infinity);
-  final columns = available >= 1050
-      ? 5
-      : available >= 760
-      ? 4
-      : available >= 500
-      ? 3
-      : 2;
-  return ((available - 14 * (columns - 1)) / columns)
-      .clamp(128.0, 220.0)
-      .toDouble();
-}
+double _discoveryCardWidth(double maxWidth) =>
+    DiscoveryGridMetrics.cardWidthFor(maxWidth);
 
 final _discoverCategoriesProvider = FutureProvider<List<DiscoverCategory>>(
   (ref) => ref.watch(podcastRepositoryProvider).getDiscoverCategories(),
@@ -743,20 +732,37 @@ class _NewEpisodesGrid extends ConsumerWidget {
 }
 
 class _CreatorsGrid extends StatelessWidget {
-  const _CreatorsGrid({required this.items, this.currentUsername});
+  const _CreatorsGrid({
+    required this.items,
+    this.currentUsername,
+    this.currentDisplayName,
+  });
 
   final List<Creator> items;
   final String? currentUsername;
+  final String? currentDisplayName;
 
   @override
   Widget build(BuildContext context) {
     String normalizeHandle(String? value) =>
         (value ?? '').trim().toLowerCase().replaceFirst(RegExp(r'^@'), '');
     final normalizedUsername = normalizeHandle(currentUsername);
+    final normalizedDisplayName = (currentDisplayName ?? '')
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'\\s+'), ' ');
     final filteredItems = items.where((creator) {
       final creatorHandle = normalizeHandle(creator.handle);
-      // Handle values are not consistently stored with the @ prefix.
-      return normalizedUsername.isEmpty || creatorHandle != normalizedUsername;
+      final creatorName = creator.name.trim().toLowerCase()
+          .replaceAll(RegExp(r'\\s+'), ' ');
+      // Prefer the stable handle. If Google/OAuth profile setup has not yet
+      // supplied a username, fall back to the current display name so a
+      // creator is not prompted to follow their own account.
+      if (normalizedUsername.isNotEmpty) {
+        return creatorHandle != normalizedUsername;
+      }
+      return normalizedDisplayName.isEmpty ||
+          creatorName != normalizedDisplayName;
     }).toList();
     if (filteredItems.isEmpty) return const SizedBox.shrink();
     return Column(
