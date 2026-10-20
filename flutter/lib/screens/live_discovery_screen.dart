@@ -852,67 +852,52 @@ class _PeopleYouFollow extends ConsumerWidget {
                   ),
                   child: Column(
                     children: [
-                      if (room.coverUrl?.isNotEmpty == true) ...[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: AspectRatio(
-                            aspectRatio: 16 / 9,
-                            child: Stack(
-                              children: [
+                      // Keep artwork geometry identical across every live
+                      // card. A missing cover uses the same 16:9 tile instead
+                      // of switching to a circular avatar and shifting all
+                      // metadata and actions out of alignment.
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: AspectRatio(
+                          aspectRatio: 16 / 9,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (room.coverUrl?.isNotEmpty == true)
                                 Image.network(
                                   room.coverUrl!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Container(
+                                  errorBuilder: (_, _, _) => const ColoredBox(
                                     color: AppColors.surfaceSubtle,
-                                    child: const Center(
-                                      child: Icon(Icons.live_tv_rounded,
-                                          color: AppColors.textDim, size: 24),
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.live_tv_rounded,
+                                        color: AppColors.textDim,
+                                        size: 24,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                const ColoredBox(
+                                  color: AppColors.surfaceSubtle,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.live_tv_rounded,
+                                      color: AppColors.textDim,
+                                      size: 24,
                                     ),
                                   ),
                                 ),
-                                const Positioned(
-                                  right: 6,
-                                  bottom: 6,
-                                  child: _LiveDot(),
-                                ),
-                              ],
-                            ),
+                              const Positioned(
+                                right: 6,
+                                bottom: 6,
+                                child: _LiveDot(),
+                              ),
+                            ],
                           ),
                         ),
-                      ] else
-                        Stack(
-                          children: [
-                            Container(
-                              width: 80,
-                              height: 80,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: AppColors.evergreen,
-                                  width: 2,
-                                ),
-                              ),
-                              child: ClipOval(
-                                child: Image.network(
-                                  avatarUrl(
-                                    room.host.avatar.isEmpty
-                                        ? '1494790108377-be9c29b29330'
-                                        : room.host.avatar,
-                                    width: 150,
-                                  ),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      ColoredBox(color: AppColors.surfaceSubtle),
-                                ),
-                              ),
-                            ),
-                            const Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: _LiveDot(),
-                            ),
-                          ],
-                        ),
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         room.host.name,
