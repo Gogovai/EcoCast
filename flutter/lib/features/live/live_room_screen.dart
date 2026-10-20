@@ -564,12 +564,27 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     dynamic response;
     Object? stopError;
     var stopped = false;
-    for (var attempt = 0; attempt < 2; attempt++) {
+    // Egress may need time to finish writing the MP3 after StopEgress. The
+    // function returns HTTP 202 with the retained path while upload is pending,
+    // so retry the idempotent stop/status check rather than timing out the call.
+    for (var attempt = 0; attempt < 4; attempt++) {
       try {
         response = await client.functions.invoke(
           'livekit-room-recording',
           body: {'action': 'stop', 'room_id': roomId},
         );
+        final responseData = response.data;
+        if (responseData is Map && responseData['pending'] == true) {
+          stopError = StateError(
+            'The mixed recording is still uploading '
+            '(${responseData['egress_status'] ?? 'status unavailable'}).',
+          );
+          if (attempt < 3) {
+            await Future<void>.delayed(const Duration(seconds: 1));
+            continue;
+          }
+          break;
+        }
         stopped = true;
         break;
       } on FunctionException catch (error) {
@@ -578,12 +593,12 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       } catch (error) {
         stopError = error;
       }
-      if (attempt == 0) {
-        await Future<void>.delayed(const Duration(seconds: 2));
+      if (attempt < 3) {
+        await Future<void>.delayed(const Duration(seconds: 1));
       }
     }
     if (!stopped) {
-      throw StateError('Server recording stop failed after retry: $stopError');
+      throw StateError('Server recording stop failed after retries: $stopError');
     }
 
     final data = response.data;
