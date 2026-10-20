@@ -70,7 +70,7 @@ class NotificationRouter {
   /// Routes a notification tap to the correct screen.
   void onTap(RemoteMessage message) {
     final data = message.data;
-    final type = data['type'] as String? ?? '';
+    final type = (data['type'] as String? ?? '').toLowerCase();
     final id = data['id'] as String?;
 
     debugPrint('NotificationRouter: tap type=$type id=$id');
@@ -101,6 +101,7 @@ class NotificationRouter {
           router.go('/notifications');
         }
       case 'episode_comment':
+      case 'episodecomment':
         final podcastId =
             data['podcastId'] as String? ??
             data['podcast_id'] as String? ??
@@ -112,6 +113,7 @@ class NotificationRouter {
         }
       case 'live':
       case 'live_started':
+      case 'livestarted':
         final roomId =
             data['roomId'] as String? ??
             data['room_id'] as String? ??
@@ -122,10 +124,12 @@ class NotificationRouter {
           router.go('/notifications');
         }
       case 'gift_received':
+      case 'giftreceived':
         router.go('/wallet');
       case 'follow':
         router.go('/profile');
       case 'comment_reply':
+      case 'commentreply':
         router.go('/notifications');
       case 'moderation':
         router.go('/admin/moderation');
