@@ -18,7 +18,6 @@ import '../repositories/live_host_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
-import '../features/live/widgets/live_room_card.dart';
 import 'live_discovery_sheets.dart';
 
 class LiveDiscoveryScreen extends ConsumerWidget {
