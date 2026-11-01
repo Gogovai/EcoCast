@@ -150,15 +150,15 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check LiveKit token authorization
-        run: deno check --no-lock flutter/supabase/functions/livekit-token/index.ts
+        run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/livekit-token/index.ts
       - name: Type-check background-audio control function
-        run: deno check --no-lock flutter/supabase/functions/livekit-background-audio/index.ts
+        run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/livekit-background-audio/index.ts
       - name: Type-check server recording function
-        run: deno check --no-lock flutter/supabase/functions/livekit-room-recording/index.ts
+        run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/livekit-room-recording/index.ts
       - name: Type-check recording finalizer
-        run: deno check --no-lock flutter/supabase/functions/finalize-live-recording/index.ts
+        run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/finalize-live-recording/index.ts
       - name: Type-check LiveKit participant permission sync
-        run: deno check --no-lock flutter/supabase/functions/livekit-sync-participant-role/index.ts
+        run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/livekit-sync-participant-role/index.ts
 
   supabase-sql:
     name: Supabase SQL sanity (pgTAP suites)
