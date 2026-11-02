@@ -706,7 +706,7 @@ class _TrendingNow extends StatelessWidget {
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
-                                            '${room.listeners}',
+                                            room.listeners.toString(),
                                             style: const TextStyle(
                                               fontSize: 11,
                                               color: AppColors.textTertiary,
@@ -771,32 +771,6 @@ class _TrendingNow extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _RoomTag extends StatelessWidget {
-  const _RoomTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: AppColors.border.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label.toUpperCase(),
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.0,
-          color: AppColors.textSecondary,
-        ),
       ),
     );
   }
