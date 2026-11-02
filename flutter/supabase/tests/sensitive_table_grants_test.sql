@@ -176,6 +176,7 @@ SELECT ok(
       AND tablename = '__EFMigrationsHistory'
       AND policyname = 'client_access_denied'
       AND cmd = 'ALL'
+      AND permissive = 'RESTRICTIVE'
       AND qual = 'false'
       AND with_check = 'false'
   ) END,
