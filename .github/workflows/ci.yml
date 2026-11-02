@@ -99,7 +99,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Build iOS simulator without codesigning
-        run: flutter build ios --simulator --release --no-codesign
+        run: flutter build ios --simulator --debug --no-codesign
 
   windows-build:
     name: Windows desktop build
