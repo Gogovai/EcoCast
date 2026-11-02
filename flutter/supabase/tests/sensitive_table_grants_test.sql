@@ -2,27 +2,27 @@ BEGIN;
 SELECT plan(14);
 
 SELECT ok(
-  CASE WHEN to_regclass('public.__EFMigrationsHistory') IS NULL THEN true ELSE NOT (
-    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'SELECT') OR
-    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'INSERT') OR
-    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'UPDATE') OR
-    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'DELETE') OR
-    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'TRUNCATE') OR
-    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'REFERENCES') OR
-    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'TRIGGER')
+  CASE WHEN to_regclass('public."__EFMigrationsHistory"') IS NULL THEN true ELSE NOT (
+    has_table_privilege('anon', 'public."__EFMigrationsHistory"', 'SELECT') OR
+    has_table_privilege('anon', 'public."__EFMigrationsHistory"', 'INSERT') OR
+    has_table_privilege('anon', 'public."__EFMigrationsHistory"', 'UPDATE') OR
+    has_table_privilege('anon', 'public."__EFMigrationsHistory"', 'DELETE') OR
+    has_table_privilege('anon', 'public."__EFMigrationsHistory"', 'TRUNCATE') OR
+    has_table_privilege('anon', 'public."__EFMigrationsHistory"', 'REFERENCES') OR
+    has_table_privilege('anon', 'public."__EFMigrationsHistory"', 'TRIGGER')
   ) END,
   'anon has no direct privileges on __EFMigrationsHistory'
 );
 
 SELECT ok(
-  CASE WHEN to_regclass('public.__EFMigrationsHistory') IS NULL THEN true ELSE NOT (
-    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'SELECT') OR
-    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'INSERT') OR
-    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'UPDATE') OR
-    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'DELETE') OR
-    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'TRUNCATE') OR
-    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'REFERENCES') OR
-    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'TRIGGER')
+  CASE WHEN to_regclass('public."__EFMigrationsHistory"') IS NULL THEN true ELSE NOT (
+    has_table_privilege('authenticated', 'public."__EFMigrationsHistory"', 'SELECT') OR
+    has_table_privilege('authenticated', 'public."__EFMigrationsHistory"', 'INSERT') OR
+    has_table_privilege('authenticated', 'public."__EFMigrationsHistory"', 'UPDATE') OR
+    has_table_privilege('authenticated', 'public."__EFMigrationsHistory"', 'DELETE') OR
+    has_table_privilege('authenticated', 'public."__EFMigrationsHistory"', 'TRUNCATE') OR
+    has_table_privilege('authenticated', 'public."__EFMigrationsHistory"', 'REFERENCES') OR
+    has_table_privilege('authenticated', 'public."__EFMigrationsHistory"', 'TRIGGER')
   ) END,
   'authenticated has no direct privileges on __EFMigrationsHistory'
 );
