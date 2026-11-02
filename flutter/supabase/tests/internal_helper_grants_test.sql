@@ -1,11 +1,11 @@
 BEGIN;
 SELECT plan(12);
 
-SELECT ok(CASE WHEN to_regprocedure('public.notify_user(uuid,text,text,text,jsonb,text)') IS NULL THEN true ELSE NOT has_function_privilege('anon', 'public.notify_user(uuid,text,text,text,text,jsonb,text)', 'EXECUTE') END, 'anon cannot directly execute notify_user');
+SELECT ok(CASE WHEN to_regprocedure('public.notify_user(uuid,text,text,text,text,jsonb,text)') IS NULL THEN true ELSE NOT has_function_privilege('anon', 'public.notify_user(uuid,text,text,text,text,jsonb,text)', 'EXECUTE') END, 'anon cannot directly execute notify_user');
 
-SELECT ok(CASE WHEN to_regprocedure('public.notify_user(uuid,text,text,text,jsonb,text)') IS NULL THEN true ELSE NOT has_function_privilege('authenticated', 'public.notify_user(uuid,text,text,text,text,jsonb,text)', 'EXECUTE') END, 'authenticated cannot directly execute notify_user');
+SELECT ok(CASE WHEN to_regprocedure('public.notify_user(uuid,text,text,text,text,jsonb,text)') IS NULL THEN true ELSE NOT has_function_privilege('authenticated', 'public.notify_user(uuid,text,text,text,text,jsonb,text)', 'EXECUTE') END, 'authenticated cannot directly execute notify_user');
 
-SELECT ok(CASE WHEN to_regprocedure('public.notify_user(uuid,text,text,text,jsonb,text)') IS NULL THEN true ELSE has_function_privilege('service_role', 'public.notify_user(uuid,text,text,text,text,jsonb,text)', 'EXECUTE') END, 'service_role can execute notify_user');
+SELECT ok(CASE WHEN to_regprocedure('public.notify_user(uuid,text,text,text,text,jsonb,text)') IS NULL THEN true ELSE has_function_privilege('service_role', 'public.notify_user(uuid,text,text,text,text,jsonb,text)', 'EXECUTE') END, 'service_role can execute notify_user');
 
 SELECT ok(CASE WHEN to_regprocedure('public.recompute_badge(uuid)') IS NULL THEN true ELSE NOT has_function_privilege('anon', 'public.recompute_badge(uuid)', 'EXECUTE') END, 'anon cannot directly execute recompute_badge');
 
