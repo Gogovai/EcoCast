@@ -733,9 +733,9 @@ SELECT set_config('request.jwt.claims',
   '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 
-SELECT throws_ok(
-  $$SELECT public.end_live_room('bbbb0000-0000-0000-0000-000000000011')$$,
-  'Only the host can end this room',
+SELECT is(
+  public.end_live_room('bbbb0000-0000-0000-0000-000000000011') ->> 'reason',
+  'not_authorized',
   'non-host cannot end a room'
 );
 RESET ROLE;
@@ -838,7 +838,7 @@ SELECT ok(
   'request_withdrawal debits atomically with a guarded reserve'
 );
 SELECT ok(
-  pg_get_functiondef('public.approve_speaker_request(uuid,uuid)'::regprocedure) LIKE '%request_room_mismatch%',
+  pg_get_functiondef('public.approve_speaker_request(uuid,uuid)'::regprocedure) LIKE '%v_req.room_id <> p_room_id%',
   'approve_speaker_request rejects cross-room request approval'
 );
 SELECT is((SELECT count(*) FROM pg_constraint c
@@ -855,7 +855,7 @@ SELECT ok(
   'request_to_speak guards against non-live rooms'
 );
 SELECT ok(
-  pg_get_functiondef('public.send_live_message(uuid,text,text)'::regprocedure) LIKE '%not_live%',
+  pg_get_functiondef('public.send_live_message(uuid,text,text,uuid)'::regprocedure) LIKE '%not_live%',
   'send_live_message guards against non-live rooms'
 );
 SELECT ok(
