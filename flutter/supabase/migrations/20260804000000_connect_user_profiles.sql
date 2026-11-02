@@ -24,10 +24,10 @@ DROP TABLE IF EXISTS public.settings CASCADE;
 DROP TABLE IF EXISTS public.notifications CASCADE;
 DROP TABLE IF EXISTS public.creator_profiles CASCADE;
 
--- Re-point the legacy FK tables that referenced `public.users` at the new
--- Supabase-linked `users` table (all empty, so no data is lost).
-ALTER TABLE public.refresh_tokens
-  DROP CONSTRAINT IF EXISTS "FK_refresh_tokens_users_UserId";
+-- Re-point the legacy application tables that referenced `public.users` at the
+-- Supabase-linked `users` table. Supabase Auth owns refresh tokens; this project
+-- has no public.refresh_tokens table, so session tokens are intentionally not
+-- migrated into an application-managed table.
 ALTER TABLE public.user_roles
   DROP CONSTRAINT IF EXISTS "FK_user_roles_users_UserId";
 ALTER TABLE public.podcasts
@@ -124,8 +124,6 @@ CREATE TABLE public.creator_profiles (
 -- content from fixed UUIDs, so nothing of value is lost.
 DELETE FROM public.user_roles
   WHERE "UserId" NOT IN (SELECT id FROM public.users);
-DELETE FROM public.refresh_tokens
-  WHERE "UserId" NOT IN (SELECT id FROM public.users);
 DELETE FROM public.podcasts
   WHERE "CreatorId" NOT IN (SELECT id FROM public.users);
 DELETE FROM public.live_audio_rooms
@@ -139,9 +137,6 @@ DELETE FROM public.live_room_presence
 DELETE FROM public.live_room_reactions
   WHERE "UserId" NOT IN (SELECT id FROM public.users);
 
-ALTER TABLE public.refresh_tokens
-  ADD CONSTRAINT "FK_refresh_tokens_users_UserId"
-  FOREIGN KEY ("UserId") REFERENCES public.users (id) ON DELETE CASCADE;
 ALTER TABLE public.user_roles
   ADD CONSTRAINT "FK_user_roles_users_UserId"
   FOREIGN KEY ("UserId") REFERENCES public.users (id) ON DELETE CASCADE;
