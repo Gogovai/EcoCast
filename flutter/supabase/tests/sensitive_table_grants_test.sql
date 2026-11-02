@@ -1,0 +1,187 @@
+BEGIN;
+SELECT plan(14);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.__EFMigrationsHistory') IS NULL THEN true ELSE NOT (
+    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'SELECT') OR
+    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'INSERT') OR
+    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'UPDATE') OR
+    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'DELETE') OR
+    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'TRUNCATE') OR
+    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'REFERENCES') OR
+    has_table_privilege('anon', 'public.__EFMigrationsHistory', 'TRIGGER')
+  ) END,
+  'anon has no direct privileges on __EFMigrationsHistory'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.__EFMigrationsHistory') IS NULL THEN true ELSE NOT (
+    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'SELECT') OR
+    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'INSERT') OR
+    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'UPDATE') OR
+    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'DELETE') OR
+    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'TRUNCATE') OR
+    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'REFERENCES') OR
+    has_table_privilege('authenticated', 'public.__EFMigrationsHistory', 'TRIGGER')
+  ) END,
+  'authenticated has no direct privileges on __EFMigrationsHistory'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.admin_permissions') IS NULL THEN true ELSE NOT (
+    has_table_privilege('anon', 'public.admin_permissions', 'SELECT') OR
+    has_table_privilege('anon', 'public.admin_permissions', 'INSERT') OR
+    has_table_privilege('anon', 'public.admin_permissions', 'UPDATE') OR
+    has_table_privilege('anon', 'public.admin_permissions', 'DELETE') OR
+    has_table_privilege('anon', 'public.admin_permissions', 'TRUNCATE') OR
+    has_table_privilege('anon', 'public.admin_permissions', 'REFERENCES') OR
+    has_table_privilege('anon', 'public.admin_permissions', 'TRIGGER')
+  ) END,
+  'anon has no direct privileges on admin_permissions'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.admin_permissions') IS NULL THEN true ELSE NOT (
+    has_table_privilege('authenticated', 'public.admin_permissions', 'SELECT') OR
+    has_table_privilege('authenticated', 'public.admin_permissions', 'INSERT') OR
+    has_table_privilege('authenticated', 'public.admin_permissions', 'UPDATE') OR
+    has_table_privilege('authenticated', 'public.admin_permissions', 'DELETE') OR
+    has_table_privilege('authenticated', 'public.admin_permissions', 'TRUNCATE') OR
+    has_table_privilege('authenticated', 'public.admin_permissions', 'REFERENCES') OR
+    has_table_privilege('authenticated', 'public.admin_permissions', 'TRIGGER')
+  ) END,
+  'authenticated has no direct privileges on admin_permissions'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.app_secrets') IS NULL THEN true ELSE NOT (
+    has_table_privilege('anon', 'public.app_secrets', 'SELECT') OR
+    has_table_privilege('anon', 'public.app_secrets', 'INSERT') OR
+    has_table_privilege('anon', 'public.app_secrets', 'UPDATE') OR
+    has_table_privilege('anon', 'public.app_secrets', 'DELETE') OR
+    has_table_privilege('anon', 'public.app_secrets', 'TRUNCATE') OR
+    has_table_privilege('anon', 'public.app_secrets', 'REFERENCES') OR
+    has_table_privilege('anon', 'public.app_secrets', 'TRIGGER')
+  ) END,
+  'anon has no direct privileges on app_secrets'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.app_secrets') IS NULL THEN true ELSE NOT (
+    has_table_privilege('authenticated', 'public.app_secrets', 'SELECT') OR
+    has_table_privilege('authenticated', 'public.app_secrets', 'INSERT') OR
+    has_table_privilege('authenticated', 'public.app_secrets', 'UPDATE') OR
+    has_table_privilege('authenticated', 'public.app_secrets', 'DELETE') OR
+    has_table_privilege('authenticated', 'public.app_secrets', 'TRUNCATE') OR
+    has_table_privilege('authenticated', 'public.app_secrets', 'REFERENCES') OR
+    has_table_privilege('authenticated', 'public.app_secrets', 'TRIGGER')
+  ) END,
+  'authenticated has no direct privileges on app_secrets'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.audit_logs') IS NULL THEN true ELSE NOT (
+    has_table_privilege('anon', 'public.audit_logs', 'SELECT') OR
+    has_table_privilege('anon', 'public.audit_logs', 'INSERT') OR
+    has_table_privilege('anon', 'public.audit_logs', 'UPDATE') OR
+    has_table_privilege('anon', 'public.audit_logs', 'DELETE') OR
+    has_table_privilege('anon', 'public.audit_logs', 'TRUNCATE') OR
+    has_table_privilege('anon', 'public.audit_logs', 'REFERENCES') OR
+    has_table_privilege('anon', 'public.audit_logs', 'TRIGGER')
+  ) END,
+  'anon has no direct privileges on audit_logs'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.audit_logs') IS NULL THEN true ELSE NOT (
+    has_table_privilege('authenticated', 'public.audit_logs', 'SELECT') OR
+    has_table_privilege('authenticated', 'public.audit_logs', 'INSERT') OR
+    has_table_privilege('authenticated', 'public.audit_logs', 'UPDATE') OR
+    has_table_privilege('authenticated', 'public.audit_logs', 'DELETE') OR
+    has_table_privilege('authenticated', 'public.audit_logs', 'TRUNCATE') OR
+    has_table_privilege('authenticated', 'public.audit_logs', 'REFERENCES') OR
+    has_table_privilege('authenticated', 'public.audit_logs', 'TRIGGER')
+  ) END,
+  'authenticated has no direct privileges on audit_logs'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.refresh_tokens') IS NULL THEN true ELSE NOT (
+    has_table_privilege('anon', 'public.refresh_tokens', 'SELECT') OR
+    has_table_privilege('anon', 'public.refresh_tokens', 'INSERT') OR
+    has_table_privilege('anon', 'public.refresh_tokens', 'UPDATE') OR
+    has_table_privilege('anon', 'public.refresh_tokens', 'DELETE') OR
+    has_table_privilege('anon', 'public.refresh_tokens', 'TRUNCATE') OR
+    has_table_privilege('anon', 'public.refresh_tokens', 'REFERENCES') OR
+    has_table_privilege('anon', 'public.refresh_tokens', 'TRIGGER')
+  ) END,
+  'anon has no direct privileges on refresh_tokens'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.refresh_tokens') IS NULL THEN true ELSE NOT (
+    has_table_privilege('authenticated', 'public.refresh_tokens', 'SELECT') OR
+    has_table_privilege('authenticated', 'public.refresh_tokens', 'INSERT') OR
+    has_table_privilege('authenticated', 'public.refresh_tokens', 'UPDATE') OR
+    has_table_privilege('authenticated', 'public.refresh_tokens', 'DELETE') OR
+    has_table_privilege('authenticated', 'public.refresh_tokens', 'TRUNCATE') OR
+    has_table_privilege('authenticated', 'public.refresh_tokens', 'REFERENCES') OR
+    has_table_privilege('authenticated', 'public.refresh_tokens', 'TRIGGER')
+  ) END,
+  'authenticated has no direct privileges on refresh_tokens'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.roles') IS NULL THEN true ELSE NOT (
+    has_table_privilege('anon', 'public.roles', 'SELECT') OR
+    has_table_privilege('anon', 'public.roles', 'INSERT') OR
+    has_table_privilege('anon', 'public.roles', 'UPDATE') OR
+    has_table_privilege('anon', 'public.roles', 'DELETE') OR
+    has_table_privilege('anon', 'public.roles', 'TRUNCATE') OR
+    has_table_privilege('anon', 'public.roles', 'REFERENCES') OR
+    has_table_privilege('anon', 'public.roles', 'TRIGGER')
+  ) END,
+  'anon has no direct privileges on roles'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.roles') IS NULL THEN true ELSE NOT (
+    has_table_privilege('authenticated', 'public.roles', 'SELECT') OR
+    has_table_privilege('authenticated', 'public.roles', 'INSERT') OR
+    has_table_privilege('authenticated', 'public.roles', 'UPDATE') OR
+    has_table_privilege('authenticated', 'public.roles', 'DELETE') OR
+    has_table_privilege('authenticated', 'public.roles', 'TRUNCATE') OR
+    has_table_privilege('authenticated', 'public.roles', 'REFERENCES') OR
+    has_table_privilege('authenticated', 'public.roles', 'TRIGGER')
+  ) END,
+  'authenticated has no direct privileges on roles'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.user_roles') IS NULL THEN true ELSE NOT (
+    has_table_privilege('anon', 'public.user_roles', 'SELECT') OR
+    has_table_privilege('anon', 'public.user_roles', 'INSERT') OR
+    has_table_privilege('anon', 'public.user_roles', 'UPDATE') OR
+    has_table_privilege('anon', 'public.user_roles', 'DELETE') OR
+    has_table_privilege('anon', 'public.user_roles', 'TRUNCATE') OR
+    has_table_privilege('anon', 'public.user_roles', 'REFERENCES') OR
+    has_table_privilege('anon', 'public.user_roles', 'TRIGGER')
+  ) END,
+  'anon has no direct privileges on user_roles'
+);
+
+SELECT ok(
+  CASE WHEN to_regclass('public.user_roles') IS NULL THEN true ELSE NOT (
+    has_table_privilege('authenticated', 'public.user_roles', 'SELECT') OR
+    has_table_privilege('authenticated', 'public.user_roles', 'INSERT') OR
+    has_table_privilege('authenticated', 'public.user_roles', 'UPDATE') OR
+    has_table_privilege('authenticated', 'public.user_roles', 'DELETE') OR
+    has_table_privilege('authenticated', 'public.user_roles', 'TRUNCATE') OR
+    has_table_privilege('authenticated', 'public.user_roles', 'REFERENCES') OR
+    has_table_privilege('authenticated', 'public.user_roles', 'TRIGGER')
+  ) END,
+  'authenticated has no direct privileges on user_roles'
+);
+
+SELECT * FROM finish();
+ROLLBACK;
