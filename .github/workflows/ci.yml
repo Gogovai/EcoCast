@@ -84,8 +84,14 @@ jobs:
           sudo rm -rf /usr/local/share/boost /usr/local/share/chromium
           sudo rm -rf /usr/local/lib/android/sdk/system-images /usr/local/lib/android/sdk/emulator
           df -h /
+      - name: Remove temporary web build output
+        run: |
+          rm -rf build/web
+          df -h /
       - name: Build Android APK
-        run: flutter build apk --debug
+        # CI validates the primary Play Store device ABI without producing
+        # a multi-ABI debug APK that needlessly exhausts the hosted runner.
+        run: flutter build apk --debug --target-platform android-arm64
 
   apple-build:
     name: Apple iOS build
