@@ -24,7 +24,7 @@ create policy "Users can manage own folders"
 create table if not exists public.podcast_folder_items (
   id         bigserial primary key,
   folder_id  bigint not null references public.podcast_folders(id) on delete cascade,
-  podcast_id bigint not null references public.podcasts(id) on delete cascade,
+  podcast_id uuid not null references public.podcasts ("Id") on delete cascade,
   added_at   timestamptz not null default now(),
   unique(folder_id, podcast_id)
 );
@@ -52,7 +52,7 @@ create policy "Users can manage own folder items"
 -- ── 2. Episode Chapters ────────────────────────────────────────────
 create table if not exists public.episode_chapters (
   id            bigserial primary key,
-  episode_id    bigint not null references public.episodes(id) on delete cascade,
+  episode_id uuid not null references public.episodes ("Id") on delete cascade,
   title         text not null,
   start_seconds integer not null default 0,
   end_seconds   integer,
@@ -72,22 +72,22 @@ create policy "Creators can manage own episode chapters"
   using (
     exists (
       select 1 from public.episodes e
-      join public.podcasts p on p.id = e.podcast_id
-      where e.id = episode_id and p.creator_user_id = auth.uid()
+      join public.podcasts p on p."Id" = e."PodcastId"
+      where e."Id" = episode_id and p."CreatorId" = auth.uid()
     )
   )
   with check (
     exists (
       select 1 from public.episodes e
-      join public.podcasts p on p.id = e.podcast_id
-      where e.id = episode_id and p.creator_user_id = auth.uid()
+      join public.podcasts p on p."Id" = e."PodcastId"
+      where e."Id" = episode_id and p."CreatorId" = auth.uid()
     )
   );
 
 -- ── 3. Podcast Comments ────────────────────────────────────────────
 create table if not exists public.podcast_comments (
   id         bigserial primary key,
-  podcast_id bigint not null references public.podcasts(id) on delete cascade,
+  podcast_id uuid not null references public.podcasts ("Id") on delete cascade,
   user_id    uuid not null references auth.users(id) on delete cascade,
   text       text not null,
   parent_id  bigint references public.podcast_comments(id) on delete cascade,
@@ -120,7 +120,7 @@ create policy "Users can delete own comments"
 -- ── 4. Podcast Reviews / Ratings ───────────────────────────────────
 create table if not exists public.podcast_reviews (
   id         bigserial primary key,
-  podcast_id bigint not null references public.podcasts(id) on delete cascade,
+  podcast_id uuid not null references public.podcasts ("Id") on delete cascade,
   user_id    uuid not null references auth.users(id) on delete cascade,
   rating     integer not null check (rating >= 1 and rating <= 5),
   review     text,
@@ -224,7 +224,7 @@ create policy "Authenticated users can send super chats"
 create table if not exists public.podcast_user_settings (
   id              bigserial primary key,
   user_id         uuid not null references auth.users(id) on delete cascade,
-  podcast_id      bigint not null references public.podcasts(id) on delete cascade,
+  podcast_id uuid not null references public.podcasts ("Id") on delete cascade,
   notifications   boolean not null default true,
   auto_download   boolean not null default false,
   playback_speed  double precision,
