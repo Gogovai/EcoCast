@@ -23,7 +23,7 @@ BEGIN
         table_name
       );
       EXECUTE format(
-        'CREATE POLICY client_access_denied ON public.%I FOR ALL TO anon, authenticated USING (false) WITH CHECK (false)',
+        'CREATE POLICY client_access_denied ON public.%I AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false)',
         table_name
       );
       EXECUTE format(
