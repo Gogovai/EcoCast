@@ -24,8 +24,11 @@ CREATE TABLE IF NOT EXISTS public.roles (
 );
 
 INSERT INTO public.roles ("Name")
-VALUES ('Listener'), ('Creator')
-ON CONFLICT ("Name") DO NOTHING;
+SELECT seed.role_name
+FROM (VALUES ('Listener'), ('Creator')) AS seed(role_name)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.roles existing WHERE existing."Name" = seed.role_name
+);
 
 CREATE TABLE IF NOT EXISTS public.user_roles (
   "UserId" uuid NOT NULL,
