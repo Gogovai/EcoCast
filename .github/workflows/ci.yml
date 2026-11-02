@@ -186,13 +186,16 @@ jobs:
           for f in migrations/*.sql; do
             test -s "$f" || { echo "empty migration: $f"; exit 1; }
           done
-          plan_count="$(sed -nE 's/^[[:space:]]*SELECT[[:space:]]+plan\(([0-9]+)\);/\1/p' tests/security_test.sql)"
-          assertion_count="$(grep -Eic '^[[:space:]]*SELECT[[:space:]]+(is|ok|throws_ok|throws_like|lives_ok|unlike|like)[[:space:]]*\(' tests/security_test.sql)"
-          if [ -z "$plan_count" ] || [ "$plan_count" -ne "$assertion_count" ]; then
-            echo "pgTAP plan mismatch: plan=$plan_count assertions=$assertion_count"
-            exit 1
-          fi
-          echo "OK: $(ls migrations/*.sql | wc -l) migrations; pgTAP plan=$plan_count assertions=$assertion_count"
+          for test_file in tests/*_test.sql; do
+            plan_count="$(sed -nE 's/^[[:space:]]*SELECT[[:space:]]+plan\(([0-9]+)\);/\1/p' "$test_file")"
+            assertion_count="$(grep -Eic '^[[:space:]]*SELECT[[:space:]]+(is|ok|throws_ok|throws_like|lives_ok|unlike|like)[[:space:]]*\(' "$test_file")"
+            if [ -z "$plan_count" ] || [ "$plan_count" -ne "$assertion_count" ]; then
+              echo "pgTAP plan mismatch in $test_file: plan=$plan_count assertions=$assertion_count"
+              exit 1
+            fi
+            echo "OK: $test_file plan=$plan_count assertions=$assertion_count"
+          done
+          echo "OK: $(ls migrations/*.sql | wc -l) migrations"
 
       - name: Install Supabase CLI
         id: setup-supabase
