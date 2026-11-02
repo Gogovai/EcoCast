@@ -4,3 +4,4 @@
 -- invoke it as the function owner.
 REVOKE ALL ON FUNCTION public.end_stale_rooms(interval) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.end_stale_rooms(interval) TO service_role;
+;

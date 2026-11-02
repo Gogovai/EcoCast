@@ -21,3 +21,4 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.get_trending_searches(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_trending_searches(integer) TO anon, authenticated, service_role;
+;

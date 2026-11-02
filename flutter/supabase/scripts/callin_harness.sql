@@ -5,10 +5,9 @@
 -- depends on, applies 20260918000000_podbean_callin_state_machine.sql,
 -- then exercises the state machine with three simulated users
 -- (host, listener A, listener B) impersonated per statement, with hard
--- assertions. DELETE after validation — this is a harness, not a project
--- file. The real pgTAP suite (security_test.sql) stays authoritative.
+-- assertions. Kept under scripts/ so Supabase's pgTAP runner does not execute it as a test. The real pgTAP suite (security_test.sql) stays authoritative.
 --
--- Run:  psql -U postgres -d ecocast_harness -f supabase/tests/tmp_callin_harness.sql
+-- Run:  psql -U postgres -d ecocast_harness -f supabase/scripts/callin_harness.sql
 -- ═════════════════════════════════════════════════════════════════════
 \set ON_ERROR_STOP on
 

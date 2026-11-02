@@ -74,3 +74,4 @@ $function$;
 REVOKE ALL ON FUNCTION public.get_live_rooms(text, text, uuid, integer, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_live_rooms(text, text, uuid, integer, integer)
   TO anon, authenticated, service_role;
+;

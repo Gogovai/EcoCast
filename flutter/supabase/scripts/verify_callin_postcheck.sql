@@ -1,5 +1,5 @@
 -- Post-apply invariants for the Podbean call-in migration, single result set.
--- Run: supabase db query --linked -f supabase/tests/verify_callin_postcheck.sql
+-- Run: supabase db query --linked -f supabase/scripts/verify_callin_postcheck.sql
 SELECT jsonb_pretty(jsonb_build_object(
   'rpcs_security_definer', (
     SELECT jsonb_object_agg(p.proname, jsonb_build_object(

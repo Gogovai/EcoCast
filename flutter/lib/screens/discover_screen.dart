@@ -128,6 +128,7 @@ class DiscoverScreen extends ConsumerWidget {
                   child: _CreatorsGrid(
                     items: creators,
                     currentUsername: user?.username,
+                    currentDisplayName: user?.displayName,
                   ),
                 ),
               if (!creatorMode && categories.isNotEmpty)

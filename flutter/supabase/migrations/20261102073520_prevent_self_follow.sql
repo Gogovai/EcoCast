@@ -1,6 +1,5 @@
--- Prevent self-follow by adding a CHECK constraint on user_follows table
--- A user cannot follow themselves
-
+-- Prevent self-follow at the database boundary. The client repository also
+-- validates this case, but the database constraint protects every writer.
 ALTER TABLE public.user_follows
   DROP CONSTRAINT IF EXISTS user_follows_no_self_follow;
 
@@ -10,7 +9,3 @@ ALTER TABLE public.user_follows
 
 COMMENT ON CONSTRAINT user_follows_no_self_follow ON public.user_follows IS
   'A user cannot follow themselves. Enforced at the database level.';
-
--- Also add the constraint check to the follow_repository for explicit error handling
--- The unique constraint already handles duplicate follows, but self-follow should
--- return a clear error message
