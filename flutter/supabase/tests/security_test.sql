@@ -342,7 +342,7 @@ SELECT is(has_function_privilege('authenticated', 'record_stripe_coin_purchase(u
   'authenticated cannot execute record_stripe_coin_purchase');
 SELECT is(has_function_privilege('anon', 'record_stripe_coin_purchase(uuid,integer,text)', 'EXECUTE'), false,
   'anon cannot execute record_stripe_coin_purchase');
-SELECT is(has_function_privilege('authenticated', 'grant_premium(uuid,text,text,timestamptz)', 'EXECUTE'), false,
+SELECT is(has_function_privilege('authenticated', 'grant_premium(uuid,text,text,timestamptz,text,text,text)', 'EXECUTE'), false,
   'authenticated cannot self-grant premium');
 SELECT is(has_function_privilege('authenticated', 'record_paystack_charge(uuid,integer,text,integer)', 'EXECUTE'), false,
   'authenticated cannot write pending paystack charges');
