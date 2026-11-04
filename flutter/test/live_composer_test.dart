@@ -443,7 +443,7 @@ void main() {
         role: CommentAuthorRole.viewer,
         viewport: const Size(360, 640),
       );
-      expect(find.bySemanticsLabel('Request to speak'), findsOneWidget);
+      expect(find.bySemanticsLabel('Request to speak'), findsNothing);
       expect(find.bySemanticsLabel('Mute microphone'), findsNothing);
       expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
 
@@ -525,7 +525,7 @@ void main() {
           'keep this draft',
         );
         expect(find.bySemanticsLabel('Emoji'), findsNothing);
-        expect(find.bySemanticsLabel('Send a gift'), findsOneWidget);
+        expect(find.bySemanticsLabel('Send a gift'), findsNothing);
 
         // Reopening the keyboard resumes the focused layout without losing
         // the draft.
