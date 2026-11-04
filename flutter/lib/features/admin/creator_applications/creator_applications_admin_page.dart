@@ -47,13 +47,13 @@ class _CreatorApplicationsAdminPageState
       );
     }
     final tier = tierAsync.value;
-    if (tier != 'admin' && tier != 'super_admin') {
+    if (tier != 'moderator' && tier != 'admin' && tier != 'super_admin') {
       return const DetailScaffold(
         title: 'Creator Applications',
         child: Center(
           child: Padding(
             padding: EdgeInsets.all(AppSpacing.xl),
-            child: Text('Administrator access is required to review creator applications.'),
+            child: Text('Moderator or administrator access is required to review creator applications.'),
           ),
         ),
       );
@@ -578,8 +578,7 @@ class _ApplicationActions extends ConsumerWidget {
             applicationId: app.applicationId,
             status: ApplicationStatus.rejected,
             rejectionReason: reason,
-            reviewedBy: 'admin',
-          );
+                      );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
