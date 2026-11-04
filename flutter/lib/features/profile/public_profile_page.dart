@@ -177,6 +177,10 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
         await repo.unfollowUser(profile.userId);
       }
       await _refreshFollowCounts(profile.userId);
+      final currentUserId = ref.read(currentUserProvider)?.id;
+      if (currentUserId != null) {
+        ref.invalidate(profileStatsProvider(currentUserId));
+      }
     } catch (_) {
       if (mounted) setState(() => _following = !next); // rollback
       _toast('Could not update follow state. Please try again.');
