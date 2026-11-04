@@ -646,6 +646,12 @@ class _CreatorApplicationFlowState
 
   Future<void> _pickDocument() async {
     if (_uploadingVerificationDoc) return;
+    if (_verificationDocType == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select a verification document type first.')),
+      );
+      return;
+    }
     final client = SupabaseConfig.tryResolveClient();
     final userId = client?.auth.currentUser?.id;
     if (client == null || userId == null) {
