@@ -281,10 +281,30 @@ class SupabaseFollowRepository implements FollowRepository {
         )
         .subscribe();
 
+    final incomingChannel = _client
+        .channel('profile-follow-incoming:$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'user_follows',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'following_id',
+            value: userId,
+          ),
+          callback: (payload) async {
+            if (!controller.isClosed) {
+              controller.add(await isFollowingUser(userId));
+            }
+          },
+        )
+        .subscribe();
+
     // The channel outlives the page subscription Ã¢â‚¬â€ tear it down when the
     // stream is no longer listened to.
     controller.onCancel = () async {
       await _client.removeChannel(channel);
+      await _client.removeChannel(incomingChannel);
     };
   }
 }
