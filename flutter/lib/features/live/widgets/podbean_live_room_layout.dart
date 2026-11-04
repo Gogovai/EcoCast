@@ -1478,7 +1478,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   },
                 ),
               ),
-              if (!_focused || !keyboardVisible || (!widget.isHost && isOnStage)) ...[
+              if (!_focused || !keyboardVisible) ...[
                 const SizedBox(width: 6),
                 if (!widget.isHost)
                   if (isPending)
@@ -1524,6 +1524,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                     onTap: () =>
                         showCreatorLiveControlPanel(context, room: widget.room),
                   ),
+                LiveComposerActionButtons(roomId: widget.room.id),
               ],
             ],
           ),
