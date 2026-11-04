@@ -26,7 +26,6 @@ class CommentInputWidget extends ConsumerStatefulWidget {
     this.onCancelReply,
     this.onSendError,
     this.roomJoined = true,
-    this.showVoiceControl = true,
     this.onFocusChanged,
   });
 
@@ -39,7 +38,6 @@ class CommentInputWidget extends ConsumerStatefulWidget {
   final VoidCallback? onCancelReply;
   final ValueChanged<String>? onSendError;
   final bool roomJoined;
-  final bool showVoiceControl;
   final ValueChanged<bool>? onFocusChanged;
 
   @override
