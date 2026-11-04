@@ -438,3 +438,50 @@ GRANT EXECUTE ON FUNCTION public.complete_paystack_charge(text, integer) TO serv
 GRANT EXECUTE ON FUNCTION public.refund_paystack_charge(text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.record_stripe_coin_purchase(uuid, integer, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.refund_stripe_coin_purchase(text) TO service_role;
+
+
+-- Cover every foreign key identified by the production performance advisor.
+-- These indexes support joins and parent-row updates/deletes without changing
+-- RLS semantics or application-visible data.
+CREATE INDEX IF NOT EXISTS idx_ad_impressions_episode_id
+  ON public.ad_impressions (episode_id);
+CREATE INDEX IF NOT EXISTS idx_ad_impressions_user_id
+  ON public.ad_impressions (user_id);
+CREATE INDEX IF NOT EXISTS idx_ad_placements_ad_id
+  ON public.ad_placements (ad_id);
+CREATE INDEX IF NOT EXISTS idx_community_post_likes_user_id
+  ON public.community_post_likes (user_id);
+CREATE INDEX IF NOT EXISTS idx_community_post_replies_author_id
+  ON public.community_post_replies (author_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_episode_id
+  ON public.community_posts (episode_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_room_id
+  ON public.community_posts (room_id);
+CREATE INDEX IF NOT EXISTS idx_content_reports_reviewed_by
+  ON public.content_reports (reviewed_by);
+CREATE INDEX IF NOT EXISTS idx_creator_applications_reviewed_by
+  ON public.creator_applications (reviewed_by);
+CREATE INDEX IF NOT EXISTS idx_creator_applications_verification_reviewed_by
+  ON public.creator_applications (verification_reviewed_by);
+CREATE INDEX IF NOT EXISTS idx_dmca_notices_processed_by
+  ON public.dmca_notices (processed_by);
+CREATE INDEX IF NOT EXISTS idx_dmca_notices_restored_by
+  ON public.dmca_notices (restored_by);
+CREATE INDEX IF NOT EXISTS idx_fan_club_posts_required_tier_id
+  ON public.fan_club_posts (required_tier_id);
+CREATE INDEX IF NOT EXISTS idx_listening_queue_episode_id
+  ON public.listening_queue (episode_id);
+CREATE INDEX IF NOT EXISTS idx_live_callin_slots_member_user_id
+  ON public.live_callin_slots (member_user_id);
+CREATE INDEX IF NOT EXISTS idx_live_room_shares_user_id
+  ON public.live_room_shares (user_id);
+CREATE INDEX IF NOT EXISTS idx_moderation_queue_assigned_to
+  ON public.moderation_queue (assigned_to);
+CREATE INDEX IF NOT EXISTS idx_moderation_queue_reviewed_by
+  ON public.moderation_queue (reviewed_by);
+CREATE INDEX IF NOT EXISTS idx_royalty_reports_submitted_by
+  ON public.royalty_reports (submitted_by);
+CREATE INDEX IF NOT EXISTS idx_share_events_user_id
+  ON public.share_events (user_id);
+CREATE INDEX IF NOT EXISTS idx_user_legal_acceptances_document_id
+  ON public.user_legal_acceptances (document_id);
