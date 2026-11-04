@@ -456,10 +456,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     });
 
-    testWidgets('speakers see the mic toggle in the row; viewers do not', (
+    testWidgets('stage controls are provided by the room footer, not the field', (
       tester,
     ) async {
-      // Viewer role → raise-hand control, no microphone.
+      // The comment field itself owns only text entry and send.
       await _pumpComposer(
         tester,
         role: CommentAuthorRole.viewer,
@@ -469,14 +469,14 @@ void main() {
       expect(find.bySemanticsLabel('Mute microphone'), findsNothing);
       expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
 
-      // Host role → mic toggle present, raise-hand gone.
+      // Host and speaker controls remain siblings in the room footer.
       await _pumpComposer(
         tester,
         role: CommentAuthorRole.host,
         viewport: const Size(360, 640),
       );
       expect(find.bySemanticsLabel('Request to speak'), findsNothing);
-      // Voice state defaults to mic-off → the button offers "Unmute".
+      // No microphone button is rendered inside the composer.
       expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
