@@ -372,15 +372,74 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
 
   @override
   Future<void> deletePodcast(String podcastId) async {
-    // Cascade delete removes episodes + engagement rows.
-    final deleted = await _client
+    final podcast = await _client
+        .from('podcasts')
+        .select('"Id","CoverImageUrl","BannerImageUrl"')
+        .eq('PublicId', int.tryParse(podcastId) ?? -1)
+        .eq('CreatorId', _userId)
+        .maybeSingle();
+    if (podcast == null) {
+      throw StateError('Podcast not found or not owned by the signed-in creator.');
+    }
+
+    final episodeRows = await _client
+        .from('episodes')
+        .select('"AudioUrl","ThumbnailUrl"')
+        .eq('PodcastId', podcast['Id']);
+
+    // Delete the database record first. If storage cleanup fails, the content
+    // is no longer addressable through EcoCast and can be retried by an admin.
+    await _client
         .from('podcasts')
         .delete()
         .eq('PublicId', int.tryParse(podcastId) ?? -1)
         .eq('CreatorId', _userId)
         .select('"PublicId"');
-    if (deleted.isEmpty) {
-      throw StateError('Podcast not found or not owned by the signed-in creator.');
+
+    final removals = <String, Set<String>>{
+      'covers': <String>{},
+      'banners': <String>{},
+      'audio': <String>{},
+      'thumbnails': <String>{},
+    };
+    void collect(String bucket, dynamic rawUrl) {
+      if (rawUrl is! String || rawUrl.isEmpty) return;
+      final uri = Uri.tryParse(rawUrl);
+      if (uri == null) return;
+      final marker = '/storage/v1/object/public/$bucket/';
+      final signedMarker = '/storage/v1/object/sign/$bucket/';
+      final path = uri.path.contains(marker)
+          ? uri.path.split(marker).last
+          : uri.path.contains(signedMarker)
+              ? uri.path.split(signedMarker).last
+              : null;
+      if (path != null && path.isNotEmpty) {
+        removals[bucket]!.add(Uri.decodeComponent(path.split('?').first));
+      }
+    }
+
+    collect('covers', podcast['CoverImageUrl']);
+    collect('banners', podcast['BannerImageUrl']);
+    for (final episode in episodeRows) {
+      collect('audio', episode['AudioUrl']);
+      collect('thumbnails', episode['ThumbnailUrl']);
+    }
+
+    // Storage errors must not turn a successful database deletion into a
+    // misleading failure. Report them so orphan cleanup can be retried.
+    final cleanupErrors = <String>[];
+    for (final entry in removals.entries) {
+      if (entry.value.isEmpty) continue;
+      try {
+        await _client.storage.from(entry.key).remove(entry.value.toList());
+      } catch (error) {
+        cleanupErrors.add('${entry.key}: $error');
+      }
+    }
+    if (cleanupErrors.isNotEmpty) {
+      throw StateError(
+        'Podcast deleted, but some media files could not be removed: ${cleanupErrors.join('; ')}',
+      );
     }
   }
 
