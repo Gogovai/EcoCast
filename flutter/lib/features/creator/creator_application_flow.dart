@@ -39,6 +39,7 @@ class _CreatorApplicationFlowState
   bool _creatorAgreementAccepted = false;
   bool _tosAccepted = false;
   bool _privacyPolicyAccepted = false;
+  final Set<String> _acceptedLegalDocumentIds = <String>{};
 
   // Step 3: Verification
   String? _verificationDocType;
@@ -592,12 +593,18 @@ class _CreatorApplicationFlowState
       final creatorAgreement = requireDocument(LegalDocType.creatorAgreement);
       final terms = requireDocument(LegalDocType.termsOfService);
       final privacy = requireDocument(LegalDocType.privacyPolicy);
+      final unacceptedDocuments = activeDocuments
+          .where((document) => !_acceptedLegalDocumentIds.contains(document.documentId))
+          .toList();
+      if (unacceptedDocuments.isNotEmpty) {
+        throw StateError('Accept every required legal document before submitting.');
+      }
 
-      // Persist version-specific acceptances before the submission RPC checks
-      // user_legal_acceptances. Local switches alone are not sufficient.
-      await legalRepository.acceptDocument(creatorAgreement.documentId);
-      await legalRepository.acceptDocument(terms.documentId);
-      await legalRepository.acceptDocument(privacy.documentId);
+      // Persist every version-specific acceptance before the submission RPC
+      // checks user_legal_acceptances. Local switches alone are not sufficient.
+      for (final document in activeDocuments) {
+        await legalRepository.acceptDocument(document.documentId);
+      }
 
       final applicationRepository = ref.read(creatorApplicationRepositoryProvider);
       await applicationRepository.upsertApplication(
@@ -710,21 +717,16 @@ class _CreatorApplicationFlowState
     }
   }
 
-  bool _getAcceptance(LegalDocument doc) {
-    switch (doc.documentType) {
-      case LegalDocType.creatorAgreement:
-        return _creatorAgreementAccepted;
-      case LegalDocType.termsOfService:
-        return _tosAccepted;
-      case LegalDocType.privacyPolicy:
-        return _privacyPolicyAccepted;
-      default:
-        return false;
-    }
-  }
+  bool _getAcceptance(LegalDocument doc) =>
+      _acceptedLegalDocumentIds.contains(doc.documentId);
 
   void _setAcceptance(LegalDocument doc, bool value) {
     setState(() {
+      if (value) {
+        _acceptedLegalDocumentIds.add(doc.documentId);
+      } else {
+        _acceptedLegalDocumentIds.remove(doc.documentId);
+      }
       switch (doc.documentType) {
         case LegalDocType.creatorAgreement:
           _creatorAgreementAccepted = value;
@@ -742,6 +744,7 @@ class _CreatorApplicationFlowState
       }
     });
   }
+
 }
 
 class _StepData {
