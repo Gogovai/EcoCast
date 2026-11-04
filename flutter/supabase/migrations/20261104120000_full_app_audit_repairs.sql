@@ -85,7 +85,8 @@ BEGIN
   trusted_admin :=
     coalesce(auth.role() = 'service_role', false)
     OR current_user IN ('postgres', 'service_role', 'supabase_admin')
-    OR coalesce(public.is_admin(), false);
+    OR coalesce(public.is_admin(), false)
+    OR coalesce(public.has_admin_permission('admin'), false);
   trusted_moderator := coalesce(public.has_admin_permission('moderator'), false);
 
   IF trusted_admin THEN
