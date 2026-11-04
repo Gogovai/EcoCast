@@ -261,6 +261,9 @@ Deno.serve(async (req) => {
     const body = await req.json();
 
     if (body.mode === 'status') {
+      if (!paystackSecret) {
+        return Response.json({ error: 'Paystack is not configured yet.' }, { status: 503 });
+      }
       const reference = String(body.reference ?? '');
       if (!reference) throw new Error('Missing reference');
       // Ownership check: only the user who initiated the charge may poll it.
