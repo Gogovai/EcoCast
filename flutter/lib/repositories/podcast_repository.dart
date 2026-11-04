@@ -878,48 +878,63 @@ class SupabasePodcastRepository implements PodcastRepository {
   Future<List<Creator>> _popularCreatorsFallback() async {
     final rows = await _client
         .from('podcasts')
-        .select('"CreatorId","FollowersCount","TotalPlays"')
+        .select('"CreatorId","TotalPlays"')
         .eq('Status', 'published');
     if (rows.isEmpty) return const [];
 
-    final totals = <String, (int followers, int plays)>{};
-    for (final r in rows) {
-      final cid = r['CreatorId'] as String?;
-      if (cid == null) continue;
-      final prev = totals[cid] ?? (0, 0);
-      totals[cid] = (
-        prev.$1 + ((r['FollowersCount'] as num?)?.toInt() ?? 0),
-        prev.$2 + ((r['TotalPlays'] as num?)?.toInt() ?? 0),
+    final playsByCreator = <String, int>{};
+    for (final row in rows) {
+      final creatorId = row['CreatorId'] as String?;
+      if (creatorId == null) continue;
+      playsByCreator.update(
+        creatorId,
+        (value) => value + ((row['TotalPlays'] as num?)?.toInt() ?? 0),
+        ifAbsent: () => (row['TotalPlays'] as num?)?.toInt() ?? 0,
       );
     }
-    final sorted = totals.entries.toList()
-      ..sort((a, b) {
-        if (b.value.$1 != a.value.$1) return b.value.$1.compareTo(a.value.$1);
-        return b.value.$2.compareTo(a.value.$2);
-      });
-    if (sorted.isEmpty) return const [];
+    if (playsByCreator.isEmpty) return const [];
 
-    final ids = sorted.take(12).map((e) => e.key).toList();
+    final candidateIds = playsByCreator.keys.take(100).toList();
     final profileRows = await _client
         .from('profiles')
         .select('id,display_name,username,avatar_url')
-        .inFilter('id', ids);
-    final byId = {for (final p in profileRows) p['id'] as String: p};
+        .inFilter('id', candidateIds);
+    final byId = {for (final profile in profileRows) profile['id'] as String: profile};
+
+    // The canonical account follow graph is user_follows. Podcast FollowersCount
+    // is a legacy content metric and must never be shown as creator followers.
+    final followRows = await _client
+        .from('user_follows')
+        .select('following_id')
+        .inFilter('following_id', candidateIds);
+    final followersByCreator = <String, int>{};
+    for (final follow in followRows) {
+      final creatorId = follow['following_id'] as String?;
+      if (creatorId != null) {
+        followersByCreator.update(creatorId, (count) => count + 1, ifAbsent: () => 1);
+      }
+    }
+
+    final rankedIds = byId.keys.toList()
+      ..sort((a, b) {
+        final followerOrder = (followersByCreator[b] ?? 0)
+            .compareTo(followersByCreator[a] ?? 0);
+        if (followerOrder != 0) return followerOrder;
+        return (playsByCreator[b] ?? 0).compareTo(playsByCreator[a] ?? 0);
+      });
+
     return [
-      for (final entry in sorted.take(12))
-        if (byId.containsKey(entry.key))
-          Creator(
-            id: 0,
-            name: byId[entry.key]!['display_name'] as String? ?? 'Creator',
-            handle: '@${byId[entry.key]!['username'] as String? ?? 'creator'}',
-            avatar: photoIdFromUrl(
-              byId[entry.key]!['avatar_url'] as String? ?? '',
-            ),
-            followers: _formatCount(entry.value.$1),
-            category: '',
-            verified: false,
-            podcasts: 0,
-          ),
+      for (final id in rankedIds.take(12))
+        Creator(
+          id: 0,
+          name: byId[id]!['display_name'] as String? ?? 'Creator',
+          handle: '@${byId[id]!['username'] as String? ?? 'creator'}',
+          avatar: photoIdFromUrl(byId[id]!['avatar_url'] as String? ?? ''),
+          followers: _formatCount(followersByCreator[id] ?? 0),
+          category: '',
+          verified: false,
+          podcasts: 0,
+        ),
     ];
   }
 
