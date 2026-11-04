@@ -576,55 +576,62 @@ class _CreatorApplicationFlowState
   Future<void> _submitApplication() async {
     final messenger = ScaffoldMessenger.of(context);
 
-    // Step 1: Create/update application
     try {
-      await ref
-          .read(creatorApplicationRepositoryProvider)
-          .upsertApplication(
-            legalName: _legalNameController.text.trim(),
-            displayName: _displayNameController.text.trim(),
-            category: _categoryController.text,
-            bio: _bioController.text.trim(),
-            websiteUrl: _websiteController.text.trim().isEmpty
-                ? null
-                : _websiteController.text.trim(),
-            creatorAgreementAccepted: _creatorAgreementAccepted,
-            tosAccepted: _tosAccepted,
-            privacyPolicyAccepted: _privacyPolicyAccepted,
-            agreementVersion: '1.0',
-            tosVersion: '1.0',
-            privacyVersion: '1.0',
-          );
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Failed to save application: $e')),
-      );
-      return;
-    }
+      final legalRepository = ref.read(legalRepositoryProvider);
+      final activeDocuments = await legalRepository.getActiveDocuments();
 
-    // Step 2: Save the verification submission while the application is
-    // still a draft. Applicant RLS intentionally blocks edits after submit.
-    if (_verificationDocType != null && _verificationDocUrl != null) {
-      try {
-        await ref
-            .read(creatorApplicationRepositoryProvider)
-            .updateVerification(
-              documentType: _verificationDocType!,
-              documentUrl: _verificationDocUrl!,
-            );
-      } catch (e) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Verification upload could not be attached: $e')),
-        );
-        return;
+      LegalDocument requireDocument(LegalDocType type) {
+        for (final document in activeDocuments) {
+          if (document.documentType == type && document.isActive) {
+            return document;
+          }
+        }
+        throw StateError('The active ${type.databaseValue} document is unavailable.');
       }
-    }
 
-    // Step 3: Submit for review only after all applicant-owned changes are saved.
-    try {
-      await ref.read(creatorApplicationRepositoryProvider).submitApplication();
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Failed to submit: $e')));
+      final creatorAgreement = requireDocument(LegalDocType.creatorAgreement);
+      final terms = requireDocument(LegalDocType.termsOfService);
+      final privacy = requireDocument(LegalDocType.privacyPolicy);
+
+      // Persist version-specific acceptances before the submission RPC checks
+      // user_legal_acceptances. Local switches alone are not sufficient.
+      await legalRepository.acceptDocument(creatorAgreement.documentId);
+      await legalRepository.acceptDocument(terms.documentId);
+      await legalRepository.acceptDocument(privacy.documentId);
+
+      final applicationRepository = ref.read(creatorApplicationRepositoryProvider);
+      await applicationRepository.upsertApplication(
+        legalName: _legalNameController.text.trim(),
+        displayName: _displayNameController.text.trim(),
+        category: _categoryController.text,
+        bio: _bioController.text.trim(),
+        websiteUrl: _websiteController.text.trim().isEmpty
+            ? null
+            : _websiteController.text.trim(),
+        creatorAgreementAccepted: _creatorAgreementAccepted,
+        tosAccepted: _tosAccepted,
+        privacyPolicyAccepted: _privacyPolicyAccepted,
+        agreementVersion: creatorAgreement.version,
+        tosVersion: terms.version,
+        privacyVersion: privacy.version,
+      );
+
+      // Applicant-owned fields and verification metadata must be saved while
+      // the application is still a draft; RLS locks them after submission.
+      if (_verificationDocType != null && _verificationDocUrl != null) {
+        await applicationRepository.updateVerification(
+          documentType: _verificationDocType!,
+          documentUrl: _verificationDocUrl!,
+        );
+      }
+
+      await applicationRepository.submitApplication();
+    } catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Could not submit creator application: $error')),
+        );
+      }
       return;
     }
 
