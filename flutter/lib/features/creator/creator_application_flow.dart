@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/config/supabase_config.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
@@ -41,6 +43,7 @@ class _CreatorApplicationFlowState
   // Step 3: Verification
   String? _verificationDocType;
   String? _verificationDocUrl;
+  bool _uploadingVerificationDoc = false;
 
   final List<String> _categories = [
     'Technology',
@@ -368,7 +371,7 @@ class _CreatorApplicationFlowState
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'JPG, PNG, or PDF • Max 10MB',
+                  'JPG, PNG, or WebP • Max 15MB',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.meta,
@@ -379,12 +382,20 @@ class _CreatorApplicationFlowState
                 ),
                 const SizedBox(height: AppSpacing.l),
                 FilledButton.icon(
-                  onPressed: _pickDocument,
-                  icon: const Icon(Icons.file_upload_rounded),
+                  onPressed: _uploadingVerificationDoc ? null : _pickDocument,
+                  icon: _uploadingVerificationDoc
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.file_upload_rounded),
                   label: Text(
-                    _verificationDocUrl != null
-                        ? 'Document Selected'
-                        : 'Choose File',
+                    _uploadingVerificationDoc
+                        ? 'Uploading...'
+                        : _verificationDocUrl != null
+                            ? 'Document Uploaded'
+                            : 'Choose Image',
                   ),
                 ),
                 if (_verificationDocUrl != null) ...[
@@ -625,11 +636,63 @@ class _CreatorApplicationFlowState
   }
 
   Future<void> _pickDocument() async {
-    // In production, use file_picker or image_picker
-    // For now, simulate selection
-    setState(
-      () => _verificationDocUrl = 'https://example.com/uploaded_doc.pdf',
-    );
+    if (_uploadingVerificationDoc) return;
+    final client = SupabaseConfig.tryResolveClient();
+    final userId = client?.auth.currentUser?.id;
+    if (client == null || userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in before uploading verification.')),
+      );
+      return;
+    }
+
+    setState(() => _uploadingVerificationDoc = true);
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 88,
+      );
+      if (picked == null) return;
+
+      final extension = picked.name.split('.').last.toLowerCase();
+      const mimeByExtension = <String, String>{
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg',
+        'png': 'image/png',
+        'webp': 'image/webp',
+      };
+      final mimeType = picked.mimeType ?? mimeByExtension[extension];
+      if (mimeType == null || !mimeByExtension.values.contains(mimeType)) {
+        throw StateError('Choose a JPG, PNG, or WebP image.');
+      }
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
+        throw StateError('The verification image must be between 1 byte and 15 MB.');
+      }
+      final safeExtension = mimeType == 'image/jpeg'
+          ? 'jpg'
+          : mimeType.split('/').last;
+      final objectPath =
+          '$userId/creator-verification/${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+      await client.storage.from('verification').uploadBinary(
+            objectPath,
+            bytes,
+            fileOptions: FileOptions(contentType: mimeType, upsert: false),
+          );
+      if (!mounted) return;
+      setState(() => _verificationDocUrl = objectPath);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verification image uploaded securely.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Verification upload failed: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingVerificationDoc = false);
+    }
   }
 
   bool _getAcceptance(LegalDocument doc) {
