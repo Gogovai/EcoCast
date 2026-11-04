@@ -245,7 +245,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                     color: isFocused
                         ? AppColors.surfaceSubtle
                         : Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(28),
                     border: Border.all(
                       color: isFocused
                           ? const Color(0xFFE63946).withValues(alpha: 0.6)
@@ -434,8 +434,12 @@ class _ComposerIconButton extends StatelessWidget {
             shape: BoxShape.circle,
             color: highlight
                 ? AppColors.accent.withValues(alpha: 0.22)
-                : Colors.transparent,
-            border: highlight ? Border.all(color: AppColors.accentLine) : null,
+                : Colors.white.withValues(alpha: 0.10),
+            border: Border.all(
+              color: highlight
+                  ? AppColors.accentLine
+                  : Colors.white.withValues(alpha: 0.16),
+            ),
           ),
           child: EcoCastIcon(
             type,
