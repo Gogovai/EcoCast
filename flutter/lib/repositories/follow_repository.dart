@@ -125,12 +125,19 @@ class SupabaseFollowRepository implements FollowRepository {
 
   @override
   Future<String> getFollowerCount(int podcastId) async {
-    final row = await _client
+    final podcast = await _client
         .from('podcasts')
-        .select('"FollowersCount"')
+        .select('"CreatorId"')
         .eq('PublicId', podcastId)
         .maybeSingle();
-    return _formatCount((row?['FollowersCount'] as num?)?.toInt() ?? 0);
+    final creatorId = podcast?['CreatorId'] as String?;
+    if (creatorId == null) return _formatCount(0);
+
+    final rows = await _client
+        .from('user_follows')
+        .select('follower_id')
+        .eq('following_id', creatorId);
+    return _formatCount(rows.length);
   }
 
   @override
@@ -144,12 +151,12 @@ class SupabaseFollowRepository implements FollowRepository {
     if (rows.isEmpty) return const [];
 
     final ids = rows.map((r) => r['following_id'] as String).toList();
-    final userRows = await _client
-        .from('users')
-        .select('id,full_name,username,avatar_url')
+    final profileRows = await _client
+        .from('profiles')
+        .select('id,display_name,username,avatar_url,is_verified')
         .inFilter('id', ids);
     final users = <String, Map<String, dynamic>>{
-      for (final u in userRows) u['id'] as String: u,
+      for (final profile in profileRows) profile['id'] as String: profile,
     };
 
     // Follower counts for every followed user in one batched query.
@@ -183,12 +190,12 @@ class SupabaseFollowRepository implements FollowRepository {
       final u = users[userId];
       return Creator(
         id: podcastIdByCreator[userId] ?? i,
-        name: u?['full_name'] as String? ?? 'Creator',
+        name: u?['display_name'] as String? ?? 'Creator',
         handle: '@${u?['username'] as String? ?? 'creator'}',
         avatar: photoIdFromUrl(u?['avatar_url'] as String? ?? ''),
         followers: _formatCount(counts[userId] ?? 0),
         category: '',
-        verified: false,
+        verified: u?['is_verified'] as bool? ?? false,
         podcasts: 0,
       );
     });
