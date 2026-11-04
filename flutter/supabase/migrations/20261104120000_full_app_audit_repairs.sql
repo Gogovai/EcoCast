@@ -502,3 +502,54 @@ CREATE POLICY "Authorized reviewers can read verification documents"
       OR public.is_admin()
     )
   );
+
+
+-- A moderator who approves an application must also be able to activate that
+-- approved applicant. Keep the approval prerequisite and the reviewer gate.
+CREATE OR REPLACE FUNCTION public.become_creator(target_user_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_target uuid := target_user_id;
+BEGIN
+  IF v_target IS NULL THEN
+    RAISE EXCEPTION 'A target user is required.';
+  END IF;
+
+  IF NOT (
+    coalesce(auth.role() = 'service_role', false)
+    OR coalesce(public.is_admin(), false)
+    OR coalesce(public.has_admin_permission('moderator'), false)
+  ) THEN
+    RAISE EXCEPTION 'Only authorized moderators or administrators can activate creator accounts.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.creator_applications
+    WHERE user_id = v_target AND status = 'approved'
+  ) THEN
+    RAISE EXCEPTION 'A creator application must be approved before activation.';
+  END IF;
+
+  INSERT INTO public.creator_profiles (user_id)
+  VALUES (v_target)
+  ON CONFLICT (user_id) DO NOTHING;
+
+  UPDATE public.users SET role = 'creator' WHERE id = v_target;
+
+  INSERT INTO public.user_roles ("UserId", "RoleId")
+  SELECT v_target, r."Id"
+  FROM public.roles r
+  WHERE r."Name" = 'Creator'
+  ON CONFLICT DO NOTHING;
+
+  RETURN jsonb_build_object('success', true, 'role', 'creator');
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.become_creator(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.become_creator(uuid) TO authenticated, service_role;
