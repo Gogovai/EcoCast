@@ -488,3 +488,16 @@ CREATE INDEX IF NOT EXISTS idx_share_events_user_id
   ON public.share_events (user_id);
 CREATE INDEX IF NOT EXISTS idx_user_legal_acceptances_document_id
   ON public.user_legal_acceptances (document_id);
+
+-- Reviewers can read private verification uploads through short-lived signed
+-- URLs. Applicants retain access only to objects under their own user folder.
+DROP POLICY IF EXISTS "Authorized reviewers can read verification documents" ON storage.objects;
+CREATE POLICY "Authorized reviewers can read verification documents"
+  ON storage.objects FOR SELECT TO authenticated
+  USING (
+    bucket_id = 'verification'
+    AND (
+      public.has_admin_permission('moderator')
+      OR public.is_admin()
+    )
+  );
