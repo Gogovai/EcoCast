@@ -192,7 +192,33 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
 
   /// Updates an existing podcast row and returns its app-facing PublicId.
   Future<String> _update(String draftId, Map<String, dynamic> row) async {
-    row.remove('CreatedAt');
+    final existing = await _client
+        .from('podcasts')
+        .select('"PublicId","Status","PublishedAt"')
+        .eq('PublicId', int.tryParse(draftId) ?? -1)
+        .eq('CreatorId', _userId)
+        .maybeSingle();
+    if (existing == null) {
+      throw StateError('Podcast not found or not owned by the signed-in creator.');
+    }
+
+    // Engagement counters and verification are server-owned state. Never
+    // reset them when a creator edits descriptive podcast fields.
+    for (final key in ['CreatedAt', 'FollowersCount', 'EpisodeCount', 'TotalPlays', 'IsVerified']) {
+      row.remove(key);
+    }
+    // A missing replacement image means "keep the current image", not clear it.
+    if (row['CoverImageUrl'] == null) row.remove('CoverImageUrl');
+    if (row['BannerImageUrl'] == null) row.remove('BannerImageUrl');
+
+    // Keep the original publication timestamp when editing an already
+    // published podcast. Set it only on the first transition to published.
+    if (existing['Status'] == 'published' &&
+        row['Status'] == 'published' &&
+        existing['PublishedAt'] != null) {
+      row['PublishedAt'] = existing['PublishedAt'];
+    }
+
     row['UpdatedAt'] = DateTime.now().toUtc().toIso8601String();
     final updated = await _client
         .from('podcasts')
