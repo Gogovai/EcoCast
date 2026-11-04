@@ -141,7 +141,10 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
         .read(followRepositoryProvider)
         .followStatusStream(userId)
         .listen((following) {
-      if (mounted) setState(() => _following = following);
+      if (mounted) {
+        setState(() => _following = following);
+        _refreshFollowCounts(userId);
+      }
     });
   }
 
