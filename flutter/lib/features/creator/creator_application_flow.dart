@@ -602,15 +602,8 @@ class _CreatorApplicationFlowState
       return;
     }
 
-    // Step 2: Submit for review
-    try {
-      await ref.read(creatorApplicationRepositoryProvider).submitApplication();
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Failed to submit: $e')));
-      return;
-    }
-
-    // Step 3: Update verification
+    // Step 2: Save the verification submission while the application is
+    // still a draft. Applicant RLS intentionally blocks edits after submit.
     if (_verificationDocType != null && _verificationDocUrl != null) {
       try {
         await ref
@@ -621,9 +614,18 @@ class _CreatorApplicationFlowState
             );
       } catch (e) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Verification saved but upload failed: $e')),
+          SnackBar(content: Text('Verification upload could not be attached: $e')),
         );
+        return;
       }
+    }
+
+    // Step 3: Submit for review only after all applicant-owned changes are saved.
+    try {
+      await ref.read(creatorApplicationRepositoryProvider).submitApplication();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Failed to submit: $e')));
+      return;
     }
 
     if (!mounted) return;
