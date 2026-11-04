@@ -47,6 +47,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   bool _loading = true;
   String? _error;
   bool _following = false;
+  bool _followBusy = false;
   bool _blocked = false;
   bool _isOwn = false;
   LiveRoom? _liveRoom;
@@ -140,25 +141,51 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
         .read(followRepositoryProvider)
         .followStatusStream(userId)
         .listen((following) {
-      if (mounted) setState(() => _following = following);
+      if (mounted) {
+        setState(() => _following = following);
+        _refreshFollowCounts(userId);
+      }
     });
+  }
+
+  Future<void> _refreshFollowCounts(String userId) async {
+    try {
+      final stats = await ref.read(profileRepositoryProvider).getStats(userId);
+      if (!mounted || _profile?.userId != userId) return;
+      setState(() {
+        _stats = stats;
+        _profile = _profile!.copyWith(
+          followers: stats.followersLabel,
+          following: stats.followingLabel,
+        );
+      });
+    } catch (_) {
+      // Keep the last confirmed counts; pull-to-refresh can retry.
+    }
   }
 
   Future<void> _toggleFollow() async {
     final profile = _profile;
-    if (profile == null) return;
+    if (profile == null || _followBusy || _isOwn || _blocked) return;
     final repo = ref.read(followRepositoryProvider);
     final next = !_following;
-    setState(() => _following = next); // optimistic
+    setState(() { _following = next; _followBusy = true; }); // optimistic
     try {
       if (next) {
         await repo.followUser(profile.userId);
       } else {
         await repo.unfollowUser(profile.userId);
       }
+      await _refreshFollowCounts(profile.userId);
+      final currentUserId = ref.read(currentUserProvider)?.id;
+      if (currentUserId != null) {
+        ref.invalidate(profileStatsProvider(currentUserId));
+      }
     } catch (_) {
       if (mounted) setState(() => _following = !next); // rollback
       _toast('Could not update follow state. Please try again.');
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
     }
   }
 
@@ -514,6 +541,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
                   child: ProfileFollowPill(
                     following: _following,
                     onPressed: _toggleFollow,
+                    disabled: _followBusy,
                   ),
                 ),
               if (!_blocked && _isOwn)

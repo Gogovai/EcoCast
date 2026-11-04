@@ -97,6 +97,7 @@ class SupabaseProfileRepository implements ProfileRepository {
   /// [ProfileView].
   ProfileView _viewFromRow(Map<String, dynamic> row) {
     final followers = (row['followers'] as num?)?.toInt() ?? 0;
+    final following = (row['following'] as num?)?.toInt() ?? 0;
     return ProfileView(
       userId: row['user_id'] as String? ?? '',
       displayName: row['display_name'] as String? ?? 'Creator',
@@ -107,7 +108,7 @@ class SupabaseProfileRepository implements ProfileRepository {
       role: row['role'] as String? ?? 'listener',
       verified: row['verified'] as bool? ?? false,
       followers: _formatCount(followers),
-      following: '0',
+      following: _formatCount(following),
     );
   }
 
@@ -367,6 +368,15 @@ class SupabaseProfileRepository implements ProfileRepository {
 }
 
 // Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod provider Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+
+/// Shared cache for profile totals so follow actions can invalidate the
+/// signed-in user's counts from any profile surface.
+final profileStatsProvider = FutureProvider.family<ProfileStats, String>((
+  ref,
+  userId,
+) {
+  return ref.watch(profileRepositoryProvider).getStats(userId);
+});
 
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
