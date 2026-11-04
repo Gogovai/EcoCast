@@ -347,12 +347,15 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
   @override
   Future<void> deletePodcast(String podcastId) async {
     // Cascade delete removes episodes + engagement rows.
-    await _client
+    final deleted = await _client
         .from('podcasts')
         .delete()
         .eq('PublicId', int.tryParse(podcastId) ?? -1)
         .eq('CreatorId', _userId)
         .select('"PublicId"');
+    if (deleted.isEmpty) {
+      throw StateError('Podcast not found or not owned by the signed-in creator.');
+    }
   }
 
   @override
