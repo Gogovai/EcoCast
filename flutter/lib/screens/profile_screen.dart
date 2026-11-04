@@ -17,13 +17,6 @@ import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
-final _profileStatsProvider = FutureProvider.family<ProfileStats, String>((
-  ref,
-  userId,
-) {
-  return ref.watch(profileRepositoryProvider).getStats(userId);
-});
-
 /// Accounts the signed-in user follows (drives the Followed Creators rail).
 final _followedProfilesProvider =
     FutureProvider.family<List<ProfileView>, String>((ref, userId) {
@@ -52,7 +45,7 @@ class ProfileScreen extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     final stats = user == null
         ? null
-        : ref.watch(_profileStatsProvider(user.id)).value;
+        : ref.watch(profileStatsProvider(user.id)).value;
     final isCreator = user?.isCreator == true;
     return Scaffold(
       backgroundColor: AppColors.background,
