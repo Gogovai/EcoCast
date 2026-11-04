@@ -153,10 +153,18 @@ class SupabaseFollowRepository implements FollowRepository {
     final ids = rows.map((r) => r['following_id'] as String).toList();
     final profileRows = await _client
         .from('profiles')
-        .select('id,display_name,username,avatar_url,is_verified')
+        .select('id,display_name,username,avatar_url')
         .inFilter('id', ids);
     final users = <String, Map<String, dynamic>>{
       for (final profile in profileRows) profile['id'] as String: profile,
+    };
+    final creatorProfileRows = await _client
+        .from('creator_profiles')
+        .select('user_id,is_verified')
+        .inFilter('user_id', ids);
+    final verifiedByUser = <String, bool>{
+      for (final profile in creatorProfileRows)
+        profile['user_id'] as String: profile['is_verified'] as bool? ?? false,
     };
 
     // Follower counts for every followed user in one batched query.
@@ -195,7 +203,7 @@ class SupabaseFollowRepository implements FollowRepository {
         avatar: photoIdFromUrl(u?['avatar_url'] as String? ?? ''),
         followers: _formatCount(counts[userId] ?? 0),
         category: '',
-        verified: u?['is_verified'] as bool? ?? false,
+        verified: verifiedByUser[userId] ?? false,
         podcasts: 0,
       );
     });
