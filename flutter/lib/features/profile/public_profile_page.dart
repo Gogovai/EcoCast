@@ -52,6 +52,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   bool _isOwn = false;
   LiveRoom? _liveRoom;
   StreamSubscription<bool>? _followSub;
+  StreamSubscription<void>? _followCountsSub;
 
   static const List<String> _reportReasons = [
     'Spam or scam',
@@ -70,6 +71,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   @override
   void dispose() {
     _followSub?.cancel();
+    _followCountsSub?.cancel();
     super.dispose();
   }
 
@@ -123,7 +125,10 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
         _loading = false;
       });
 
-      if (!isOwn && !isBlocked) _listenFollow(profile.userId);
+      if (!isOwn && !isBlocked) {
+        _listenFollow(profile.userId);
+        _listenFollowCounts(profile.userId);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -143,6 +148,34 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
         .listen((following) {
       if (mounted) setState(() => _following = following);
     });
+  }
+
+  /// Keep both public counters in sync when anyone follows or unfollows
+  /// this account, not only when the signed-in viewer taps Follow.
+  void _listenFollowCounts(String userId) {
+    _followCountsSub?.cancel();
+    _followCountsSub = ref
+        .read(followRepositoryProvider)
+        .followChangesStream(userId)
+        .listen((_) => _refreshFollowCounts(userId));
+  }
+
+  Future<void> _refreshFollowCounts(String userId) async {
+    try {
+      final stats = await ref
+          .read(profileRepositoryProvider)
+          .getStats(userId);
+      if (!mounted || _profile?.userId != userId) return;
+      setState(() {
+        _stats = stats;
+        _profile = _profile?.copyWith(
+          followers: stats.followersLabel,
+          following: stats.followingLabel,
+        );
+      });
+    } catch (_) {
+      // Keep the last confirmed counts visible; pull-to-refresh retries.
+    }
   }
 
   Future<void> _toggleFollow() async {
