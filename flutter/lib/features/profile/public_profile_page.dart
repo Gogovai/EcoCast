@@ -145,6 +145,22 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
     });
   }
 
+  Future<void> _refreshFollowCounts(String userId) async {
+    try {
+      final stats = await ref.read(profileRepositoryProvider).getStats(userId);
+      if (!mounted || _profile?.userId != userId) return;
+      setState(() {
+        _stats = stats;
+        _profile = _profile!.copyWith(
+          followers: stats.followersLabel,
+          following: stats.followingLabel,
+        );
+      });
+    } catch (_) {
+      // Keep the last confirmed counts; pull-to-refresh can retry.
+    }
+  }
+
   Future<void> _toggleFollow() async {
     final profile = _profile;
     if (profile == null || _followBusy || _isOwn || _blocked) return;
