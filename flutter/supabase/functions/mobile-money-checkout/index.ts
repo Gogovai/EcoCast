@@ -33,6 +33,13 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const paystackSecret = Deno.env.get('PAYSTACK_SECRET_KEY') ?? '';
+const corsHeaders = {
+  'Access-Control-Allow-Origin': Deno.env.get('APP_ALLOWED_ORIGIN') ?? '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-paystack-signature',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: corsHeaders });
+const text = (body: string, status: number) => new Response(body, { status, headers: corsHeaders });
 const webhookSecret = Deno.env.get('PAYSTACK_WEBHOOK_SECRET') ?? paystackSecret;
 const fxGhs = Number(Deno.env.get('PAYSTACK_FX_GHS') ?? '15.2');
 const paystackBase = 'https://api.paystack.co';
@@ -44,7 +51,9 @@ const serviceClient = createClient(
 );
 
 // Paystack `mobile_money.provider` values for the GHS mobile-money channel.
-const PROVIDERS = new Set(['mtn', 'vodafone', 'tigo']);
+const PROVIDER_CODES: Record<string, string> = {
+  mtn: 'mtn', vodafone: 'vod', vod: 'vod', tigo: 'atl', airteltigo: 'atl', atl: 'atl',
+};
 
 // Resolves the signed-in user from the client JWT (create/status paths).
 async function userFromToken(token: string | null) {
@@ -119,7 +128,8 @@ async function createCharge(
   const phone = String(body.phone ?? '').trim();
   const countryCode = String(body.country_code ?? 'GH').toUpperCase();
   if (coins <= 0) throw new Error('Invalid coin amount');
-  if (!PROVIDERS.has(provider)) throw new Error('Unsupported mobile money provider');
+  const paystackProvider = PROVIDER_CODES[provider];
+  if (!paystackProvider) throw new Error('Unsupported mobile money provider');
   if (!phone) throw new Error('Phone number is required');
 
   const { data: pkg } = await serviceClient
@@ -135,30 +145,37 @@ async function createCharge(
   const amountMinor = await ghsPriceMinorFor(String(pkg['Id']), countryCode, usd);
   if (amountMinor < 100) throw new Error('Amount is below the minimum charge');
 
-  const json = await paystackJson('/charge', {
+  const charge = await paystackJson('/charge', {
     method: 'POST',
     body: JSON.stringify({
       email,
       amount: amountMinor,
       currency: 'GHS',
-      mobile_money: { provider, phone },
+      mobile_money: { provider: paystackProvider, phone },
       metadata: { mode: 'coins', coins, user_id: userId, provider, phone },
     }),
   });
 
-  const reference = json.data?.reference as string | undefined;
+  const reference = charge.data?.reference as string | undefined;
   if (!reference) throw new Error('Paystack did not return a reference');
 
   // Pending ledger row — the webhook verifies the amount against this before
   // crediting, and status lookups are scoped to the owning user.
-  await serviceClient.rpc('record_paystack_charge', {
+  const { data: ledgerResult, error: ledgerError } = await serviceClient.rpc('record_paystack_charge', {
     p_user_id: userId,
     p_coin_amount: coins,
     p_reference: reference,
     p_amount_cents: amountMinor,
   });
+  if (ledgerError || ledgerResult?.ok !== true) {
+    throw new Error(`Could not safely record the Paystack charge: ${ledgerError?.message ?? ledgerResult?.reason ?? 'unknown ledger error'}`);
+  }
 
-  return { reference, status: 'pending' };
+  return {
+    reference,
+    status: String(charge.data?.status ?? 'pending'),
+    ...(charge.data?.display_text ? { display_text: String(charge.data.display_text) } : {}),
+  } as { reference: string; status: string };
 }
 
 async function chargeStatus(reference: string): Promise<{ reference: string; status: string }> {
@@ -178,10 +195,11 @@ async function handleWebhook(event: { event: string; data: Record<string, unknow
     const reference = data.reference as string | undefined;
     const amount = Number(data.amount ?? 0);
     if (!reference) return { received: true, skipped: 'no_reference' };
-    await serviceClient.rpc('complete_paystack_charge', {
+    const { data, error } = await serviceClient.rpc('complete_paystack_charge', {
       p_reference: reference,
       p_amount_cents: amount,
     });
+    if (error || data?.ok !== true) throw new Error(`Paystack completion was not recorded: ${error?.message ?? data?.reason ?? 'unknown ledger error'}`);
     return { received: true };
   }
 
@@ -189,7 +207,8 @@ async function handleWebhook(event: { event: string; data: Record<string, unknow
     const tx = data.transaction as Record<string, unknown> | undefined;
     const reference = (tx?.reference as string | undefined) ?? (data.reference as string | undefined);
     if (!reference) return { received: true, skipped: 'no_reference' };
-    await serviceClient.rpc('refund_paystack_charge', { p_reference: reference });
+    const { data, error } = await serviceClient.rpc('refund_paystack_charge', { p_reference: reference });
+    if (error || data?.ok !== true) throw new Error(`Paystack refund was not recorded: ${error?.message ?? data?.reason ?? 'unknown ledger error'}`);
     return { received: true };
   }
 
@@ -209,32 +228,31 @@ async function hmacSha512Hex(payload: string, secret: string): Promise<string> {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return text('Method not allowed', 405);
   const signature = req.headers.get('x-paystack-signature');
 
   // ── Webhook path (signed events from Paystack) ────────────────────────
   if (signature) {
     if (!webhookSecret) {
-      return new Response('Webhook secret is not configured', { status: 500 });
+      return text('Webhook secret is not configured', 500);
     }
     const payload = await req.text();
     const digest = await hmacSha512Hex(payload, webhookSecret);
     if (digest !== signature) {
-      return new Response('Webhook signature verification failed', { status: 400 });
+      return text('Webhook signature verification failed', 400);
     }
     let event: { event: string; data: Record<string, unknown> };
     try {
       event = JSON.parse(payload);
     } catch (err) {
-      return new Response(`Invalid webhook payload: ${(err as Error).message}`, { status: 400 });
+      return text(`Invalid webhook payload: ${(err as Error).message}`, 400);
     }
     try {
       const result = await handleWebhook(event);
-      return Response.json(result);
+      return json(result);
     } catch (err) {
-      return Response.json(
-        { error: `Webhook handling failed: ${(err as Error).message}` },
-        { status: 500 },
-      );
+      return json({ error: `Webhook handling failed: ${(err as Error).message}` }, 500);
     }
   }
 
@@ -243,7 +261,7 @@ Deno.serve(async (req) => {
     const token = req.headers.get('authorization')?.replace('Bearer ', '') ?? null;
     const user = await userFromToken(token);
     if (!user) {
-      return Response.json({ error: 'Not authenticated' }, { status: 401 });
+      return json({ error: 'Not authenticated' }, 401);
     }
     const body = await req.json();
 
@@ -257,18 +275,19 @@ Deno.serve(async (req) => {
         .eq('session_id', reference)
         .maybeSingle();
       if (!row || row.user_id !== user.id) {
-        return Response.json({ error: 'Not found' }, { status: 404 });
+        return json({ error: 'Not found' }, 404);
       }
-      return Response.json(await chargeStatus(reference));
+      return json(await chargeStatus(reference));
     }
 
     if (body.mode === 'coins') {
       if (!user.email) throw new Error('Account has no email for Paystack');
-      return Response.json(await createCharge(body, user.id, user.email));
+      if (!paystackSecret) return json({ error: 'Mobile-money payments are not configured yet.' }, 503);
+      return json(await createCharge(body, user.id, user.email));
     }
 
     throw new Error('Unknown mode');
   } catch (err) {
-    return Response.json({ error: (err as Error).message }, { status: 400 });
+    return json({ error: (err as Error).message }, 400);
   }
 });
