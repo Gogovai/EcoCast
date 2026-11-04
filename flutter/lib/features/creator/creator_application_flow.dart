@@ -3,16 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../core/config/supabase_config.dart';
-import '../../../../core/router/app_routes.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/detail_scaffold.dart';
-import '../../../../core/widgets/surface_card.dart';
-import '../../../repositories/creator_application_repository.dart';
-import '../../../repositories/legal_repository.dart';
+import '../../core/config/supabase_config.dart';
+import '../../core/router/app_routes.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radius.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_typography.dart';
+import '../../core/widgets/detail_scaffold.dart';
+import '../../core/widgets/surface_card.dart';
+import '../../repositories/creator_application_repository.dart';
+import '../../repositories/legal_repository.dart';
 
 /// Multi-step Creator Application Flow with Legal Agreements
 class CreatorApplicationFlow extends ConsumerStatefulWidget {
