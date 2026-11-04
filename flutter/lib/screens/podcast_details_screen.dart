@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/config/supabase_config.dart';
 import '../core/router/app_routes.dart';
 import '../core/theme/app_radius.dart';
 import '../core/widgets/skeleton.dart';
@@ -10,6 +11,7 @@ import '../features/home/home_data.dart';
 import '../features/podcast/podcast_data.dart';
 import '../features/subscription/subscription_provider.dart';
 import '../repositories/payment_repository.dart';
+import '../repositories/podcast_upload_repository.dart';
 import '../repositories/podcast_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
@@ -27,6 +29,67 @@ final _episodesProvider =
       return ref.watch(podcastRepositoryProvider).getEpisodes(id);
     });
 
+final _canManagePodcastProvider = FutureProvider.family<bool, int>((
+  ref,
+  publicId,
+) async {
+  final client = SupabaseConfig.tryResolveClient();
+  final userId = client?.auth.currentUser?.id;
+  if (client == null || userId == null) return false;
+  final row = await client
+      .from('podcasts')
+      .select('CreatorId')
+      .eq('PublicId', publicId)
+      .maybeSingle();
+  return row?['CreatorId'] == userId;
+});
+
+Future<void> _confirmDeletePodcast(
+  BuildContext context,
+  WidgetRef ref,
+  int podcastId,
+  String title,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Delete podcast?'),
+      content: Text(
+        '“$title” and its episodes will be permanently deleted. This cannot be undone.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          style: TextButton.styleFrom(foregroundColor: AppColors.coral),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  try {
+    await ref
+        .read(podcastUploadRepositoryProvider)
+        .deletePodcast('$podcastId');
+    ref.invalidate(_podcastProvider(podcastId));
+    ref.invalidate(_episodesProvider(podcastId));
+    if (!context.mounted) return;
+    context.pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Deleted “$title”.')),
+    );
+  } catch (error) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not delete podcast: $error')),
+    );
+  }
+}
+
 class PodcastDetailsScreen extends ConsumerWidget {
   const PodcastDetailsScreen({super.key, required this.podcastId});
 
@@ -36,6 +99,8 @@ class PodcastDetailsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final podcastAsync = ref.watch(_podcastProvider(podcastId));
     final episodesAsync = ref.watch(_episodesProvider(podcastId));
+    final canManagePodcast =
+        ref.watch(_canManagePodcastProvider(podcastId)).value ?? false;
     final podcast = podcastAsync.value;
 
     return Scaffold(
@@ -69,6 +134,14 @@ class PodcastDetailsScreen extends ConsumerWidget {
                             GlassIconButton(
                               icon: Icons.more_horiz,
                               color: AppColors.textPrimary,
+                              onTap: canManagePodcast && podcast != null
+                                  ? () => _confirmDeletePodcast(
+                                      context,
+                                      ref,
+                                      podcastId,
+                                      podcast.title,
+                                    )
+                                  : null,
                             ),
                           ],
                         ),
