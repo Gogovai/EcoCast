@@ -9,10 +9,8 @@
 /// ```
 ///
 /// When `APP_ENV` is absent (or set to an unknown value) [current] is
-/// [development]. This selects the label only: the Supabase config layer
-/// falls back to the production project for every environment, so pass
-/// explicit `SUPABASE_URL` / `SUPABASE_ANON_KEY` defines to target a
-/// non-production project.
+/// [development]. Development and staging require explicit Supabase defines;
+/// only production builds may use the production-project fallback.
 enum AppEnvironment {
   development,
   staging,

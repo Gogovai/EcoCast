@@ -198,6 +198,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
         .from('podcasts')
         .update(row)
         .eq('PublicId', int.tryParse(draftId) ?? -1)
+        .eq('CreatorId', _userId)
         .select('"PublicId"')
         .single();
     return '${(updated['PublicId'] as num).toInt()}';
@@ -226,6 +227,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
             .from('podcasts')
             .select('"CoverImageUrl","BannerImageUrl"')
             .eq('PublicId', int.tryParse(draft.id!) ?? -1)
+            .eq('CreatorId', _userId)
             .maybeSingle();
     String? coverUrl = existing?['CoverImageUrl'] as String?;
     if (draft.coverImageBytes != null) {
@@ -345,10 +347,15 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
   @override
   Future<void> deletePodcast(String podcastId) async {
     // Cascade delete removes episodes + engagement rows.
-    await _client
+    final deleted = await _client
         .from('podcasts')
         .delete()
-        .eq('PublicId', int.tryParse(podcastId) ?? -1);
+        .eq('PublicId', int.tryParse(podcastId) ?? -1)
+        .eq('CreatorId', _userId)
+        .select('"PublicId"');
+    if (deleted.isEmpty) {
+      throw StateError('Podcast not found or not owned by the signed-in creator.');
+    }
   }
 
   @override

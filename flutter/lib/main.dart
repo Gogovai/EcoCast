@@ -70,17 +70,21 @@ Future<void> _initializeFirebaseServices(ProviderContainer container) async {
     ).timeout(const Duration(seconds: 15));
 
     if (!kDebugMode) {
-      FlutterError.onError =
-          FirebaseCrashlytics.instance.recordFlutterFatalError;
-      PlatformDispatcher.instance.onError = (error, stack) {
-        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-        return true;
-      };
+      // Crashlytics is native-only. On web its unsupported error handlers
+      // could abort this method before FCM starts.
+      if (!kIsWeb) {
+        FlutterError.onError =
+            FirebaseCrashlytics.instance.recordFlutterFatalError;
+        PlatformDispatcher.instance.onError = (error, stack) {
+          FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+          return true;
+        };
+      }
       try {
         await FirebaseAnalytics.instance.logAppOpen();
       } catch (error, stackTrace) {
         debugPrint(
-          'Firebase Analytics failed to log app open: $error\n$stackTrace',
+          'Firebase Analytics failed to log app open: $error\\n$stackTrace',
         );
       }
     }

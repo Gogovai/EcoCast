@@ -207,6 +207,8 @@ class SupabaseStudioRepository implements StudioRepository {
         .from('episodes')
         .select('"Id","PublicId","PodcastId","Title","PlayCount","Duration","PublishedAt","Status"')
         .eq('CreatorId', _userId)
+        .eq('Status', 'published')
+        .eq('IsPublished', true)
         .order('"PublishedAt"', ascending: false)
         .limit(8);
     return rows.map((row) {
@@ -521,13 +523,54 @@ class SupabaseStudioRepository implements StudioRepository {
 
   @override
   Future<bool> deleteEpisode(int publicId) async {
+    // Resolve media only from a row owned by the authenticated creator.
+    final episode = await _client
+        .from('episodes')
+        .select('"AudioUrl","ThumbnailUrl"')
+        .eq('PublicId', publicId)
+        .eq('CreatorId', _userId)
+        .maybeSingle();
+    if (episode == null) return false;
+
     final rows = await _client
         .from('episodes')
         .delete()
         .eq('PublicId', publicId)
         .eq('CreatorId', _userId)
         .select('"PublicId"');
-    return rows.isNotEmpty;
+    if (rows.isEmpty) return false;
+
+    // Database deletion is authoritative. Clean up the creator-owned media
+    // afterwards; a Storage outage must not make a deleted episode reappear.
+    final audioPath = _ownedStoragePath(episode['AudioUrl'], 'audio');
+    final thumbnailPath = _ownedStoragePath(
+      episode['ThumbnailUrl'],
+      'thumbnails',
+    );
+    try {
+      if (audioPath != null) {
+        await _client.storage.from('audio').remove([audioPath]);
+      }
+      if (thumbnailPath != null) {
+        await _client.storage.from('thumbnails').remove([thumbnailPath]);
+      }
+    } catch (error) {
+      debugPrint('[studio] episode media cleanup failed: $error');
+    }
+    return true;
+  }
+
+  String? _ownedStoragePath(Object? rawUrl, String bucket) {
+    if (rawUrl is! String || rawUrl.isEmpty) return null;
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return null;
+    final segments = uri.pathSegments;
+    final bucketIndex = segments.indexOf(bucket);
+    if (bucketIndex < 0 || bucketIndex + 1 >= segments.length) return null;
+    final path = segments.skip(bucketIndex + 1).join('/');
+    // Only remove files inside the signed-in creator's own folder.
+    if (!path.startsWith('${_userId}/')) return null;
+    return path;
   }
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Helpers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬

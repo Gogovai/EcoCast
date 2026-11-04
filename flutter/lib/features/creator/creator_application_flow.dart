@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
-import '../../../../core/router/app_routes.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/detail_scaffold.dart';
-import '../../../../core/widgets/surface_card.dart';
-import '../../../repositories/creator_application_repository.dart';
-import '../../../repositories/legal_repository.dart';
+import '../../core/config/supabase_config.dart';
+import '../../core/router/app_routes.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radius.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_typography.dart';
+import '../../core/widgets/detail_scaffold.dart';
+import '../../core/widgets/surface_card.dart';
+import '../../repositories/creator_application_repository.dart';
+import '../../repositories/legal_repository.dart';
 
 /// Multi-step Creator Application Flow with Legal Agreements
 class CreatorApplicationFlow extends ConsumerStatefulWidget {
@@ -37,10 +39,12 @@ class _CreatorApplicationFlowState
   bool _creatorAgreementAccepted = false;
   bool _tosAccepted = false;
   bool _privacyPolicyAccepted = false;
+  final Set<String> _acceptedLegalDocumentIds = <String>{};
 
   // Step 3: Verification
   String? _verificationDocType;
   String? _verificationDocUrl;
+  bool _uploadingVerificationDoc = false;
 
   final List<String> _categories = [
     'Technology',
@@ -368,7 +372,7 @@ class _CreatorApplicationFlowState
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'JPG, PNG, or PDF • Max 10MB',
+                  'JPG, PNG, or WebP • Max 15MB',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.meta,
@@ -379,12 +383,20 @@ class _CreatorApplicationFlowState
                 ),
                 const SizedBox(height: AppSpacing.l),
                 FilledButton.icon(
-                  onPressed: _pickDocument,
-                  icon: const Icon(Icons.file_upload_rounded),
+                  onPressed: _uploadingVerificationDoc ? null : _pickDocument,
+                  icon: _uploadingVerificationDoc
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.file_upload_rounded),
                   label: Text(
-                    _verificationDocUrl != null
-                        ? 'Document Selected'
-                        : 'Choose File',
+                    _uploadingVerificationDoc
+                        ? 'Uploading...'
+                        : _verificationDocUrl != null
+                            ? 'Document Uploaded'
+                            : 'Choose Image',
                   ),
                 ),
                 if (_verificationDocUrl != null) ...[
@@ -565,55 +577,69 @@ class _CreatorApplicationFlowState
   Future<void> _submitApplication() async {
     final messenger = ScaffoldMessenger.of(context);
 
-    // Step 1: Create/update application
     try {
-      await ref
-          .read(creatorApplicationRepositoryProvider)
-          .upsertApplication(
-            legalName: _legalNameController.text.trim(),
-            displayName: _displayNameController.text.trim(),
-            category: _categoryController.text,
-            bio: _bioController.text.trim(),
-            websiteUrl: _websiteController.text.trim().isEmpty
-                ? null
-                : _websiteController.text.trim(),
-            creatorAgreementAccepted: _creatorAgreementAccepted,
-            tosAccepted: _tosAccepted,
-            privacyPolicyAccepted: _privacyPolicyAccepted,
-            agreementVersion: '1.0',
-            tosVersion: '1.0',
-            privacyVersion: '1.0',
-            status: ApplicationStatus.submitted,
-          );
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Failed to save application: $e')),
+      final legalRepository = ref.read(legalRepositoryProvider);
+      final activeDocuments = await legalRepository.getActiveDocuments();
+
+      LegalDocument requireDocument(LegalDocType type) {
+        for (final document in activeDocuments) {
+          if (document.documentType == type && document.isActive) {
+            return document;
+          }
+        }
+        throw StateError('The active ${type.databaseValue} document is unavailable.');
+      }
+
+      final creatorAgreement = requireDocument(LegalDocType.creatorAgreement);
+      final terms = requireDocument(LegalDocType.termsOfService);
+      final privacy = requireDocument(LegalDocType.privacyPolicy);
+      final unacceptedDocuments = activeDocuments
+          .where((document) => !_acceptedLegalDocumentIds.contains(document.documentId))
+          .toList();
+      if (unacceptedDocuments.isNotEmpty) {
+        throw StateError('Accept every required legal document before submitting.');
+      }
+
+      // Persist every version-specific acceptance before the submission RPC
+      // checks user_legal_acceptances. Local switches alone are not sufficient.
+      for (final document in activeDocuments) {
+        await legalRepository.acceptDocument(document.documentId);
+      }
+
+      final applicationRepository = ref.read(creatorApplicationRepositoryProvider);
+      await applicationRepository.upsertApplication(
+        legalName: _legalNameController.text.trim(),
+        displayName: _displayNameController.text.trim(),
+        category: _categoryController.text,
+        bio: _bioController.text.trim(),
+        websiteUrl: _websiteController.text.trim().isEmpty
+            ? null
+            : _websiteController.text.trim(),
+        creatorAgreementAccepted: _creatorAgreementAccepted,
+        tosAccepted: _tosAccepted,
+        privacyPolicyAccepted: _privacyPolicyAccepted,
+        agreementVersion: creatorAgreement.version,
+        tosVersion: terms.version,
+        privacyVersion: privacy.version,
       );
-      return;
-    }
 
-    // Step 2: Submit for review
-    try {
-      await ref.read(creatorApplicationRepositoryProvider).submitApplication();
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Failed to submit: $e')));
-      return;
-    }
-
-    // Step 3: Update verification
-    if (_verificationDocType != null && _verificationDocUrl != null) {
-      try {
-        await ref
-            .read(creatorApplicationRepositoryProvider)
-            .updateVerification(
-              documentType: _verificationDocType!,
-              documentUrl: _verificationDocUrl!,
-            );
-      } catch (e) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Verification saved but upload failed: $e')),
+      // Applicant-owned fields and verification metadata must be saved while
+      // the application is still a draft; RLS locks them after submission.
+      if (_verificationDocType != null && _verificationDocUrl != null) {
+        await applicationRepository.updateVerification(
+          documentType: _verificationDocType!,
+          documentUrl: _verificationDocUrl!,
         );
       }
+
+      await applicationRepository.submitApplication();
+    } catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Could not submit creator application: $error')),
+        );
+      }
+      return;
     }
 
     if (!mounted) return;
@@ -626,28 +652,81 @@ class _CreatorApplicationFlowState
   }
 
   Future<void> _pickDocument() async {
-    // In production, use file_picker or image_picker
-    // For now, simulate selection
-    setState(
-      () => _verificationDocUrl = 'https://example.com/uploaded_doc.pdf',
-    );
-  }
+    if (_uploadingVerificationDoc) return;
+    if (_verificationDocType == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select a verification document type first.')),
+      );
+      return;
+    }
+    final client = SupabaseConfig.tryResolveClient();
+    final userId = client?.auth.currentUser?.id;
+    if (client == null || userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in before uploading verification.')),
+      );
+      return;
+    }
 
-  bool _getAcceptance(LegalDocument doc) {
-    switch (doc.documentType) {
-      case LegalDocType.creatorAgreement:
-        return _creatorAgreementAccepted;
-      case LegalDocType.termsOfService:
-        return _tosAccepted;
-      case LegalDocType.privacyPolicy:
-        return _privacyPolicyAccepted;
-      default:
-        return false;
+    setState(() => _uploadingVerificationDoc = true);
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 88,
+      );
+      if (picked == null) return;
+
+      final extension = picked.name.split('.').last.toLowerCase();
+      const mimeByExtension = <String, String>{
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg',
+        'png': 'image/png',
+        'webp': 'image/webp',
+      };
+      final mimeType = picked.mimeType ?? mimeByExtension[extension];
+      if (mimeType == null || !mimeByExtension.values.contains(mimeType)) {
+        throw StateError('Choose a JPG, PNG, or WebP image.');
+      }
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
+        throw StateError('The verification image must be between 1 byte and 15 MB.');
+      }
+      final safeExtension = mimeType == 'image/jpeg'
+          ? 'jpg'
+          : mimeType.split('/').last;
+      final objectPath =
+          '$userId/creator-verification/${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+      await client.storage.from('verification').uploadBinary(
+            objectPath,
+            bytes,
+            fileOptions: FileOptions(contentType: mimeType, upsert: false),
+          );
+      if (!mounted) return;
+      setState(() => _verificationDocUrl = objectPath);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verification image uploaded securely.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Verification upload failed: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingVerificationDoc = false);
     }
   }
 
+  bool _getAcceptance(LegalDocument doc) =>
+      _acceptedLegalDocumentIds.contains(doc.documentId);
+
   void _setAcceptance(LegalDocument doc, bool value) {
     setState(() {
+      if (value) {
+        _acceptedLegalDocumentIds.add(doc.documentId);
+      } else {
+        _acceptedLegalDocumentIds.remove(doc.documentId);
+      }
       switch (doc.documentType) {
         case LegalDocType.creatorAgreement:
           _creatorAgreementAccepted = value;
@@ -665,6 +744,7 @@ class _CreatorApplicationFlowState
       }
     });
   }
+
 }
 
 class _StepData {

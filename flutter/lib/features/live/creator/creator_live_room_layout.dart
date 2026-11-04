@@ -1321,6 +1321,8 @@ class _CommentBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0 ||
+        View.of(context).viewInsets.bottom > 0;
     return Container(
       // Bottom safe-area: owned by CommentInputWidget (which drops it while
       // the keyboard is open) — do not add MediaQuery's bottom inset again.
@@ -1348,28 +1350,30 @@ class _CommentBar extends ConsumerWidget {
               replyToComment: replyToComment,
               onCancelReply: onCancelReply,
               roomJoined: true,
-              showVoiceControl: false,
               onFocusChanged: onFocusChanged,
             ),
           ),
-          const SizedBox(width: CR.sp2),
-          GestureDetector(
-            onTap: onClose,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: CR.secondary,
-                shape: BoxShape.circle,
-                border: Border.all(color: CR.border),
-              ),
-              child: const Icon(
-                Icons.close,
-                size: 16,
-                color: CR.cardForeground,
+          if (!keyboardVisible) ...[
+            LiveComposerActionButtons(roomId: roomId),
+            const SizedBox(width: CR.sp2),
+            GestureDetector(
+              onTap: onClose,
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: CR.secondary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: CR.border),
+                ),
+                child: const Icon(
+                  Icons.close,
+                  size: 16,
+                  color: CR.cardForeground,
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

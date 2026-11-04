@@ -1472,13 +1472,12 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   replyToComment: widget.replyTo,
                   onCancelReply: widget.onCancelReply,
                   roomJoined: true,
-                  showVoiceControl: false,
                   onFocusChanged: (focused) {
                     if (mounted) setState(() => _focused = focused);
                   },
                 ),
               ),
-              if (!_focused || !keyboardVisible || (!widget.isHost && isOnStage)) ...[
+              if (!_focused || !keyboardVisible) ...[
                 const SizedBox(width: 6),
                 if (!widget.isHost)
                   if (isPending)
@@ -1490,8 +1489,8 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                     )
                   else if (!isOnStage)
                     _CircleActionButton(
-                      icon: Icons.mic,
-                      semanticLabel: 'Request to speak',
+                      icon: Icons.phone_in_talk_rounded,
+                      semanticLabel: 'Call in',
                       onTap: widget.onRequestStage,
                     )
                   else ...[
@@ -1524,6 +1523,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                     onTap: () =>
                         showCreatorLiveControlPanel(context, room: widget.room),
                   ),
+                LiveComposerActionButtons(roomId: widget.room.id),
               ],
             ],
           ),

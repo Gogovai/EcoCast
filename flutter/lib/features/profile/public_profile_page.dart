@@ -47,10 +47,12 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   bool _loading = true;
   String? _error;
   bool _following = false;
+  bool _followBusy = false;
   bool _blocked = false;
   bool _isOwn = false;
   LiveRoom? _liveRoom;
   StreamSubscription<bool>? _followSub;
+  StreamSubscription<void>? _followCountsSub;
 
   static const List<String> _reportReasons = [
     'Spam or scam',
@@ -69,6 +71,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   @override
   void dispose() {
     _followSub?.cancel();
+    _followCountsSub?.cancel();
     super.dispose();
   }
 
@@ -122,7 +125,10 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
         _loading = false;
       });
 
-      if (!isOwn && !isBlocked) _listenFollow(profile.userId);
+      if (!isOwn && !isBlocked) {
+        _listenFollow(profile.userId);
+        _listenFollowCounts(profile.userId);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -144,21 +150,73 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
     });
   }
 
+  /// Keep both public counters in sync when anyone follows or unfollows
+  /// this account, not only when the signed-in viewer taps Follow.
+  void _listenFollowCounts(String userId) {
+    _followCountsSub?.cancel();
+    _followCountsSub = ref
+        .read(followRepositoryProvider)
+        .followChangesStream(userId)
+        .listen((_) => _refreshFollowCounts(userId));
+  }
+
+  Future<void> _refreshFollowCounts(String userId) async {
+    try {
+      final stats = await ref
+          .read(profileRepositoryProvider)
+          .getStats(userId);
+      if (!mounted || _profile?.userId != userId) return;
+      setState(() {
+        _stats = stats;
+        _profile = _profile?.copyWith(
+          followers: stats.followersLabel,
+          following: stats.followingLabel,
+        );
+      });
+    } catch (_) {
+      // Keep the last confirmed counts visible; pull-to-refresh retries.
+    }
+  }
+
   Future<void> _toggleFollow() async {
     final profile = _profile;
-    if (profile == null) return;
+    if (profile == null || _followBusy || _isOwn || _blocked) return;
+
     final repo = ref.read(followRepositoryProvider);
-    final next = !_following;
-    setState(() => _following = next); // optimistic
+    final previous = _following;
+    final next = !previous;
+    setState(() {
+      _following = next;
+      _followBusy = true;
+    });
+
     try {
       if (next) {
         await repo.followUser(profile.userId);
       } else {
         await repo.unfollowUser(profile.userId);
       }
+
+      // Re-read authoritative counts after the write. The button remains
+      // optimistic, while the displayed totals are confirmed by the backend.
+      final stats = await ref
+          .read(profileRepositoryProvider)
+          .getStats(profile.userId);
+      if (!mounted) return;
+      setState(() {
+        _stats = stats;
+        _profile = _profile?.copyWith(
+          followers: stats.followersLabel,
+          following: stats.followingLabel,
+        );
+      });
     } catch (_) {
-      if (mounted) setState(() => _following = !next); // rollback
-      _toast('Could not update follow state. Please try again.');
+      if (mounted) {
+        setState(() => _following = previous);
+        _toast('Could not update follow state. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
     }
   }
 
@@ -513,6 +571,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
                   padding: const EdgeInsets.only(top: AppSpacing.m),
                   child: ProfileFollowPill(
                     following: _following,
+                    disabled: _followBusy,
                     onPressed: _toggleFollow,
                   ),
                 ),

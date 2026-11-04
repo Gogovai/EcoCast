@@ -170,11 +170,11 @@ class CreatorApplicationRepository {
     final updates = <String, dynamic>{
       'status': status.databaseValue,
       'reviewed_at': DateTime.now().toIso8601String(),
-      'reviewed_by': reviewedBy,
+      'reviewed_by': reviewedBy ?? client.auth.currentUser?.id,
       'updated_at': DateTime.now().toIso8601String(),
     };
 
-    if (status == ApplicationStatus.rejected) {
+    if (rejectionReason != null) {
       updates['rejection_reason'] = rejectionReason;
     }
 
@@ -204,7 +204,7 @@ class CreatorApplicationRepository {
     final updates = <String, dynamic>{
       'verification_status': status.name,
       'verification_reviewed_at': DateTime.now().toIso8601String(),
-      'verification_reviewed_by': reviewedBy,
+      'verification_reviewed_by': reviewedBy ?? client.auth.currentUser?.id,
       'verification_notes': notes,
       'updated_at': DateTime.now().toIso8601String(),
     };

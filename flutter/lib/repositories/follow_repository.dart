@@ -41,6 +41,9 @@ abstract class FollowRepository {
   /// Realtime: emits `true`/`false` whenever the current user's follow state
   /// for [userId] changes on the backend (profile follow button + counts).
   Stream<bool> followStatusStream(String userId);
+
+  /// Emits whenever either side of [userId]'s follow graph changes.
+  Stream<void> followChangesStream(String userId);
 }
 
 // Ã¢â€â‚¬Ã¢â€â‚¬ Supabase implementation Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -247,6 +250,45 @@ class SupabaseFollowRepository implements FollowRepository {
   Stream<bool> followStatusStream(String userId) {
     final controller = StreamController<bool>.broadcast();
     _setupFollowStatusChannel(userId, controller);
+    return controller.stream;
+  }
+
+  @override
+  Stream<void> followChangesStream(String userId) {
+    final controller = StreamController<void>.broadcast();
+    final channel = _client
+        .channel('profile-follow-counts:$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'user_follows',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'following_id',
+            value: userId,
+          ),
+          callback: (_) {
+            if (!controller.isClosed) controller.add(null);
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'user_follows',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'follower_id',
+            value: userId,
+          ),
+          callback: (_) {
+            if (!controller.isClosed) controller.add(null);
+          },
+        )
+        .subscribe();
+
+    controller.onCancel = () async {
+      await _client.removeChannel(channel);
+    };
     return controller.stream;
   }
 

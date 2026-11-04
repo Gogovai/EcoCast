@@ -37,6 +37,16 @@ const webhookSecret = Deno.env.get('PAYSTACK_WEBHOOK_SECRET') ?? paystackSecret;
 const fxGhs = Number(Deno.env.get('PAYSTACK_FX_GHS') ?? '15.2');
 const paystackBase = 'https://api.paystack.co';
 
+function assertRpcSuccess(label: string, result: { data: unknown; error: { message: string } | null }) {
+  if (result.error) throw new Error(`${label} failed: ${result.error.message}`);
+  if (result.data && typeof result.data === 'object' &&
+      (result.data as Record<string, unknown>).ok === false) {
+    const reason = (result.data as Record<string, unknown>).reason;
+    throw new Error(`${label} rejected: ${String(reason ?? 'unknown_reason')}`);
+  }
+  return result.data;
+}
+
 const serviceClient = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
@@ -151,12 +161,13 @@ async function createCharge(
 
   // Pending ledger row — the webhook verifies the amount against this before
   // crediting, and status lookups are scoped to the owning user.
-  await serviceClient.rpc('record_paystack_charge', {
+  const recorded = await serviceClient.rpc('record_paystack_charge', {
     p_user_id: userId,
     p_coin_amount: coins,
     p_reference: reference,
     p_amount_cents: amountMinor,
   });
+  assertRpcSuccess('record_paystack_charge', recorded);
 
   return { reference, status: 'pending' };
 }
@@ -178,10 +189,11 @@ async function handleWebhook(event: { event: string; data: Record<string, unknow
     const reference = data.reference as string | undefined;
     const amount = Number(data.amount ?? 0);
     if (!reference) return { received: true, skipped: 'no_reference' };
-    await serviceClient.rpc('complete_paystack_charge', {
+    const completed = await serviceClient.rpc('complete_paystack_charge', {
       p_reference: reference,
       p_amount_cents: amount,
     });
+    assertRpcSuccess('complete_paystack_charge', completed);
     return { received: true };
   }
 
@@ -189,7 +201,8 @@ async function handleWebhook(event: { event: string; data: Record<string, unknow
     const tx = data.transaction as Record<string, unknown> | undefined;
     const reference = (tx?.reference as string | undefined) ?? (data.reference as string | undefined);
     if (!reference) return { received: true, skipped: 'no_reference' };
-    await serviceClient.rpc('refund_paystack_charge', { p_reference: reference });
+    const refunded = await serviceClient.rpc('refund_paystack_charge', { p_reference: reference });
+    assertRpcSuccess('refund_paystack_charge', refunded);
     return { received: true };
   }
 
@@ -248,21 +261,28 @@ Deno.serve(async (req) => {
     const body = await req.json();
 
     if (body.mode === 'status') {
+      if (!paystackSecret) {
+        return Response.json({ error: 'Paystack is not configured yet.' }, { status: 503 });
+      }
       const reference = String(body.reference ?? '');
       if (!reference) throw new Error('Missing reference');
       // Ownership check: only the user who initiated the charge may poll it.
-      const row = await serviceClient
+      const { data: purchase, error: purchaseError } = await serviceClient
         .from('coin_purchases')
         .select('user_id')
         .eq('session_id', reference)
         .maybeSingle();
-      if (!row || row.user_id !== user.id) {
+      if (purchaseError) throw new Error(`Could not verify payment ownership: ${purchaseError.message}`);
+      if (!purchase || purchase.user_id !== user.id) {
         return Response.json({ error: 'Not found' }, { status: 404 });
       }
       return Response.json(await chargeStatus(reference));
     }
 
     if (body.mode === 'coins') {
+      if (!paystackSecret) {
+        return Response.json({ error: 'Paystack is not configured yet.' }, { status: 503 });
+      }
       if (!user.email) throw new Error('Account has no email for Paystack');
       return Response.json(await createCharge(body, user.id, user.email));
     }

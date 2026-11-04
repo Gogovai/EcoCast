@@ -1143,7 +1143,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
               ],
             ),
           ),
-        if (!_effectiveIsHost)
+        if (!_effectiveIsHost &&
+            MediaQuery.viewInsetsOf(context).bottom == 0 &&
+            View.of(context).viewInsets.bottom == 0)
           Positioned(
             right: 14,
             bottom: 92,

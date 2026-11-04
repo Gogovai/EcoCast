@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/detail_scaffold.dart';
-import '../../../../core/widgets/skeleton.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../admin_provider.dart'
     show adminCreatorApplicationsProvider, adminTierProvider;
+import '../../../core/config/supabase_config.dart';
 import '../../../repositories/authentication_repository.dart';
 import '../../../repositories/creator_application_repository.dart';
 
@@ -47,13 +49,13 @@ class _CreatorApplicationsAdminPageState
       );
     }
     final tier = tierAsync.value;
-    if (tier != 'admin' && tier != 'super_admin') {
+    if (tier != 'moderator' && tier != 'admin' && tier != 'super_admin') {
       return const DetailScaffold(
         title: 'Creator Applications',
         child: Center(
           child: Padding(
             padding: EdgeInsets.all(AppSpacing.xl),
-            child: Text('Administrator access is required to review creator applications.'),
+            child: Text('Moderator or administrator access is required to review creator applications.'),
           ),
         ),
       );
@@ -578,8 +580,7 @@ class _ApplicationActions extends ConsumerWidget {
             applicationId: app.applicationId,
             status: ApplicationStatus.rejected,
             rejectionReason: reason,
-            reviewedBy: 'admin',
-          );
+                      );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
@@ -601,7 +602,7 @@ class _ApplicationActions extends ConsumerWidget {
             applicationId: app.applicationId,
             status: ApplicationStatus.requiresChanges,
             rejectionReason: reason,
-            reviewedBy: 'admin',
+            reviewedBy: ref.read(currentUserProvider)?.id,
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
@@ -620,7 +621,7 @@ class _ApplicationActions extends ConsumerWidget {
           .updateVerificationStatus(
             applicationId: app.applicationId,
             status: VerificationStatus.approved,
-            reviewedBy: 'admin',
+            reviewedBy: ref.read(currentUserProvider)?.id,
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
@@ -643,7 +644,7 @@ class _ApplicationActions extends ConsumerWidget {
             applicationId: app.applicationId,
             status: VerificationStatus.rejected,
             notes: reason,
-            reviewedBy: 'admin',
+            reviewedBy: ref.read(currentUserProvider)?.id,
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
@@ -663,7 +664,30 @@ class _ApplicationActions extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => _ApplicationDetailSheet(app: app),
+      builder: (context) => _ApplicationDetailSheet(
+        app: app,
+        onOpenVerificationDocument: app.verificationDocumentUrl == null
+            ? null
+            : () async {
+                final client = SupabaseConfig.tryResolveClient();
+                if (client == null) return;
+                try {
+                  final signedUrl = await client.storage
+                      .from('verification')
+                      .createSignedUrl(app.verificationDocumentUrl!, 300);
+                  await launchUrl(
+                    Uri.parse(signedUrl),
+                    mode: LaunchMode.externalApplication,
+                  );
+                } catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Could not open verification file: $error')),
+                    );
+                  }
+                }
+              },
+      ),
     );
   }
 
@@ -694,8 +718,12 @@ class _ApplicationActions extends ConsumerWidget {
 }
 
 class _ApplicationDetailSheet extends StatelessWidget {
-  const _ApplicationDetailSheet({required this.app});
+  const _ApplicationDetailSheet({
+    required this.app,
+    this.onOpenVerificationDocument,
+  });
   final CreatorApplication app;
+  final VoidCallback? onOpenVerificationDocument;
 
   @override
   Widget build(BuildContext context) {
@@ -749,8 +777,17 @@ class _ApplicationDetailSheet extends StatelessWidget {
             _DetailRow('Website', app.websiteUrl ?? '—'),
             _DetailRow('Status', app.displayStatus),
             _DetailRow('Verification', app.verificationStatus.name),
-            if (app.verificationDocumentUrl != null)
-              _DetailRow('Verification Doc', app.verificationDocumentUrl!),
+            if (app.verificationDocumentUrl != null) ...[
+              _DetailRow('Verification Doc', 'Private uploaded file'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: onOpenVerificationDocument,
+                  icon: const Icon(Icons.lock_open_rounded, size: 16),
+                  label: const Text('Open verification document'),
+                ),
+              ),
+            ],
             _DetailRow(
               'Creator Agreement',
               app.creatorAgreementAccepted
