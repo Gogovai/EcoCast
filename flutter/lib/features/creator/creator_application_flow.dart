@@ -583,7 +583,6 @@ class _CreatorApplicationFlowState
             agreementVersion: '1.0',
             tosVersion: '1.0',
             privacyVersion: '1.0',
-            status: ApplicationStatus.draft,
           );
     } catch (e) {
       messenger.showSnackBar(
