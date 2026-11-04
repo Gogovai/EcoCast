@@ -47,6 +47,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   bool _loading = true;
   String? _error;
   bool _following = false;
+  bool _followBusy = false;
   bool _blocked = false;
   bool _isOwn = false;
   LiveRoom? _liveRoom;
