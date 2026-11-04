@@ -167,6 +167,10 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Type-check Paystack checkout and webhook
+        run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/mobile-money-checkout/index.ts
+      - name: Type-check Stripe checkout and webhook
+        run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/stripe-checkout/index.ts
       - name: Type-check LiveKit token authorization
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/livekit-token/index.ts
       - name: Type-check background-audio control function
