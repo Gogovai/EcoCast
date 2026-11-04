@@ -1,9 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 // Widget tests: the redesigned live-chat composer (CommentInputWidget)
 //
-// The composer is the compact pill bar in the live room: reaction heart,
-// "Say something..." field, raise hand (viewers), gift and an activating
-// send button. These tests cover the interaction contract:
+// The composer is the compact pill bar in the live room. Share, call-in,
+// gift and the floating reaction heart are sibling controls in the idle row;
+// keyboard focus leaves only the message field and send button. These tests
+// cover the interaction contract:
 //
 //   • empty / whitespace input keeps send disabled
 //   • typing activates send; text is trimmed and sent through the existing
