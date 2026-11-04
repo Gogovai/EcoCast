@@ -554,3 +554,86 @@ $$;
 
 REVOKE ALL ON FUNCTION public.become_creator(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.become_creator(uuid) TO authenticated, service_role;
+
+
+-- Submission must have a persisted acceptance for every active required legal
+-- document, not just the three original creator-form booleans.
+CREATE OR REPLACE FUNCTION public.submit_creator_application()
+RETURNS public.creator_applications
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_application public.creator_applications;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication is required to submit a creator application.';
+  END IF;
+
+  UPDATE public.creator_applications AS application
+  SET status = 'submitted',
+      updated_at = pg_catalog.now()
+  WHERE application.user_id = v_user_id
+    AND application.status = 'draft'
+    AND pg_catalog.length(pg_catalog.btrim(application.legal_name)) > 0
+    AND pg_catalog.length(pg_catalog.btrim(application.display_name)) > 0
+    AND pg_catalog.length(pg_catalog.btrim(application.category)) > 0
+    AND application.creator_agreement_accepted
+    AND application.tos_accepted
+    AND application.privacy_policy_accepted
+    AND EXISTS (
+      SELECT 1
+      FROM public.legal_documents AS document
+      JOIN public.user_legal_acceptances AS acceptance
+        ON acceptance.document_id = document.document_id
+      WHERE acceptance.user_id = v_user_id
+        AND document.document_type::text = 'creator_agreement'
+        AND document.is_active
+        AND document.version = application.creator_agreement_version
+    )
+    AND EXISTS (
+      SELECT 1
+      FROM public.legal_documents AS document
+      JOIN public.user_legal_acceptances AS acceptance
+        ON acceptance.document_id = document.document_id
+      WHERE acceptance.user_id = v_user_id
+        AND document.document_type::text = 'terms_of_service'
+        AND document.is_active
+        AND document.version = application.tos_version
+    )
+    AND EXISTS (
+      SELECT 1
+      FROM public.legal_documents AS document
+      JOIN public.user_legal_acceptances AS acceptance
+        ON acceptance.document_id = document.document_id
+      WHERE acceptance.user_id = v_user_id
+        AND document.document_type::text = 'privacy_policy'
+        AND document.is_active
+        AND document.version = application.privacy_policy_version
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.legal_documents AS required_document
+      WHERE required_document.is_active
+        AND required_document.requires_acceptance
+        AND NOT EXISTS (
+          SELECT 1
+          FROM public.user_legal_acceptances AS accepted_document
+          WHERE accepted_document.user_id = v_user_id
+            AND accepted_document.document_id = required_document.document_id
+        )
+    )
+  RETURNING * INTO v_application;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Complete all required fields and accept every active legal document before submitting.';
+  END IF;
+
+  RETURN v_application;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.submit_creator_application() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.submit_creator_application() TO authenticated, service_role;
