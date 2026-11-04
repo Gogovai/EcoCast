@@ -110,7 +110,8 @@ BEGIN
     END IF;
 
     IF trusted_moderator THEN
-      IF NEW.legal_name IS DISTINCT FROM OLD.legal_name
+      IF NEW.id IS DISTINCT FROM OLD.id
+         OR NEW.legal_name IS DISTINCT FROM OLD.legal_name
          OR NEW.display_name IS DISTINCT FROM OLD.display_name
          OR NEW.category IS DISTINCT FROM OLD.category
          OR NEW.bio IS DISTINCT FROM OLD.bio
