@@ -409,6 +409,27 @@ void main() {
     });
   });
 
+  group('External idle composer actions', () {
+    testWidgets('share and gift actions render beside the message field', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: Brightness.dark),
+          home: const Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: LiveComposerActionButtons(roomId: 1),
+            ),
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('Share live show'), findsOneWidget);
+      expect(find.bySemanticsLabel('Send a gift'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('Layout, themes and keyboard', () {
     testWidgets('composer renders in dark mode on a small screen', (
       tester,
