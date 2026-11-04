@@ -600,7 +600,7 @@ class _ApplicationActions extends ConsumerWidget {
             applicationId: app.applicationId,
             status: ApplicationStatus.requiresChanges,
             rejectionReason: reason,
-            reviewedBy: 'admin',
+            reviewedBy: ref.read(currentUserProvider)?.id,
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
@@ -619,7 +619,7 @@ class _ApplicationActions extends ConsumerWidget {
           .updateVerificationStatus(
             applicationId: app.applicationId,
             status: VerificationStatus.approved,
-            reviewedBy: 'admin',
+            reviewedBy: ref.read(currentUserProvider)?.id,
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
@@ -642,7 +642,7 @@ class _ApplicationActions extends ConsumerWidget {
             applicationId: app.applicationId,
             status: VerificationStatus.rejected,
             notes: reason,
-            reviewedBy: 'admin',
+            reviewedBy: ref.read(currentUserProvider)?.id,
           );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
