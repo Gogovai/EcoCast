@@ -1472,7 +1472,6 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   replyToComment: widget.replyTo,
                   onCancelReply: widget.onCancelReply,
                   roomJoined: true,
-                  showVoiceControl: false,
                   onFocusChanged: (focused) {
                     if (mounted) setState(() => _focused = focused);
                   },
@@ -1490,8 +1489,8 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                     )
                   else if (!isOnStage)
                     _CircleActionButton(
-                      icon: Icons.mic,
-                      semanticLabel: 'Request to speak',
+                      icon: Icons.phone_in_talk_rounded,
+                      semanticLabel: 'Call in',
                       onTap: widget.onRequestStage,
                     )
                   else ...[
