@@ -100,6 +100,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .from('podcasts')
           .select('"Id"')
           .eq('"Id"', podcastId)
+          .eq('CreatorId', _userId)
           .maybeSingle();
       if (byUuid != null) return byUuid['Id'] as String;
       final publicId = int.tryParse(podcastId.trim());
@@ -108,6 +109,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
             .from('podcasts')
             .select('"Id"')
             .eq('PublicId', publicId)
+            .eq('CreatorId', _userId)
             .maybeSingle();
         if (byPublic != null) return byPublic['Id'] as String;
       }
@@ -243,6 +245,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
             .from('episodes')
             .select('"AudioUrl","ThumbnailUrl"')
             .eq('PublicId', int.tryParse(draft.id!) ?? -1)
+            .eq('CreatorId', _userId)
             .maybeSingle();
     String? audioUrl = existing?['AudioUrl'] as String?;
     if (draft.audioFileBytes != null && draft.audioFileBytes!.isNotEmpty) {
@@ -270,6 +273,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .from('episodes')
           .update(row)
           .eq('PublicId', int.parse(draft.id!))
+          .eq('CreatorId', _userId)
           .select('"PublicId"')
           .single();
       publicId = (updated['PublicId'] as num).toInt();
