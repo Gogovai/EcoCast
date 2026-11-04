@@ -47,6 +47,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   bool _loading = true;
   String? _error;
   bool _following = false;
+  bool _followBusy = false;
   bool _blocked = false;
   bool _isOwn = false;
   LiveRoom? _liveRoom;
@@ -146,19 +147,43 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
 
   Future<void> _toggleFollow() async {
     final profile = _profile;
-    if (profile == null) return;
+    if (profile == null || _followBusy || _isOwn || _blocked) return;
+
     final repo = ref.read(followRepositoryProvider);
-    final next = !_following;
-    setState(() => _following = next); // optimistic
+    final previous = _following;
+    final next = !previous;
+    setState(() {
+      _following = next;
+      _followBusy = true;
+    });
+
     try {
       if (next) {
         await repo.followUser(profile.userId);
       } else {
         await repo.unfollowUser(profile.userId);
       }
+
+      // Re-read authoritative counts after the write. The button remains
+      // optimistic, while the displayed totals are confirmed by the backend.
+      final stats = await ref
+          .read(profileRepositoryProvider)
+          .getStats(profile.userId);
+      if (!mounted) return;
+      setState(() {
+        _stats = stats;
+        _profile = _profile?.copyWith(
+          followers: stats.followersLabel,
+          following: stats.followingLabel,
+        );
+      });
     } catch (_) {
-      if (mounted) setState(() => _following = !next); // rollback
-      _toast('Could not update follow state. Please try again.');
+      if (mounted) {
+        setState(() => _following = previous);
+        _toast('Could not update follow state. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
     }
   }
 
@@ -513,6 +538,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
                   padding: const EdgeInsets.only(top: AppSpacing.m),
                   child: ProfileFollowPill(
                     following: _following,
+                    disabled: _followBusy,
                     onPressed: _toggleFollow,
                   ),
                 ),
