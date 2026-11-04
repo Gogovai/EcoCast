@@ -174,7 +174,7 @@ class CreatorApplicationRepository {
       'updated_at': DateTime.now().toIso8601String(),
     };
 
-    if (status == ApplicationStatus.rejected) {
+    if (rejectionReason != null) {
       updates['rejection_reason'] = rejectionReason;
     }
 
