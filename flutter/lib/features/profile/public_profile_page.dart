@@ -147,19 +147,22 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
 
   Future<void> _toggleFollow() async {
     final profile = _profile;
-    if (profile == null) return;
+    if (profile == null || _followBusy || _isOwn || _blocked) return;
     final repo = ref.read(followRepositoryProvider);
     final next = !_following;
-    setState(() => _following = next); // optimistic
+    setState(() { _following = next; _followBusy = true; }); // optimistic
     try {
       if (next) {
         await repo.followUser(profile.userId);
       } else {
         await repo.unfollowUser(profile.userId);
       }
+      await _refreshFollowCounts(profile.userId);
     } catch (_) {
       if (mounted) setState(() => _following = !next); // rollback
       _toast('Could not update follow state. Please try again.');
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
     }
   }
 
@@ -515,6 +518,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
                   child: ProfileFollowPill(
                     following: _following,
                     onPressed: _toggleFollow,
+                    disabled: _followBusy,
                   ),
                 ),
               if (!_blocked && _isOwn)
