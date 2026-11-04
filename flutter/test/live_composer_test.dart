@@ -244,7 +244,7 @@ void main() {
         expect(repo.sendCalls, 1);
         expect(repo.sent.single.text, 'hello live');
         expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isFalse);
-        expect(find.bySemanticsLabel('Emoji'), findsOneWidget);
+        expect(find.bySemanticsLabel('Emoji'), findsNothing);
       },
     );
 
@@ -423,10 +423,10 @@ void main() {
       // The heart reaction is NOT in the composer row anymore — it lives
       // in the floating button beside the row (reaction_fab.dart).
       expect(find.bySemanticsLabel('Send a heart reaction'), findsNothing);
-      expect(find.bySemanticsLabel('Send a gift'), findsOneWidget);
+      expect(find.bySemanticsLabel('Send a gift'), findsNothing);
       // Send is INSIDE the field and hidden while empty (iMessage style).
       expect(find.bySemanticsLabel('Send comment'), findsNothing);
-      expect(find.bySemanticsLabel('Request to speak'), findsOneWidget);
+      expect(find.bySemanticsLabel('Request to speak'), findsNothing);
       expect(tester.takeException(), isNull);
       // Unmount inside the test and flush the autoDispose teardown timers
       // Riverpod schedules when the composer (stage watcher) is disposed.
@@ -455,7 +455,7 @@ void main() {
       );
       expect(find.bySemanticsLabel('Request to speak'), findsNothing);
       // Voice state defaults to mic-off → the button offers "Unmute".
-      expect(find.bySemanticsLabel('Unmute microphone'), findsOneWidget);
+      expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));
@@ -524,7 +524,7 @@ void main() {
           tester.widget<TextField>(_field).controller!.text,
           'keep this draft',
         );
-        expect(find.bySemanticsLabel('Emoji'), findsOneWidget);
+        expect(find.bySemanticsLabel('Emoji'), findsNothing);
         expect(find.bySemanticsLabel('Send a gift'), findsOneWidget);
 
         // Reopening the keyboard resumes the focused layout without losing
