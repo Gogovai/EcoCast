@@ -29,7 +29,13 @@ const stripeSecret = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
 const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '';
 const appUrl = Deno.env.get('APP_URL') ?? 'https://ecocast.app';
 
-const stripe = new Stripe(stripeSecret, { apiVersion: '2024-06-20' });
+let stripeClient: Stripe | null = null;
+
+function getStripeClient(): Stripe {
+  if (!stripeSecret) throw new Error('Stripe is not configured yet.');
+  stripeClient ??= new Stripe(stripeSecret, { apiVersion: '2024-06-20' });
+  return stripeClient;
+}
 
 const serviceClient = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
@@ -99,7 +105,7 @@ async function createCheckoutSession(
     if (amountCents <= 0) {
       throw new Error('Invalid coin package price');
     }
-    const session = await stripe.checkout.sessions.create({
+    const session = await getStripeClient().checkout.sessions.create({
       mode: 'payment',
       client_reference_id: userId,
       metadata: { mode: 'coins', coins: String(coins), country_code: country },
@@ -125,7 +131,7 @@ async function createCheckoutSession(
     if (!priceId) {
       throw new Error('Premium price is not configured');
     }
-    const session = await stripe.checkout.sessions.create({
+    const session = await getStripeClient().checkout.sessions.create({
       mode: 'subscription',
       client_reference_id: userId,
       metadata: { mode: 'premium', yearly: String(yearly) },
@@ -247,13 +253,13 @@ Deno.serve(async (req) => {
 
   // ── Webhook path (signed events from Stripe) ─────────────────────────
   if (signature) {
-    if (!webhookSecret) {
-      return new Response('Webhook secret is not configured', { status: 500 });
+    if (!stripeSecret || !webhookSecret) {
+      return Response.json({ error: 'Stripe webhook credentials are not configured yet.' }, { status: 503 });
     }
     let event: Stripe.Event;
     try {
       const payload = await req.text();
-      event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
+      event = getStripeClient().webhooks.constructEvent(payload, signature, webhookSecret);
     } catch (err) {
       return new Response(
         `Webhook signature verification failed: ${(err as Error).message}`,
