@@ -212,6 +212,9 @@ BEGIN
   IF v_purchase.id IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'purchase_not_found');
   END IF;
+  IF v_purchase.provider <> 'paystack' THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'provider_mismatch');
+  END IF;
   IF v_purchase.status <> 'pending' THEN
     RETURN jsonb_build_object('ok', true, 'already', true);
   END IF;
@@ -276,6 +279,9 @@ BEGIN
   IF v_purchase.id IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'purchase_not_found');
   END IF;
+  IF v_purchase.provider <> 'paystack' THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'provider_mismatch');
+  END IF;
   IF v_purchase.status <> 'completed' THEN
     RETURN jsonb_build_object('ok', true, 'already', true);
   END IF;
@@ -336,7 +342,8 @@ BEGIN
   WHERE session_id = p_stripe_session
   FOR UPDATE;
 
-  IF v_purchase.user_id IS DISTINCT FROM p_user_id
+  IF v_purchase.provider <> 'stripe'
+     OR v_purchase.user_id IS DISTINCT FROM p_user_id
      OR v_purchase.coin_amount IS DISTINCT FROM p_coin_amount THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'purchase_conflict');
   END IF;
@@ -404,6 +411,9 @@ BEGIN
 
   IF v_purchase.id IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'purchase_not_found');
+  END IF;
+  IF v_purchase.provider <> 'stripe' THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'provider_mismatch');
   END IF;
   IF v_purchase.status <> 'completed' THEN
     RETURN jsonb_build_object('ok', true, 'already', true);
@@ -637,3 +647,55 @@ $$;
 
 REVOKE ALL ON FUNCTION public.submit_creator_application() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_creator_application() TO authenticated, service_role;
+
+
+-- Paystack references are idempotent only when the existing row belongs to
+-- the same account and represents the same package and amount.
+CREATE OR REPLACE FUNCTION public.record_paystack_charge(
+  p_user_id uuid,
+  p_coin_amount integer,
+  p_reference text,
+  p_amount_cents integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_purchase public.coin_purchases%ROWTYPE;
+BEGIN
+  IF p_user_id IS NULL OR p_reference IS NULL OR p_reference = '' THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'missing_arguments');
+  END IF;
+  IF p_coin_amount IS NULL OR p_coin_amount <= 0
+     OR p_amount_cents IS NULL OR p_amount_cents <= 0 THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'invalid_amount');
+  END IF;
+
+  INSERT INTO public.coin_purchases (
+    user_id,session_id,coin_amount,amount_cents,provider,status,created_at
+  )
+  VALUES (
+    p_user_id,p_reference,p_coin_amount,p_amount_cents,'paystack','pending',now()
+  )
+  ON CONFLICT (session_id) DO NOTHING;
+
+  SELECT * INTO v_purchase
+  FROM public.coin_purchases
+  WHERE session_id = p_reference
+  FOR UPDATE;
+
+  IF v_purchase.provider <> 'paystack'
+     OR v_purchase.user_id IS DISTINCT FROM p_user_id
+     OR v_purchase.coin_amount IS DISTINCT FROM p_coin_amount
+     OR v_purchase.amount_cents IS DISTINCT FROM p_amount_cents THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'reference_conflict');
+  END IF;
+
+  RETURN jsonb_build_object('ok', true, 'already', v_purchase.status <> 'pending');
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_paystack_charge(uuid, integer, text, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_paystack_charge(uuid, integer, text, integer) TO service_role;
