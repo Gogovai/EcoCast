@@ -159,6 +159,27 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     return _client.storage.from(bucket).getPublicUrl(path);
   }
 
+  Future<void> _removeReplacedMedia(String? oldUrl, String? newUrl, String bucket) async {
+    if (oldUrl == null || oldUrl.isEmpty || oldUrl == newUrl) return;
+    final uri = Uri.tryParse(oldUrl);
+    if (uri == null) return;
+    final marker = '/storage/v1/object/public/$bucket/';
+    final signedMarker = '/storage/v1/object/sign/$bucket/';
+    final path = uri.path.contains(marker)
+        ? uri.path.split(marker).last
+        : uri.path.contains(signedMarker)
+            ? uri.path.split(signedMarker).last
+            : null;
+    if (path == null || path.isEmpty) return;
+    try {
+      await _client.storage.from(bucket).remove([
+        Uri.decodeComponent(path),
+      ]);
+    } catch (_) {
+      // Media cleanup is best-effort after the database update has committed.
+    }
+  }
+
   Map<String, dynamic> _toRow(
     EpisodeDraft d, {
     required String? podcastUuid,
@@ -277,6 +298,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .select('"PublicId"')
           .single();
       publicId = (updated['PublicId'] as num).toInt();
+      await _removeReplacedMedia(existing?['AudioUrl'] as String?, audioUrl, 'audio');
+      await _removeReplacedMedia(existing?['ThumbnailUrl'] as String?, thumbnailUrl, 'thumbnails');
     } else {
       final inserted = await _client
           .from('episodes')
@@ -330,6 +353,12 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
     final int publicId;
     if (draft.id != null && int.tryParse(draft.id!) != null) {
+      final existing = await _client
+          .from('episodes')
+          .select('"AudioUrl","ThumbnailUrl"')
+          .eq('PublicId', int.parse(draft.id!))
+          .eq('CreatorId', _userId)
+          .maybeSingle();
       // Preserve counters and creation date when updating an existing row.
       row.remove('CreatedAt');
       row.remove('PlayCount');
@@ -342,6 +371,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .select('"PublicId"')
           .single();
       publicId = (updated['PublicId'] as num).toInt();
+      await _removeReplacedMedia(existing?['AudioUrl'] as String?, audioUrl, 'audio');
+      await _removeReplacedMedia(existing?['ThumbnailUrl'] as String?, thumbnailUrl, 'thumbnails');
     } else {
       final inserted = await _client
           .from('episodes')
