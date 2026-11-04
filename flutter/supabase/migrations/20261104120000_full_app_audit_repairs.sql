@@ -126,7 +126,10 @@ BEGIN
          OR NEW.privacy_policy_version IS DISTINCT FROM OLD.privacy_policy_version
          OR NEW.privacy_policy_accepted_at IS DISTINCT FROM OLD.privacy_policy_accepted_at
          OR NEW.verification_document_type IS DISTINCT FROM OLD.verification_document_type
-         OR NEW.verification_document_url IS DISTINCT FROM OLD.verification_document_url THEN
+         OR NEW.verification_document_url IS DISTINCT FROM OLD.verification_document_url
+         OR NEW.verification_submitted_at IS DISTINCT FROM OLD.verification_submitted_at
+         OR NEW.application_id IS DISTINCT FROM OLD.application_id
+         OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
         RAISE EXCEPTION 'Moderators may review applications but cannot edit applicant-submitted information.';
       END IF;
       IF NEW.status IS DISTINCT FROM OLD.status
