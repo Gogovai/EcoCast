@@ -699,3 +699,196 @@ $$;
 
 REVOKE ALL ON FUNCTION public.record_paystack_charge(uuid, integer, text, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_paystack_charge(uuid, integer, text, integer) TO service_role;
+
+
+-- Close the private/premium metadata gap in the earlier stats RPC. Public
+-- access requires both the episode and its parent show to be publicly visible;
+-- premium episodes require an active entitlement. Owners and staff can inspect
+-- their own unpublished content.
+CREATE OR REPLACE FUNCTION public.get_episode_stats(p_episode_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_row public.episodes%ROWTYPE;
+  v_creator_id uuid;
+  v_show_public boolean := true;
+  v_owner_or_admin boolean := false;
+  v_likes bigint;
+  v_comments bigint;
+  v_downloads bigint;
+  v_bookmarks bigint;
+BEGIN
+  SELECT * INTO v_row
+  FROM public.episodes
+  WHERE "Id" = p_episode_id;
+
+  IF v_row."Id" IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  IF v_row."PodcastId" IS NOT NULL THEN
+    SELECT p."CreatorId",
+           (p."Status" = 'published' AND coalesce(p."IsPublic", false))
+      INTO v_creator_id, v_show_public
+    FROM public.podcasts p
+    WHERE p."Id" = v_row."PodcastId";
+  ELSE
+    v_creator_id := v_row."CreatorId";
+  END IF;
+
+  v_owner_or_admin :=
+    auth.uid() IS NOT NULL
+    AND (
+      auth.uid() = coalesce(v_row."CreatorId", v_creator_id)
+      OR coalesce(public.is_admin(auth.uid()), false)
+    );
+
+  IF NOT (
+    v_owner_or_admin
+    OR (
+      v_row."IsPublished" = true
+      AND v_row."Status" = 'published'
+      AND coalesce(v_show_public, false)
+      AND (
+        NOT coalesce(v_row."IsPremium", false)
+        OR coalesce(public.has_active_premium(), false)
+      )
+    )
+  ) THEN
+    RAISE EXCEPTION 'not_allowed' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT count(*) INTO v_likes
+  FROM public.likes
+  WHERE content_type = 'episode' AND content_id = p_episode_id;
+  SELECT count(*) INTO v_comments
+  FROM public.comments
+  WHERE episode_id = p_episode_id;
+  SELECT count(*) INTO v_downloads
+  FROM public.episode_downloads
+  WHERE episode_id = p_episode_id;
+  SELECT count(*) INTO v_bookmarks
+  FROM public.bookmarks
+  WHERE content_type = 'episode' AND content_id = p_episode_id;
+
+  RETURN jsonb_build_object(
+    'episode_id', v_row."Id",
+    'public_id', v_row."PublicId",
+    'title', v_row."Title",
+    'plays', v_row."PlayCount",
+    'likes', v_likes,
+    'comments', v_comments,
+    'downloads', v_downloads,
+    'bookmarks', v_bookmarks,
+    'duration_seconds', extract(epoch from v_row."Duration")::int,
+    'published_at', v_row."PublishedAt",
+    'status', v_row."Status"
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_episode_stats(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_episode_stats(uuid) TO anon, authenticated;
+
+
+-- Only count a play when the caller is entitled to listen. This prevents
+-- authenticated users from incrementing private, draft, or premium episode
+-- counters without owning the content or holding a premium entitlement.
+CREATE OR REPLACE FUNCTION public.record_play(
+  p_episode_id uuid,
+  p_position_seconds integer DEFAULT 0,
+  p_duration_seconds integer DEFAULT 0
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_episode public.episodes%ROWTYPE;
+  v_podcast_id uuid;
+  v_creator_id uuid;
+  v_show_public boolean := true;
+  v_uid uuid := auth.uid();
+  v_owner_or_admin boolean := false;
+  v_can_listen boolean := false;
+  v_position integer := greatest(coalesce(p_position_seconds, 0), 0);
+  v_duration integer := greatest(coalesce(p_duration_seconds, 0), 0);
+BEGIN
+  SELECT * INTO v_episode
+  FROM public.episodes
+  WHERE "Id" = p_episode_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'episode_not_found' USING ERRCODE = 'P0002';
+  END IF;
+
+  v_podcast_id := v_episode."PodcastId";
+  v_creator_id := v_episode."CreatorId";
+
+  IF v_podcast_id IS NOT NULL THEN
+    SELECT p."CreatorId",
+           (p."Status" = 'published' AND coalesce(p."IsPublic", false))
+      INTO v_creator_id, v_show_public
+    FROM public.podcasts p
+    WHERE p."Id" = v_podcast_id;
+  END IF;
+
+  v_owner_or_admin :=
+    v_uid IS NOT NULL
+    AND (
+      v_uid = v_creator_id
+      OR coalesce(public.is_admin(v_uid), false)
+    );
+
+  v_can_listen := v_owner_or_admin OR (
+    v_episode."IsPublished" = true
+    AND v_episode."Status" = 'published'
+    AND coalesce(v_show_public, false)
+    AND (
+      NOT coalesce(v_episode."IsPremium", false)
+      OR (v_uid IS NOT NULL AND coalesce(public.has_active_premium(), false))
+    )
+  );
+
+  IF NOT v_can_listen THEN
+    RAISE EXCEPTION 'not_allowed' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.episodes
+  SET "PlayCount" = coalesce("PlayCount", 0) + 1,
+      "UpdatedAt" = pg_catalog.now()
+  WHERE "Id" = p_episode_id;
+
+  IF v_podcast_id IS NOT NULL THEN
+    UPDATE public.podcasts
+    SET "TotalPlays" = coalesce("TotalPlays", 0) + 1,
+        "UpdatedAt" = pg_catalog.now()
+    WHERE "Id" = v_podcast_id;
+  END IF;
+
+  IF v_uid IS NOT NULL THEN
+    INSERT INTO public.listening_history
+      (user_id, episode_id, podcast_id, position_seconds, duration_seconds, progress, updated_at)
+    VALUES (
+      v_uid, p_episode_id, v_podcast_id, v_position, v_duration,
+      CASE WHEN v_duration > 0
+        THEN least(v_position::double precision / v_duration, 1.0)
+        ELSE 0 END,
+      pg_catalog.now()
+    )
+    ON CONFLICT (user_id, episode_id) DO UPDATE SET
+      podcast_id = EXCLUDED.podcast_id,
+      position_seconds = EXCLUDED.position_seconds,
+      duration_seconds = EXCLUDED.duration_seconds,
+      progress = EXCLUDED.progress,
+      updated_at = pg_catalog.now();
+  END IF;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.record_play(uuid, integer, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.record_play(uuid, integer, integer) TO authenticated;
