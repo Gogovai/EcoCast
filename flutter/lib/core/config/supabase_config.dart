@@ -10,13 +10,9 @@ import 'app_environment.dart';
 ///
 ///   1. `--dart-define=SUPABASE_URL` / `--dart-define=SUPABASE_ANON_KEY`
 ///      (any environment).
-///   2. Fallback defaults: the EcoCast production project, for **every**
-///      environment. There is no placeholder default, so a build with no
-///      defines reaches production regardless of `APP_ENV`.
-///
-/// Note: `APP_ENV` selects the *label* only — it no longer gates which
-/// project is reached. Pass explicit `SUPABASE_URL` / `SUPABASE_ANON_KEY`
-/// defines to target a development or staging project.
+///   2. Only production builds fall back to the production project.
+///      Development and staging builds without explicit credentials remain
+///      disconnected instead of silently writing to production.
 abstract final class SupabaseConfig {
   /// The active environment (defaults to development; never inferred).
   static const AppEnvironment env = AppEnvironment.current;
@@ -29,11 +25,13 @@ abstract final class SupabaseConfig {
   static const String productionAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ4aHRiYWp1aW10Zm5qYnFoZmppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1Njg0MDgsImV4cCI6MjEwMTE0NDQwOH0.DDUX42kUvnnFxsWotV5qr1eP6Vc5gXJhF3_EDHeQwio';
 
-  static const String _defaultUrl = productionUrl;
-  static const String _defaultAnonKey = productionAnonKey;
+  static const String _defaultUrl =
+      env == AppEnvironment.production ? productionUrl : '';
+  static const String _defaultAnonKey =
+      env == AppEnvironment.production ? productionAnonKey : '';
 
   /// Supabase API URL for the active environment. Explicit defines win;
-  /// otherwise the per-environment default applies.
+  /// otherwise only production receives the production fallback.
   static const String url =
       String.fromEnvironment('SUPABASE_URL', defaultValue: _defaultUrl);
 
