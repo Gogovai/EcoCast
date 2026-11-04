@@ -162,7 +162,8 @@ BEGIN
          OR NEW.verification_reviewed_by IS DISTINCT FROM OLD.verification_reviewed_by
          OR NEW.reviewed_at IS DISTINCT FROM OLD.reviewed_at
          OR NEW.verification_reviewed_at IS DISTINCT FROM OLD.verification_reviewed_at
-         OR NEW.rejection_reason IS DISTINCT FROM OLD.rejection_reason THEN
+         OR NEW.rejection_reason IS DISTINCT FROM OLD.rejection_reason
+         OR NEW.verification_notes IS DISTINCT FROM OLD.verification_notes THEN
         RAISE EXCEPTION 'Only authorized reviewers can record review details.';
       END IF;
     END IF;
