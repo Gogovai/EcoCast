@@ -179,7 +179,7 @@ async function createCharge(
 }
 
 async function chargeStatus(reference: string): Promise<{ reference: string; status: string }> {
-  const json = await paystackJson(`/charge/${encodeURIComponent(reference)}`);
+  const json = await paystackJson(`/transaction/verify/${encodeURIComponent(reference)}`);
   const status = json.data?.status as string | undefined;
   const known = ['pending', 'success', 'failed', 'abandoned', 'timeout'];
   return {
@@ -269,12 +269,13 @@ Deno.serve(async (req) => {
       const reference = String(body.reference ?? '');
       if (!reference) throw new Error('Missing reference');
       // Ownership check: only the user who initiated the charge may poll it.
-      const row = await serviceClient
+      const { data: purchase, error: purchaseError } = await serviceClient
         .from('coin_purchases')
         .select('user_id')
         .eq('session_id', reference)
         .maybeSingle();
-      if (!row || row.user_id !== user.id) {
+      if (purchaseError) throw purchaseError;
+      if (!purchase || purchase.user_id !== user.id) {
         return json({ error: 'Not found' }, 404);
       }
       return json(await chargeStatus(reference));
