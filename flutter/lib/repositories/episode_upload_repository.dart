@@ -338,6 +338,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .from('episodes')
           .update(row)
           .eq('PublicId', int.parse(draft.id!))
+          .eq('CreatorId', _userId)
           .select('"PublicId"')
           .single();
       publicId = (updated['PublicId'] as num).toInt();
