@@ -7,10 +7,6 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/ecocast_icon.dart';
-import '../../../repositories/live_host_repository.dart';
-import '../live_host_data.dart' show StageStatus;
-import '../live_stage_provider.dart';
-import '../live_voice_service.dart';
 import '../widgets/gift_sheet.dart';
 import '../widgets/share_sheet.dart';
 import 'comment_models.dart';
@@ -159,70 +155,6 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     }
   }
 
-  Future<void> _showEmojiPicker() async {
-    const emojis = [
-      '😀',
-      '😂',
-      '😍',
-      '😎',
-      '😊',
-      '👏',
-      '❤️',
-      '🔥',
-      '🎉',
-      '🙏',
-      '👍',
-      '🙌',
-      '💯',
-      '🤣',
-      '😅',
-      '🥰',
-      '🤔',
-      '😮',
-      '😢',
-      '💚',
-      '💛',
-      '🎙️',
-      '🎧',
-      '✨',
-    ];
-    final emoji = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: GridView.builder(
-          padding: const EdgeInsets.all(16),
-          shrinkWrap: true,
-          itemCount: emojis.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 8,
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-          ),
-          itemBuilder: (_, index) => InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => Navigator.of(context).pop(emojis[index]),
-            child: Center(
-              child: Text(emojis[index], style: const TextStyle(fontSize: 25)),
-            ),
-          ),
-        ),
-      ),
-    );
-    if (!mounted || emoji == null) return;
-    final selection = _controller.selection;
-    final start = selection.start < 0
-        ? _controller.text.length
-        : selection.start;
-    final end = selection.end < 0 ? start : selection.end;
-    final value = _controller.text.replaceRange(start, end, emoji);
-    _controller.value = TextEditingValue(
-      text: value,
-      selection: TextSelection.collapsed(offset: start + emoji.length),
-    );
-    _focusNode.requestFocus();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -230,10 +162,6 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     // not briefly rejected by the "members only" chat gate on their first
     // message (§14).
     ref.watch(roomFanClubMembershipProvider(widget.roomId));
-    final voice = ref.watch(liveVoiceProvider);
-    final canSpeak = voice.canPublish || voice.micEnabled;
-    final isViewer =
-        widget.currentUserRole == CommentAuthorRole.viewer && !canSpeak;
     final media = MediaQuery.of(context);
     final keyboardVisible =
         media.viewInsets.bottom > 0 || View.of(context).viewInsets.bottom > 0;
@@ -418,86 +346,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                         ),
                                       ],
                                     )
-                                  : Row(
-                                      key: const ValueKey('idle-actions'),
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _ComposerIconButton(
-                                          tooltip: 'Emoji',
-                                          type: EcoCastIconType.emoji,
-                                          size: controlSize,
-                                          onTap: _showEmojiPicker,
-                                        ),
-                                        const SizedBox(width: 3),
-                                        if (_hasText || _sending) ...[
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              left: 4,
-                                            ),
-                                            child: _SendButton(
-                                              key: const ValueKey(
-                                                'composer-send',
-                                              ),
-                                              size: controlSize,
-                                              active: _hasText && !_sending,
-                                              sending: _sending,
-                                              onTap: _send,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 3),
-                                        ],
-                                        _ComposerIconButton(
-                                          tooltip: 'Share live show',
-                                          type: EcoCastIconType.share,
-                                          size: controlSize,
-                                          onTap: () => showShareSheet(
-                                            context,
-                                            roomId: widget.roomId,
-                                            roomTitle: 'Live show',
-                                          ),
-                                        ),
-                                        const SizedBox(width: 3),
-                                        if (!isViewer &&
-                                            widget.showVoiceControl)
-                                          _ComposerIconButton(
-                                            tooltip: voice.micEnabled
-                                                ? 'Mute microphone'
-                                                : 'Unmute microphone',
-                                            type: voice.micEnabled
-                                                ? EcoCastIconType.mic
-                                                : EcoCastIconType.micOff,
-                                            size: controlSize,
-                                            enabled:
-                                                voice.canPublish ||
-                                                voice.micEnabled,
-                                            onTap: () => ref
-                                                .read(
-                                                  liveVoiceProvider.notifier,
-                                                )
-                                                .setMicrophoneEnabled(
-                                                  !voice.micEnabled,
-                                                ),
-                                          )
-                                        else if (isViewer &&
-                                            widget.showVoiceControl &&
-                                            widget.roomJoined)
-                                          _RaiseHandButton(
-                                            roomId: widget.roomId,
-                                            size: controlSize,
-                                          ),
-                                        const SizedBox(width: 3),
-                                        if (widget.roomJoined)
-                                          _ComposerIconButton(
-                                            tooltip: 'Send a gift',
-                                            type: EcoCastIconType.gift,
-                                            size: controlSize,
-                                            onTap: () => showGiftSheet(
-                                              context,
-                                              roomId: widget.roomId,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
+                                  : const SizedBox(
+                                      key: ValueKey('idle-actions-hidden'),
+                                      width: 0,
+                                    )
                             ),
                           ),
                         ],
@@ -514,27 +366,34 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
   }
 }
 
-class _RaiseHandButton extends ConsumerWidget {
-  const _RaiseHandButton({required this.roomId, required this.size});
+/// Share and gift controls sit beside (not inside) the comment field so the
+/// idle live-room footer matches the compact reference layout. The parent hides
+/// this row while the keyboard is open.
+class LiveComposerActionButtons extends StatelessWidget {
+  const LiveComposerActionButtons({super.key, required this.roomId});
   final int roomId;
-  final double size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final stage = ref.watch(liveStageStatusProvider(roomId)).value;
-    if (stage?.status == StageStatus.speaker) return const SizedBox.shrink();
-    final pending = stage?.status == StageStatus.pending;
-    final repo = ref.read(liveHostRepositoryProvider);
-    return _ComposerIconButton(
-      tooltip: pending ? 'Cancel stage request' : 'Request to speak',
-      type: pending ? EcoCastIconType.handPending : EcoCastIconType.hand,
-      size: size,
-      highlight: pending,
-      onTap: pending
-          ? () => repo.cancelRequestToSpeak(roomId)
-          : () => repo.requestToSpeak(roomId),
-    );
-  }
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ComposerIconButton(
+            tooltip: 'Share live show',
+            type: EcoCastIconType.share,
+            onTap: () => showShareSheet(
+              context,
+              roomId: roomId,
+              roomTitle: 'Live show',
+            ),
+          ),
+          const SizedBox(width: 4),
+          _ComposerIconButton(
+            tooltip: 'Send a gift',
+            type: EcoCastIconType.gift,
+            onTap: () => showGiftSheet(context, roomId: roomId),
+          ),
+        ],
+      );
 }
 
 class _ComposerIconButton extends StatelessWidget {
