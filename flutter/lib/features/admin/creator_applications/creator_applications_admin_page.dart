@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/detail_scaffold.dart';
-import '../../../../core/widgets/skeleton.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../admin_provider.dart'
     show adminCreatorApplicationsProvider, adminTierProvider;
-import '../../../../core/config/supabase_config.dart';
+import '../../../core/config/supabase_config.dart';
 import '../../../repositories/authentication_repository.dart';
 import '../../../repositories/creator_application_repository.dart';
 
