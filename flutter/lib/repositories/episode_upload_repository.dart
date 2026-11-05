@@ -322,10 +322,6 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   @override
   Future<EpisodePublishResult> publish(EpisodeDraft draft) async {
     final (:status, :scheduledFor) = _statusFor(draft);
-    if ((status == 'published' || status == 'scheduled') &&
-        (draft.audioFileBytes == null || draft.audioFileBytes!.isEmpty)) {
-      throw StateError('An audio file is required before publishing.');
-    }
     final podcastUuid = await _resolvePodcastUuid(draft.podcastId);
 
     String? audioUrl;
@@ -351,6 +347,10 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     if (draft.thumbnailBytes != null && draft.thumbnailBytes!.isNotEmpty) {
       final thumbExt = draft.thumbnailPath?.split('.').lastOrNull ?? 'jpg';
       thumbnailUrl = await uploadThumbnailBytes(draft.thumbnailBytes!, thumbExt);
+    }
+    if ((status == 'published' || status == 'scheduled') &&
+        (audioUrl == null || audioUrl.isEmpty)) {
+      throw StateError('An audio file is required before publishing.');
     }
 
     _progressController.add(const EpisodeUploadProgress(
