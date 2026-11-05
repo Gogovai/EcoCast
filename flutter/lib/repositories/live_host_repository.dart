@@ -723,11 +723,17 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   Future<LiveHostState> inviteSpeaker(int roomId, String userId) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.rpc(
-      'invite_speaker',
+    final result = await _client.rpc(
+      'create_stage_invitation',
       params: {'p_room_id': uuid, 'p_user_id': userId},
     );
-    await _syncLiveKitParticipantRole(roomId, userId);
+    if (result is Map && result['ok'] != true) {
+      throw StateError(
+        'Could not invite this listener to the stage: ${result['reason'] ?? 'unknown_error'}',
+      );
+    }
+    // An invitation is only a request. Do not change the participant's
+    // LiveKit permissions or stage role until the invitee explicitly accepts.
     return _fetchHostState(roomId, uuid);
   }
 
