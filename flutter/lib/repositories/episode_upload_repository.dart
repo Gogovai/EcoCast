@@ -283,6 +283,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
             .eq('PublicId', int.tryParse(draft.id!) ?? -1)
             .eq('CreatorId', _userId)
             .maybeSingle();
+    if (draft.id != null && existing == null) {
+      throw StateError('Episode not found or not owned by the signed-in creator.');
+    }
     String? audioUrl = existing?['AudioUrl'] as String?;
     if (draft.audioFileBytes != null && draft.audioFileBytes!.isNotEmpty) {
       final ext = draft.audioFilePath?.split('.').lastOrNull ?? 'mp3';
