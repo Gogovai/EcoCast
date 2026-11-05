@@ -136,7 +136,16 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       throw StateError('The selected file is empty.');
     }
     final uid = _userId;
-    final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final normalizedExt = ext.trim().toLowerCase().replaceFirst(RegExp(r'^\.'), '');
+    final allowedExtensions = bucket == 'audio'
+        ? const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac', 'webm'}
+        : const {'jpg', 'jpeg', 'png', 'webp'};
+    if (!allowedExtensions.contains(normalizedExt)) {
+      throw StateError('Unsupported ${bucket == 'audio' ? 'audio' : 'image'} file type.');
+    }
+    // Microsecond precision avoids collisions when two uploads are started
+    // within the same millisecond for the same creator.
+    final path = '$uid/${DateTime.now().microsecondsSinceEpoch}.$normalizedExt';
 
     _progressController.add(EpisodeUploadProgress(
       status: status,
@@ -503,15 +512,15 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     if (kIsWeb) return Duration.zero;
     final file = File(filePath);
     if (!await file.exists()) return Duration.zero;
+    final player = ja.AudioPlayer();
     try {
       // Read the real duration from the file's metadata (just_audio).
-      final player = ja.AudioPlayer();
       await player.setFilePath(filePath);
-      final duration = player.duration ?? Duration.zero;
-      await player.dispose();
-      return duration;
+      return player.duration ?? Duration.zero;
     } catch (_) {
       return Duration.zero;
+    } finally {
+      await player.dispose();
     }
   }
 }
