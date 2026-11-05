@@ -98,15 +98,18 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   /// independent episode and is deliberately not replaced with another show.
   Future<String?> _resolvePodcastUuid(String? podcastId) async {
     if (podcastId != null && podcastId.trim().isNotEmpty) {
-      // Try uuid first, then app-facing PublicId.
-      final byUuid = await _client
-          .from('podcasts')
-          .select('"Id"')
-          .eq('Id', podcastId)
-          .eq('CreatorId', _userId)
-          .maybeSingle();
-      if (byUuid != null) return byUuid['Id'] as String;
-      final publicId = int.tryParse(podcastId.trim());
+      // PublicId is numeric; querying the UUID column with it raises 22P02.
+      final normalizedId = podcastId.trim();
+      final publicId = int.tryParse(normalizedId);
+      if (publicId == null) {
+        final byUuid = await _client
+            .from('podcasts')
+            .select('"Id"')
+            .eq('Id', normalizedId)
+            .eq('CreatorId', _userId)
+            .maybeSingle();
+        if (byUuid != null) return byUuid['Id'] as String;
+      }
       if (publicId != null) {
         final byPublic = await _client
             .from('podcasts')
