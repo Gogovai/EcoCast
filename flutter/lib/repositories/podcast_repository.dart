@@ -694,7 +694,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         .select(_podcastColumns.join(','))
         .eq('CreatorId', creatorUserId)
         .eq('Status', 'published')
-        .order('"TotalPlays"', ascending: false);
+        .order('TotalPlays', ascending: false);
     return _mapPodcastRows(rows);
   }
 
@@ -1675,7 +1675,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     final row = await _client
         .from('episodes')
         .select('"PodcastId"')
-        .eq('"Id"', episodeUuid)
+        .eq('Id', episodeUuid)
         .maybeSingle();
     final podcastUuid = row?['PodcastId'] as String?;
     final durationSeconds = duration?.inSeconds ?? 0;
@@ -2037,7 +2037,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     final row = await _client
         .from('episodes')
         .select('"WaveformData"')
-        .eq('"Id"', uuid)
+        .eq('Id', uuid)
         .maybeSingle();
     final raw = row?['WaveformData'];
     if (raw == null) return null;
@@ -2050,7 +2050,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     if (uuid == null) return;
     await _client
         .from('episodes')
-        .update({'"WaveformData"': waveform})
+        .update({'WaveformData': waveform})
         .eq('"Id"', uuid);
   }
 }
