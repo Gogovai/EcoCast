@@ -333,6 +333,7 @@ Deno.serve(async (req: Request) => {
     const { data: episode, error: episodeError } = await serviceClient
       .from("episodes")
       .insert({
+        CreatorId: user.id,
         PodcastId: podcastId,
         CreatorId: user.id,
         Title: room["Title"] || "Live Recording",

@@ -172,7 +172,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         .select(
           '"Status","Title","Category","HostMicMuted","IsRecording","IsLocked","GiftsEnabled","StageRequestsEnabled","MaxSpeakers","GreetingMessage","CoverImageUrl","BackgroundAudioUrl","BackgroundAudioVolume","BackgroundAudioPlaying"',
         )
-        .eq('"Id"', uuid)
+        .eq('Id', uuid)
         .maybeSingle();
     if (room == null) {
       throw StateError('Live room $roomId not found.');
@@ -259,7 +259,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.from('live_audio_rooms').update(values).eq('"Id"', uuid);
+    await _client.from('live_audio_rooms').update(values).eq('Id', uuid);
     // If this is a recording change, use the method that includes in-memory recording start time
     if (values.containsKey('IsRecording')) {
       return _fetchHostStateWithRecordingStart(roomId);
@@ -573,7 +573,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final room = await _client
         .from('live_audio_rooms')
         .select('"HostCreatorId"')
-        .eq('"Id"', uuid)
+        .eq('Id', uuid)
         .maybeSingle();
     final hostUuid = room?['HostCreatorId'] as String?;
 
@@ -670,7 +670,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     await _client
         .from('live_audio_rooms')
         .update({'Status': 'live', 'StartedAt': DateTime.now().toUtc()})
-        .eq('"Id"', uuid);
+        .eq('Id', uuid);
     return _fetchHostState(roomId, uuid);
   }
 
@@ -723,11 +723,17 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   Future<LiveHostState> inviteSpeaker(int roomId, String userId) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.rpc(
-      'invite_speaker',
+    final result = await _client.rpc(
+      'create_stage_invitation',
       params: {'p_room_id': uuid, 'p_user_id': userId},
     );
-    await _syncLiveKitParticipantRole(roomId, userId);
+    if (result is Map && result['ok'] != true) {
+      throw StateError(
+        'Could not invite this listener to the stage: ${result['reason'] ?? 'unknown_error'}',
+      );
+    }
+    // An invitation is only a request. Do not change the participant's
+    // LiveKit permissions or stage role until the invitee explicitly accepts.
     return _fetchHostState(roomId, uuid);
   }
 
@@ -965,7 +971,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         .select(
           '"BackgroundAudioUrl","BackgroundAudioVolume","BackgroundAudioPlaying"',
         )
-        .eq('"Id"', uuid)
+        .eq('Id', uuid)
         .maybeSingle();
 
     final previousUrl = previous?['BackgroundAudioUrl'] as String?;

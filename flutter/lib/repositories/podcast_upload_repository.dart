@@ -114,6 +114,12 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
   }) async {
     final uid = _userId;
     final normalizedExt = ext.toLowerCase().replaceFirst('.', '');
+    if (!const {'jpg', 'jpeg', 'png', 'webp'}.contains(normalizedExt)) {
+      throw ArgumentError.value(ext, 'ext', 'Unsupported image format.');
+    }
+    if (bytes.isEmpty || bytes.lengthInBytes > 10 * 1024 * 1024) {
+      throw ArgumentError.value(bytes.lengthInBytes, 'bytes', 'Image must be between 1 byte and 10 MB.');
+    }
     final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$normalizedExt';
 
     _progressController.add(UploadProgress(
@@ -192,7 +198,33 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
 
   /// Updates an existing podcast row and returns its app-facing PublicId.
   Future<String> _update(String draftId, Map<String, dynamic> row) async {
-    row.remove('CreatedAt');
+    final existing = await _client
+        .from('podcasts')
+        .select('"PublicId","Status","PublishedAt"')
+        .eq('PublicId', int.tryParse(draftId) ?? -1)
+        .eq('CreatorId', _userId)
+        .maybeSingle();
+    if (existing == null) {
+      throw StateError('Podcast not found or not owned by the signed-in creator.');
+    }
+
+    // Engagement counters and verification are server-owned state. Never
+    // reset them when a creator edits descriptive podcast fields.
+    for (final key in ['CreatedAt', 'FollowersCount', 'EpisodeCount', 'TotalPlays', 'IsVerified']) {
+      row.remove(key);
+    }
+    // A missing replacement image means "keep the current image", not clear it.
+    if (row['CoverImageUrl'] == null) row.remove('CoverImageUrl');
+    if (row['BannerImageUrl'] == null) row.remove('BannerImageUrl');
+
+    // Keep the original publication timestamp when editing an already
+    // published podcast. Set it only on the first transition to published.
+    if (existing['PublishedAt'] != null) {
+      // Once published, retain the original timestamp across edits and
+      // transitions back to draft or scheduled visibility.
+      row['PublishedAt'] = existing['PublishedAt'];
+    }
+
     row['UpdatedAt'] = DateTime.now().toUtc().toIso8601String();
     final updated = await _client
         .from('podcasts')
@@ -275,13 +307,18 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       message: 'Publishing podcast...',
     ));
 
-    final id = await _insert(_toRow(
+    final row = _toRow(
       draft,
       coverUrl: coverUrl,
       bannerUrl: bannerUrl,
       status: status,
       scheduledFor: scheduledFor,
-    ));
+    );
+    // Publishing an existing draft must update that same podcast rather
+    // than create a duplicate show and leave the draft behind.
+    final id = draft.id == null
+        ? await _insert(row)
+        : await _update(draft.id!, row);
 
     _progressController.add(UploadProgress(
       status: UploadStatus.success,
@@ -346,15 +383,74 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
 
   @override
   Future<void> deletePodcast(String podcastId) async {
-    // Cascade delete removes episodes + engagement rows.
-    final deleted = await _client
+    final podcast = await _client
+        .from('podcasts')
+        .select('"Id","CoverImageUrl","BannerImageUrl"')
+        .eq('PublicId', int.tryParse(podcastId) ?? -1)
+        .eq('CreatorId', _userId)
+        .maybeSingle();
+    if (podcast == null) {
+      throw StateError('Podcast not found or not owned by the signed-in creator.');
+    }
+
+    final episodeRows = await _client
+        .from('episodes')
+        .select('"AudioUrl","ThumbnailUrl"')
+        .eq('PodcastId', podcast['Id']);
+
+    // Delete the database record first. If storage cleanup fails, the content
+    // is no longer addressable through EcoCast and can be retried by an admin.
+    await _client
         .from('podcasts')
         .delete()
         .eq('PublicId', int.tryParse(podcastId) ?? -1)
         .eq('CreatorId', _userId)
         .select('"PublicId"');
-    if (deleted.isEmpty) {
-      throw StateError('Podcast not found or not owned by the signed-in creator.');
+
+    final removals = <String, Set<String>>{
+      'covers': <String>{},
+      'banners': <String>{},
+      'audio': <String>{},
+      'thumbnails': <String>{},
+    };
+    void collect(String bucket, dynamic rawUrl) {
+      if (rawUrl is! String || rawUrl.isEmpty) return;
+      final uri = Uri.tryParse(rawUrl);
+      if (uri == null) return;
+      final marker = '/storage/v1/object/public/$bucket/';
+      final signedMarker = '/storage/v1/object/sign/$bucket/';
+      final path = uri.path.contains(marker)
+          ? uri.path.split(marker).last
+          : uri.path.contains(signedMarker)
+              ? uri.path.split(signedMarker).last
+              : null;
+      if (path != null && path.isNotEmpty) {
+        removals[bucket]!.add(Uri.decodeComponent(path.split('?').first));
+      }
+    }
+
+    collect('covers', podcast['CoverImageUrl']);
+    collect('banners', podcast['BannerImageUrl']);
+    for (final episode in episodeRows) {
+      collect('audio', episode['AudioUrl']);
+      collect('thumbnails', episode['ThumbnailUrl']);
+    }
+
+    // Storage errors must not turn a successful database deletion into a
+    // misleading failure. Report them so orphan cleanup can be retried.
+    final cleanupErrors = <String>[];
+    for (final entry in removals.entries) {
+      if (entry.value.isEmpty) continue;
+      try {
+        await _client.storage.from(entry.key).remove(entry.value.toList());
+      } catch (error) {
+        cleanupErrors.add('${entry.key}: $error');
+      }
+    }
+    if (cleanupErrors.isNotEmpty) {
+      throw StateError(
+        'Podcast deleted, but some media files could not be removed: ${cleanupErrors.join('; ')}',
+      );
     }
   }
 

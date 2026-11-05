@@ -1,6 +1,6 @@
 # EcoCast — Payments & Push Notifications Setup
 
-**Status:** ✅ CURRENT — reflects the implemented code as of **August 16, 2026**.
+**Status:** Setup guide only. Payment credentials and live provider configuration are not provisioned in this repository; payment checkout must remain disabled until the owner configures and tests them.
 This is an operational/deployment guide (dashboard work + secrets), not a
 feature spec. Historical snapshots live under `SPRINT*_REPORT.md` / the
 `PRODUCTION_READINESS_REPORT.md`; see `README.md` in this directory for the
@@ -84,7 +84,7 @@ In the Stripe dashboard → Developers → Webhooks, add an endpoint:
 https://<project-ref>.supabase.co/functions/v1/stripe-checkout
 ```
 
-Subscribe to **`checkout.session.completed`** and **`charge.refunded`**, and
+Subscribe to **`checkout.session.completed`**, **`charge.refunded`**, **`customer.subscription.created`**, **`customer.subscription.updated`**, and **`customer.subscription.deleted`**, and
 copy the signing secret (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`.
 
 - `checkout.session.completed` → credits coins via

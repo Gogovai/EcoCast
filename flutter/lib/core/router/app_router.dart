@@ -58,6 +58,7 @@ import 'app_transitions.dart';
 final appRouterProvider = Provider<GoRouter>((ref) {
   var isAuthenticated = ref.read(authUserProvider).value != null;
   var isCreator = ref.read(authUserProvider).value?.isCreator ?? false;
+  var isStaff = ref.read(authUserProvider).value?.isStaff ?? false;
   String? pendingRedirectPath;
   final recoveryRefresh = ValueNotifier<bool>(ref.read(passwordRecoveryProvider));
   final authRefresh = ValueNotifier<bool>(false);
@@ -65,9 +66,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     final user = next.value;
     final nowAuthenticated = user != null;
     final nowCreator = user?.isCreator ?? false;
-    if (nowAuthenticated != isAuthenticated || nowCreator != isCreator) {
+    final nowStaff = user?.isStaff ?? false;
+    if (nowAuthenticated != isAuthenticated || nowCreator != isCreator || nowStaff != isStaff) {
       isAuthenticated = nowAuthenticated;
       isCreator = nowCreator;
+      isStaff = nowStaff;
       authRefresh.value = !authRefresh.value;
     }
   });
@@ -118,6 +121,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         AppRoutes.fanClub,
       };
       if (creatorOnly.contains(location) && !isCreator) return AppRoutes.home;
+      const adminOnly = {
+        AppRoutes.admin,
+        AppRoutes.adminDashboard,
+        AppRoutes.adminUsers,
+        AppRoutes.adminCreatorApplications,
+        AppRoutes.adminModeration,
+        AppRoutes.adminFinancials,
+        AppRoutes.adminBroadcast,
+      };
+      if (adminOnly.contains(location) && !isStaff) return AppRoutes.home;
       return null;
     },
     routes: [

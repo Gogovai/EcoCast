@@ -30,6 +30,9 @@ abstract class EpisodeUploadRepository {
   /// Publish an episode. Returns a result.
   Future<EpisodePublishResult> publish(EpisodeDraft draft);
 
+  /// Delete an episode owned by the signed-in creator, including its media.
+  Future<void> deleteEpisode(String episodeId);
+
   /// Stream of upload progress events.
   Stream<EpisodeUploadProgress> get uploadProgress;
 
@@ -95,15 +98,18 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   /// independent episode and is deliberately not replaced with another show.
   Future<String?> _resolvePodcastUuid(String? podcastId) async {
     if (podcastId != null && podcastId.trim().isNotEmpty) {
-      // Try uuid first, then app-facing PublicId.
-      final byUuid = await _client
-          .from('podcasts')
-          .select('"Id"')
-          .eq('"Id"', podcastId)
-          .eq('CreatorId', _userId)
-          .maybeSingle();
-      if (byUuid != null) return byUuid['Id'] as String;
-      final publicId = int.tryParse(podcastId.trim());
+      // PublicId is numeric; querying the UUID column with it raises 22P02.
+      final normalizedId = podcastId.trim();
+      final publicId = int.tryParse(normalizedId);
+      if (publicId == null) {
+        final byUuid = await _client
+            .from('podcasts')
+            .select('"Id"')
+            .eq('Id', normalizedId)
+            .eq('CreatorId', _userId)
+            .maybeSingle();
+        if (byUuid != null) return byUuid['Id'] as String;
+      }
       if (publicId != null) {
         final byPublic = await _client
             .from('podcasts')
@@ -133,7 +139,16 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       throw StateError('The selected file is empty.');
     }
     final uid = _userId;
-    final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final normalizedExt = ext.trim().toLowerCase().replaceFirst(RegExp(r'^\.'), '');
+    final allowedExtensions = bucket == 'audio'
+        ? const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac', 'webm'}
+        : const {'jpg', 'jpeg', 'png', 'webp'};
+    if (!allowedExtensions.contains(normalizedExt)) {
+      throw StateError('Unsupported ${bucket == 'audio' ? 'audio' : 'image'} file type.');
+    }
+    // Microsecond precision avoids collisions when two uploads are started
+    // within the same millisecond for the same creator.
+    final path = '$uid/${DateTime.now().microsecondsSinceEpoch}.$normalizedExt';
 
     _progressController.add(EpisodeUploadProgress(
       status: status,
@@ -157,6 +172,27 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     // RSS directories must fetch enclosures without auth), so
     // published episodes store a permanent public URL.
     return _client.storage.from(bucket).getPublicUrl(path);
+  }
+
+  Future<bool> _removeReplacedMedia(String? oldUrl, String? newUrl, String bucket) async {
+    if (oldUrl == null || oldUrl.isEmpty || oldUrl == newUrl) return true;
+    final uri = Uri.tryParse(oldUrl);
+    if (uri == null) return false;
+    final marker = '/storage/v1/object/public/$bucket/';
+    final signedMarker = '/storage/v1/object/sign/$bucket/';
+    final path = uri.path.contains(marker)
+        ? uri.path.split(marker).last
+        : uri.path.contains(signedMarker)
+            ? uri.path.split(signedMarker).last
+            : null;
+    if (path == null || path.isEmpty) return false;
+    try {
+      await _client.storage.from(bucket).remove([Uri.decodeComponent(path)]);
+      return true;
+    } catch (_) {
+      // Callers decide whether cleanup failure is fatal or best-effort.
+      return false;
+    }
   }
 
   Map<String, dynamic> _toRow(
@@ -277,6 +313,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .select('"PublicId"')
           .single();
       publicId = (updated['PublicId'] as num).toInt();
+      await _removeReplacedMedia(existing?['AudioUrl'] as String?, audioUrl, 'audio');
+      await _removeReplacedMedia(existing?['ThumbnailUrl'] as String?, thumbnailUrl, 'thumbnails');
     } else {
       final inserted = await _client
           .from('episodes')
@@ -296,21 +334,35 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   @override
   Future<EpisodePublishResult> publish(EpisodeDraft draft) async {
     final (:status, :scheduledFor) = _statusFor(draft);
-    if ((status == 'published' || status == 'scheduled') &&
-        (draft.audioFileBytes == null || draft.audioFileBytes!.isEmpty)) {
-      throw StateError('An audio file is required before publishing.');
-    }
     final podcastUuid = await _resolvePodcastUuid(draft.podcastId);
 
     String? audioUrl;
-    if (draft.audioFileBytes != null) {
+    String? thumbnailUrl;
+    Map<String, dynamic>? existingEpisode;
+    if (draft.id != null && int.tryParse(draft.id!) != null) {
+      existingEpisode = await _client
+          .from('episodes')
+          .select('AudioUrl,ThumbnailUrl')
+          .eq('PublicId', int.parse(draft.id!))
+          .eq('CreatorId', _userId)
+          .maybeSingle();
+      if (existingEpisode == null) {
+        throw StateError('Episode not found or not owned by the signed-in creator.');
+      }
+      audioUrl = existingEpisode['AudioUrl'] as String?;
+      thumbnailUrl = existingEpisode['ThumbnailUrl'] as String?;
+    }
+    if (draft.audioFileBytes != null && draft.audioFileBytes!.isNotEmpty) {
       final audioExt = draft.audioFilePath?.split('.').lastOrNull ?? 'mp3';
       audioUrl = await uploadAudioBytes(draft.audioFileBytes!, audioExt);
     }
-    String? thumbnailUrl;
-    if (draft.thumbnailBytes != null) {
+    if (draft.thumbnailBytes != null && draft.thumbnailBytes!.isNotEmpty) {
       final thumbExt = draft.thumbnailPath?.split('.').lastOrNull ?? 'jpg';
       thumbnailUrl = await uploadThumbnailBytes(draft.thumbnailBytes!, thumbExt);
+    }
+    if ((status == 'published' || status == 'scheduled') &&
+        (audioUrl == null || audioUrl.isEmpty)) {
+      throw StateError('An audio file is required before publishing.');
     }
 
     _progressController.add(const EpisodeUploadProgress(
@@ -330,6 +382,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
     final int publicId;
     if (draft.id != null && int.tryParse(draft.id!) != null) {
+      final existing = existingEpisode;
       // Preserve counters and creation date when updating an existing row.
       row.remove('CreatedAt');
       row.remove('PlayCount');
@@ -342,6 +395,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .select('"PublicId"')
           .single();
       publicId = (updated['PublicId'] as num).toInt();
+      await _removeReplacedMedia(existing?['AudioUrl'] as String?, audioUrl, 'audio');
+      await _removeReplacedMedia(existing?['ThumbnailUrl'] as String?, thumbnailUrl, 'thumbnails');
     } else {
       final inserted = await _client
           .from('episodes')
@@ -363,6 +418,41 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       title: draft.title,
       publishedAt: DateTime.now(),
     );
+  }
+
+  @override
+  Future<void> deleteEpisode(String episodeId) async {
+    final publicId = int.tryParse(episodeId);
+    if (publicId == null) throw ArgumentError.value(episodeId, 'episodeId');
+    final existing = await _client
+        .from('episodes')
+        .select('Id,AudioUrl,ThumbnailUrl')
+        .eq('PublicId', publicId)
+        .eq('CreatorId', _userId)
+        .maybeSingle();
+    if (existing == null) {
+      throw StateError('Episode not found or not owned by the signed-in creator.');
+    }
+
+    await _client
+        .from('episodes')
+        .delete()
+        .eq('PublicId', publicId)
+        .eq('CreatorId', _userId)
+        .select('PublicId')
+        .single();
+
+    final cleanupErrors = <String>[];
+    for (final item in [
+      (existing['AudioUrl'] as String?, 'audio'),
+      (existing['ThumbnailUrl'] as String?, 'thumbnails'),
+    ]) {
+      final removed = await _removeReplacedMedia(item.$1, null, item.$2);
+      if (!removed) cleanupErrors.add(item.$2);
+    }
+    if (cleanupErrors.isNotEmpty) {
+      throw StateError('Episode deleted, but media cleanup failed: ${cleanupErrors.join('; ')}');
+    }
   }
 
   String _audioContentType(String extension) {
@@ -425,15 +515,15 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     if (kIsWeb) return Duration.zero;
     final file = File(filePath);
     if (!await file.exists()) return Duration.zero;
+    final player = ja.AudioPlayer();
     try {
       // Read the real duration from the file's metadata (just_audio).
-      final player = ja.AudioPlayer();
       await player.setFilePath(filePath);
-      final duration = player.duration ?? Duration.zero;
-      await player.dispose();
-      return duration;
+      return player.duration ?? Duration.zero;
     } catch (_) {
       return Duration.zero;
+    } finally {
+      await player.dispose();
     }
   }
 }
