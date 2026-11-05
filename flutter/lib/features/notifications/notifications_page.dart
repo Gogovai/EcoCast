@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/animations/app_animations.dart';
 import '../../core/constants/app_constants.dart';
@@ -102,6 +103,42 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         } else {
           context.go(AppRoutes.home);
         }
+    }
+  }
+
+  Future<void> _respondToStageInvitation(
+    BuildContext context,
+    AppNotification notification,
+    bool accept,
+  ) async {
+    final invitationId = notification.metadata['invitation_id'] as String?;
+    if (invitationId == null || invitationId.isEmpty) {
+      _toast(context, 'This invitation is no longer valid.');
+      return;
+    }
+    try {
+      final result = await Supabase.instance.client.rpc(
+        'respond_stage_invitation',
+        params: {'p_invitation_id': invitationId, 'p_accept': accept},
+      );
+      if (result is Map && result['ok'] != true) {
+        final reason = result['reason'] as String? ?? 'unknown_error';
+        _toast(context, switch (reason) {
+          'invitation_expired' => 'This stage invitation has expired.',
+          'speaker_limit' => 'The stage is full. Try again later.',
+          'room_not_live' => 'This live room has ended.',
+          'banned' => 'You cannot join this room.',
+          _ => 'Could not respond to the invitation.',
+        });
+        await ref.read(notificationsProvider.notifier).refresh();
+        return;
+      }
+      await ref.read(notificationsProvider.notifier).refresh();
+      if (!context.mounted) return;
+      _toast(context, accept ? 'Invitation accepted. Joining the stage…' : 'Invitation declined.');
+      if (accept) ref.read(mainShellTabProvider.notifier).switchTo(1);
+    } catch (_) {
+      if (context.mounted) _toast(context, 'Could not respond. Check your connection and try again.');
     }
   }
 
@@ -372,6 +409,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                         .delete(notification.id);
                     _toast(context, 'Notification deleted');
                   },
+                  onStageInviteResponse: notification.type == NotifType.stageInvite
+                      ? (accept) => _respondToStageInvitation(context, notification, accept)
+                      : null,
                 ),
               ),
           };
@@ -545,6 +585,7 @@ class _NotificationCard extends StatelessWidget {
     required this.onLongPress,
     required this.onArchived,
     required this.onDeleted,
+    this.onStageInviteResponse,
   });
 
   final AppNotification notification;
@@ -557,6 +598,7 @@ class _NotificationCard extends StatelessWidget {
   final VoidCallback onLongPress;
   final VoidCallback onArchived;
   final VoidCallback onDeleted;
+  final ValueChanged<bool>? onStageInviteResponse;
 
   @override
   Widget build(BuildContext context) {
@@ -632,6 +674,23 @@ class _NotificationCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
+                  if (notification.type == NotifType.stageInvite &&
+                      onStageInviteResponse != null) ...[
+                    const SizedBox(height: AppSpacing.s),
+                    Wrap(
+                      spacing: AppSpacing.s,
+                      children: [
+                        FilledButton(
+                          onPressed: () => onStageInviteResponse!(true),
+                          child: const Text('Accept invitation'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () => onStageInviteResponse!(false),
+                          child: const Text('Decline'),
+                        ),
+                      ],
+                    ),
+                  ],
                   Row(
                     children: [
                       Text(
