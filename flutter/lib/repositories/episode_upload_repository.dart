@@ -162,10 +162,10 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     return _client.storage.from(bucket).getPublicUrl(path);
   }
 
-  Future<void> _removeReplacedMedia(String? oldUrl, String? newUrl, String bucket) async {
-    if (oldUrl == null || oldUrl.isEmpty || oldUrl == newUrl) return;
+  Future<bool> _removeReplacedMedia(String? oldUrl, String? newUrl, String bucket) async {
+    if (oldUrl == null || oldUrl.isEmpty || oldUrl == newUrl) return true;
     final uri = Uri.tryParse(oldUrl);
-    if (uri == null) return;
+    if (uri == null) return false;
     final marker = '/storage/v1/object/public/$bucket/';
     final signedMarker = '/storage/v1/object/sign/$bucket/';
     final path = uri.path.contains(marker)
@@ -173,13 +173,13 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
         : uri.path.contains(signedMarker)
             ? uri.path.split(signedMarker).last
             : null;
-    if (path == null || path.isEmpty) return;
+    if (path == null || path.isEmpty) return false;
     try {
-      await _client.storage.from(bucket).remove([
-        Uri.decodeComponent(path),
-      ]);
+      await _client.storage.from(bucket).remove([Uri.decodeComponent(path)]);
+      return true;
     } catch (_) {
-      // Media cleanup is best-effort after the database update has committed.
+      // Callers decide whether cleanup failure is fatal or best-effort.
+      return false;
     }
   }
 
@@ -435,11 +435,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       (existing['AudioUrl'] as String?, 'audio'),
       (existing['ThumbnailUrl'] as String?, 'thumbnails'),
     ]) {
-      try {
-        await _removeReplacedMedia(item.$1, null, item.$2);
-      } catch (error) {
-        cleanupErrors.add('${item.$2}: $error');
-      }
+      final removed = await _removeReplacedMedia(item.$1, null, item.$2);
+      if (!removed) cleanupErrors.add(item.$2);
     }
     if (cleanupErrors.isNotEmpty) {
       throw StateError('Episode deleted, but media cleanup failed: ${cleanupErrors.join('; ')}');
