@@ -114,6 +114,12 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
   }) async {
     final uid = _userId;
     final normalizedExt = ext.toLowerCase().replaceFirst('.', '');
+    if (!const {'jpg', 'jpeg', 'png', 'webp'}.contains(normalizedExt)) {
+      throw ArgumentError.value(ext, 'ext', 'Unsupported image format.');
+    }
+    if (bytes.isEmpty || bytes.lengthInBytes > 10 * 1024 * 1024) {
+      throw ArgumentError.value(bytes.lengthInBytes, 'bytes', 'Image must be between 1 byte and 10 MB.');
+    }
     final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$normalizedExt';
 
     _progressController.add(UploadProgress(
@@ -213,9 +219,9 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
 
     // Keep the original publication timestamp when editing an already
     // published podcast. Set it only on the first transition to published.
-    if (existing['Status'] == 'published' &&
-        row['Status'] == 'published' &&
-        existing['PublishedAt'] != null) {
+    if (existing['PublishedAt'] != null) {
+      // Once published, retain the original timestamp across edits and
+      // transitions back to draft or scheduled visibility.
       row['PublishedAt'] = existing['PublishedAt'];
     }
 
