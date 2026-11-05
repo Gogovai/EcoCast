@@ -301,13 +301,18 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       message: 'Publishing podcast...',
     ));
 
-    final id = await _insert(_toRow(
+    final row = _toRow(
       draft,
       coverUrl: coverUrl,
       bannerUrl: bannerUrl,
       status: status,
       scheduledFor: scheduledFor,
-    ));
+    );
+    // Publishing an existing draft must update that same podcast rather
+    // than create a duplicate show and leave the draft behind.
+    final id = draft.id == null
+        ? await _insert(row)
+        : await _update(draft.id!, row);
 
     _progressController.add(UploadProgress(
       status: UploadStatus.success,
