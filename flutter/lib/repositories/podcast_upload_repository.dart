@@ -246,8 +246,25 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       _uploadImageBytes(bytes, ext, 'banners',
           status: UploadStatus.uploadingBanner);
 
+  Future<void> _assertOwnedPodcast(String draftId) async {
+    final publicId = int.tryParse(draftId);
+    if (publicId == null || publicId <= 0) {
+      throw StateError('Invalid podcast ID.');
+    }
+    final owned = await _client
+        .from('podcasts')
+        .select('"PublicId"')
+        .eq('PublicId', publicId)
+        .eq('CreatorId', _userId)
+        .maybeSingle();
+    if (owned == null) {
+      throw StateError('Podcast not found or not owned by the signed-in creator.');
+    }
+  }
+
   @override
   Future<String> saveDraft(PodcastUploadDraft draft) async {
+    if (draft.id != null) await _assertOwnedPodcast(draft.id!);
     _progressController.add(const UploadProgress(
       status: UploadStatus.savingDraft,
       progress: 0.5,
@@ -288,6 +305,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
 
   @override
   Future<PublishResult> publish(PodcastUploadDraft draft) async {
+    if (draft.id != null) await _assertOwnedPodcast(draft.id!);
     final (:status, :scheduledFor) = _statusFor(draft);
 
     String? coverUrl;
@@ -339,6 +357,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
     if (draft.id == null) {
       throw StateError('updatePodcast requires a draft id.');
     }
+    await _assertOwnedPodcast(draft.id!);
     final (:status, :scheduledFor) = _statusFor(draft);
 
     String? coverUrl;
