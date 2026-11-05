@@ -102,7 +102,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       final byUuid = await _client
           .from('podcasts')
           .select('"Id"')
-          .eq('"Id"', podcastId)
+          .eq('Id', podcastId)
           .eq('CreatorId', _userId)
           .maybeSingle();
       if (byUuid != null) return byUuid['Id'] as String;
