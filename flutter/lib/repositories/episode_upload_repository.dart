@@ -138,6 +138,10 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     if (bytes.isEmpty) {
       throw StateError('The selected file is empty.');
     }
+    final maxBytes = bucket == 'audio' ? 200 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (bytes.lengthInBytes > maxBytes) {
+      throw StateError('The selected file exceeds the upload size limit.');
+    }
     final uid = _userId;
     final normalizedExt = ext.trim().toLowerCase().replaceFirst(RegExp(r'^\.'), '');
     final allowedExtensions = bucket == 'audio'
