@@ -625,7 +625,11 @@ class SupabasePodcastRepository implements PodcastRepository {
     Future<List<Map<String, dynamic>>> run(List<String> columns) async {
       var query = _client.from('episodes').select(columns.join(','));
       if (podcastUuid != null) {
-        query = query.eq('PodcastId', podcastUuid).eq('IsPublished', true);
+        query = query
+            .eq('PodcastId', podcastUuid)
+            .eq('IsPublished', true)
+            .eq('Status', 'published')
+            .not('AudioUrl', 'is', null);
       } else {
         query = query.inFilter('Id', episodeUuids!);
       }
