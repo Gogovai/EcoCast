@@ -172,7 +172,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         .select(
           '"Status","Title","Category","HostMicMuted","IsRecording","IsLocked","GiftsEnabled","StageRequestsEnabled","MaxSpeakers","GreetingMessage","CoverImageUrl","BackgroundAudioUrl","BackgroundAudioVolume","BackgroundAudioPlaying"',
         )
-        .eq('"Id"', uuid)
+        .eq('Id', uuid)
         .maybeSingle();
     if (room == null) {
       throw StateError('Live room $roomId not found.');
@@ -259,7 +259,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    await _client.from('live_audio_rooms').update(values).eq('"Id"', uuid);
+    await _client.from('live_audio_rooms').update(values).eq('Id', uuid);
     // If this is a recording change, use the method that includes in-memory recording start time
     if (values.containsKey('IsRecording')) {
       return _fetchHostStateWithRecordingStart(roomId);
@@ -573,7 +573,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final room = await _client
         .from('live_audio_rooms')
         .select('"HostCreatorId"')
-        .eq('"Id"', uuid)
+        .eq('Id', uuid)
         .maybeSingle();
     final hostUuid = room?['HostCreatorId'] as String?;
 
@@ -670,7 +670,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     await _client
         .from('live_audio_rooms')
         .update({'Status': 'live', 'StartedAt': DateTime.now().toUtc()})
-        .eq('"Id"', uuid);
+        .eq('Id', uuid);
     return _fetchHostState(roomId, uuid);
   }
 
@@ -965,7 +965,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         .select(
           '"BackgroundAudioUrl","BackgroundAudioVolume","BackgroundAudioPlaying"',
         )
-        .eq('"Id"', uuid)
+        .eq('Id', uuid)
         .maybeSingle();
 
     final previousUrl = previous?['BackgroundAudioUrl'] as String?;
