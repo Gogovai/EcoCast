@@ -12,6 +12,7 @@ import '../features/podcast/podcast_data.dart';
 import '../features/subscription/subscription_provider.dart';
 import '../repositories/payment_repository.dart';
 import '../repositories/podcast_upload_repository.dart';
+import '../repositories/episode_upload_repository.dart';
 import '../repositories/podcast_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
@@ -189,6 +190,7 @@ class PodcastDetailsScreen extends ConsumerWidget {
                                 _EpisodeTabs(
                                   podcast: podcast,
                                   episodes: episodesAsync.value ?? const [],
+                                  canManage: canManagePodcast,
                                 ),
                               ],
                             ],
@@ -464,10 +466,11 @@ class _TagsAndDescription extends StatelessWidget {
 }
 
 class _EpisodeTabs extends ConsumerWidget {
-  const _EpisodeTabs({required this.podcast, required this.episodes});
+  const _EpisodeTabs({required this.podcast, required this.episodes, required this.canManage});
 
   final Podcast podcast;
   final List<Episode> episodes;
+  final bool canManage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -511,6 +514,29 @@ class _EpisodeTabs extends ConsumerWidget {
                     podcast: podcast,
                     premium: episode.isPremium,
                     isSubscriber: ref.watch(premiumSubscriberProvider).value ?? false,
+                    canManage: canManage,
+                    onDelete: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('Delete episode?'),
+                          content: Text('Delete “${episode.title}” permanently?'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+                            TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !context.mounted) return;
+                      try {
+                        await ref.read(episodeUploadRepositoryProvider).deleteEpisode('${episode.id}');
+                        ref.invalidate(_episodesProvider(podcast.id));
+                        ref.invalidate(_podcastProvider(podcast.id));
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Episode deleted.')));
+                      } catch (error) {
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete episode: $error')));
+                      }
+                    },
                     onTap: () {
                       // Paywall guard (defense-in-depth; RLS already hides
                       // premium rows from non-subscribers).
@@ -574,6 +600,8 @@ class _LatestEpisodeRow extends StatelessWidget {
     required this.onTap,
     this.premium = false,
     this.isSubscriber = false,
+    this.canManage = false,
+    this.onDelete,
   });
 
   final Episode episode;
@@ -581,6 +609,8 @@ class _LatestEpisodeRow extends StatelessWidget {
   final VoidCallback onTap;
   final bool premium;
   final bool isSubscriber;
+  final bool canManage;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -649,7 +679,13 @@ class _LatestEpisodeRow extends StatelessWidget {
             onTap: onTap,
           ),
           const SizedBox(width: 12),
-          Icon(Icons.more_vert, size: 18, color: AppColors.textDim),
+          if (canManage)
+            PopupMenuButton<String>(
+              tooltip: 'Episode options',
+              onSelected: (value) { if (value == 'delete') onDelete?.call(); },
+              itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete episode'))],
+              icon: const Icon(Icons.more_vert, size: 18, color: AppColors.textDim),
+            ),
         ],
       ),
     );
