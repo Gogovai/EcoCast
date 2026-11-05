@@ -342,6 +342,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     String? audioUrl;
     String? thumbnailUrl;
     Map<String, dynamic>? existingEpisode;
+    if (draft.id != null && int.tryParse(draft.id!) == null) {
+      throw StateError('Invalid episode ID.');
+    }
     if (draft.id != null && int.tryParse(draft.id!) != null) {
       existingEpisode = await _client
           .from('episodes')
