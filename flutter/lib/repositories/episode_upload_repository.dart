@@ -307,6 +307,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     if (draft.id != null && int.tryParse(draft.id!) != null) {
       row.remove('CreatedAt');
       row.remove('PlayCount');
+      row.remove('PublishedAt');
       row['UpdatedAt'] = DateTime.now().toUtc().toIso8601String();
       final updated = await _client
           .from('episodes')
@@ -392,6 +393,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       // Preserve counters and creation date when updating an existing row.
       row.remove('CreatedAt');
       row.remove('PlayCount');
+      row.remove('PublishedAt');
       row['UpdatedAt'] = DateTime.now().toUtc().toIso8601String();
       final updated = await _client
           .from('episodes')
