@@ -32,7 +32,15 @@ class DetailScaffold extends StatelessWidget {
               size: 21,
               color: textColor,
             ),
-            onPressed: () => context.pop(),
+            // Deep links can open a detail route without a previous page.
+            // Never leave the back control throwing on an empty stack.
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/home');
+              }
+            },
             tooltip: 'Back',
           ),
         ),
