@@ -105,7 +105,8 @@ class ShareNotifier extends Notifier<ShareSheetState> {
 
   Future<void> copyLink() async {
     final link = state.shareLink;
-    if (link.isNotEmpty) await Clipboard.setData(ClipboardData(text: link));
+    if (link.isEmpty) throw StateError('Share link is not available.');
+    await Clipboard.setData(ClipboardData(text: link));
     state = state.copyWith(copiedLink: true);
     Future.delayed(const Duration(seconds: 2), () {
       if (ref.mounted && state.copiedLink) state = state.copyWith(copiedLink: false);
@@ -113,8 +114,8 @@ class ShareNotifier extends Notifier<ShareSheetState> {
   }
 
   Future<String?> shareToPlatform(SharePlatform platform, int roomId, String roomTitle) async {
-    await _repo.recordShare(roomId, platform);
-    state = state.copyWith(lastSharedPlatform: () => platform);
+    // Recording a share before opening its destination inflates analytics
+    // when the platform launch fails. Call recordSuccessfulShare afterwards.
     if (platform == SharePlatform.copyLink) {
       await copyLink();
       return null;
@@ -124,6 +125,15 @@ class ShareNotifier extends Notifier<ShareSheetState> {
       return null;
     }
     return _repo.getPlatformLink(platform, roomId, roomTitle);
+  }
+
+  Future<void> recordSuccessfulShare(int roomId, SharePlatform platform) async {
+    state = state.copyWith(lastSharedPlatform: () => platform);
+    try {
+      await _repo.recordShare(roomId, platform);
+    } catch (_) {
+      // Analytics must not turn a successful user share into an error.
+    }
   }
 
   void toggleQrCode() => state = state.copyWith(showQrCode: !state.showQrCode);
