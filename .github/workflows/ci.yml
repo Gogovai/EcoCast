@@ -170,7 +170,9 @@ jobs:
       - name: Verify mirrored Supabase functions stay identical
         run: |
           set -euo pipefail
-          cmp supabase/functions/push-notify/index.ts flutter/supabase/functions/push-notify/index.ts
+          for name in push-notify stripe-checkout mobile-money-checkout livekit-token livekit-room-recording livekit-background-audio finalize-live-recording livekit-sync-participant-role; do
+            cmp "supabase/functions/$name/index.ts" "flutter/supabase/functions/$name/index.ts"
+          done
       - name: Type-check APNs push notification handler
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/push-notify/index.ts
       - name: Type-check Paystack checkout and webhook
