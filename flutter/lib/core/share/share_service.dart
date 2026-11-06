@@ -100,12 +100,19 @@ class ProductionShareService implements ShareService {
         return ShareResult.success(platform);
       }
       if (platform.requiresNativeSheet) {
-        await SharePlus.instance.share(
+        final outcome = await SharePlus.instance.share(
           ShareParams(
             text: '${content.title}\n${content.description ?? ''}\n$canonicalUrl',
             subject: content.title,
           ),
         );
+        if (outcome.status == ShareResultStatus.dismissed) {
+          return ShareResult.failure('Share cancelled');
+        }
+        // Some platforms report unavailable even after opening a chooser.
+        if (outcome.status == ShareResultStatus.unavailable) {
+          return ShareResult.failure('Share result unavailable');
+        }
         return ShareResult.success(platform);
       }
       if (!platform.supportsDirectUrl) {
@@ -146,9 +153,15 @@ class ProductionShareService implements ShareService {
       final text = content.description ?? '';
       
       // Use share_plus for native sharing
-      await SharePlus.instance.share(
+      final outcome = await SharePlus.instance.share(
         ShareParams(text: '$title\n$text\n$url', subject: title),
       );
+      if (outcome.status == ShareResultStatus.dismissed) {
+        return ShareResult.failure('Share cancelled');
+      }
+      if (outcome.status == ShareResultStatus.unavailable) {
+        return ShareResult.failure('Share result unavailable');
+      }
       return ShareResult.success(SharePlatform.nativeShare);
     } catch (e) {
       return ShareResult.failure('Native share not available: ${e.toString()}');
