@@ -99,7 +99,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return isAuthenticated ? AppRoutes.home : AppRoutes.welcome;
       }
       if (!isAuthenticated && !isAuthRoute) {
-        pendingRedirectPath = location;
+        // Keep the original in-app path and safe query (e.g. episode t=93)
+        // across sign-in, never an arbitrary external redirect URL.
+        pendingRedirectPath = state.uri.path +
+            (state.uri.hasQuery ? '?${state.uri.query}' : '');
         return AppRoutes.welcome;
       }
       if (isAuthenticated && isAuthRoute && location != AppRoutes.splash) {

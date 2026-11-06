@@ -42,6 +42,28 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Verified HTTPS App Links: only public shareable content paths.
+                 Verification requires a deployed /.well-known/assetlinks.json
+                 with the actual signing certificate fingerprint. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="ecocast.vercel.app"
+                    android:pathPrefix="/podcast/"/>
+                <data android:scheme="https" android:host="ecocast.vercel.app"
+                    android:pathPrefix="/episode/"/>
+                <data android:scheme="https" android:host="ecocast.vercel.app"
+                    android:pathPrefix="/profile/"/>
+                <data android:scheme="https" android:host="ecocast.vercel.app"
+                    android:pathPrefix="/live-room/"/>
+                <data android:scheme="https" android:host="ecocast.vercel.app"
+                    android:pathPrefix="/playlist/"/>
+                <data android:scheme="https" android:host="ecocast.vercel.app"
+                    android:pathPrefix="/audiobook/"/>
+                <data android:scheme="https" android:host="ecocast.vercel.app"
+                    android:pathPrefix="/post/"/>
+            </intent-filter>
             <!-- Supabase OAuth callback (Google / Apple) — PKCE deep link -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

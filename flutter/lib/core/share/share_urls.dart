@@ -1,131 +1,139 @@
-/// Canonical URL generation for all EcoCast shareable content.
-///
-/// This is the single authoritative source for generating share URLs.
-/// All share flows (custom sheet, native share, deep links) must use
-/// these functions to ensure consistency.
+/// Canonical, validated HTTPS deep links for public EcoCast content.
 library;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'share_models.dart';
 
-/// Base production URL for EcoCast.
-/// Configured via --dart-define or environment variable.
 const String _productionBaseUrl = String.fromEnvironment(
   'ECOCAST_BASE_URL',
   defaultValue: 'https://ecocast.vercel.app',
 );
 
-/// Returns the appropriate base URL for the current environment.
-String get _baseUrl {
-  if (kIsWeb) {
-    // In web, we can detect from the current window location
-    // For production builds, use the production URL
-    return _productionBaseUrl;
+/// A fixed trust boundary: a build-time override cannot silently point shared
+/// links at an attacker-controlled host.
+const Set<String> _trustedHosts = {'ecocast.vercel.app'};
+
+Uri get _origin {
+  final uri = Uri.tryParse(_productionBaseUrl);
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      !_trustedHosts.contains(uri.host.toLowerCase()) ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasPort ||
+      uri.path.isNotEmpty && uri.path != '/' ||
+      uri.hasQuery ||
+      uri.hasFragment) {
+    throw StateError('Invalid ECOCAST_BASE_URL; expected the trusted HTTPS origin.');
   }
-  // For native apps, use production URL
-  return _productionBaseUrl;
+  return uri;
 }
 
-/// Generates the canonical share URL for any shareable content.
-///
-/// This is the ONLY function that should be used to generate share URLs.
-/// It ensures all share flows (custom sheet, native share, QR codes, deep links)
-/// produce identical URLs.
-String generateShareUrl(ShareContent content) {
-  final path = '/${content.type.pathSegment}/${content.id}';
-  return Uri.parse('$_baseUrl$path').toString();
+bool _validId(String id) =>
+    id.isNotEmpty &&
+    id.length <= 128 &&
+    !id.contains('/') &&
+    !id.contains('\\') &&
+    !id.contains('%') &&
+    !id.contains('?') &&
+    !id.contains('#') &&
+    !id.contains('..') &&
+    !id.contains(RegExp(r'[\x00-\x1f\x7f]')) &&
+    RegExp(r'^[a-zA-Z0-9_@.-]+$').hasMatch(id);
+
+Uri _contentUri(ShareContent content) {
+  if (!content.isPublic) {
+    throw StateError('Private content cannot be shared with a public deep link.');
+  }
+  if (!_validId(content.id)) {
+    throw ArgumentError.value(content.id, 'content.id', 'Invalid public content ID');
+  }
+  return _origin.replace(
+    pathSegments: [content.type.pathSegment, content.id],
+  );
 }
 
-/// Generates a deep link URL that opens the EcoCast app.
-///
-/// Used for app-to-app sharing and universal links.
-String generateDeepLinkUrl(ShareContent content) {
-  final path = '/${content.type.pathSegment}/${content.id}';
-  return Uri.parse('ecocast://$path').toString();
-}
+/// Safe HTTPS links work as browser fallbacks and verified app links.
+String generateShareUrl(ShareContent content) => _contentUri(content).toString();
 
-/// Generates a share URL with a specific timestamp position.
-///
-/// For episodes, this includes the playback position as a query parameter.
+/// Do not emit a spoofable custom-scheme URL; use the same verified HTTPS link.
+String generateDeepLinkUrl(ShareContent content) => generateShareUrl(content);
+
 String generateTimestampShareUrl(ShareContent content, int positionSeconds) {
+  final uri = _contentUri(content);
   if (content.type != ShareContentType.episode || positionSeconds <= 0) {
-    return generateShareUrl(content);
+    return uri.toString();
   }
-  final path = '/${content.type.pathSegment}/${content.id}';
-  return Uri.parse('$_baseUrl$path')
-      .replace(queryParameters: {'t': positionSeconds.toString()})
-      .toString();
+  return uri.replace(queryParameters: {'t': positionSeconds.toString()}).toString();
 }
 
-/// Generates a share URL for a specific user's referral.
 String generateReferralShareUrl(ShareContent content, String referrerId) {
-  final url = generateShareUrl(content);
-  return Uri.parse(url)
-      .replace(queryParameters: {'ref': referrerId})
-      .toString();
-}
-
-/// Validates that a URL is a valid EcoCast share URL.
-bool isValidEcoCastShareUrl(String url) {
-  try {
-    final uri = Uri.parse(url);
-    if (uri.host != Uri.parse(_baseUrl).host) return false;
-    final segments = uri.pathSegments;
-    if (segments.length < 2) return false;
-    final typeSegment = segments[0];
-    return ShareContentType.values.any((t) => t.pathSegment == typeSegment);
-  } catch (_) {
-    return false;
+  final uri = _contentUri(content);
+  if (!_validId(referrerId)) {
+    throw ArgumentError.value(referrerId, 'referrerId', 'Invalid referral ID');
   }
+  return uri.replace(queryParameters: {'ref': referrerId}).toString();
 }
 
-/// Extracts content type and ID from a share URL.
-(ShareContentType?, String?) parseShareUrl(String url) {
+/// Accept only a complete, canonical public URL on the trusted HTTPS origin.
+/// Reject lookalike domains, credentials, encoded path separators and extra
+/// path segments. Query parameters are allowlisted to avoid token leakage.
+bool isValidEcoCastShareUrl(String url) => _parseTrustedShareUrl(url) != null;
+
+(ShareContentType, String)? _parseTrustedShareUrl(String url) {
   try {
     final uri = Uri.parse(url);
-    final segments = uri.pathSegments;
-    if (segments.length < 2) return (null, null);
-    final typeSegment = segments[0];
-    ShareContentType? type;
-    for (final t in ShareContentType.values) {
-      if (t.pathSegment == typeSegment) {
-        type = t;
-        break;
-      }
+    if (uri.scheme != 'https' ||
+        !_trustedHosts.contains(uri.host.toLowerCase()) ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasPort ||
+        uri.hasFragment ||
+        uri.pathSegments.length != 2 ||
+        uri.queryParameters.keys.any((key) => key != 't' && key != 'ref') ||
+        uri.queryParametersAll.values.any((values) => values.length != 1)) {
+      return null;
     }
-    return (type, segments[1]);
+    final type = ShareContentType.values.where(
+      (value) => value.pathSegment == uri.pathSegments.first,
+    );
+    if (type.length != 1 || !_validId(uri.pathSegments.last)) return null;
+    final t = uri.queryParameters['t'];
+    if (t != null &&
+        (type.single != ShareContentType.episode ||
+            t.length > 10 ||
+            int.tryParse(t) == null ||
+            int.parse(t) <= 0)) {
+      return null;
+    }
+    final ref = uri.queryParameters['ref'];
+    if (ref != null && !_validId(ref)) return null;
+    return (type.single, uri.pathSegments.last);
   } catch (_) {
-    return (null, null);
+    return null;
   }
 }
 
-/// Generates the canonical URL for a podcast.
+/// Never parse untrusted external URLs as internal navigation destinations.
+(ShareContentType?, String?) parseShareUrl(String url) {
+  final result = _parseTrustedShareUrl(url);
+  return result == null ? (null, null) : result;
+}
+
+String _publicUrl(ShareContentType type, String id) =>
+    generateShareUrl(ShareContent(type: type, id: id, title: ''));
+
 String podcastShareUrl(String podcastId) =>
-    '$_baseUrl/podcast/$podcastId';
-
-/// Generates the canonical URL for an episode.
+    _publicUrl(ShareContentType.podcast, podcastId);
 String episodeShareUrl(String episodeId) =>
-    '$_baseUrl/episode/$episodeId';
-
-/// Generates the canonical URL for a creator profile.
+    _publicUrl(ShareContentType.episode, episodeId);
 String creatorProfileShareUrl(String username) =>
-    '$_baseUrl/profile/$username';
-
-/// Generates the canonical URL for a live room.
+    _publicUrl(ShareContentType.creatorProfile, username);
 String liveRoomShareUrl(String roomId) =>
-    '$_baseUrl/live-room/$roomId';
-
-/// Generates the canonical URL for a playlist.
+    _publicUrl(ShareContentType.liveRoom, roomId);
 String playlistShareUrl(String playlistId) =>
-    '$_baseUrl/playlist/$playlistId';
-
-/// Generates the canonical URL for an audiobook.
+    _publicUrl(ShareContentType.playlist, playlistId);
 String audiobookShareUrl(String audiobookId) =>
-    '$_baseUrl/audiobook/$audiobookId';
-
-/// Generates the canonical URL for a community post.
+    _publicUrl(ShareContentType.audiobook, audiobookId);
 String communityPostShareUrl(String postId) =>
-    '$_baseUrl/post/$postId';
+    _publicUrl(ShareContentType.communityPost, postId);
 
 /// Builds a share URL with UTM parameters for analytics.
 String buildTrackedShareUrl({
