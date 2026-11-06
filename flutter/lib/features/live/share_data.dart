@@ -13,6 +13,7 @@ import '../../core/theme/app_colors.dart';
 enum SharePlatform {
   copyLink,
   whatsapp,
+  whatsappBusiness,
   facebook,
   x,
   telegram,
@@ -24,6 +25,7 @@ enum SharePlatform {
   String get label => switch (this) {
         SharePlatform.copyLink => 'Copy Link',
         SharePlatform.whatsapp => 'WhatsApp',
+        SharePlatform.whatsappBusiness => 'WhatsApp Business',
         SharePlatform.facebook => 'Facebook',
         SharePlatform.x => 'X',
         SharePlatform.telegram => 'Telegram',
@@ -37,6 +39,7 @@ enum SharePlatform {
   String get assetPath => switch (this) {
         SharePlatform.copyLink => 'assets/icons/share/share_copy_link.svg',
         SharePlatform.whatsapp => 'assets/icons/share/share_whatsapp.svg',
+        SharePlatform.whatsappBusiness => 'assets/icons/share/share_whatsapp_business.svg',
         SharePlatform.facebook => 'assets/icons/share/share_facebook.svg',
         SharePlatform.x => 'assets/icons/share/share_x.svg',
         SharePlatform.telegram => 'assets/icons/share/share_telegram.svg',
@@ -49,6 +52,7 @@ enum SharePlatform {
   IconData get icon => switch (this) {
         SharePlatform.copyLink => Icons.link_rounded,
         SharePlatform.whatsapp => Icons.chat_rounded,
+        SharePlatform.whatsappBusiness => Icons.business_rounded,
         SharePlatform.facebook => Icons.facebook_rounded,
         SharePlatform.x => Icons.alternate_email_rounded,
         SharePlatform.telegram => Icons.send_rounded,
@@ -61,6 +65,7 @@ enum SharePlatform {
   Color get color => switch (this) {
         SharePlatform.copyLink => AppColors.ecoLight,
         SharePlatform.whatsapp => const Color(0xFF25D366),
+        SharePlatform.whatsappBusiness => const Color(0xFF25D366),
         SharePlatform.facebook => const Color(0xFF1877F2),
         SharePlatform.x => const Color(0xFF000000),
         SharePlatform.telegram => const Color(0xFF0088CC),
