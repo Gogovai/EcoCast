@@ -36,6 +36,25 @@ void main() {
     expect(xUrl, contains(Uri.encodeComponent(url)));
     expect(universal.SharePlatform.x.label, 'X');
     expect(live.SharePlatform.x.label, 'X');
+    expect(universal.SharePlatform.whatsAppBusiness.label, 'WhatsApp Business');
+    expect(universal.SharePlatform.whatsAppBusiness.requiresNativeSheet, isTrue);
+    expect(live.SharePlatform.whatsappBusiness.label, 'WhatsApp Business');
+    expect(live.SharePlatform.whatsappBusiness.assetPath,
+        'assets/icons/share/share_whatsapp_business.svg');
+  });
+
+  testWidgets('Instagram keeps a multi-colour branded background',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: ShareDestinationIcon(
+          assetPath: 'assets/icons/share/share_instagram.svg',
+          brandColor: Color(0xFFE4405F),
+        ),
+      ),
+    ));
+    final container = tester.widget<Container>(find.byType(Container).first);
+    expect((container.decoration as BoxDecoration).gradient, isNotNull);
   });
 
   testWidgets('branded SVG share icon is vector-rendered and accessible',
