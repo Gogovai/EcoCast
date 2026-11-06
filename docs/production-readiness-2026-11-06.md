@@ -5,8 +5,8 @@ Updated: 2026-11-06. Repository: Gogovai/EcoCast, branch master.
 
 ## 1. Premium audio and secure playback — FIXED IN CODE; END-TO-END BLOCKED
 - Finding/root cause: public `audio` bucket and direct public URLs cannot protect premium episodes; earlier mitigation disabled premium publishing.
-- Files changed: `flutter/lib/repositories/episode_upload_repository.dart`, `flutter/lib/features/player/player_provider.dart` (PR #57, merged); production SQL migrations `create_private_premium_audio_storage` and `enforce_private_premium_audio_and_subscriber_storage_access`.
-- Repairs: premium uploads go to private `premium-audio` and store `premium-audio/<creator>/<object>` references; player signs references through the signed-in client's storage RLS; unauthorized queue entries are skipped; switching premium/free requires re-upload; DB CHECK forbids public premium media; subscriber SELECT policy requires a matching published premium episode and `has_active_premium()`; creator ownership policies retained.
+- Files changed: `flutter/lib/repositories/episode_upload_repository.dart`, `flutter/lib/features/player/player_provider.dart` (PR #57, merged); production SQL migrations `create_private_premium_audio_storage`, `enforce_private_premium_audio_and_subscriber_storage_access`, and `require_unexpired_premium_subscription_period`.
+- Repairs: premium uploads go to private `premium-audio` and store `premium-audio/<creator>/<object>` references; player signs references through the signed-in client's storage RLS; unauthorized queue entries are skipped; switching premium/free requires re-upload; DB CHECK forbids public premium media; subscriber SELECT policy requires a matching published premium episode and `has_active_premium()`; active/trialing subscriptions with a null expiry are now denied instead of being treated as indefinitely active; creator ownership policies retained.
 - Tests: SQL verified bucket `public=false`, policy installed, constraint validated, 0 premium episodes; role `authenticated` without JWT returned `has_active_premium()=false` and 0 visible private objects.
 - Remaining: 0 production subscriptions and 0 episodes prevent subscriber playback verification; test real paid, expired, revoked, unauthorized, creator and free users; signed links remain valid until their 3600-second TTL (not instantaneous revocation); implement renewal/revalidation for long-running playback; Flutter compilation not run.
 
@@ -54,7 +54,7 @@ Updated: 2026-11-06. Repository: Gogovai/EcoCast, branch master.
 - Remaining: Android keystore credentials and build runner; macOS/Xcode, Apple signing and physical devices; installation, microphone, playback, deep link, push and crash checks.
 
 ## 9. Payments and subscriptions — INVESTIGATING / EXTERNAL CREDENTIALS
-- Finding: `stripe-checkout` and `mobile-money-checkout` are ACTIVE with JWT verification disabled at gateway because they accept signed webhooks; source authenticates client checkout requests and checks payment webhooks. `has_active_premium()` checks active/trialing subscriptions and period expiry. Production `subscriptions` table has 0 rows.
+- Finding: `stripe-checkout` and `mobile-money-checkout` are ACTIVE with JWT verification disabled at gateway because they accept signed webhooks; source authenticates client checkout requests and checks payment webhooks. `has_active_premium()` checks active/trialing subscriptions and period expiry. Production `subscriptions` table has 0 rows. Hardened `has_active_premium()` to require non-null future `current_period_end`, verified SQL definition and unauthenticated denial.
 - Files changed in this work: no payment source changes; private-audio access now consumes existing subscription entitlement.
 - Tests: inspected Stripe/Paystack function sources and DB function; no real or sandbox charge, renewal, cancellation or refund executed.
 - Remaining: test webhook signature and idempotency with fixtures; check checkout amounts, status transitions, expiry and revocation; owner-controlled Stripe/Paystack keys, price IDs, webhook endpoints and provider accounts.
@@ -69,6 +69,7 @@ Updated: 2026-11-06. Repository: Gogovai/EcoCast, branch master.
 - Supabase security advisor currently reports public-schema `pg_net` and SECURITY DEFINER RPC grants. Review each grant individually; do not indiscriminately revoke discovery RPCs.
 - Do not claim private premium access has been end-to-end verified: no premium test content or active subscriber exists in production.
 - No live payment credentials have been added or exposed.
+- Supabase security advisors still report 1 public-schema extension, 19 anon-executable and 115 authenticated-executable SECURITY DEFINER functions, and leaked-password protection configuration. These require individual review; do not revoke public discovery RPCs without evaluating clients.
 
 ## Resume instructions
 1. Provision a Flutter/Dart/Deno build environment and run format, analyze and tests on master.
