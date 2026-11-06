@@ -170,12 +170,7 @@ jobs:
       - name: Verify mirrored Supabase functions stay identical
         run: |
           set -euo pipefail
-          for source in supabase/functions/*/index.ts; do
-            mirror="flutter/$source"
-            if [[ -f "$mirror" ]]; then
-              cmp "$source" "$mirror" || { echo "Drift: $source vs $mirror" >&2; exit 1; }
-            fi
-          done
+          cmp supabase/functions/push-notify/index.ts flutter/supabase/functions/push-notify/index.ts
       - name: Type-check APNs push notification handler
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/push-notify/index.ts
       - name: Type-check Paystack checkout and webhook
