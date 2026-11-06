@@ -633,7 +633,7 @@ class _PlatformButtonState extends State<_PlatformButton> {
             },
             borderRadius: BorderRadius.circular(AppRadius.m),
             child: AnimatedContainer(
-              width: 86,
+              width: 100,
               duration: AppAnimations.toggle,
               decoration: BoxDecoration(
                 color: widget.isHighlighted
@@ -656,7 +656,8 @@ class _PlatformButtonState extends State<_PlatformButton> {
                   const SizedBox(height: 8),
                   Text(
                     p.label,
-                    maxLines: 1,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: AppTypography.fontFamily,
