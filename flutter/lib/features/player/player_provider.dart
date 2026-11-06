@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart' as ja;
 
+import '../../core/config/supabase_config.dart';
 import '../../repositories/ad_repository.dart';
 import '../../repositories/podcast_repository.dart';
 import '../home/home_data.dart';
@@ -910,8 +911,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final streamable = queue
           .where((e) => e.audioUrl != null && e.audioUrl!.isNotEmpty)
           .toList();
-      final startIndex = streamable.indexWhere((e) => e.id == episode.id);
-      if (startIndex < 0) {
+      if (!streamable.any((e) => e.id == episode.id)) {
         _setPlaybackFailure('This episode does not have an audio stream yet.');
         return false;
       }
@@ -926,15 +926,50 @@ class PlayerNotifier extends Notifier<PlayerState> {
             '?w=496&h=496&fit=crop&auto=format';
       }
 
+      // Resolve private objects only after Supabase Storage evaluates the
+      // listener's current premium entitlement through RLS. Never store a
+      // reusable signed URL in the episode database or expose a service key.
+      final resolved = <({Episode episode, String url})>[];
+      for (final item in streamable) {
+        var url = item.audioUrl!;
+        if (url.startsWith('premium-audio/')) {
+          final client = SupabaseConfig.tryResolveClient();
+          if (client == null) {
+            if (item.id == episode.id) {
+              throw StateError('Sign in to play subscriber-only audio.');
+            }
+            continue;
+          }
+          try {
+            final path = url.substring('premium-audio/'.length);
+            if (path.isEmpty || path.contains('..')) {
+              throw StateError('Invalid premium audio reference.');
+            }
+            url = await client.storage.from('premium-audio').createSignedUrl(path, 3600);
+          } catch (_) {
+            if (item.id == episode.id) {
+              throw StateError('Premium access is unavailable or your subscription has expired.');
+            }
+            // A denied premium item must not prevent free episodes in the
+            // same queue from playing.
+            continue;
+          }
+        }
+        resolved.add((episode: item, url: url));
+      }
+      final startIndex = resolved.indexWhere((entry) => entry.episode.id == episode.id);
+      if (startIndex < 0) {
+        throw StateError('You do not have access to this episode.');
+      }
       await handler.playSequence([
-        for (final e in streamable)
+        for (final entry in resolved)
           engine.mediaItemFor(
-            audioUrl: e.audioUrl!,
-            title: e.title,
+            audioUrl: entry.url,
+            title: entry.episode.title,
             artist: podcast.id == 0 ? podcast.creator : podcast.title,
-            coverUrl: coverUrlFor(e),
-            episodeId: e.id,
-            durationSeconds: e.durationSeconds,
+            coverUrl: coverUrlFor(entry.episode),
+            episodeId: entry.episode.id,
+            durationSeconds: entry.episode.durationSeconds,
           ),
       ], startIndex: startIndex);
 
