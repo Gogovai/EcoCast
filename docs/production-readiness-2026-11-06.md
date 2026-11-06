@@ -77,3 +77,33 @@ Updated: 2026-11-06. Repository: Gogovai/EcoCast, branch master.
 3. Verify actual LiveKit host+speaker+listener audio, worker music and a finished recording.
 4. Test push on Android/iOS devices and payment sandbox webhooks, then produce signed release artifacts and real store screenshots.
 5. Update each row with test command, timestamp, exact result, commit, and remaining blocker. Do not replace tests with assumptions.
+
+## Continuation implementation and verification — 2026-11-06
+
+This update covers the additional owner request to complete all non-device work. **No feature is marked fully verified without its relevant test.**
+
+### New commits and production deployments
+- PR #60 (merge `29d0ea298d1dcb6165b5c302e42f415049eef4e4`): corrected the stale Flutter Supabase `push-notify` source copy. The deployed/root copy already used raw JOSE ES256, but the Flutter copy still converted the 64-byte signature to DER. Added CI Deno type-check and mirror comparison.
+- PR #61 (merge `d1760aca8eaf70c7e8809cfece281e1cb1f8fd91`): checked in the previously missing premium storage/security migration at `flutter/supabase/migrations/20261106120000_premium_audio_security_reproducible.sql`; added `flutter/supabase/tests/premium_audio_test.sql` (seven pgTAP assertions). Hardened production episode constraints to canonical creator-owned private paths and subscriber SELECT to exact canonical paths.
+- PR #62 (merge `dfe6f0814d71ff931d04aa8e0a316003b1a7b539`): removed source drift in `finalize-live-recording` and `livekit-background-audio`, including missing creator-owned recording path validation and duplicate CreatorId key in one copy. Deployed `finalize-live-recording` version 27 with JWT verification. CI now checks all eight duplicated Edge Functions for byte equality.
+
+### Tests actually executed
+- Node.js P-256 ES256 test: generated key, signed using IEEE P1363 and verified; raw signature was 64 bytes; DER signature was 71 bytes and is not the JOSE representation. PASS. This validates the encoding format, **not APNs delivery**.
+- Production SQL: private premium bucket=true, anonymous premium policy count=0, canonical episode constraint validated=true, null subscription period disallowed, no-session premium entitlement=false. PASS.
+- Production SQL with local `authenticated` role and no JWT: premium entitlement=false and 0 private objects visible. PASS. There are zero production subscriptions and zero episodes, so no positive subscriber playback could be tested.
+- GitHub Actions workflow runs for PR #61 merge: empty. CI test suites (Flutter analyze/test, Deno check, pgTAP, Python worker tests, web/Android/iOS builds) **NOT RUN/NOT VERIFIED**. The environment cannot resolve github.com to clone the repo and has no Flutter/Dart/Deno SDK. The repository's `.github/workflows/ci.yml` specifies Flutter 3.47.2 and all these jobs, but their existence is not a passing result.
+- Production `finalize-live-recording` Edge Function deployed ACTIVE version 27. This confirms deployment, not a completed Egress recording.
+
+### Updated priority outcomes
+1. **Premium:** canonical creator-owned paths, private storage and subscription checks improved; seven pgTAP checks authored but not executed; real signed playback, expiration and revocation tests outstanding.
+2. **Live audio:** authorization and room code inspected; no simulated participant integration run.
+3. **Recording:** fixed finalizer source drift, enforced creator-owned recording paths, deployed v27; no actual Egress file verified.
+4. **Background music:** aligned worker controller source with production 10-second acknowledgement; no actual worker playback/mixing verified.
+5. **Authentication:** no new login/OAuth/session tests; still unverified.
+6. **Notifications:** corrected both APNs function copies; Node crypto-format test passed; Deno type-check and push delivery unverified.
+7. **Flutter:** CI exists with analyze/test, but no job run; no build verified.
+8. **Android/iOS:** CI contains Android debug APK and iOS simulator build steps; no APK/AAB/IPA produced or verified. Release signing requires owner-controlled credentials.
+9. **Payments:** existing Stripe/Paystack logic and premium expiry enforcement inspected; no sandbox provider/webhook tests run and no credentials supplied.
+10. **Store:** draft listing and policy checklist prepared; actual screenshots, legal approvals and signed build artifacts missing.
+
+**Outstanding external access:** a functioning Flutter/Dart/Deno runner with network/dependencies and GitHub Actions execution, LiveKit worker/Egress access for simulated backend tests, payment sandbox keys, Android release signing keys, macOS/Xcode/Apple signing, store accounts and legally approved privacy disclosures. Physical-device tests are exempted per owner request; all other unexecuted tests remain explicitly unverified.
