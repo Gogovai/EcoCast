@@ -483,6 +483,10 @@ class _UniversalShareContentState
 
   Future<void> _handleShare(SharePlatform platform) async {
     if (_sharing) return;
+    if (platform == SharePlatform.qrCode) {
+      widget.onQrCodeToggle(!widget.showQrCode);
+      return;
+    }
     setState(() => _sharing = true);
     try {
       final service = ref.read(shareServiceProvider);
@@ -494,6 +498,7 @@ class _UniversalShareContentState
       );
       if (!mounted) return;
       if (result.success) {
+        widget.config.onShareComplete?.call(result);
         setState(() => _lastSharedPlatform = platform);
         final message = result.copiedToClipboard ||
                 platform == SharePlatform.instagram
@@ -509,6 +514,7 @@ class _UniversalShareContentState
           ),
         );
       } else {
+        widget.config.onError?.call(result.error ?? 'Could not open sharing');
         _showError(result.error ?? 'Could not open sharing');
       }
     } finally {
@@ -765,8 +771,6 @@ class _PlatformButtonState extends State<_PlatformButton> {
       ),
     );
   }
-
-
 }
 
 /// QR Code widget with save functionality.
