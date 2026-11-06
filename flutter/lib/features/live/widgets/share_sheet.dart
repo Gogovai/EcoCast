@@ -81,7 +81,10 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
-      child: DraggableScrollableSheet(
+      child: SafeArea(
+        top: false,
+        child: DraggableScrollableSheet(
+        expand: false,
         initialChildSize: 0.65,
         minChildSize: 0.35,
         maxChildSize: 0.85,
@@ -109,6 +112,7 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
             ),
           );
         },
+        ),
       ),
     );
   }
