@@ -231,19 +231,15 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                   AppSpacing.m,
                   AppSpacing.xs,
                   AppSpacing.m,
-                  isFocused ? AppSpacing.m : AppSpacing.s,
+                  AppSpacing.s,
                 ),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: isFocused
-                        ? AppColors.surfaceSubtle
-                        : Colors.white.withValues(alpha: 0.08),
+                    color: Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(28),
                     border: Border.all(
-                      color: isFocused
-                          ? const Color(0xFFE63946).withValues(alpha: 0.6)
-                          : Colors.white.withValues(alpha: 0.14),
-                      width: isFocused ? 1.5 : 1,
+                      color: Colors.white.withValues(alpha: 0.14),
+                      width: 1,
                     ),
                   ),
                   padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
