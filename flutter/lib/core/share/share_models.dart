@@ -263,7 +263,7 @@ enum SharePlatform {
   nativeShare(
     label: 'More',
     brandColor: Color(0xFF6366F1),
-    assetPath: 'assets/icons/share_ios.svg',
+    assetPath: 'assets/icons/share/share_more.svg',
   ),
   qrCode(
     label: 'QR Code',
