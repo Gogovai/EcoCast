@@ -273,6 +273,11 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
   @override
   Future<String> saveDraft(EpisodeDraft draft) async {
+    // Never upload subscriber-only media to the public audio bucket.
+    // Premium media requires a private upload and authorized playback flow.
+    if (draft.isPremium && draft.audioFileBytes?.isNotEmpty == true) {
+      throw StateError('Premium audio uploads are unavailable until secure private playback is enabled.');
+    }
     _progressController.add(const EpisodeUploadProgress(
       status: EpisodeUploadStatus.savingDraft,
       progress: 0.5,
@@ -342,6 +347,11 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
   @override
   Future<EpisodePublishResult> publish(EpisodeDraft draft) async {
+    // Fail closed: the current playback/RSS paths use public audio URLs.
+    // Do not publish premium media until entitlement-checked playback is wired.
+    if (draft.isPremium) {
+      throw StateError('Premium publishing is unavailable until secure subscriber playback is enabled.');
+    }
     final (:status, :scheduledFor) = _statusFor(draft);
     final podcastUuid = await _resolvePodcastUuid(draft.podcastId);
 
