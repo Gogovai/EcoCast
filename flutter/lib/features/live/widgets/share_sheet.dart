@@ -986,10 +986,11 @@ class _RecentShareChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            event.platform.icon,
-            size: 12,
-            color: event.platform.color,
+          ShareDestinationIcon(
+            assetPath: event.platform.assetPath,
+            brandColor: event.platform.color,
+            size: 20,
+            glyphSize: 11,
           ),
           const SizedBox(width: 4),
           Text(
