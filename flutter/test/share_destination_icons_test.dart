@@ -31,6 +31,11 @@ void main() {
     expect(whatsapp, contains(Uri.encodeComponent(url)));
     expect(telegram, contains(Uri.encodeComponent(url)));
     expect(whatsapp, contains('Live%20%26%20Loud'));
+    final xUrl = universal.SharePlatform.x.buildUrl(content, url);
+    expect(xUrl, startsWith('https://x.com/intent/post?'));
+    expect(xUrl, contains(Uri.encodeComponent(url)));
+    expect(universal.SharePlatform.x.label, 'X');
+    expect(live.SharePlatform.x.label, 'X');
   });
 
   testWidgets('branded SVG share icon is vector-rendered and accessible',
