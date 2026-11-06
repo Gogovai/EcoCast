@@ -21,11 +21,26 @@ class ShareDestinationIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isInstagram = assetPath.endsWith('/share_instagram.svg');
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: brandColor,
+        color: isInstagram ? null : brandColor,
+        gradient: isInstagram
+            ? const LinearGradient(
+                begin: Alignment.bottomLeft,
+                end: Alignment.topRight,
+                colors: [
+                  Color(0xFFFFDC80),
+                  Color(0xFFFCAF45),
+                  Color(0xFFFD1D1D),
+                  Color(0xFFC13584),
+                  Color(0xFF833AB4),
+                  Color(0xFF405DE6),
+                ],
+              )
+            : null,
         shape: BoxShape.circle,
         border: Border.all(color: Colors.white.withValues(alpha: 0.13)),
       ),
