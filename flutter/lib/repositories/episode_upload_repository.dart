@@ -19,7 +19,7 @@ import '../features/creator/episode_upload_data.dart';
 
 abstract class EpisodeUploadRepository {
   /// Upload audio bytes and return a remote URL.
-  Future<String> uploadAudioBytes(Uint8List bytes, String ext);
+  Future<String> uploadAudioBytes(Uint8List bytes, String ext, {bool isPremium = false});
 
   /// Upload thumbnail bytes and return a remote URL.
   Future<String> uploadThumbnailBytes(Uint8List bytes, String ext);
@@ -138,17 +138,18 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     if (bytes.isEmpty) {
       throw StateError('The selected file is empty.');
     }
-    final maxBytes = bucket == 'audio' ? 200 * 1024 * 1024 : 10 * 1024 * 1024;
+    final isAudio = bucket == 'audio' || bucket == 'premium-audio';
+    final maxBytes = isAudio ? 200 * 1024 * 1024 : 10 * 1024 * 1024;
     if (bytes.lengthInBytes > maxBytes) {
       throw StateError('The selected file exceeds the upload size limit.');
     }
     final uid = _userId;
     final normalizedExt = ext.trim().toLowerCase().replaceFirst(RegExp(r'^\.'), '');
-    final allowedExtensions = bucket == 'audio'
+    final allowedExtensions = isAudio
         ? const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac', 'webm'}
         : const {'jpg', 'jpeg', 'png', 'webp'};
     if (!allowedExtensions.contains(normalizedExt)) {
-      throw StateError('Unsupported ${bucket == 'audio' ? 'audio' : 'image'} file type.');
+      throw StateError('Unsupported ${isAudio ? 'audio' : 'image'} file type.');
     }
     // Microsecond precision avoids collisions when two uploads are started
     // within the same millisecond for the same creator.
@@ -175,6 +176,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     // The audio bucket is public (podcast media is publicly streamable and
     // RSS directories must fetch enclosures without auth), so
     // published episodes store a permanent public URL.
+    // A stable private object reference is stored, never a signed URL or a
+    // publicly fetchable enclosure. Playback signs it only after RLS checks.
+    if (bucket == 'premium-audio') return 'premium-audio/$path';
     return _client.storage.from(bucket).getPublicUrl(path);
   }
 
@@ -182,6 +186,15 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     if (oldUrl == null || oldUrl.isEmpty || oldUrl == newUrl) return true;
     final uri = Uri.tryParse(oldUrl);
     if (uri == null) return false;
+    if (oldUrl.startsWith('premium-audio/')) {
+      if (bucket != 'premium-audio') return false;
+      try {
+        await _client.storage.from(bucket).remove([oldUrl.substring('premium-audio/'.length)]);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
     final marker = '/storage/v1/object/public/$bucket/';
     final signedMarker = '/storage/v1/object/sign/$bucket/';
     final path = uri.path.contains(marker)
@@ -252,10 +265,10 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   }
 
   @override
-  Future<String> uploadAudioBytes(Uint8List bytes, String ext) => _uploadBytes(
+  Future<String> uploadAudioBytes(Uint8List bytes, String ext, {bool isPremium = false}) => _uploadBytes(
         bytes,
         ext,
-        'audio',
+        isPremium ? 'premium-audio' : 'audio',
       contentType: _audioContentType(ext),
         status: EpisodeUploadStatus.uploadingAudio,
         message: 'Uploading audio...',
@@ -273,11 +286,6 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
   @override
   Future<String> saveDraft(EpisodeDraft draft) async {
-    // Never upload subscriber-only media to the public audio bucket.
-    // Premium media requires a private upload and authorized playback flow.
-    if (draft.isPremium && draft.audioFileBytes?.isNotEmpty == true) {
-      throw StateError('Premium audio uploads are unavailable until secure private playback is enabled.');
-    }
     _progressController.add(const EpisodeUploadProgress(
       status: EpisodeUploadStatus.savingDraft,
       progress: 0.5,
@@ -298,7 +306,13 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     String? audioUrl = existing?['AudioUrl'] as String?;
     if (draft.audioFileBytes != null && draft.audioFileBytes!.isNotEmpty) {
       final ext = draft.audioFilePath?.split('.').lastOrNull ?? 'mp3';
-      audioUrl = await uploadAudioBytes(draft.audioFileBytes!, ext);
+      audioUrl = await uploadAudioBytes(draft.audioFileBytes!, ext, isPremium: draft.isPremium);
+    }
+    // Prevent changing a premium episode to public (or vice versa) without
+    // re-uploading audio into the appropriate storage bucket.
+    if (audioUrl != null && audioUrl.isNotEmpty &&
+        audioUrl.startsWith('premium-audio/') != draft.isPremium) {
+      throw StateError('Changing premium visibility requires re-uploading the audio file.');
     }
     String? thumbnailUrl = existing?['ThumbnailUrl'] as String?;
     if (draft.thumbnailBytes != null && draft.thumbnailBytes!.isNotEmpty) {
@@ -327,7 +341,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .select('"PublicId"')
           .single();
       publicId = (updated['PublicId'] as num).toInt();
-      await _removeReplacedMedia(existing?['AudioUrl'] as String?, audioUrl, 'audio');
+      await _removeReplacedMedia(existing?['AudioUrl'] as String?, audioUrl,
+          (existing?['AudioUrl'] as String?)?.startsWith('premium-audio/') == true ? 'premium-audio' : 'audio');
       await _removeReplacedMedia(existing?['ThumbnailUrl'] as String?, thumbnailUrl, 'thumbnails');
     } else {
       final inserted = await _client
@@ -347,11 +362,6 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
   @override
   Future<EpisodePublishResult> publish(EpisodeDraft draft) async {
-    // Fail closed: the current playback/RSS paths use public audio URLs.
-    // Do not publish premium media until entitlement-checked playback is wired.
-    if (draft.isPremium) {
-      throw StateError('Premium publishing is unavailable until secure subscriber playback is enabled.');
-    }
     final (:status, :scheduledFor) = _statusFor(draft);
     final podcastUuid = await _resolvePodcastUuid(draft.podcastId);
 
@@ -376,11 +386,15 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     }
     if (draft.audioFileBytes != null && draft.audioFileBytes!.isNotEmpty) {
       final audioExt = draft.audioFilePath?.split('.').lastOrNull ?? 'mp3';
-      audioUrl = await uploadAudioBytes(draft.audioFileBytes!, audioExt);
+      audioUrl = await uploadAudioBytes(draft.audioFileBytes!, audioExt, isPremium: draft.isPremium);
     }
     if (draft.thumbnailBytes != null && draft.thumbnailBytes!.isNotEmpty) {
       final thumbExt = draft.thumbnailPath?.split('.').lastOrNull ?? 'jpg';
       thumbnailUrl = await uploadThumbnailBytes(draft.thumbnailBytes!, thumbExt);
+    }
+    if (audioUrl != null && audioUrl.isNotEmpty &&
+        audioUrl.startsWith('premium-audio/') != draft.isPremium) {
+      throw StateError('Changing premium visibility requires re-uploading the audio file.');
     }
     if ((status == 'published' || status == 'scheduled') &&
         (audioUrl == null || audioUrl.isEmpty)) {
@@ -423,7 +437,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .select('"PublicId"')
           .single();
       publicId = (updated['PublicId'] as num).toInt();
-      await _removeReplacedMedia(existing?['AudioUrl'] as String?, audioUrl, 'audio');
+      await _removeReplacedMedia(existing?['AudioUrl'] as String?, audioUrl,
+          (existing?['AudioUrl'] as String?)?.startsWith('premium-audio/') == true ? 'premium-audio' : 'audio');
       await _removeReplacedMedia(existing?['ThumbnailUrl'] as String?, thumbnailUrl, 'thumbnails');
     } else {
       final inserted = await _client
@@ -472,7 +487,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
     final cleanupErrors = <String>[];
     for (final item in [
-      (existing['AudioUrl'] as String?, 'audio'),
+      (existing['AudioUrl'] as String?,
+          (existing['AudioUrl'] as String?)?.startsWith('premium-audio/') == true ? 'premium-audio' : 'audio'),
       (existing['ThumbnailUrl'] as String?, 'thumbnails'),
     ]) {
       final removed = await _removeReplacedMedia(item.$1, null, item.$2);
