@@ -225,6 +225,11 @@ enum SharePlatform {
     brandColor: Color(0xFF25D366),
     assetPath: 'assets/icons/share/share_whatsapp.svg',
   ),
+  whatsAppBusiness(
+    label: 'WhatsApp Business',
+    brandColor: Color(0xFF25D366),
+    assetPath: 'assets/icons/share/share_whatsapp_business.svg',
+  ),
   facebook(
     label: 'Facebook',
     brandColor: Color(0xFF1877F2),
@@ -293,6 +298,9 @@ enum SharePlatform {
       SharePlatform.copyLink => canonicalUrl,
       SharePlatform.whatsApp =>
         'https://wa.me/?text=$encodedTitle%20$encodedUrl',
+      // There is no documented cross-platform public WhatsApp Business
+      // share URL; the native sheet lets the user choose an installed app.
+      SharePlatform.whatsAppBusiness => canonicalUrl,
       SharePlatform.facebook =>
         'https://www.facebook.com/sharer/sharer.php?u=${Uri.encodeComponent(canonicalUrl)}',
       SharePlatform.x =>
@@ -315,7 +323,9 @@ enum SharePlatform {
   bool get supportsDirectUrl => this != SharePlatform.instagram;
 
   /// Whether this platform requires the native share sheet.
-  bool get requiresNativeSheet => this == SharePlatform.nativeShare;
+  bool get requiresNativeSheet =>
+      this == SharePlatform.nativeShare ||
+      this == SharePlatform.whatsAppBusiness;
 }
 
 /// Result of a share action.

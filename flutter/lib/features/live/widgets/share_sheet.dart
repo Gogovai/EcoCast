@@ -249,6 +249,7 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
     final platforms = [
       SharePlatform.copyLink,
       SharePlatform.whatsapp,
+      SharePlatform.whatsappBusiness,
       SharePlatform.facebook,
       SharePlatform.x,
       SharePlatform.telegram,
@@ -403,6 +404,7 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
         throw StateError('The share link is unavailable.');
       }
       if (platform == SharePlatform.nativeShare ||
+          platform == SharePlatform.whatsappBusiness ||
           platform == SharePlatform.inviteFriends) {
         await SharePlus.instance.share(
           ShareParams(
@@ -410,7 +412,9 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
             subject: widget.roomTitle,
           ),
         );
-        _showShareMessage('Share options opened');
+        _showShareMessage(platform == SharePlatform.whatsappBusiness
+            ? 'Choose WhatsApp Business if installed'
+            : 'Share options opened');
       } else if (platform == SharePlatform.instagram) {
         // Instagram does not support a universal web share intent for links.
         await Clipboard.setData(ClipboardData(text: url));
@@ -629,7 +633,7 @@ class _PlatformButtonState extends State<_PlatformButton> {
             },
             borderRadius: BorderRadius.circular(AppRadius.m),
             child: AnimatedContainer(
-              width: 86,
+              width: 100,
               duration: AppAnimations.toggle,
               decoration: BoxDecoration(
                 color: widget.isHighlighted
@@ -652,7 +656,8 @@ class _PlatformButtonState extends State<_PlatformButton> {
                   const SizedBox(height: 8),
                   Text(
                     p.label,
-                    maxLines: 1,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: AppTypography.fontFamily,

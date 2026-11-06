@@ -119,6 +119,7 @@ class SupabaseShareRepository implements ShareRepository {
     final title = Uri.encodeComponent('Join $roomTitle on EcoCast');
     return switch (platform) {
       SharePlatform.whatsapp => 'https://wa.me/?text=$title%20$encoded',
+      SharePlatform.whatsappBusiness => link,
       SharePlatform.facebook => 'https://www.facebook.com/sharer/sharer.php?u=$encoded',
       SharePlatform.x => 'https://x.com/intent/post?text=$title&url=$encoded',
       SharePlatform.telegram => 'https://t.me/share/url?url=$encoded&text=$title',

@@ -732,7 +732,7 @@ class _PlatformButtonState extends State<_PlatformButton> {
             onTap: widget.onTap,
             child: AnimatedContainer(
               duration: AppAnimations.toggle,
-              width: 86,
+              width: 100,
               decoration: BoxDecoration(
                 color: widget.isHighlighted
                     ? p.brandColor.withValues(alpha: 0.13)
@@ -754,7 +754,8 @@ class _PlatformButtonState extends State<_PlatformButton> {
                   const SizedBox(height: 8),
                   Text(
                     p.label,
-                    maxLines: 1,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: AppTypography.fontFamily,
