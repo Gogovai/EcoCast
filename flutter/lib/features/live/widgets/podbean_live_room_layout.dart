@@ -1402,7 +1402,10 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
     final isPending = widget.stage?.status == StageStatus.pending;
     final host = ref.watch(liveHostProvider).host;
     final hasBackgroundAudio = host?.backgroundAudioUrl?.isNotEmpty ?? false;
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // Scaffold may consume MediaQuery.viewInsets when resizing its body.
+    // The underlying FlutterView still reports the native keyboard height.
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0 ||
+        View.of(context).viewInsets.bottom > 0;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
@@ -1477,7 +1480,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   },
                 ),
               ),
-              if (!_focused || !keyboardVisible) ...[
+              if (!keyboardVisible && !_focused) ...[
                 const SizedBox(width: 6),
                 if (!widget.isHost)
                   if (isPending)
