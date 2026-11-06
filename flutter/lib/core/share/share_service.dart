@@ -82,34 +82,46 @@ class ProductionShareService implements ShareService {
     String? referrerId,
   }) async {
     try {
-      String url;
-      if (positionSeconds != null && content.type == ShareContentType.episode) {
-        url = generateTimestampShareUrl(content, positionSeconds);
-      } else if (referrerId != null) {
-        url = generateReferralShareUrl(content, referrerId);
-      } else {
-        url = getPlatformUrl(platform, content);
-      }
-
-      if (platform.requiresNativeSheet) {
-        return await openNativeShareSheet(content);
-      }
-
-      if (!platform.supportsDirectUrl) {
-        // For Instagram, we copy the link and tell user to paste
-        await Clipboard.setData(ClipboardData(text: url));
-        return ShareResult.success(platform);
-      }
-
-      final uri = Uri.parse(url);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-        return ShareResult.success(platform);
-      } else {
-        // Fallback to copy link
-        await Clipboard.setData(ClipboardData(text: url));
+      // Build the destination intent from the canonical link. Previously a
+      // timestamp/referral URL bypassed platform.buildUrl and opened EcoCast
+      // instead of the selected sharing app.
+      final canonicalUrl =
+          positionSeconds != null && content.type == ShareContentType.episode
+              ? generateTimestampShareUrl(content, positionSeconds)
+              : referrerId != null
+                  ? generateReferralShareUrl(content, referrerId)
+                  : generateShareUrl(content);
+      if (platform == SharePlatform.copyLink) {
+        await Clipboard.setData(ClipboardData(text: canonicalUrl));
         return ShareResult.copied();
       }
+      if (platform == SharePlatform.qrCode) {
+        // QR is an in-sheet action, never an external browser launch.
+        return ShareResult.success(platform);
+      }
+      if (platform.requiresNativeSheet) {
+        await SharePlus.instance.share(
+          ShareParams(
+            text: '${content.title}\n${content.description ?? ''}\n$canonicalUrl',
+            subject: content.title,
+          ),
+        );
+        return ShareResult.success(platform);
+      }
+      if (!platform.supportsDirectUrl) {
+        // Instagram has no general-purpose URL sharing endpoint.
+        await Clipboard.setData(ClipboardData(text: canonicalUrl));
+        return ShareResult.copied();
+      }
+
+      final uri = Uri.parse(platform.buildUrl(content, canonicalUrl));
+      if (await canLaunchUrl(uri) &&
+          await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        return ShareResult.success(platform);
+      }
+      // Preserve a useful action if the destination app is unavailable.
+      await Clipboard.setData(ClipboardData(text: canonicalUrl));
+      return ShareResult.copied();
     } catch (e) {
       return ShareResult.failure('Failed to share: ${e.toString()}');
     }
