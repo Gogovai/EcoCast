@@ -198,8 +198,8 @@ async function sendFcm(
 //
 // The APNs auth key (.p8, PKCS#8) signs a short-lived ES256 JWT with the
 // standard WebCrypto ECDSA implementation — no external signing library.
-// WebCrypto returns raw r||s (IEEE P1363), which APNs/JWT ES256 expects as
-// DER (SEQUENCE of two INTEGERs), so the raw signature is re-encoded.
+// WebCrypto returns raw r||s (IEEE P1363), which APNs/JWT ES256 expects directly as a 64-byte r||s value.
+// Converting it to DER produces an invalid APNs provider token.
 //
 // Env (set via `supabase secrets set`, never committed):
 //   APNS_KEY_ID      — 10-char key id from the Apple Developer portal
@@ -234,38 +234,6 @@ function pemToBytes(pem: string): Uint8Array {
   return bytes;
 }
 
-/// DER length prefix for an INTEGER/SEQUENCE payload.
-function derLength(len: number): number[] {
-  if (len < 0x80) return [len];
-  const bytes: number[] = [];
-  let n = len;
-  while (n > 0) {
-    bytes.unshift(n & 0xff);
-    n >>>= 8;
-  }
-  return [0x80 | bytes.length, ...bytes];
-}
-
-/// Converts a WebCrypto raw r||s ECDSA signature into DER SEQUENCE{INTEGER,INTEGER}.
-function rawToDerSignature(sig: Uint8Array): Uint8Array {
-  const half = sig.length / 2;
-  const encInt = (n: Uint8Array): number[] => {
-    let i = 0;
-    while (i < n.length - 1 && n[i] === 0) i++; // strip leading zeros
-    const body = Array.from(n.slice(i));
-    if ((body[0] ?? 0) & 0x80) body.unshift(0); // keep positive
-    return [0x02, ...derLength(body.length), ...body];
-  };
-  const rEnc = encInt(sig.slice(0, half));
-  const sEnc = encInt(sig.slice(half));
-  return new Uint8Array([
-    0x30,
-    ...derLength(rEnc.length + sEnc.length),
-    ...rEnc,
-    ...sEnc,
-  ]);
-}
-
 /// Builds a fresh ES256 provider-token JWT (header.claims.signature).
 async function apnsJwt(): Promise<string> {
   const enc = new TextEncoder();
@@ -284,7 +252,9 @@ async function apnsJwt(): Promise<string> {
   const raw = new Uint8Array(
     await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(signingInput)),
   );
-  return `${signingInput}.${base64UrlEncode(rawToDerSignature(raw))}`;
+  // JOSE ES256 signatures are 64-byte IEEE P1363 (r || s), not ASN.1 DER.
+  if (raw.length !== 64) throw new Error('Invalid APNs ES256 signature length');
+  return `${signingInput}.${base64UrlEncode(raw)}`;
 }
 
 /// Sends a push to a single iOS device via the APNs HTTP/2 endpoint.
