@@ -56,8 +56,9 @@ abstract class EpisodeUploadRepository {
 
 /// Supabase-backed implementation.
 ///
-/// Uploads audio to the **private** `audio` bucket (creator-owned folder,
-/// returned as a signed URL) and thumbnails to the public `thumbnails`
+/// Uploads free audio to public `audio`, subscriber-only audio to private
+/// `premium-audio` (storing an object reference, not a signed URL), and
+/// thumbnails to the public `thumbnails`
 /// bucket, then persists episodes in the `episodes` table with draft /
 /// published / scheduled status. Episodes carry waveform / transcript /
 /// chapter metadata written alongside.
@@ -125,8 +126,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   }
 
   /// Uploads bytes to a storage bucket under the creator's folder and
-  /// returns a usable URL (signed for the private `audio` bucket, public for
-  /// `thumbnails`).
+  /// returns a public URL for free assets or a private object reference for
+  /// subscriber-only audio.
   Future<String> _uploadBytes(
     Uint8List bytes,
     String ext,
@@ -173,9 +174,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       message: 'Uploaded!',
     ));
 
-    // The audio bucket is public (podcast media is publicly streamable and
-    // RSS directories must fetch enclosures without auth), so
-    // published episodes store a permanent public URL.
+    // Free audio is publicly streamable for podcast directories and RSS.
+    // Premium audio must never expose a public enclosure or long-lived URL.
     // A stable private object reference is stored, never a signed URL or a
     // publicly fetchable enclosure. Playback signs it only after RLS checks.
     if (bucket == 'premium-audio') return 'premium-audio/$path';
