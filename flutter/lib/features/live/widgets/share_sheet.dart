@@ -105,7 +105,34 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
                   Expanded(
                     child: state.isLoading
                         ? const _LoadingShimmer()
-                        : _buildContent(state, scrollController),
+                        : state.errorMessage != null
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.xl),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.wifi_off_rounded,
+                                          size: 32, color: AppColors.onImageSecondary),
+                                      const SizedBox(height: AppSpacing.m),
+                                      Text(
+                                        state.errorMessage!,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                            color: AppColors.onImage),
+                                      ),
+                                      const SizedBox(height: AppSpacing.m),
+                                      FilledButton(
+                                        onPressed: () => ref
+                                            .read(shareProvider.notifier)
+                                            .loadData(widget.roomId),
+                                        child: const Text('Try again'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : _buildContent(state, scrollController),
                   ),
                 ],
               ),
