@@ -167,8 +167,7 @@ Deno.serve(async (req: Request) => {
         });
 
       let ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
-      const maxAttempts = playing ? 60 : 20;
-      for (let attempt = 0; attempt < maxAttempts && !ready; attempt++) {
+      for (let attempt = 0; attempt < 20 && !ready; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 500));
         ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
       }
