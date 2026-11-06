@@ -86,10 +86,12 @@ class _NavButton extends StatelessWidget {
       // ("Library, Library").
       excludeSemantics: true,
       onTap: onTap,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          canRequestFocus: true,
+          child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
@@ -108,6 +110,7 @@ class _NavButton extends StatelessWidget {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
