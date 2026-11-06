@@ -116,7 +116,12 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final tabIndex = ref.watch(mainShellTabProvider);
     final player = ref.watch(playerProvider);
-    final showMiniPlayer = player.episode != null;
+    // Keep the persistent player running, but never overlay text-entry UI.
+    // Scaffold can consume MediaQuery keyboard insets after resizing, so use
+    // the underlying FlutterView as well.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0 ||
+        View.of(context).viewInsets.bottom > 0;
+    final showMiniPlayer = player.episode != null && !keyboardOpen;
 
     return Scaffold(
       body: ShellScope(

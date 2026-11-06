@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../router/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'ecocast_icon.dart';
@@ -32,7 +33,15 @@ class DetailScaffold extends StatelessWidget {
               size: 21,
               color: textColor,
             ),
-            onPressed: () => context.pop(),
+            // Deep links can open a detail route without a previous page.
+            // Never leave the back control throwing on an empty stack.
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(AppRoutes.home);
+              }
+            },
             tooltip: 'Back',
           ),
         ),
