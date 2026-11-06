@@ -88,7 +88,7 @@ void main() {
     expect(find.text('I love this conversation'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    tester.view.viewInsets = FakeViewPadding.zero;
+    tester.view.viewInsets = const FakeViewPadding();
     await tester.pumpAndSettle();
     expect(find.text('I love this conversation'), findsOneWidget);
     tester.view.resetViewInsets();
