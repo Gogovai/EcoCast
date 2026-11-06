@@ -18,7 +18,8 @@ void main() {
   });
 
   test('platform share URLs retain canonical content links', () {
-    const content = universal.ShareContent.episode(
+    const content = universal.ShareContent(
+      type: universal.ShareContentType.episode,
       id: 'episode-123',
       title: 'Live & Loud',
     );
