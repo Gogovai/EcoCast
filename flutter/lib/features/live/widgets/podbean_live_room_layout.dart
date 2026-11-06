@@ -1343,7 +1343,6 @@ class _BottomBar extends ConsumerStatefulWidget {
 }
 
 class _BottomBarState extends ConsumerState<_BottomBar> {
-  bool _focused = false;
   double _bgVolume = 0.35;
 
   @override
@@ -1402,7 +1401,10 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
     final isPending = widget.stage?.status == StageStatus.pending;
     final host = ref.watch(liveHostProvider).host;
     final hasBackgroundAudio = host?.backgroundAudioUrl?.isNotEmpty ?? false;
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // Scaffold may consume MediaQuery.viewInsets when resizing its body.
+    // The underlying FlutterView still reports the native keyboard height.
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0 ||
+        View.of(context).viewInsets.bottom > 0;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
@@ -1472,12 +1474,12 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   replyToComment: widget.replyTo,
                   onCancelReply: widget.onCancelReply,
                   roomJoined: true,
-                  onFocusChanged: (focused) {
-                    if (mounted) setState(() => _focused = focused);
-                  },
+                  // The native keyboard inset controls action visibility;
+                  // focus alone must not hide the closed-keyboard controls.
+                  onFocusChanged: (_) {},
                 ),
               ),
-              if (!_focused || !keyboardVisible) ...[
+              if (!keyboardVisible) ...[
                 const SizedBox(width: 6),
                 if (!widget.isHost)
                   if (isPending)

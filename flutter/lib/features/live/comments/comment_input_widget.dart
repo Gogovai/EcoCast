@@ -51,8 +51,6 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
   bool _hasText = false;
   bool _sending = false;
   bool _focused = false;
-  bool _keyboardVisible = false;
-  bool _keyboardVisibilityKnown = false;
   String? _sendError;
 
   @override
@@ -66,13 +64,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
   @override
   void didChangeMetrics() {
     if (!mounted) return;
-    final keyboardVisible = View.of(context).viewInsets.bottom > 0;
-    if (!_keyboardVisibilityKnown || keyboardVisible != _keyboardVisible) {
-      setState(() {
-        _keyboardVisibilityKnown = true;
-        _keyboardVisible = keyboardVisible;
-      });
-    }
+    // MediaQuery/view insets are inherited dependencies of build().
+    // Metrics changes trigger a rebuild without retaining a second, stale
+    // keyboard-visibility state alongside the actual viewport insets.
+    setState(() {});
   }
 
   @override
@@ -87,7 +82,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
 
   void _onFocusChange() {
     final focused = _focusNode.hasFocus;
-    if (focused != _focused) {
+    if (mounted && focused != _focused) {
       setState(() => _focused = focused);
       widget.onFocusChanged?.call(focused);
     }
@@ -136,9 +131,12 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                 false,
           );
       if (!mounted) return;
-      _controller.clear();
-      widget.onCancelReply?.call();
-      _focusNode.unfocus();
+      // A slow network send must not erase text the user typed meanwhile.
+      // Keep the keyboard open for consecutive live-room messages.
+      if (_controller.text.trim() == text) {
+        _controller.clear();
+        widget.onCancelReply?.call();
+      }
     } on LiveSendException catch (e) {
       if (!mounted) return;
       setState(() => _sendError = e.message);
@@ -166,13 +164,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     // The software keyboard already consumes the bottom viewport. Do not add
     // the device's navigation/home-indicator inset on top of that keyboard.
     final safeBottom = keyboardVisible ? 0.0 : media.viewPadding.bottom;
-    final platform = Theme.of(context).platform;
-    final isMobilePlatform =
-        platform == TargetPlatform.android || platform == TargetPlatform.iOS;
-    final isFocused =
-        _focused &&
-        (!isMobilePlatform ||
-            (keyboardVisible || _keyboardVisible || !_keyboardVisibilityKnown));
+    // Focus may arrive before the first keyboard metric on Android/iOS.
+    // Keep the send affordance visible throughout the transition and for
+    // hardware-keyboard users, too.
+    final isFocused = _focused || keyboardVisible;
     final actionTransitionDuration = media.disableAnimations
         ? Duration.zero
         : const Duration(milliseconds: 160);
@@ -236,19 +231,15 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                   AppSpacing.m,
                   AppSpacing.xs,
                   AppSpacing.m,
-                  isFocused ? AppSpacing.m : AppSpacing.s,
+                  AppSpacing.s,
                 ),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: isFocused
-                        ? AppColors.surfaceSubtle
-                        : Colors.white.withValues(alpha: 0.08),
+                    color: Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(28),
                     border: Border.all(
-                      color: isFocused
-                          ? const Color(0xFFE63946).withValues(alpha: 0.6)
-                          : Colors.white.withValues(alpha: 0.14),
-                      width: isFocused ? 1.5 : 1,
+                      color: Colors.white.withValues(alpha: 0.14),
+                      width: 1,
                     ),
                   ),
                   padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
@@ -338,7 +329,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                         _SendButton(
                                           key: const ValueKey('composer-send'),
                                           size: controlSize,
-                                          active: _hasText && !_sending,
+                                          active: _hasText && !_sending && widget.roomJoined,
                                           sending: _sending,
                                           onTap: _send,
                                         ),
