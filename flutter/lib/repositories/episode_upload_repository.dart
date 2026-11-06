@@ -283,7 +283,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
         ? null
         : await _client
             .from('episodes')
-            .select('"AudioUrl","ThumbnailUrl"')
+            .select('"AudioUrl","ThumbnailUrl","Guid"')
             .eq('PublicId', int.tryParse(draft.id!) ?? -1)
             .eq('CreatorId', _userId)
             .maybeSingle();
@@ -312,6 +312,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       row.remove('CreatedAt');
       row.remove('PlayCount');
       row.remove('PublishedAt');
+      if (existing?['Guid'] != null) row['Guid'] = existing!['Guid'];
       row['UpdatedAt'] = DateTime.now().toUtc().toIso8601String();
       final updated = await _client
           .from('episodes')
@@ -353,7 +354,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     if (draft.id != null && int.tryParse(draft.id!) != null) {
       existingEpisode = await _client
           .from('episodes')
-          .select('AudioUrl,ThumbnailUrl')
+          .select('AudioUrl,ThumbnailUrl,PublishedAt,Guid')
           .eq('PublicId', int.parse(draft.id!))
           .eq('CreatorId', _userId)
           .maybeSingle();
@@ -397,7 +398,12 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       // Preserve counters and creation date when updating an existing row.
       row.remove('CreatedAt');
       row.remove('PlayCount');
-      row.remove('PublishedAt');
+      // Preserve the first publication date, but set it when a draft is first published.
+      if (existing?['PublishedAt'] != null) {
+        row['PublishedAt'] = existing!['PublishedAt'];
+      }
+      // RSS identifiers must not change when an episode's audio is replaced.
+      if (existing?['Guid'] != null) row['Guid'] = existing!['Guid'];
       row['UpdatedAt'] = DateTime.now().toUtc().toIso8601String();
       final updated = await _client
           .from('episodes')
