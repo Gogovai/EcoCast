@@ -209,7 +209,8 @@ async function handleWebhookEvent(event: Stripe.Event) {
     return { received: true };
   }
 
-  if (event.type !== 'checkout.session.completed') {
+  if (event.type !== 'checkout.session.completed' &&
+      event.type !== 'checkout.session.async_payment_succeeded') {
     return { received: true, skipped: event.type };
   }
   const session = event.data.object as Stripe.Checkout.Session;
@@ -218,6 +219,12 @@ async function handleWebhookEvent(event: Stripe.Event) {
   if (!userId) return { received: true, skipped: 'no_user' };
 
   if (metadata.mode === 'coins') {
+    // Checkout completion alone does not prove an asynchronous payment settled.
+    // Stripe may emit checkout.session.completed while payment_status is unpaid.
+    // Credit only paid sessions, including later async_payment_succeeded events.
+    if (session.payment_status !== 'paid') {
+      return { received: true, skipped: 'payment_not_paid' };
+    }
     await assertRpcSuccess('record_stripe_coin_purchase', {
       p_user_id: userId,
       p_coin_amount: Number(metadata.coins ?? 0),
