@@ -167,6 +167,12 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Verify mirrored Supabase functions stay identical
+        run: |
+          set -euo pipefail
+          cmp supabase/functions/push-notify/index.ts flutter/supabase/functions/push-notify/index.ts
+      - name: Type-check APNs push notification handler
+        run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/push-notify/index.ts
       - name: Type-check Paystack checkout and webhook
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/mobile-money-checkout/index.ts
       - name: Type-check Stripe checkout and webhook
