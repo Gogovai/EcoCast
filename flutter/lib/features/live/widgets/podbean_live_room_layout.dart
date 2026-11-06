@@ -1343,7 +1343,6 @@ class _BottomBar extends ConsumerStatefulWidget {
 }
 
 class _BottomBarState extends ConsumerState<_BottomBar> {
-  bool _focused = false;
   double _bgVolume = 0.35;
 
   @override
@@ -1475,12 +1474,12 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   replyToComment: widget.replyTo,
                   onCancelReply: widget.onCancelReply,
                   roomJoined: true,
-                  onFocusChanged: (focused) {
-                    if (mounted) setState(() => _focused = focused);
-                  },
+                  // The native keyboard inset controls action visibility;
+                  // focus alone must not hide the closed-keyboard controls.
+                  onFocusChanged: (_) {},
                 ),
               ),
-              if (!keyboardVisible && !_focused) ...[
+              if (!keyboardVisible) ...[
                 const SizedBox(width: 6),
                 if (!widget.isHost)
                   if (isPending)
