@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/animations/app_animations.dart';
@@ -13,10 +15,10 @@ import '../../../core/theme/app_gradients.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/share_destination_icon.dart';
 import 'solid_panel.dart';
 import '../share_data.dart';
 import '../share_provider.dart';
-import 'share_brand_icons.dart';
 import 'qr_code_widget.dart';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -63,6 +65,7 @@ class _ShareSheetHost extends ConsumerStatefulWidget {
 
 class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
   final GlobalKey _qrKey = GlobalKey();
+  bool _sharing = false;
 
   @override
   void initState() {
@@ -225,23 +228,18 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
     ];
 
     return SizedBox(
-      height: 110,
-      child: GridView.builder(
+      height: 114,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: AppSpacing.s,
-          crossAxisSpacing: AppSpacing.s,
-          childAspectRatio: 0.85,
-        ),
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.s),
         itemCount: platforms.length,
         itemBuilder: (context, index) {
           final platform = platforms[index];
           return _PlatformButton(
             platform: platform,
             isHighlighted: state.lastSharedPlatform == platform,
-            onTap: () => _handleShare(platform),
+            onTap: _sharing ? null : () => _handleShare(platform),
           );
         },
       ),
@@ -352,19 +350,65 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
   }
 
   Future<void> _handleShare(SharePlatform platform) async {
-    final notifier = ref.read(shareProvider.notifier);
-    final url = await notifier.shareToPlatform(
-      platform,
-      widget.roomId,
-      widget.roomTitle,
-    );
-
-    if (url != null && mounted) {
-      final uri = Uri.parse(url);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    try {
+      final notifier = ref.read(shareProvider.notifier);
+      final url = await notifier.shareToPlatform(
+        platform,
+        widget.roomId,
+        widget.roomTitle,
+      );
+      if (!mounted) return;
+      if (platform == SharePlatform.qrCode) {
+        return; // Expands the in-sheet QR code; not an external share.
       }
+      if (platform == SharePlatform.copyLink) {
+        await notifier.recordSuccessfulShare(widget.roomId, platform);
+        _showShareMessage('Link copied');
+        return;
+      }
+      if (url == null || url.isEmpty) {
+        throw StateError('The share link is unavailable.');
+      }
+      if (platform == SharePlatform.nativeShare ||
+          platform == SharePlatform.inviteFriends) {
+        await SharePlus.instance.share(
+          ShareParams(
+            text: 'Join ${widget.roomTitle} on EcoCast\n$url',
+            subject: widget.roomTitle,
+          ),
+        );
+        _showShareMessage('Share options opened');
+      } else if (platform == SharePlatform.instagram) {
+        // Instagram does not support a universal web share intent for links.
+        await Clipboard.setData(ClipboardData(text: url));
+        _showShareMessage('Link copied — paste it into Instagram');
+      } else {
+        final uri = Uri.parse(url);
+        if (!await canLaunchUrl(uri) ||
+            !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+          throw StateError('Could not open ${platform.label}.');
+        }
+        _showShareMessage('Opened ${platform.label} sharing');
+      }
+      await notifier.recordSuccessfulShare(widget.roomId, platform);
+    } catch (_) {
+      if (mounted) _showShareMessage('Could not share. Please try again.');
+    } finally {
+      if (mounted) setState(() => _sharing = false);
     }
+  }
+
+  void _showShareMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 }
 
@@ -525,7 +569,7 @@ class _PlatformButton extends StatefulWidget {
   });
 
   final SharePlatform platform;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool isHighlighted;
 
   @override
@@ -535,76 +579,66 @@ class _PlatformButton extends StatefulWidget {
 class _PlatformButtonState extends State<_PlatformButton> {
   bool _pressed = false;
 
-  Widget _brandIcon(SharePlatform p) {
-    const sz = 18.0;
-    return switch (p) {
-      SharePlatform.whatsapp => const WhatsAppIcon(size: sz),
-      SharePlatform.facebook => const FacebookIcon(size: sz),
-      SharePlatform.x => const XIcon(size: sz),
-      SharePlatform.telegram => const TelegramIcon(size: sz),
-      SharePlatform.instagram => const InstagramIcon(size: sz),
-      _ => Icon(p.icon, size: sz, color: p.color),
-    };
-  }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.platform;
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
+    return Semantics(
+      label: 'Share via ${p.label}',
+      button: true,
       child: AnimatedScale(
-        scale: _pressed ? 0.92 : 1,
+        scale: _pressed ? 0.96 : 1,
         duration: AppAnimations.press,
-        child: AnimatedContainer(
-          duration: AppAnimations.toggle,
-          decoration: BoxDecoration(
-            color: widget.isHighlighted
-                ? p.color.withValues(alpha: 0x1A / 255)
-                : Colors.white.withValues(alpha: 0.05),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHighlightChanged: (pressed) {
+              if (mounted) setState(() => _pressed = pressed);
+            },
             borderRadius: BorderRadius.circular(AppRadius.m),
-            border: Border.all(
-              color: widget.isHighlighted
-                  ? p.color.withValues(alpha: 0.5)
-                  : Colors.white.withValues(alpha: 0.08),
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: p.color.withValues(alpha: 0x15 / 255),
-                  shape: BoxShape.circle,
-                ),
-                child: _brandIcon(p),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                p.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.micro,
-                  fontWeight: FontWeight.w600,
+            child: AnimatedContainer(
+              width: 86,
+              duration: AppAnimations.toggle,
+              decoration: BoxDecoration(
+                color: widget.isHighlighted
+                    ? p.color.withValues(alpha: 0.13)
+                    : Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(AppRadius.m),
+                border: Border.all(
                   color: widget.isHighlighted
-                      ? AppColors.onImage
-                      : AppColors.onImageTertiary,
+                      ? p.color.withValues(alpha: 0.6)
+                      : Colors.white.withValues(alpha: 0.09),
                 ),
               ),
-            ],
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ShareDestinationIcon(
+                    assetPath: p.assetPath,
+                    brandColor: p.color,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    p.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.micro,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onImage,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+
 }
 
 /// Glass pill toggle button.
