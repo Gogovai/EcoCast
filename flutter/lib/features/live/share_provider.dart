@@ -17,6 +17,7 @@ class ShareSheetState {
     this.showStats = false,
     this.copiedLink = false,
     this.lastSharedPlatform,
+    this.errorMessage,
   });
 
   final String shareLink;
@@ -28,6 +29,7 @@ class ShareSheetState {
   final bool showStats;
   final bool copiedLink;
   final SharePlatform? lastSharedPlatform;
+  final String? errorMessage;
 
   ShareSheetState copyWith({
     String? shareLink,
@@ -39,6 +41,7 @@ class ShareSheetState {
     bool? showStats,
     bool? copiedLink,
     SharePlatform? Function()? lastSharedPlatform,
+    String? Function()? errorMessage,
   }) {
     return ShareSheetState(
       shareLink: shareLink ?? this.shareLink,
@@ -50,6 +53,7 @@ class ShareSheetState {
       showStats: showStats ?? this.showStats,
       copiedLink: copiedLink ?? this.copiedLink,
       lastSharedPlatform: lastSharedPlatform != null ? lastSharedPlatform() : this.lastSharedPlatform,
+      errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
     );
   }
 }
@@ -69,24 +73,33 @@ class ShareNotifier extends Notifier<ShareSheetState> {
   Future<void> loadData(int roomId) async {
     _roomId = roomId;
     _refreshTimer?.cancel();
-    final results = await Future.wait([
-      _repo.getShareLink(roomId),
-      _repo.getInviteCode(roomId),
-      _repo.getShareStats(roomId),
-      _repo.getRecentShares(roomId),
-    ]);
-    if (!ref.mounted) return;
-    state = state.copyWith(
-      shareLink: results[0] as String,
-      inviteCode: results[1] as String,
-      stats: () => results[2] as ShareStats,
-      recentShares: results[3] as List<ShareEvent>,
-      isLoading: false,
-    );
-    _refreshTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      final id = _roomId;
-      if (id != null && ref.mounted) _refreshStats(id);
-    });
+    state = const ShareSheetState();
+    try {
+      final results = await Future.wait([
+        _repo.getShareLink(roomId),
+        _repo.getInviteCode(roomId),
+        _repo.getShareStats(roomId),
+        _repo.getRecentShares(roomId),
+      ]);
+      if (!ref.mounted || _roomId != roomId) return;
+      state = state.copyWith(
+        shareLink: results[0] as String,
+        inviteCode: results[1] as String,
+        stats: () => results[2] as ShareStats,
+        recentShares: results[3] as List<ShareEvent>,
+        isLoading: false,
+      );
+      _refreshTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+        final id = _roomId;
+        if (id != null && ref.mounted) _refreshStats(id);
+      });
+    } catch (_) {
+      if (!ref.mounted || _roomId != roomId) return;
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: () => 'Could not load sharing options. Please retry.',
+      );
+    }
   }
 
   Future<void> _refreshStats(int roomId) async {
@@ -105,7 +118,8 @@ class ShareNotifier extends Notifier<ShareSheetState> {
 
   Future<void> copyLink() async {
     final link = state.shareLink;
-    if (link.isNotEmpty) await Clipboard.setData(ClipboardData(text: link));
+    if (link.isEmpty) throw StateError('Share link is not available.');
+    await Clipboard.setData(ClipboardData(text: link));
     state = state.copyWith(copiedLink: true);
     Future.delayed(const Duration(seconds: 2), () {
       if (ref.mounted && state.copiedLink) state = state.copyWith(copiedLink: false);
@@ -113,8 +127,8 @@ class ShareNotifier extends Notifier<ShareSheetState> {
   }
 
   Future<String?> shareToPlatform(SharePlatform platform, int roomId, String roomTitle) async {
-    await _repo.recordShare(roomId, platform);
-    state = state.copyWith(lastSharedPlatform: () => platform);
+    // Recording a share before opening its destination inflates analytics
+    // when the platform launch fails. Call recordSuccessfulShare afterwards.
     if (platform == SharePlatform.copyLink) {
       await copyLink();
       return null;
@@ -124,6 +138,15 @@ class ShareNotifier extends Notifier<ShareSheetState> {
       return null;
     }
     return _repo.getPlatformLink(platform, roomId, roomTitle);
+  }
+
+  Future<void> recordSuccessfulShare(int roomId, SharePlatform platform) async {
+    state = state.copyWith(lastSharedPlatform: () => platform);
+    try {
+      await _repo.recordShare(roomId, platform);
+    } catch (_) {
+      // Analytics must not turn a successful user share into an error.
+    }
   }
 
   void toggleQrCode() => state = state.copyWith(showQrCode: !state.showQrCode);

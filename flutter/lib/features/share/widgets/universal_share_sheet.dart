@@ -21,6 +21,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/share_destination_icon.dart';
 import 'share_content_preview.dart';
 
 /// Opens the universal share sheet for the given content.
@@ -347,6 +348,7 @@ class _UniversalShareContentState
   bool _copied = false;
   Timer? _copyResetTimer;
   SharePlatform? _lastSharedPlatform;
+  bool _sharing = false;
 
   @override
   void dispose() {
@@ -404,7 +406,7 @@ class _UniversalShareContentState
               platforms: widget.config.effectivePlatforms,
               content: widget.content,
               lastSharedPlatform: _lastSharedPlatform,
-              onShare: (platform) => _handleShare(platform),
+              onShare: _sharing ? null : (platform) => _handleShare(platform),
             ),
           ),
         ],
@@ -480,26 +482,43 @@ class _UniversalShareContentState
   }
 
   Future<void> _handleShare(SharePlatform platform) async {
-    final service = ref.read(shareServiceProvider);
-    setState(() => _lastSharedPlatform = platform);
-
-    final result = await service.shareToPlatform(
-      platform,
-      widget.content,
-      positionSeconds: widget.initialPositionSeconds,
-      referrerId: widget.referrerId,
-    );
-
-    if (result.success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Shared to ${platform.label}'),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ),
+    if (_sharing) return;
+    if (platform == SharePlatform.qrCode) {
+      widget.onQrCodeToggle(!widget.showQrCode);
+      return;
+    }
+    setState(() => _sharing = true);
+    try {
+      final service = ref.read(shareServiceProvider);
+      final result = await service.shareToPlatform(
+        platform,
+        widget.content,
+        positionSeconds: widget.initialPositionSeconds,
+        referrerId: widget.referrerId,
       );
-    } else if (!result.success && mounted) {
-      _showError(result.error ?? 'Failed to share');
+      if (!mounted) return;
+      if (result.success) {
+        widget.config.onShareComplete?.call(result);
+        setState(() => _lastSharedPlatform = platform);
+        final message = result.copiedToClipboard ||
+                platform == SharePlatform.instagram
+            ? 'Link copied — paste it into ${platform.label}'
+            : platform == SharePlatform.nativeShare
+                ? 'Share options opened'
+                : 'Opened ${platform.label} sharing';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      } else {
+        widget.config.onError?.call(result.error ?? 'Could not open sharing');
+        _showError(result.error ?? 'Could not open sharing');
+      }
+    } finally {
+      if (mounted) setState(() => _sharing = false);
     }
   }
 
@@ -647,12 +666,12 @@ class _PlatformGrid extends StatelessWidget {
   final List<SharePlatform> platforms;
   final ShareContent content;
   final SharePlatform? lastSharedPlatform;
-  final ValueChanged<SharePlatform> onShare;
+  final ValueChanged<SharePlatform>? onShare;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 110,
+      height: 112,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -664,7 +683,7 @@ class _PlatformGrid extends StatelessWidget {
             platform: platform,
             content: content,
             isHighlighted: lastSharedPlatform == platform,
-            onTap: () => onShare(platform),
+            onTap: onShare == null ? null : () => onShare!(platform),
           );
         },
       ),
@@ -683,7 +702,7 @@ class _PlatformButton extends StatefulWidget {
 
   final SharePlatform platform;
   final ShareContent content;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool isHighlighted;
 
   @override
@@ -697,76 +716,60 @@ class _PlatformButtonState extends State<_PlatformButton> {
   Widget build(BuildContext context) {
     final p = widget.platform;
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
+    return Semantics(
+      button: true,
+      label: 'Share via ${p.label}',
       child: AnimatedScale(
-        scale: _pressed ? 0.92 : 1,
+        scale: _pressed ? 0.96 : 1,
         duration: AppAnimations.press,
-        child: AnimatedContainer(
-          duration: AppAnimations.toggle,
-          width: 80,
-          decoration: BoxDecoration(
-            color: widget.isHighlighted
-                ? p.brandColor.withValues(alpha: 0x1A / 255)
-                : Colors.white.withValues(alpha: 0.05),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
             borderRadius: BorderRadius.circular(AppRadius.m),
-            border: Border.all(
-              color: widget.isHighlighted
-                  ? p.brandColor.withValues(alpha: 0.5)
-                  : Colors.white.withValues(alpha: 0.08),
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: p.brandColor.withValues(alpha: 0x15 / 255),
-                  shape: BoxShape.circle,
-                ),
-                child: _buildBrandIcon(p),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                p.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.micro,
-                  fontWeight: FontWeight.w600,
+            onHighlightChanged: (pressed) {
+              if (mounted) setState(() => _pressed = pressed);
+            },
+            onTap: widget.onTap,
+            child: AnimatedContainer(
+              duration: AppAnimations.toggle,
+              width: 86,
+              decoration: BoxDecoration(
+                color: widget.isHighlighted
+                    ? p.brandColor.withValues(alpha: 0.13)
+                    : Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(AppRadius.m),
+                border: Border.all(
                   color: widget.isHighlighted
-                      ? AppColors.textPrimary
-                      : AppColors.textTertiary,
+                      ? p.brandColor.withValues(alpha: 0.6)
+                      : Colors.white.withValues(alpha: 0.09),
                 ),
               ),
-            ],
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ShareDestinationIcon(
+                    assetPath: p.assetPath,
+                    brandColor: p.brandColor,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    p.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.micro,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
-  }
-
-  Widget _buildBrandIcon(SharePlatform p) {
-    // Use the asset path for proper brand icons
-    if (p.assetPath.isNotEmpty) {
-      return Image.asset(
-        p.assetPath,
-        width: 20,
-        height: 20,
-        color: p.brandColor,
-        errorBuilder: (_, _, _) =>
-            Icon(Icons.share_rounded, size: 18, color: p.brandColor),
-      );
-    }
-    return Icon(Icons.share_rounded, size: 18, color: p.brandColor);
   }
 }
 

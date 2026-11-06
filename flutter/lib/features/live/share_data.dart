@@ -33,6 +33,19 @@ enum SharePlatform {
         SharePlatform.nativeShare => 'More',
       };
 
+  /// Local SVG artwork shared with the universal sheet.
+  String get assetPath => switch (this) {
+        SharePlatform.copyLink => 'assets/icons/share/share_copy_link.svg',
+        SharePlatform.whatsapp => 'assets/icons/share/share_whatsapp.svg',
+        SharePlatform.facebook => 'assets/icons/share/share_facebook.svg',
+        SharePlatform.x => 'assets/icons/share/share_x.svg',
+        SharePlatform.telegram => 'assets/icons/share/share_telegram.svg',
+        SharePlatform.instagram => 'assets/icons/share/share_instagram.svg',
+        SharePlatform.inviteFriends => 'assets/icons/share/share_invite.svg',
+        SharePlatform.qrCode => 'assets/icons/share/share_qr.svg',
+        SharePlatform.nativeShare => 'assets/icons/share/share_more.svg',
+      };
+
   IconData get icon => switch (this) {
         SharePlatform.copyLink => Icons.link_rounded,
         SharePlatform.whatsapp => Icons.chat_rounded,
