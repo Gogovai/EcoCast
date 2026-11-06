@@ -120,7 +120,7 @@ class SupabaseShareRepository implements ShareRepository {
     return switch (platform) {
       SharePlatform.whatsapp => 'https://wa.me/?text=$title%20$encoded',
       SharePlatform.facebook => 'https://www.facebook.com/sharer/sharer.php?u=$encoded',
-      SharePlatform.x => 'https://twitter.com/intent/tweet?text=$title&url=$encoded',
+      SharePlatform.x => 'https://x.com/intent/post?text=$title&url=$encoded',
       SharePlatform.telegram => 'https://t.me/share/url?url=$encoded&text=$title',
       SharePlatform.instagram => link,
       SharePlatform.inviteFriends => link,

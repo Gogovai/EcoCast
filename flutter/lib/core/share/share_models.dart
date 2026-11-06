@@ -296,7 +296,7 @@ enum SharePlatform {
       SharePlatform.facebook =>
         'https://www.facebook.com/sharer/sharer.php?u=${Uri.encodeComponent(canonicalUrl)}',
       SharePlatform.x =>
-        'https://twitter.com/intent/tweet?text=$encodedTitle&url=$encodedUrl',
+        'https://x.com/intent/post?text=$encodedTitle&url=$encodedUrl',
       SharePlatform.telegram =>
         'https://t.me/share/url?url=$encodedUrl&text=$encodedTitle',
       SharePlatform.instagram => canonicalUrl,
