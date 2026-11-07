@@ -8,7 +8,7 @@
 
 - **Live Supabase, verified:** project healthy; 128 applied migration versions; 7 compatible feature-parity tables restored with RLS; ended-room invariant trigger present; 0 ended rooms marked recording/music-playing; 2 missing FK indexes added and rechecked; anon profile/recording-metadata privileges denied. Active functions include `mobile-money-checkout` v34 and `finalize-live-recording` v28.
 - **GitHub branch, not built:** code corrections for web file-picker MIME, podcast artwork, stage invitations, background-audio errors, LiveKit end/recording, responsive four-column live stage, comment overflow, safe production startup, real profile avatar placeholder and honest verification display. Tests were committed, **not run**.
-- **External deployments not asserted:** LiveKit Python background-music worker has NOT been deployed; Netlify PR preview status alone is not a verified Flutter release; Vercel statuses report plan build-rate-limit. GitHub Actions runner provisioning fails independently. **All nine app Edge Function entrypoint sources matched the active Supabase versions after safely deploying `push-notify` v29 and `rss-feed` v17; function activation is not an E2E success test.**
+- **External deployments not asserted:** LiveKit Python background-music worker has NOT been deployed; Netlify PR preview is not a verified Flutter release. Vercel project is not live; an earlier PR commit `e19b2c1` is READY in a protected preview while current PR HEAD is newer. See `VERCEL_PREVIEW_CHECKPOINT_2026-11-07.md`. GitHub Actions runner provisioning fails independently. **All nine app Edge Function entrypoint sources matched the active Supabase versions after safely deploying `push-notify` v29 and `rss-feed` v17; function activation is not an E2E success test.**
 - **Not safe to cut over yet:** authenticated profile/member RLS restrictions; `super_chats` financial table/coin debit; private recording drafts (objects remain in public audio bucket); historic `fan_clubs` compatibility (old bigint version does not match modern UUID/tier design).
 - **Explicit user deferrals:** Paystack/Mobile Money provider secrets and transaction sandbox webhook verification, Play Store signing and listings, and native iOS/Android/Windows release. Never paste a secret into a commit or build command.
 
@@ -55,6 +55,10 @@ Run the committed `scripts/validate_ecocast_web.ps1` from the repo root in **Pow
 After local success, manually test **separate** Chrome/incognito sessions: real signup/login -> Discover -> profile/avatar -> creator episode upload/play -> live room host/listener -> invite/decline/accept/cohost -> microphone sound in listener -> chat/replies/moderation -> mixed music/recording -> preview draft/publish -> settings/logout. Capture browser logs and exact failing files in the PR. Only then review the remaining staging-dependent SQL, LiveKit deployment and final merge.
 
 **Never mark PR #77 ready for review just because a source check passed. Keep release HOLD until every required runtime gate has evidence.**
+
+## Vercel preview/source parity checkpoint
+
+The connected Vercel project reports `live=false`; one older PR commit `e19b2c1` has a READY preview, but this does not contain subsequent Flutter fixes. Build events are inaccessible via the connected API (404), preview is SSO-protected and UI validation is pending. See [VERCEL_PREVIEW_CHECKPOINT_2026-11-07.md](VERCEL_PREVIEW_CHECKPOINT_2026-11-07.md). Keep PR as draft and production unchanged.
 
 ## Follow-up code integrity and cleanup
 
