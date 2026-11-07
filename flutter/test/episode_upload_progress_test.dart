@@ -50,6 +50,65 @@ void main() {
     expect(container.read(episodeUploadProvider).draft.hasAudio, isFalse);
   });
 
+  test('clearing upload progress removes a stale error', () {
+    final errored = const EpisodeUploadState().copyWith(
+      progress: const EpisodeUploadProgress(
+        status: EpisodeUploadStatus.error,
+        error: 'The previous file failed.',
+      ),
+    );
+    expect(errored.hasError, isTrue);
+
+    final recovered = errored.copyWith(clearProgress: true);
+    expect(recovered.progress, isNull);
+    expect(recovered.hasError, isFalse);
+  });
+
+  test('choosing another audio file clears the previous upload error', () async {
+    final container = ProviderContainer(
+      overrides: [
+        episodeUploadRepositoryProvider.overrideWithValue(
+          _PendingEpisodeRepository(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(episodeUploadProvider);
+    final notifier = container.read(episodeUploadProvider.notifier);
+
+    await notifier.publish();
+    expect(container.read(episodeUploadProvider).hasError, isTrue);
+
+    notifier.setAudioFile(
+      'retry.mp3',
+      Uint8List.fromList([0x49, 0x44, 0x33]),
+    );
+    expect(container.read(episodeUploadProvider).hasError, isFalse);
+    expect(container.read(episodeUploadProvider).draft.hasAudio, isTrue);
+  });
+
+  test('saving a draft dismisses the blocking progress state', () async {
+    final container = ProviderContainer(
+      overrides: [
+        episodeUploadRepositoryProvider.overrideWithValue(
+          _PendingEpisodeRepository(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(episodeUploadProvider);
+    final notifier = container.read(episodeUploadProvider.notifier);
+
+    notifier.updateTitle('Unpublished draft');
+    await notifier.saveDraft();
+
+    final saved = container.read(episodeUploadProvider);
+    expect(saved.draft.id, '1');
+    expect(saved.isSavingDraft, isFalse);
+    expect(saved.progress?.status, EpisodeUploadStatus.idle);
+    expect(saved.hasError, isFalse);
+  });
+
   test(
     'publish enters uploading state before the repository completes',
     () async {
