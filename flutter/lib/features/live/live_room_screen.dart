@@ -1014,6 +1014,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                 ? CreatorLiveRoomLayout(
                     room: room,
                     onExitRequest: _handleExitRequest,
+                    onEndRequest: () => _endHostRoom(),
                   )
                 : PodbeanLiveRoomLayout(
                     room: room,
