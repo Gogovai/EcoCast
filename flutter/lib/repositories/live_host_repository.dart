@@ -916,9 +916,19 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Sign in to update the room backdrop.');
-    var ext = extension.toLowerCase();
-    const allowedExt = ['jpg', 'jpeg', 'png', 'webp'];
-    if (!allowedExt.contains(ext)) ext = 'jpg';
+    if (imageBytes.isEmpty) {
+      throw StateError('The selected room backdrop is empty.');
+    }
+    if (imageBytes.lengthInBytes > 10 * 1024 * 1024) {
+      throw StateError('Room backdrops must be 10 MB or smaller.');
+    }
+    final ext = extension.trim().toLowerCase().replaceFirst('.', '');
+    const allowedExt = {'jpg', 'jpeg', 'png', 'webp'};
+    if (!allowedExt.contains(ext)) {
+      // Do not rename HEIC/GIF bytes to JPEG: the Storage MIME and file
+      // contents would disagree, causing broken images on other devices.
+      throw StateError('Unsupported backdrop format. Choose JPG, PNG or WebP.');
+    }
     final path =
         '${user.id}/room-cover-${DateTime.now().millisecondsSinceEpoch}.$ext';
     await _client.storage
