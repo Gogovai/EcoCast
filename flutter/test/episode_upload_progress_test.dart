@@ -7,6 +7,9 @@ import 'package:ecocast/repositories/episode_upload_repository.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   test('picked MP3 keeps original filename for web-safe Storage extension', () async {
@@ -48,6 +51,28 @@ void main() {
     );
     await expectLater(notifier.usePickedAudioFile(invalid), throwsStateError);
     expect(container.read(episodeUploadProvider).draft.hasAudio, isFalse);
+  });
+
+  test('unsigned-in episode saves stop before any media upload', () async {
+    final requests = <http.Request>[];
+    final client = SupabaseClient(
+      'https://example.supabase.co',
+      'test-anon-key',
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        return http.Response('Unexpected network request', 500);
+      }),
+    );
+    addTearDown(client.dispose);
+    final repository = SupabaseEpisodeUploadRepository(client: client);
+    const draft = EpisodeDraft(
+      title: 'Not yet signed in',
+      description: 'Do not upload media.',
+    );
+
+    await expectLater(repository.publish(draft), throwsStateError);
+    await expectLater(repository.saveDraft(draft), throwsStateError);
+    expect(requests, isEmpty);
   });
 
   test('clearing upload progress removes a stale error', () {
