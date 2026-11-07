@@ -69,7 +69,8 @@ try {
     'test\live_comment_bubble_overflow_test.dart',
     'test\environment_config_test.dart',
     'test\app_user_identity_test.dart',
-    'test\auth_form_validation_test.dart'
+    'test\auth_form_validation_test.dart',
+    'test\profile_setup_skip_test.dart'
   )
   Invoke-Checked 'dart' (@('format') + $touched)
   Invoke-Checked 'flutter' @('analyze')
