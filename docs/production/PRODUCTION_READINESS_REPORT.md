@@ -17,7 +17,8 @@ This report supersedes the earlier production-readiness report at this path. It 
 | Formatting gate | **FAIL** | 267 files would change |
 | Edge Function type check | **PASS** | `deno check` exit 0 after fixes |
 | Edge Function lint | **FAIL (style)** | 25 problems; no repo lint config |
-| Web release build | **PASS with CI flag** | `--no-tree-shake-icons`, 466 s |
+| Web release build | **PASS with CI flag** | `--no-tree-shake-icons`, 416.6 s on final audit-worktree run |
+| Web runtime smoke | **PARTIAL** | Chrome reached onboarding in demo mode; Supabase-dependent behavior unverified |
 | Default web command | **FAIL** | Dynamic `IconData` tree-shaking |
 | Android debug/release build | **BLOCKED** | Missing `jlink.exe` in configured JDK |
 | Windows release build | **BLOCKED** | Developer Mode/symlink support disabled |
@@ -64,7 +65,7 @@ This report supersedes the earlier production-readiness report at this path. It 
 5. Add rate limiting to `send_live_reaction`.
 6. Enable Supabase leaked-password protection.
 7. Resolve the formatting gate or explicitly exempt it in CI.
-8. Decide whether generated Windows plugin registrant files should be committed; remove the untracked `deno.lock` produced by the audit.
+8. Run a staging-configured Chrome smoke test; the local demo-mode smoke reached onboarding but logged that Supabase was not configured.
 
 ## 4. P2 Quality and Operations
 

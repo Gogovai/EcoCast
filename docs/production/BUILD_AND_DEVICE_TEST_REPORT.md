@@ -32,7 +32,7 @@
 | Target | Command | Result | Duration | Evidence |
 |---|---|---|---|---|
 | Web (default release) | `flutter build web --release` | **FAIL** | 430.9 s compile | Icon tree-shaking error at `lib/core/theme/icon_tokens.dart:149` |
-| Web (project CI command) | `flutter build web --release --no-tree-shake-icons` | **PASS** | 466.0 s | `build/web/main.dart.js`, 5,839,102 bytes |
+| Web (project CI command) | `flutter build web --release --no-tree-shake-icons` | **PASS** | 416.6 s (final audit-worktree run) | `build/web/main.dart.js`, 5,839,102 bytes |
 | Android debug | `flutter build apk --debug` | **FAIL (environment)** | 175.9 s | `JdkImageTransform` cannot find `D:\Dev\Java\jdk-21\bin\jlink.exe` |
 | Android release | `flutter build apk --release` | **NOT RUN** | - | Same missing-`jlink` blocker; running it would repeat the debug failure |
 | Windows desktop release | `flutter build windows --release` | **FAIL (environment)** | - | `Building with plugins requires symlink support. Please enable Developer Mode.` |
@@ -87,7 +87,8 @@ Runtime/manual testing results:
 |---|---|---|
 | Android app launch and navigation | **NOT RUN** | APK build blocked; no emulator/device |
 | Windows desktop launch | **NOT RUN** | Windows build blocked by Developer Mode requirement |
-| Chrome/Edge manual smoke test | **NOT RUN** | No approved staging credentials or test accounts; web build produced but was not exercised interactively |
+| Chrome release smoke | **PARTIAL** | Local release bundle loaded and reached `#/onboarding`; no Supabase config was supplied, and the app logged `Bad state: Supabase is not configured` |
+| Edge manual smoke test | **NOT RUN** | Chrome smoke only; no configured staging account or backend |
 | Microphone/camera permissions | **BLOCKED** | No device/emulator; LiveKit credentials unavailable |
 | Background audio and playback | **BLOCKED** | No device; media assets and sandbox accounts not supplied |
 | Deep links (cold/warm start) | **BLOCKED** | Requires installed Android/iOS build and associated domains |
@@ -95,6 +96,17 @@ Runtime/manual testing results:
 | Payment sandbox flows | **BLOCKED** | Requires Stripe/Paystack sandbox credentials and test customers |
 
 Static analysis and widget/unit tests were executed instead; see `END_TO_END_TEST_RESULTS.md`.
+
+### 3.1 Chrome release smoke
+
+The release build was served locally and opened in Chrome. The page title was
+`EcoCast`, Flutter web elements initialized, and the route reached
+`#/onboarding`. The build used demo mode because no Supabase URL/key or staging
+account was supplied. Runtime logs included
+`Bad state: Supabase is not configured` during Firebase-service initialization.
+This confirms bundle startup and initial routing only; no authenticated,
+backend-dependent or full user journey was validated. No real-device testing
+was performed.
 
 ## 4. Logs
 
@@ -107,7 +119,7 @@ Static analysis and widget/unit tests were executed instead; see `END_TO_END_TES
 
 ## 5. Build Verdict
 
-- Web release is buildable and CI-compatible using the repository's documented `--no-tree-shake-icons` flag.
+- Web release is buildable and CI-compatible using the repository's documented `--no-tree-shake-icons` flag. Local Chrome startup reached onboarding in demo mode, but staging-backed runtime behavior remains unverified.
 - Android build is **BLOCKED by an incomplete local JDK**, not by application code.
 - Windows build is **BLOCKED by Developer Mode/symlink policy**.
 - iOS/macOS and all physical-device E2E testing are **NOT RUN**.

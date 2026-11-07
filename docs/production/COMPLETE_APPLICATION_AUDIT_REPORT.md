@@ -11,7 +11,7 @@
 
 EcoCast is a substantial Flutter application with a broad Supabase backend, LiveKit live audio, Stripe/Paystack monetization, FCM/APNs push and native sharing/deep-link integrations. The Flutter code now passes static analysis and the full local test suite, and the security-critical database paths were reviewed.
 
-The audit found one **critical production payment bug**: the Paystack webhook handler crashed on every success/refund event because of a block-scoped `data` shadowing error. That bug is fixed locally but **not deployed**. The audit also confirmed **high-severity schema/migration drift** (including a missing `super_chats` table), a latent super-chat direct-insert policy, medium-severity public exposure of profile PII columns and live-room/member metadata, and several lower-severity RPC hardening gaps.
+The audit found one **critical production payment bug**: the Paystack webhook handler crashed on every success/refund event because of a block-scoped `data` shadowing error. That bug is fixed locally but **not deployed**. The audit also confirmed **high-severity schema/migration drift** (including a missing `super_chats` table), a latent super-chat direct-insert policy, medium-severity public exposure of profile PII columns and live-room/member metadata, and several lower-severity RPC hardening gaps. The release web bundle built and a local Chrome smoke reached onboarding in demo mode; Supabase-dependent behavior was not verified because no staging configuration was supplied.
 
 **Overall production verdict: NOT READY.** The blocker list is actionable and mostly configuration/schema/security work; it is not evidence of a fundamentally unsound application architecture.
 
@@ -90,7 +90,8 @@ No client-side hardcoded service-role key, Stripe secret or Paystack secret was 
 | `deno check` (9 functions) | PASS after fixes |
 | `dart format --set-exit-if-changed` | FAIL, 267 files |
 | `flutter build web --release` | FAIL (icon tree-shaking) |
-| `flutter build web --release --no-tree-shake-icons` | PASS, 466 s |
+| `flutter build web --release --no-tree-shake-icons` | PASS, 416.6 s on final audit-worktree run |
+| Local Chrome release smoke | PARTIAL; onboarding reached in demo mode; Supabase provider reports unconfigured state |
 | `flutter build apk --debug` | FAIL (missing `jlink.exe`) |
 | `flutter build windows --release` | FAIL (Developer Mode) |
 | Production RLS probes | Sensitive tables protected; PII/live-room exposure confirmed |

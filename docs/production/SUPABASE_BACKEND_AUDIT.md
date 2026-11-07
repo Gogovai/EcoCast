@@ -175,6 +175,14 @@ Verified policies:
 
 ## 8. Evidence
 
+The live read-only production inspection and PostgREST probes were completed in
+the earlier audit pass. They were not repeated during final local re-verification
+on 2026-11-07; that pass had no configured staging integration credentials.
+Production observations below are retained from the recorded inspection evidence,
+while local migration/function review and Flutter/Deno checks were revalidated
+separately. No production writes, migrations, permission changes or deployments
+were performed.
+
 - `C:\Users\GOGOVAI\AppData\Local\Temp\opencode\applied_migrations.json`
 - `C:\Users\GOGOVAI\AppData\Local\Temp\opencode\deployed_tables.json`
 - `C:\Users\GOGOVAI\AppData\Local\Temp\opencode\fn_sql\*.sql`

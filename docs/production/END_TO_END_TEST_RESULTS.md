@@ -20,17 +20,35 @@ A feature is marked **PASS** only where an executed test covers it. Widget/unit 
 |---|---|---|
 | `flutter pub get` | PASS | Dependencies resolved |
 | `dart format --output=none --set-exit-if-changed lib test` | **FAIL** | 367 files checked, 267 would change |
-| `flutter analyze` | **PASS** | 0 issues (138.6 s) |
+| `flutter analyze` | **PASS** | 0 issues on final audit-worktree re-run (190.3 s) |
 | `flutter test --reporter compact` | **PASS** | 169/169 tests, exit 0 |
 | `flutter test --coverage` | **PASS** | 169/169 tests; 20.08% line coverage (3,692/18,388) |
-| `deno check` on 9 Edge Functions | **PASS after fixes** | Exit 0; initially 30 type errors in 3 functions |
+| `deno check` on 9 Edge Functions | **PASS after fixes** | All 9 passed; Stripe required `--node-modules-dir=auto` |
 | `deno lint` on 9 Edge Functions | **FAIL (style)** | 25 problems: inline imports, 2 unused catches, 1 explicit `any`; no repo lint config |
-| `flutter build web --release --no-tree-shake-icons` | **PASS** | 466.0 s; 5.84 MB `main.dart.js` |
+| `flutter build web --release --no-tree-shake-icons` | **PASS** | Final audit-worktree build: 416.6 s; 5.84 MB `main.dart.js` |
 | `flutter build web --release` | **FAIL** | Non-constant `IconData` tree-shaking limitation |
 | `flutter build apk --debug` | **FAIL (environment)** | Missing `jlink.exe` in configured JDK |
 | `flutter build windows --release` | **FAIL (environment)** | Developer Mode/symlink support disabled |
 
 Coverage artifact: `flutter/coverage/lcov.info`.
+
+### 2.1 Final audit-worktree re-verification
+
+The committed audit branch `audit/ecocast-complete-20261106` was rechecked on
+2026-11-07:
+
+- `flutter pub get`: PASS.
+- `dart format --output=none --set-exit-if-changed lib test`: FAIL; 267 of 367
+  Dart files would be reformatted. No mass-format change was applied.
+- `flutter analyze`: PASS, 0 issues.
+- `flutter test --coverage`: PASS, 169 tests; `lcov.info` reports 3,692 of
+  18,388 lines hit (20.08%) across 129 files.
+- The narrow-phone bottom-navigation regression test: PASS.
+- `deno check`: all 9 Edge Function entrypoints passed. Eight passed with the
+  default command; Stripe passed with `--node-modules-dir=auto` because the
+  default check could not resolve `npm:@types/node`.
+- GitHub Actions run 42170110970 for the audited baseline failed all six jobs
+  before any steps ran. This is not a CI test result.
 
 ## 3. Automated Test Inventory
 
@@ -135,6 +153,7 @@ Status legend: **PASS** = executed and verified; **FAIL** = executed and failed;
 | Empty states | **PARTIAL** | Widget tests cover some empty states |
 | Offline behavior | **PARTIAL** | `offline_cache_test`; no airplane-mode device test |
 | Error recovery | **PARTIAL** | Auth error tests; no network-fault integration test |
+| Local Chrome release smoke | **PARTIAL** | Release bundle loaded and reached `#/onboarding`; app ran in demo mode and logged `Bad state: Supabase is not configured`; authenticated/backend flows were unavailable |
 
 ## 5. Runtime E2E Blockers
 
@@ -152,6 +171,7 @@ Status legend: **PASS** = executed and verified; **FAIL** = executed and failed;
 ## 6. Verdict
 
 - Executed Flutter automated tests: **PASS (169/169)**.
+- Local Chrome release smoke: **PARTIAL**; it confirms Flutter startup/navigation only, not a configured application flow.
 - Static/backend review: **completed for security-critical paths**.
 - End-to-end functional testing across authentication, podcast, live, monetization, sharing and notifications: **NOT RUN / BLOCKED**.
 - No unexecuted journey is reported as passed.

@@ -77,6 +77,7 @@ These changes were required to reach a clean analyzer and a green test suite.
 - `flutter test`: 169/169 passed
 - `flutter test --coverage`: 169/169 passed; 20.08% line coverage (3,692/18,388 lines)
 - `deno check` across all 9 Edge Function entrypoints: exit 0
+- `flutter build web --release --no-tree-shake-icons`: passed in 416.6 seconds on the final audit-worktree run; local Chrome smoke reached onboarding in demo mode, but logged that Supabase is not configured.
 
 ## 4. Unresolved Defects and Risks
 
@@ -94,8 +95,7 @@ These changes were required to reach a clean analyzer and a green test suite.
 | `dart format` gate reports 267 files would change | Low | Unresolved; intentionally not mass-formatted |
 | Android build blocked by missing `jlink.exe` in configured JDK | Environment | Unresolved; install full JDK |
 | Windows build blocked by disabled Developer Mode | Environment | Unresolved; enable symlink support |
-| Generated Windows plugin registrant files are modified by `flutter pub get` | Housekeeping | Revert before commit unless dependency changes are intended |
-| `flutter/deno.lock` is an untracked artifact of `deno check` | Housekeeping | Remove before commit |
+| Generated Windows plugin registrant changes and `flutter/deno.lock` | Housekeeping | Resolved: generated changes restored and lockfile removed after validation |
 
 ## 5. Changed Files in This Audit
 
@@ -116,13 +116,13 @@ flutter/test/live_composer_test.dart
 flutter/test/share_destination_icons_test.dart
 ```
 
-Generated/modified but not app code:
+Temporary validation artifacts (cleaned after verification):
 
 ```
 flutter/windows/flutter/generated_plugin_registrant.cc
 flutter/windows/flutter/generated_plugin_registrant.h
 flutter/windows/flutter/generated_plugins.cmake
-flutter/deno.lock (untracked)
+flutter/deno.lock
 ```
 
 ## 6. Regression Testing
