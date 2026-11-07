@@ -49,10 +49,13 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
       return;
     }
     try {
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) throw StateError('Sign in to edit your recordings.');
       final row = await client
           .from('episodes')
           .select('"PublicId","Title","Description","Tags","Status","IsPublished","AudioUrl"')
           .eq('PublicId', widget.episodeId)
+          .eq('CreatorId', userId)
           .maybeSingle();
       if (row == null) throw StateError('Recording episode not found.');
       final audioUrl = row['AudioUrl'] as String?;
@@ -97,16 +100,34 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
           .where((tag) => tag.isNotEmpty)
           .take(30)
           .toList(growable: false);
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) throw StateError('Sign in to edit your recordings.');
       final now = DateTime.now().toUtc().toIso8601String();
-      await client.from('episodes').update({
+      final updates = <String, dynamic>{
         'Title': title,
         'Description': description,
         'Tags': tags,
         'Status': publish ? 'published' : 'draft',
         'IsPublished': publish,
-        'PublishedAt': publish ? now : null,
         'UpdatedAt': now,
-      }).eq('PublicId', widget.episodeId);
+      };
+      // Preserve the original publish timestamp when editing an already
+      // public recording. A draft has no public publish timestamp.
+      if (!publish) {
+        updates['PublishedAt'] = null;
+      } else if (!_published) {
+        updates['PublishedAt'] = now;
+      }
+      final saved = await client
+          .from('episodes')
+          .update(updates)
+          .eq('PublicId', widget.episodeId)
+          .eq('CreatorId', userId)
+          .select('"PublicId"')
+          .maybeSingle();
+      if (saved == null) {
+        throw StateError('Recording not found or you do not own it.');
+      }
       if (!mounted) return;
       setState(() {
         _saving = false;
