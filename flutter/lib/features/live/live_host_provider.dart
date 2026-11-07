@@ -292,7 +292,9 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
           .read(liveHostRepositoryProvider)
           .inviteSpeaker(_roomId, userId),
     );
-    // Send broadcast notification to the invited listener.
+    // Only notify after the invitation RPC is confirmed. An application-level
+    // error is captured by _apply() in state.error rather than thrown here.
+    if (_disposed || state.error != null) return;
     final client = SupabaseConfig.tryResolveClient();
     if (client != null) {
       try {
