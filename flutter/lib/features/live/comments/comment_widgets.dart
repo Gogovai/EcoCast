@@ -135,13 +135,17 @@ class CommentBubble extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // ── Author name ────────────────────────────
-                      Text(
-                        comment.authorName,
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.bodyS,
-                          fontWeight: FontWeight.w700,
-                          color: _accentColor,
+                      Flexible(
+                        child: Text(
+                          comment.authorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: AppTypography.bodyS,
+                            fontWeight: FontWeight.w700,
+                            color: _accentColor,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -185,6 +189,8 @@ class CommentBubble extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 2),
                       child: Text(
                         '↰ ${comment.replyToName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.bodyS,
