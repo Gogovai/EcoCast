@@ -88,6 +88,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == AppRoutes.register ||
           location == AppRoutes.welcome ||
           location == AppRoutes.forgotPassword ||
+          location == AppRoutes.emailVerification ||
           location == AppRoutes.splash ||
           location == AppRoutes.onboarding ||
           location == AppRoutes.callback;
