@@ -33,3 +33,10 @@ Following canonical-source recovery, repository migration files: **128**; produc
 - GitHub Actions runner provisioning remains a separate unresolved platform issue; local VS Code checks substitute for individual build/test commands but not GitHub Actions infrastructure or production E2E evidence.
 
 **Current web production readiness: HOLD.** This document does not certify privacy cutover, schema equivalence, payment sandbox behavior, or complete web E2E.
+
+## Follow-up source review
+
+- Verified `fan_club_repository.dart` uses `fan_club_tiers`, `fan_club_members` and `fan_club_posts`, not the absent legacy `fan_clubs` table. Removed the incompatible legacy `fan_clubs` CREATE TABLE from the pending recovery SQL; seven compatible tables remain in that proposal, plus separate `super_chats` financial SQL. The missing legacy table remains a documented migration drift item, not a required new runtime dependency.
+- Strengthened the **unapplied** super-chat RPC draft with transaction-scoped advisory locks per sender and creator wallet, to prevent concurrent requests bypassing the 20/minute rate cap and racing wallet creation. Added an explicit fail-closed check if a creator already has multiple wallets. Live inspection found **zero creators with duplicate wallets**. No financial transaction was executed.
+- Security catalog inspection found **zero public SECURITY DEFINER functions missing an explicit `search_path` setting**. Supabase advisors still report executable SECURITY DEFINER functions and other warnings, which need individual review rather than blanket privilege removal.
+- Supabase development-branch listing shows only the default main branch (status `MIGRATIONS_FAILED`), not a usable independent staging database. Do not run unverified pending SQL against live data to simulate staging.
