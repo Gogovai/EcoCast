@@ -224,6 +224,9 @@ final superChatsProvider =
   final controller = StreamController<List<SuperChat>>();
   final current = <SuperChat>[];
   var seeded = false;
+  // Realtime inserts may arrive before the initial history query finishes.
+  // Buffer rather than silently discarding paid messages during subscription.
+  final pending = <SuperChat>[];
 
   Future<void> seed() async {
     final history = await repo.recent(roomId);
@@ -231,6 +234,13 @@ final superChatsProvider =
     current
       ..clear()
       ..addAll(history);
+    final known = current.map((chat) => chat.id).toSet();
+    for (final chat in pending) {
+      if (known.add(chat.id)) current.add(chat);
+    }
+    pending.clear();
+    current.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    if (current.length > 50) current.removeRange(0, current.length - 50);
     seeded = true;
     controller.add(List.of(current));
   }
@@ -239,7 +249,11 @@ final superChatsProvider =
   final sub = repo.stream(roomId).listen((chat) {
     // Ignore anything that arrives before the history is seeded so the feed
     // never renders a duplicate or an out-of-order message.
-    if (!seeded) return;
+    if (!seeded) {
+      pending.add(chat);
+      return;
+    }
+    if (current.any((existing) => existing.id == chat.id)) return;
     current.add(chat);
     if (current.length > 50) current.removeAt(0);
     if (!controller.isClosed) controller.add(List.of(current));
