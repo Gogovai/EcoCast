@@ -13,6 +13,8 @@ import '../../core/theme/app_typography.dart';
 import '../../core/widgets/live_badge.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../repositories/studio_repository.dart';
+import '../../repositories/podcast_repository.dart';
+import '../../data/ecocast.dart' show playEpisodeAndOpen;
 import '../../screens/main_shell.dart';
 import 'studio_data.dart';
 import 'studio_provider.dart';
@@ -87,6 +89,34 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
   }
 
   Future<void> _refresh() => ref.read(studioProvider.notifier).loadAll();
+
+  Future<void> _playStudioEpisode(StudioEpisode episode) async {
+    try {
+      final repository = ref.read(podcastRepositoryProvider);
+      // Creator Studio has an episode's public ID, not its audio URL. Fetch the
+      // full playable record rather than treating the decorative row as media.
+      final entry = repository is SupabasePodcastRepository
+          ? await repository.getPublishedEpisodeForPlayback(episode.id)
+          : (await repository.getNewEpisodes(limit: 100))
+              .where((item) => item.episode.id == episode.id)
+              .firstOrNull;
+      if (!mounted) return;
+      if (entry == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This episode has no playable published audio.'),
+          ),
+        );
+        return;
+      }
+      await playEpisodeAndOpen(context, ref, entry.podcast, entry.episode);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load this episode: $error')),
+      );
+    }
+  }
 
   Future<void> _confirmDeleteEpisode(StudioEpisode episode) async {
     final ok = await showDialog<bool>(
@@ -824,6 +854,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
             if (i > 0) const SizedBox(height: AppSpacing.s),
             _EpisodeRow(
               episode: episodes[i],
+              onPlay: () => _playStudioEpisode(episodes[i]),
               onDelete: () => _confirmDeleteEpisode(episodes[i]),
             ),
           ],
@@ -1389,9 +1420,10 @@ class _MiniChart extends StatelessWidget {
 
 /// Episode row.
 class _EpisodeRow extends StatelessWidget {
-  const _EpisodeRow({required this.episode, this.onDelete});
+  const _EpisodeRow({required this.episode, this.onPlay, this.onDelete});
 
   final StudioEpisode episode;
+  final VoidCallback? onPlay;
   final VoidCallback? onDelete;
 
   @override
@@ -1405,17 +1437,14 @@ class _EpisodeRow extends StatelessWidget {
       child: Row(
         children: [
           // ── Play icon ───────────────────────────────────────
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.coral.withValues(alpha: 0x15 / 255),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.play_arrow_rounded,
-              color: AppColors.coral,
-              size: 22,
+          IconButton(
+            onPressed: onPlay,
+            tooltip: 'Play episode',
+            icon: const Icon(Icons.play_arrow_rounded),
+            iconSize: 22,
+            color: AppColors.coral,
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.coral.withValues(alpha: 0x15 / 255),
             ),
           ),
           const SizedBox(width: AppSpacing.m),
