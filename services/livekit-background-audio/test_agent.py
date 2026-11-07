@@ -1,10 +1,12 @@
+import asyncio
 import hashlib
 import hmac
+import inspect
 import json
 import unittest
 import time
 
-from agent import _announce_audio_publisher, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _publisher_metadata
+from agent import _announce_audio_publisher, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _publisher_metadata, _wrap_async_data_handler
 
 
 class _FakeLocalParticipant:
@@ -21,6 +23,9 @@ class _FakeRoom:
         self.local_participant = _FakeLocalParticipant(events)
 
     def on(self, event_name, handler):
+        # The real LiveKit EventEmitter forbids registering coroutine callbacks.
+        if inspect.iscoroutinefunction(handler):
+            raise ValueError("Cannot register an async callback with .on()")
         self.events.append(("handler", event_name, handler))
 
 
@@ -42,6 +47,24 @@ class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
                 "ecocast_command_id": "command-1",
             },
         )
+
+    async def test_room_data_handler_is_sync_and_schedules_async_commands(self):
+        events = []
+        room = _FakeRoom(events)
+        received = []
+        pending = set()
+
+        async def handle(packet, *_args):
+            received.append(packet)
+
+        callback = _wrap_async_data_handler(handle, pending)
+        self.assertFalse(inspect.iscoroutinefunction(callback))
+        await _announce_audio_publisher(room, callback, "startup-command")
+        callback(b"hello")
+        await asyncio.sleep(0)
+        self.assertEqual(received, [b"hello"])
+        await asyncio.sleep(0)
+        self.assertFalse(pending)
 
     def test_publisher_metadata_reports_state_and_command_ack(self):
         self.assertEqual(
