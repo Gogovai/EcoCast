@@ -54,6 +54,7 @@ try {
   # legacy codebase. Local formatting changes must be reviewed before commit.
   $touched = @(
     'lib\main.dart',
+    'lib\core\services\app_user.dart',
     'lib\core\config\supabase_config.dart',
     'lib\features\live\widgets\live_participant_grid.dart',
     'lib\features\live\widgets\podbean_live_room_layout.dart',
@@ -63,7 +64,8 @@ try {
     'lib\screens\profile_screen.dart',
     'test\live_participant_grid_responsive_test.dart',
     'test\live_comment_bubble_overflow_test.dart',
-    'test\environment_config_test.dart'
+    'test\environment_config_test.dart',
+    'test\app_user_identity_test.dart'
   )
   Invoke-Checked 'dart' (@('format') + $touched)
   Invoke-Checked 'flutter' @('analyze')
