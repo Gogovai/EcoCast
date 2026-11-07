@@ -190,7 +190,8 @@ async def _download_audio(url: str) -> str:
         if total == 0:
             raise ValueError("The selected audio file is empty.")
         return path
-    except Exception:
+    except BaseException:
+        # Task cancellation must also release partially downloaded music.
         try:
             os.unlink(path)
         except OSError:
@@ -352,6 +353,10 @@ async def entrypoint(ctx: JobContext) -> None:
             )
             await asyncio.sleep(0.75)
             if playback_task.done():
+                try:
+                    os.unlink(new_path)
+                except OSError:
+                    pass
                 await _set_publisher_state(ctx.room, "error", command_id)
                 logger.error("Requested background audio failed during startup")
                 return
