@@ -82,7 +82,7 @@ class _LiveRoomSettingsScreenState
       setState(() => _uploadingBackdrop = true);
       await ref
           .read(liveHostProvider.notifier)
-          .setRoomCover(bytes, picked.path.split('.').last.toLowerCase());
+          .setRoomCover(bytes, picked.name.split('.').last.toLowerCase());
       if (!mounted) return;
       final error = ref.read(liveHostProvider).error;
       if (error != null) throw StateError(error);
