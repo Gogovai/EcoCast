@@ -150,7 +150,7 @@ class _FilledSpeakerCell extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: speaker.speaking
+                    color: speaker.speaking && !speaker.isMuted && !speaker.isForceMuted
                         ? const Color(0xFFE63946).withValues(alpha: 0.7)
                         : Colors.white.withValues(alpha: 0.12),
                     width: speaker.speaking ? 2.5 : 1,
@@ -190,7 +190,7 @@ class _FilledSpeakerCell extends StatelessWidget {
               Positioned(
                 right: 0,
                 bottom: 0,
-                child: _MicBadge(muted: !speaker.speaking),
+                child: _MicBadge(muted: speaker.isMuted || speaker.isForceMuted),
               ),
             ],
           ),
