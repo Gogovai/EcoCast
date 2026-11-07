@@ -50,6 +50,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   /// Uploads a track and publishes its URL and controls to the live room.
   Future<void> _uploadTrack() async {
     if (_isUploading) return;
+    setState(() => _isUploading = true);
     try {
       final file = await openFile(acceptedTypeGroups: const [_audioTypes]);
       if (file == null) return; // Cancelled.
@@ -74,8 +75,6 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
       if (userId == null) {
         throw StateError('Sign in to upload background music.');
       }
-
-      if (mounted) setState(() => _isUploading = true);
 
       final extension = _extensionOf(file.name);
       final path =
@@ -109,8 +108,14 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
 
   static String _extensionOf(String name) {
     final dot = name.lastIndexOf('.');
-    if (dot < 0 || dot == name.length - 1) return 'mp3';
-    return name.substring(dot + 1).toLowerCase();
+    if (dot < 0 || dot == name.length - 1) {
+      throw StateError('Choose an MP3, WAV, M4A, AAC or OGG audio file.');
+    }
+    final extension = name.substring(dot + 1).toLowerCase();
+    if (!const {'mp3', 'wav', 'm4a', 'aac', 'ogg'}.contains(extension)) {
+      throw StateError('Unsupported background audio file type: $extension');
+    }
+    return extension;
   }
 
   static String _contentTypeFor(String extension) => switch (extension) {
@@ -119,7 +124,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     'm4a' => 'audio/mp4',
     'aac' => 'audio/aac',
     'ogg' => 'audio/ogg',
-    _ => 'audio/mpeg',
+    _ => throw StateError('Unsupported background audio format: $extension'),
   };
 
   String _friendlyError(Object error) {
