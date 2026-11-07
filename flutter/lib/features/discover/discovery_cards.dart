@@ -70,7 +70,7 @@ class CreatorDiscoveryCard extends StatelessWidget {
   final String name;
   final String handle;
   final String avatar;
-  final int followers;
+  final String followers;
   final bool verified;
   final double width;
   final VoidCallback? onTap;
