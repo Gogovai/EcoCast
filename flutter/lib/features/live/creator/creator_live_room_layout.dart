@@ -36,10 +36,13 @@ class CreatorLiveRoomLayout extends ConsumerStatefulWidget {
     super.key,
     required this.room,
     required this.onExitRequest,
+    required this.onEndRequest,
   });
 
   final LiveRoom room;
   final VoidCallback onExitRequest;
+  /// The parent owns the full Egress-finalize → room-end → LiveKit-close flow.
+  final Future<void> Function() onEndRequest;
 
   @override
   ConsumerState<CreatorLiveRoomLayout> createState() =>
@@ -652,10 +655,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             child: const Text('Cancel', style: CR.bodyBold),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
-              ref.read(liveHostProvider.notifier).endLive();
-              widget.onExitRequest();
+              // Never end the database room directly here. The parent must
+              // save any active mixed recording and close LiveKit first.
+              await widget.onEndRequest();
             },
             child: const Text(
               'End',
@@ -676,6 +680,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       LiveRoomSettingsScreen(
         room: widget.room,
         onExitRequest: widget.onExitRequest,
+        onEndRequest: widget.onEndRequest,
       ),
     );
   }
