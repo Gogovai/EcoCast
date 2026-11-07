@@ -80,21 +80,25 @@ CREATE POLICY podcast_comments_read ON public.podcast_comments FOR SELECT TO ano
 USING (EXISTS (SELECT 1 FROM public.podcasts p WHERE p."Id"=podcast_id AND p."Status"='published'));
 DROP POLICY IF EXISTS podcast_comments_insert_own ON public.podcast_comments;
 CREATE POLICY podcast_comments_insert_own ON public.podcast_comments FOR INSERT TO authenticated
-WITH CHECK (user_id=(SELECT auth.uid()))
+WITH CHECK (
+  user_id=(SELECT auth.uid())
   AND EXISTS (SELECT 1 FROM public.podcasts p
               WHERE p."Id"=podcast_id AND p."Status"='published')
   AND (parent_id IS NULL OR EXISTS (
     SELECT 1 FROM public.podcast_comments parent
     WHERE parent.id=parent_id AND parent.podcast_id=podcast_id
-  )));
+  ))
+);
 DROP POLICY IF EXISTS podcast_comments_update_own ON public.podcast_comments;
 CREATE POLICY podcast_comments_update_own ON public.podcast_comments FOR UPDATE TO authenticated
 USING (user_id=(SELECT auth.uid()))
-WITH CHECK (user_id=(SELECT auth.uid()))
+WITH CHECK (
+  user_id=(SELECT auth.uid())
   AND (parent_id IS NULL OR EXISTS (
     SELECT 1 FROM public.podcast_comments parent
     WHERE parent.id=parent_id AND parent.podcast_id=podcast_id
-  )));
+  ))
+);
 DROP POLICY IF EXISTS podcast_comments_delete_own ON public.podcast_comments;
 CREATE POLICY podcast_comments_delete_own ON public.podcast_comments FOR DELETE TO authenticated
 USING (user_id=(SELECT auth.uid()));
@@ -121,9 +125,11 @@ USING (EXISTS(SELECT 1 FROM public.podcasts p WHERE p."Id"=podcast_id AND p."Sta
 DROP POLICY IF EXISTS podcast_reviews_write_own ON public.podcast_reviews;
 CREATE POLICY podcast_reviews_write_own ON public.podcast_reviews FOR ALL TO authenticated
 USING (user_id=(SELECT auth.uid()))
-WITH CHECK (user_id=(SELECT auth.uid()))
+WITH CHECK (
+  user_id=(SELECT auth.uid())
   AND EXISTS (SELECT 1 FROM public.podcasts p
-              WHERE p."Id"=podcast_id AND p."Status"='published'));
+              WHERE p."Id"=podcast_id AND p."Status"='published')
+);
 REVOKE ALL ON public.podcast_reviews FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.podcast_reviews TO anon,authenticated;
 GRANT INSERT,UPDATE,DELETE ON public.podcast_reviews TO authenticated;
