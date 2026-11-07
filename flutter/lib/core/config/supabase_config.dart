@@ -30,25 +30,34 @@ abstract final class SupabaseConfig {
   static const String _defaultAnonKey =
       env == AppEnvironment.production ? productionAnonKey : '';
 
-  /// Supabase API URL for the active environment. Explicit defines win;
-  /// otherwise only production receives the production fallback.
-  static const String url =
-      String.fromEnvironment('SUPABASE_URL', defaultValue: _defaultUrl);
+  // An explicitly blank deployment define must not replace a valid
+  // production fallback. A *partial* override must still fail closed; never
+  // mix a custom project URL with the key of the production project.
+  static const String _definedUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String _definedKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
-  /// Supabase anon/public key for the active environment.
-  static const String anonKey =
-      String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: _defaultAnonKey);
+  /// Supabase API URL for the active environment.
+  static String get url {
+    final explicitUrl = _definedUrl.trim();
+    final explicitKey = _definedKey.trim();
+    if (explicitUrl.isNotEmpty) return explicitUrl;
+    return explicitKey.isEmpty ? _defaultUrl : '';
+  }
+
+  /// Public Supabase key. Only matched URL/key override pairs are accepted.
+  static String get anonKey {
+    final explicitUrl = _definedUrl.trim();
+    final explicitKey = _definedKey.trim();
+    if (explicitKey.isNotEmpty) return explicitKey;
+    return explicitUrl.isEmpty ? _defaultAnonKey : '';
+  }
 
   /// Whether real Supabase credentials are configured — i.e. [url] and
   /// [anonKey] are present and not the placeholder values.
   ///
-  /// Empty values are explicitly *not* configured. Historically the deploy
-  /// pipeline passed `--dart-define=SUPABASE_URL=""`, which overrides the
-  /// [productionUrl] default (defaultValue only applies when the define is
-  /// absent) and made the auth client issue requests against the app's own
-  /// origin — failing all sign-ins with a bare HTTP 405 from the SPA rewrite.
-  /// Treating empty as unconfigured sends such a build to demo mode with a
-  /// loud [configWarning] instead.
+  /// Empty and partial overrides cannot accidentally configure a different
+  /// project. Production restores its public project fallback only when
+  /// *both* overrides are empty; staging/development remain disconnected.
   static bool get isConfigured =>
       isConfiguredWith(url: url, anonKey: anonKey);
 
@@ -72,9 +81,11 @@ abstract final class SupabaseConfig {
   /// is obvious instead of silently degrading.
   static String? get configWarning {
     if (!isConfigured) {
-      return 'Supabase is not configured — running in demo mode. Provide '
-          '--dart-define=SUPABASE_URL and --dart-define=SUPABASE_ANON_KEY '
-          'to connect to a real project.';
+      return env == AppEnvironment.production
+          ? 'EcoCast cannot start: production Supabase configuration is incomplete.'
+          : 'Supabase is not configured — development/demo mode. Provide '
+              '--dart-define=SUPABASE_URL and --dart-define=SUPABASE_ANON_KEY '
+              'to connect to a real project.';
     }
     return null;
   }
