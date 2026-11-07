@@ -107,6 +107,8 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
   EpisodeUploadRepository get _repo =>
       ref.read(episodeUploadRepositoryProvider);
   StreamSubscription<EpisodeUploadProgress>? _progressSub;
+  bool _savingDraftInFlight = false;
+  bool _publishingInFlight = false;
 
   @override
   EpisodeUploadState build() {
@@ -123,7 +125,24 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       if (!ref.mounted) return;
       await _progressSub?.cancel();
       _progressSub = _repo.uploadProgress.listen((progress) {
-        if (ref.mounted) state = state.copyWith(progress: progress);
+        if (!ref.mounted) return;
+        // The broadcast stream may deliver the last progress event after the
+        // corresponding Future completed. Never reopen a finished overlay.
+        if (progress.status == EpisodeUploadStatus.savingDraft &&
+            !_savingDraftInFlight) {
+          return;
+        }
+        if (const {
+              EpisodeUploadStatus.uploadingAudio,
+              EpisodeUploadStatus.uploadingThumbnail,
+              EpisodeUploadStatus.publishing,
+              EpisodeUploadStatus.success,
+            }.contains(progress.status) &&
+            !_savingDraftInFlight &&
+            !_publishingInFlight) {
+          return;
+        }
+        state = state.copyWith(progress: progress);
       });
     } catch (error) {
       if (ref.mounted)
@@ -381,11 +400,17 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
   }
 
   Future<void> saveDraft() async {
-    if (state.isSavingDraft || state.isPublishing) return;
+    if (_savingDraftInFlight ||
+        _publishingInFlight ||
+        state.isSavingDraft ||
+        state.isPublishing) {
+      return;
+    }
     if (state.draft.title.trim().isEmpty) {
       _setError('Add an episode title before saving the draft.');
       return;
     }
+    _savingDraftInFlight = true;
     try {
       final id = await _repo.saveDraft(state.draft);
       if (ref.mounted) {
@@ -402,11 +427,18 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       }
     } catch (error) {
       _setError(_friendlyError(error, 'Could not save the episode draft.'));
+    } finally {
+      _savingDraftInFlight = false;
     }
   }
 
   Future<void> publish() async {
-    if (state.isPublishing || state.isSavingDraft) return;
+    if (_publishingInFlight ||
+        _savingDraftInFlight ||
+        state.isPublishing ||
+        state.isSavingDraft) {
+      return;
+    }
     if (state.hasErrors) {
       _setError(state.errors.values.join('; '));
       return;
@@ -418,6 +450,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
         message: 'Preparing your episode upload...',
       ),
     );
+    _publishingInFlight = true;
     try {
       final result = await _repo.publish(state.draft);
       if (ref.mounted) {
@@ -436,6 +469,8 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       }
     } catch (error) {
       _setError(_friendlyError(error, 'Could not publish the episode.'));
+    } finally {
+      _publishingInFlight = false;
     }
   }
 
