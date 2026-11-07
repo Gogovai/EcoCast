@@ -257,13 +257,11 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     final userId = client?.auth.currentUser?.id;
     if (client == null || userId == null) return null;
 
-    return client
-        .from('profiles')
-        .select(
-          'date_of_birth,age_verified,age_verification_method,age_verified_at',
-        )
-        .eq('id', userId)
-        .maybeSingle();
+    // Privacy-safe: never fetch sensitive profile columns through the
+    // globally readable public profiles table. The backend returns only
+    // the authenticated user's fields and grants this RPC to auth only.
+    final result = await client.rpc('get_my_profile_sensitive');
+    return result is Map ? Map<String, dynamic>.from(result) : null;
   }
 
   @override
