@@ -5,6 +5,9 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../repositories/episode_upload_repository.dart';
+import '../home/home_provider.dart' show newEpisodesProvider;
+import '../discover/discover_provider.dart' show discoverShelvesProvider;
+import 'studio_provider.dart' show studioProvider;
 import 'episode_upload_data.dart';
 
 class EpisodeUploadState {
@@ -454,6 +457,14 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     try {
       final result = await _repo.publish(state.draft);
       if (ref.mounted) {
+        // Freshly published episodes must be discoverable without restarting
+        // the entire app. These providers otherwise retain the pre-upload
+        // empty/shelved results while their screens stay mounted.
+        ref.invalidate(newEpisodesProvider);
+        ref.invalidate(discoverShelvesProvider);
+        unawaited(
+          ref.read(studioProvider.notifier).loadAll(showLoader: false),
+        );
         state = state.copyWith(
           publishResult: result,
           progress: EpisodeUploadProgress(
