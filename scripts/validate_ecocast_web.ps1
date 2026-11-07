@@ -62,10 +62,14 @@ try {
     'lib\features\live\comments\comment_widgets.dart',
     'lib\repositories\live_host_repository.dart',
     'lib\screens\profile_screen.dart',
+    'lib\screens\profile_setup_page.dart',
+    'lib\features\auth\login_screen.dart',
+    'lib\features\auth\register_screen.dart',
     'test\live_participant_grid_responsive_test.dart',
     'test\live_comment_bubble_overflow_test.dart',
     'test\environment_config_test.dart',
-    'test\app_user_identity_test.dart'
+    'test\app_user_identity_test.dart',
+    'test\auth_form_validation_test.dart'
   )
   Invoke-Checked 'dart' (@('format') + $touched)
   Invoke-Checked 'flutter' @('analyze')
