@@ -1,0 +1,41 @@
+# EcoCast Web — Episode Upload, Live Recording and Room Music Audit
+
+**Date:** 2026-11-07  
+**Branch:** `fix/web-profile-privacy-rpc-20261107` — draft PR #77; **not merged**.  
+**Release state:** **HOLD** — remote code repairs are committed, but Flutter web/browser E2E and LiveKit worker deployment are unverified.
+
+## Diagnosed and repaired in branch
+
+1. **Valid MP3 rejected as unsupported:** Flutter Web file selector may return a `blob:` URL via `XFile.path`. The episode provider previously stored `file.path` and later extracted the last `.` segment to choose its Storage extension, yielding an invalid extension. Use `file.name` and validate accepted extensions before reading/retaining the bytes. Added picker regression tests using `XFile.fromData` with `Sunday Sermon.MP3` and a rejected `.exe`. Episode thumbnail and podcast cover/banner filename handling were also corrected. This code is not yet compiled or browser-tested.
+2. **Room backdrop mislabeled:** The repository previously renamed unsupported images (including HEIC) to `.jpg` without transcoding. It now rejects non-JPG/PNG/WebP formats and empty/over-10-MB backdrops instead.
+3. **Premature Egress finalize:** A 202 `pending` stop response includes a reserved path, not a completed upload. Host recording controls now keep a recovery/retry state until Storage has a finished object; Egress errors cannot masquerade as a successful episode. Recording MIME and extension are mapped explicitly. Added Safari MP4 support for development-only local capture; production requires mixed Egress.
+4. **Public publication without creator review:** `finalize-live-recording` previously inserted `IsPublished=true`, `Status=published` even though the UI promised an edit/review step. Both mirrored source files now insert `IsPublished=false`, `Status=draft`, `PublishedAt=null`. **Deployed live Supabase Edge Function version 28**, `verify_jwt=true`; fetched and verified source settings. No recording E2E executed.
+5. **Editor false success / ownership:** Recording editor now verifies authenticated creator on load and update, requires an updated row, and preserves first publication timestamp on re-edits.
+6. **Worker could fail on startup:** LiveKit Python `Room.on('data_received', ...)` accepts a synchronous listener, not an `async def` event handler. The agent now registers a sync wrapper and schedules/tracks asynchronous signed music commands. In-flight tasks are cancelled before teardown, cancelled downloads clean temporary files, and failed playback cleans its new temporary file. Added Python regression test. **Worker source is NOT deployed** to LiveKit Cloud. The GitHub deploy workflow targets `master`; CI runners currently fail.
+7. **Background music duplicate/incorrect type:** Both music upload UIs enter busy state before the file chooser, reject unsupported extensions instead of silently using MP3, and clear busy state on cancellation/error.
+8. **Host End bypassed recording stop:** Creator host layout previously directly called `endLive` before invoking exit handling, skipping mixed Egress finalization and LiveKit close and sometimes showing an extra exit chooser. Settings had the same bypass. Both now delegate to the parent screen's coordinated `_endHostRoom` implementation, which stops recording, ends the room, disconnects LiveKit and retries recovery. Automatic finalization now requires a real positive episode ID. `end_live_room` application-level failure is no longer treated as success.
+
+## Read-only live production evidence
+
+- The public `audio` bucket accepts `audio/mpeg` (MP3), along with other approved audio MIME types; it has a 300-MB bucket limit. The private `premium-audio` bucket permits `audio/mpeg` with a 200-MB limit. The episode form enforces 200 MB.
+- Storage policies permit signed-in users to insert within their own first folder, consistent with `{user-uuid}/...` object keys. The production DB has existing MP3, background-music and Egress-labeled audio objects, but that does **not** establish a current successful live recording.
+- Production had 97 ended live rooms, six ended rooms still flagged as recording and two ended rooms still flagged as playing music. Applied a narrowly scoped **data-only** production update to set both indicators false for the eight ended rooms; re-queried and verified **0 stale recording flags and 0 stale playing flags**. No audio files or `RecordingMetadata` were modified.
+- Ended room `PublicId=204` still has `egress_active=true` metadata from 2026-10-20 with no matching audio object in Storage. This may indicate an abandoned job or failed upload; the metadata is preserved. **Do not assume a remote Egress process remains active based on stored metadata alone.** Requires LiveKit service inspection/recovery.
+- The live `end_live_room` and `end_stale_rooms` DB functions did not clear recording/music flags on end. Staged `docs/production/sql/END_ROOM_MEDIA_INVARIANTS_PENDING.sql` as a **NOT APPLIED** defense-in-depth trigger plus idempotent reconciliation. Test its interactions with start/stop/heartbeat in staging before deploying.
+
+## Not yet verified or blocked
+
+- **Flutter/Chrome:** No `flutter analyze`, new unit-test run, release web build or authenticated real-browser upload was possible from GitHub/Supabase connectors. The latest code must pass the new and existing test suite before the draft PR can merge.
+- **LiveKit Cloud worker:** The corrected Python agent is only committed; its deployed version/health cannot be verified with existing connectors. The LiveKit agent deployment workflow and GitHub Actions runner provisioning need repair/availability before any rollout.
+- **Mixed-room Egress:** Actual host/guest/background-audio mix, stop, object upload, MP3 playback, draft episode creation and creator publish require a real test room and service credentials. No test room or paid transaction was created in production.
+- **Draft audio privacy:** Draft recording database rows are owner-visible under episode RLS, but their objects still use the public `audio` Storage bucket, so anyone possessing the direct URL can retrieve the audio. A private draft-storage plus publish-promotion design must be implemented and staged before promising confidential unpublished recordings.
+- **Database staging:** Supabase demanded cost confirmation for a development branch. No staging branch was provisioned or charge accepted. Other pending privacy/feature parity/financial migrations remain unapplied.
+- **Payment/API keys and non-web releases:** unchanged/deferred at the user's request.
+
+## Recommended reproducible validation for the later VS Code phase
+
+From `flutter/`: `flutter pub get`, `dart format --output=none --set-exit-if-changed lib/features/creator/episode_upload_provider.dart lib/features/live lib/repositories/live_host_repository.dart`, `flutter analyze`, `flutter test`, `flutter build web --release --no-tree-shake-icons` (with the project's usual non-secret web environment configuration). From `services/livekit-background-audio/`: install pinned Python dependencies in an isolated environment and run `python -m unittest test_agent.py` and `python -m py_compile agent.py`.
+
+Web E2E checklist: upload an ordinary `.mp3` (including uppercase `.MP3`), verify network request MIME `audio/mpeg`, publish then play; test rejected non-audio file; test images; start live host with second listener, publish host-selected music and verify listener hears it, volume/play/pause; start mixed Egress, include speaker and music, stop while upload pending, ensure final draft appears and only publishes after creator action; test ending via both host controls and settings, reconnect/refresh and retry, and check no stale room flags or orphaned LiveKit participants.
+
+**Never mark this PR production-ready solely on the checks above; they are an execution plan, not passing test results.**
