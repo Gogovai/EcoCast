@@ -89,11 +89,10 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
   Future<void> _inviteMember(AudienceMember member, {String? role}) async {
     if (ref.read(liveHostProvider).busy) return;
     final notifier = ref.read(liveHostProvider.notifier);
-    if (role != null) {
-      await notifier.setMemberRole(member.id, role);
-    } else {
-      await notifier.inviteSpeaker(member.id);
-    }
+    // A listener must consent before becoming an active speaker. A direct
+    // co-host role change bypasses the pending-invite acceptance flow and
+    // can unexpectedly grant microphone privileges.
+    await notifier.inviteSpeaker(member.id);
     if (!mounted) return;
     final error = ref.read(liveHostProvider).error;
     if (error != null) {
@@ -102,7 +101,7 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
     }
     _toast(
       role != null
-          ? '${member.name} added as co-host'
+          ? '${member.name} invited. Promote to co-host after they accept.'
           : '${member.name} invited to the stage',
     );
   }
