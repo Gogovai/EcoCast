@@ -40,3 +40,9 @@ Following canonical-source recovery, repository migration files: **128**; produc
 - Strengthened the **unapplied** super-chat RPC draft with transaction-scoped advisory locks per sender and creator wallet, to prevent concurrent requests bypassing the 20/minute rate cap and racing wallet creation. Added an explicit fail-closed check if a creator already has multiple wallets. Live inspection found **zero creators with duplicate wallets**. No financial transaction was executed.
 - Security catalog inspection found **zero public SECURITY DEFINER functions missing an explicit `search_path` setting**. Supabase advisors still report executable SECURITY DEFINER functions and other warnings, which need individual review rather than blanket privilege removal.
 - Supabase development-branch listing shows only the default main branch (status `MIGRATIONS_FAILED`), not a usable independent staging database. Do not run unverified pending SQL against live data to simulate staging.
+
+## Further staged validation work
+
+- Added `docs/production/sql/WEB_SECURITY_READ_ONLY_PREFLIGHT.sql` to repeat production privacy and migration-history checks without mutations. Rechecked live privileges: public display name readable, but anon contact email, birth date, private-profile RPC, recording metadata and background audio all denied.
+- Hardened the **unapplied** seven-table recovery proposal: new comments must target published podcasts, replies must reference a comment on the same podcast, and reviews must target published podcasts. No existing production rows were changed.
+- Attempted to create an isolated Supabase development branch; Supabase requires **cost confirmation** before creation. No branch was created, no cost was accepted, and no new billable resource was provisioned. A safe staging environment is therefore still blocked pending user approval of the quoted cost or a user-provided existing staging project.
