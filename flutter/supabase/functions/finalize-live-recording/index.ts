@@ -354,11 +354,13 @@ Deno.serve(async (req: Request) => {
         AudioUrl: audioUrl,
         Duration: durationIso,
         ThumbnailUrl: room["CoverImageUrl"],
-        IsPublished: true,
-        Status: "published",
+        // Save mixed live audio for host review, not public discovery.
+        // The editor publishes only after the creator explicitly chooses Publish.
+        IsPublished: false,
+        Status: "draft",
         PlayCount: 0,
         CreatedAt: nowIso,
-        PublishedAt: nowIso,
+        PublishedAt: null,
         Guid: audioUrl,
       })
       .select('"PublicId"')
