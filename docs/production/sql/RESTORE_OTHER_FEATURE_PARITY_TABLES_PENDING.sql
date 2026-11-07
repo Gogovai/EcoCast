@@ -1,6 +1,6 @@
--- PROPOSED, NOT DEPLOYED. Restore eight legacy feature-parity tables missing
--- despite recorded migration 20260907000000. The ninth, super_chats, has a
--- separate financial-security draft. This script intentionally skips
+-- PROPOSED, NOT DEPLOYED. Restore seven compatible feature-parity tables missing
+-- despite recorded migration 20260907000000. The other missing tables, super_chats and fan_clubs, require
+-- separate designs (financial-security and modern tier compatibility). This script intentionally skips
 -- fan_club_members, whose live UUID/tier schema is NOT the old bigint schema.
 -- Test in a fresh staging clone before turning into a versioned migration.
 
@@ -115,25 +115,12 @@ GRANT SELECT ON public.podcast_reviews TO anon,authenticated;
 GRANT INSERT,UPDATE,DELETE ON public.podcast_reviews TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.podcast_reviews_id_seq TO authenticated;
 
-CREATE TABLE IF NOT EXISTS public.fan_clubs (
-  id bigserial PRIMARY KEY,
-  creator_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  name text NOT NULL,
-  tiers jsonb NOT NULL DEFAULT '[]'::jsonb,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE(creator_id)
-);
-ALTER TABLE public.fan_clubs ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS fan_clubs_public_read ON public.fan_clubs;
-CREATE POLICY fan_clubs_public_read ON public.fan_clubs FOR SELECT TO anon,authenticated USING(true);
-DROP POLICY IF EXISTS fan_clubs_creator_manage ON public.fan_clubs;
-CREATE POLICY fan_clubs_creator_manage ON public.fan_clubs FOR ALL TO authenticated
-USING(creator_id=(SELECT auth.uid())) WITH CHECK(creator_id=(SELECT auth.uid()));
-REVOKE ALL ON public.fan_clubs FROM PUBLIC,anon,authenticated;
-GRANT SELECT ON public.fan_clubs TO anon,authenticated;
-GRANT INSERT,UPDATE,DELETE ON public.fan_clubs TO authenticated;
-GRANT USAGE, SELECT ON SEQUENCE public.fan_clubs_id_seq TO authenticated;
+-- IMPORTANT: fan_clubs is intentionally NOT recreated using the old bigint
+-- and jsonb-tier layout. The live fan_club_members table references
+-- public.fan_club_tiers(id) (UUID), with no club_id foreign key. A legacy
+-- fan_clubs table would be an orphaned, incompatible duplicate of the
+-- modern subscription/tier model. Audit the Flutter feature calls and
+-- design a compatibility view or modern creator-club table separately.
 
 CREATE TABLE IF NOT EXISTS public.podcast_user_settings (
   id bigserial PRIMARY KEY,
@@ -177,6 +164,6 @@ REVOKE ALL ON public.recordings FROM PUBLIC,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.recordings TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.recordings_id_seq TO authenticated;
 
--- Staging verification: all eight tables exist, RLS enabled, creator/user
+-- Staging verification: all seven tables exist, RLS enabled, creator/user
 -- isolation holds, private podcasts leak no reviews or chapters, and
 -- the contemporary fan_club_members tier schema is untouched.
