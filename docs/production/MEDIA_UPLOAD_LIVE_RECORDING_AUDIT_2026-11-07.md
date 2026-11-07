@@ -21,7 +21,7 @@
 - Storage policies permit signed-in users to insert within their own first folder, consistent with `{user-uuid}/...` object keys. The production DB has existing MP3, background-music and Egress-labeled audio objects, but that does **not** establish a current successful live recording.
 - Production had 97 ended live rooms, six ended rooms still flagged as recording and two ended rooms still flagged as playing music. Applied a narrowly scoped **data-only** production update to set both indicators false for the eight ended rooms; re-queried and verified **0 stale recording flags and 0 stale playing flags**. No audio files or `RecordingMetadata` were modified.
 - Ended room `PublicId=204` still has `egress_active=true` metadata from 2026-10-20 with no matching audio object in Storage. This may indicate an abandoned job or failed upload; the metadata is preserved. **Do not assume a remote Egress process remains active based on stored metadata alone.** Requires LiveKit service inspection/recovery.
-- The live `end_live_room` and `end_stale_rooms` DB functions did not clear recording/music flags on end. Staged `docs/production/sql/END_ROOM_MEDIA_INVARIANTS_PENDING.sql` as a **NOT APPLIED** defense-in-depth trigger plus idempotent reconciliation. Test its interactions with start/stop/heartbeat in staging before deploying.
+- The live `end_live_room` and `end_stale_rooms` DB functions did not clear recording/music flags on end. Its invariant was **APPLIED** in live migration `20261107064305_enforce_ended_live_room_media_state`, and a read-only check verified the trigger exists with zero ended-room recording/music flags. Its interactions with live start/stop/heartbeat still need real two-participant E2E validation.
 
 ## Not yet verified or blocked
 
@@ -39,3 +39,9 @@ From `flutter/`: `flutter pub get`, `dart format --output=none --set-exit-if-cha
 Web E2E checklist: upload an ordinary `.mp3` (including uppercase `.MP3`), verify network request MIME `audio/mpeg`, publish then play; test rejected non-audio file; test images; start live host with second listener, publish host-selected music and verify listener hears it, volume/play/pause; start mixed Egress, include speaker and music, stop while upload pending, ensure final draft appears and only publishes after creator action; test ending via both host controls and settings, reconnect/refresh and retry, and check no stale room flags or orphaned LiveKit participants.
 
 **Never mark this PR production-ready solely on the checks above; they are an execution plan, not passing test results.**
+
+## Verified later on 2026-11-07
+
+- The previously staged ended-room invariant is **deployed** as migration `20261107064305`; the canonical SQL was committed to the Flutter migrations directory. Production currently has zero stale ended-room media flags. Historic Egress metadata was preserved.
+- Applied separate migration `20261107064723` for two missing indexes on empty podcast-review/settings tables; both were verified and the corresponding Supabase performance warnings disappeared.
+- Flutter live stage invitation Accept/Decline and comment/seat layout corrections are committed to the draft branch, **not yet compiled or browser-tested**. See [WEB_RELEASE_HANDOFF_2026-11-07.md](WEB_RELEASE_HANDOFF_2026-11-07.md).
