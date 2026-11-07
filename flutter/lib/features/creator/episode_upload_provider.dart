@@ -198,42 +198,56 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
 
   static const XTypeGroup _audioTypes = XTypeGroup(
     label: 'Audio',
-    extensions: ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac'],
+    extensions: ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac', 'webm'],
   );
 
   Future<void> pickAudio() async {
     try {
       final file = await openFile(acceptedTypeGroups: const [_audioTypes]);
       if (file == null) return;
-      final bytes = await file.readAsBytes();
-      const maxSize = 200 * 1024 * 1024;
-      if (bytes.isEmpty)
-        throw StateError(
-          'The selected audio file is empty. Please choose a different file.',
-        );
-      if (bytes.length > maxSize)
-        throw StateError('Audio file is too large. Maximum size is 200 MB.');
-
-      if (!ref.mounted) return;
-      // XFile.path may be a blob: URL in Flutter Web, not a filename.
-      // Keep the original name so the extension and MIME are correct.
-      setAudioFile(file.name, bytes);
-
-      try {
-        final duration = await _repo.parseAudioDuration(file.path);
-        if (ref.mounted && duration > Duration.zero) {
-          state = state.copyWith(
-            draft: state.draft.copyWith(duration: duration),
-          );
-        }
-      } catch (_) {
-        // Duration is optional metadata; it must never block an otherwise valid upload.
-      }
+      await usePickedAudioFile(file);
     } catch (error) {
-      if (ref.mounted)
-        _setError(
-          _friendlyError(error, 'Could not read the selected audio file.'),
-        );
+      if (ref.mounted) {
+        _setError(_friendlyError(error, 'Could not read the selected audio file.'));
+      }
+    }
+  }
+
+  /// Keep the filename supplied by the picker. On Flutter Web [XFile.path]
+  /// may be a browser blob URL without an MP3 extension. The original name is
+  /// what downstream Storage validation and MIME detection require.
+  ///
+  /// Exposed separately so picker results can be regression-tested without a
+  /// platform-native file chooser.
+  Future<void> usePickedAudioFile(XFile file) async {
+    final filename = file.name;
+    final dot = filename.lastIndexOf('.');
+    final extension = dot < 0 ? '' : filename.substring(dot + 1).toLowerCase();
+    if (!const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac', 'webm'}
+        .contains(extension)) {
+      throw StateError('Unsupported audio file type. Choose MP3, M4A, AAC, WAV, OGG, FLAC or WebM.');
+    }
+    final bytes = await file.readAsBytes();
+    const maxSize = 200 * 1024 * 1024;
+    if (bytes.isEmpty) {
+      throw StateError('The selected audio file is empty. Please choose a different file.');
+    }
+    if (bytes.length > maxSize) {
+      throw StateError('Audio file is too large. Maximum size is 200 MB.');
+    }
+
+    if (!ref.mounted) return;
+    setAudioFile(filename, bytes);
+
+    try {
+      // The native duration parser uses the actual local path; web duration
+      // parsing is optional and must not block an otherwise valid MP3.
+      final duration = await _repo.parseAudioDuration(file.path);
+      if (ref.mounted && duration > Duration.zero) {
+        state = state.copyWith(draft: state.draft.copyWith(duration: duration));
+      }
+    } catch (_) {
+      // Duration is optional metadata; it must not block a valid upload.
     }
   }
 
