@@ -1,5 +1,5 @@
 <#
-EcoCast — local Windows/VS Code web release gate.
+EcoCast - local Windows/VS Code web release gate.
 Run from anywhere (repo branch fix/web-profile-privacy-rpc-20261107):
   powershell -ExecutionPolicy Bypass -File .\scripts\validate_ecocast_web.ps1
   pwsh -File .\scripts\validate_ecocast_web.ps1 -CheckLiveKitAgent
@@ -29,7 +29,7 @@ function Invoke-Checked {
   }
 }
 
-Write-Host "EcoCast local validation — NO deployment or credential changes" -ForegroundColor Green
+Write-Host "EcoCast local validation - NO deployment or credential changes" -ForegroundColor Green
 if (-not (Get-Command flutter -ErrorAction SilentlyContinue)) {
   throw 'Flutter is not installed or is missing from PATH. Install it in VS Code first.'
 }
@@ -88,7 +88,7 @@ try {
     }
     # Omit public key printing: avoid accidentally echoing a mistakenly
     # supplied private credential in the console log.
-    Write-Host '==> flutter build web (release, production) — defines hidden' -ForegroundColor Cyan
+    Write-Host '==> flutter build web (release, production) - defines hidden' -ForegroundColor Cyan
     & flutter build web --release --no-tree-shake-icons @defines
     if ($LASTEXITCODE -ne 0) {
       throw ("flutter build web failed with exit code {0}" -f $LASTEXITCODE)
