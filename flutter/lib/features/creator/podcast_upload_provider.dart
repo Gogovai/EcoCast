@@ -139,7 +139,7 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
       if (bytes.isEmpty) throw StateError('The selected cover image is empty.');
       state = state.copyWith(
         draft: state.draft.copyWith(
-          coverImagePath: file.path,
+          coverImagePath: file.name,
           coverImageBytes: bytes,
         ),
       );
@@ -157,7 +157,7 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
         throw StateError('The selected banner image is empty.');
       state = state.copyWith(
         draft: state.draft.copyWith(
-          bannerImagePath: file.path,
+          bannerImagePath: file.name,
           bannerImageBytes: bytes,
         ),
       );
