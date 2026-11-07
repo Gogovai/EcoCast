@@ -22,10 +22,13 @@ class LiveRoomSettingsScreen extends ConsumerStatefulWidget {
     super.key,
     required this.room,
     this.onExitRequest,
+    this.onEndRequest,
   });
 
   final LiveRoom room;
   final VoidCallback? onExitRequest;
+  /// Finalize Egress, end room in Supabase, then disconnect LiveKit.
+  final Future<void> Function()? onEndRequest;
 
   @override
   ConsumerState<LiveRoomSettingsScreen> createState() =>
@@ -1693,15 +1696,15 @@ class _LiveRoomSettingsScreenState
       ),
     );
     if (!mounted || confirmed != true) return;
-    await ref.read(liveHostProvider.notifier).endLive();
-    if (!mounted) return;
-    final error = ref.read(liveHostProvider).error;
-    if (error != null) {
-      _showMessage('Could not end live session: $error');
+    final endRequest = widget.onEndRequest;
+    if (endRequest == null) {
+      _showMessage('End the room using the host controls.');
       return;
     }
+    // Pop settings first, then let the parent finalize any mixed recording
+    // and close LiveKit. A direct endLive() here orphaned active Egress jobs.
     Navigator.of(context).pop();
-    widget.onExitRequest?.call();
+    await endRequest();
   }
 }
 
