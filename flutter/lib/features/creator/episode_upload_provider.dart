@@ -215,7 +215,9 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
         throw StateError('Audio file is too large. Maximum size is 200 MB.');
 
       if (!ref.mounted) return;
-      setAudioFile(file.path, bytes);
+      // XFile.path may be a blob: URL in Flutter Web, not a filename.
+      // Keep the original name so the extension and MIME are correct.
+      setAudioFile(file.name, bytes);
 
       try {
         final duration = await _repo.parseAudioDuration(file.path);
@@ -261,7 +263,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       if (ref.mounted) {
         state = state.copyWith(
           draft: state.draft.copyWith(
-            thumbnailPath: file.path,
+            thumbnailPath: file.name,
             thumbnailBytes: bytes,
           ),
           progress: null,
