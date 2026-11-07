@@ -680,7 +680,14 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (uuid == null) throw StateError('Live room $roomId not found.');
     // Delegate to end_live_room which cleans presence, updates analytics,
     // and verifies host authorization Ã¢â‚¬â€ a direct UPDATE skips all of that.
-    await _client.rpc('end_live_room', params: {'p_room_id': uuid});
+    final response = await _client.rpc('end_live_room', params: {'p_room_id': uuid});
+    if (response is! Map || response['ok'] != true) {
+      // A successful HTTP response can still contain {ok:false}; never tell
+      // the host the room ended when the authorization/state RPC rejected it.
+      throw StateError(response is Map && response['reason'] != null
+          ? 'Could not end live room: ${response['reason']}'
+          : 'Could not confirm that the room ended.');
+    }
     return _fetchHostState(roomId, uuid);
   }
 
