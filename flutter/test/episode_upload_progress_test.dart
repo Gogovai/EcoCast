@@ -4,10 +4,47 @@ import 'dart:typed_data';
 import 'package:ecocast/features/creator/episode_upload_data.dart';
 import 'package:ecocast/features/creator/episode_upload_provider.dart';
 import 'package:ecocast/repositories/episode_upload_repository.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('picked MP3 keeps original filename for web-safe Storage extension', () async {
+    final repository = _PendingEpisodeRepository();
+    final container = ProviderContainer(
+      overrides: [episodeUploadRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    container.read(episodeUploadProvider);
+    final notifier = container.read(episodeUploadProvider.notifier);
+    final mp3 = XFile.fromData(
+      Uint8List.fromList([0x49, 0x44, 0x33, 0, 0, 0]),
+      name: 'Sunday Sermon.MP3',
+      mimeType: 'audio/mpeg',
+    );
+    await notifier.usePickedAudioFile(mp3);
+
+    final draft = container.read(episodeUploadProvider).draft;
+    expect(draft.audioFilePath, 'Sunday Sermon.MP3');
+    expect(draft.audioFileBytes, isNotEmpty);
+  });
+
+  test('picked audio rejects unsupported file extension before upload', () async {
+    final repository = _PendingEpisodeRepository();
+    final container = ProviderContainer(
+      overrides: [episodeUploadRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    container.read(episodeUploadProvider);
+    final notifier = container.read(episodeUploadProvider.notifier);
+    final invalid = XFile.fromData(
+      Uint8List.fromList([1, 2, 3]),
+      name: 'script.exe',
+    );
+    await expectLater(notifier.usePickedAudioFile(invalid), throwsStateError);
+    expect(container.read(episodeUploadProvider).draft.hasAudio, isFalse);
+  });
+
   test(
     'publish enters uploading state before the repository completes',
     () async {
