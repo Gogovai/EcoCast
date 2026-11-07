@@ -270,19 +270,43 @@ class _Header extends ConsumerWidget {
               ],
             ),
             const SizedBox(width: 4),
-            GestureDetector(
-              onTap: () => context.push(AppRoutes.profile),
-              child: Container(
-                width: 38,
-                height: 38,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceSubtle,
-                  shape: BoxShape.circle,
+            Semantics(
+              button: true,
+              label: 'Open your profile',
+              child: Tooltip(
+                message: 'Your profile',
+                child: Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    onTap: () => context.push(AppRoutes.profile),
+                    customBorder: const CircleBorder(),
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: const BoxDecoration(
+                            color: AppColors.surfaceSubtle,
+                            shape: BoxShape.circle,
+                          ),
+                          child: avatar.isEmpty
+                              ? const EcoCastIcon(
+                                  EcoCastIconType.profile,
+                                  size: 21,
+                                )
+                              : AppNetworkImage(
+                                  url: avatarUrl(avatar, width: 120),
+                                  fit: BoxFit.cover,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                child: avatar.isEmpty
-                    ? const EcoCastIcon(EcoCastIconType.profile, size: 19)
-                    : AppNetworkImage(url: avatarUrl(avatar, width: 100)),
               ),
             ),
           ],
