@@ -296,7 +296,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       final elapsed = _recordingStartedAt == null
           ? 0
           : DateTime.now().difference(_recordingStartedAt!).inSeconds;
-      if (_serverRecordingActive) {
+      // After a page reload the local Egress flag resets, but the room's
+      // persisted IsRecording state can still represent an active Egress job.
+      if (_serverRecordingActive ||
+          ((host?.isRecording ?? false) &&
+              !LiveRecorder.instance.isRecording)) {
         late final String storagePath;
         late final String mimeType;
         var recordingDurationSeconds = elapsed;
@@ -324,17 +328,15 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                 ? data['error'] as String
                 : 'LiveKit Egress did not confirm a completed recording.');
           }
-          storagePath = data is Map
-              ? (data['storage_path'] as String? ?? '')
-              : '';
-          mimeType = data is Map && data['mime_type'] is String
+          storagePath = data['storage_path'] as String? ?? '';
+          mimeType = data['mime_type'] is String
               ? (data['mime_type'] as String)
                     .split(';')
                     .first
                     .trim()
                     .toLowerCase()
               : 'audio/mpeg';
-          if (data is Map && data['duration_seconds'] is num) {
+          if (data['duration_seconds'] is num) {
             recordingDurationSeconds = (data['duration_seconds'] as num)
                 .round();
           }
@@ -347,7 +349,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  'The mixed recording is still being finalized. Try End Recording again.',
+                  'Could not finish mixed recording. Check LiveKit Egress and retry End Recording.',
                 ),
               ),
             );
@@ -572,8 +574,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     if (!mounted) return;
     final mins = duration ~/ 60;
     final secs = duration % 60;
-    if (episodeId != null && episodeId > 0) {
-      _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
+    _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -581,15 +582,6 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           ),
         ),
       );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Recording saved (${mins}m ${secs}s) — open Creator Studio to finish',
-          ),
-        ),
-      );
-    }
   }
 
   void _prevVerse() {
