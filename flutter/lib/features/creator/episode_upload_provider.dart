@@ -426,7 +426,11 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
           progress: EpisodeUploadProgress(
             status: EpisodeUploadStatus.success,
             progress: 1,
-            message: 'Episode published successfully!',
+            message: state.draft.visibility == EpisodeVisibility.private
+                ? 'Episode saved as a draft.'
+                : state.draft.visibility == EpisodeVisibility.scheduled
+                ? 'Episode scheduled.'
+                : 'Episode published successfully!',
           ),
         );
       }
