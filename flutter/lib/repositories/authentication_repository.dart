@@ -433,7 +433,9 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
   /// while the backend is not wired up.
   Future<void> verifyOtp({required String email, required String token}) async {
     final client = SupabaseConfig.tryResolveClient();
-    if (client == null) return;
+    if (client == null) {
+      throw StateError('Authentication is unavailable. Check the Supabase connection.');
+    }
     final response = await client.auth.verifyOTP(
       type: OtpType.signup,
       email: email,
@@ -447,7 +449,9 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
   /// Resends the signup verification OTP to [email].
   Future<void> resendOtp({required String email}) async {
     final client = SupabaseConfig.tryResolveClient();
-    if (client == null) return;
+    if (client == null) {
+      throw StateError('Authentication is unavailable. Check the Supabase connection.');
+    }
     await client.auth.resend(type: OtpType.signup, email: email);
   }
 
@@ -461,7 +465,9 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
   }) async {
     final userId = ref.read(currentUserProvider)?.id;
     final client = SupabaseConfig.tryResolveClient();
-    if (client == null || userId == null) return;
+    if (client == null || userId == null) {
+      throw StateError('Sign in before completing your profile.');
+    }
 
     String? avatarUrl;
     if (avatarBytes != null) {
