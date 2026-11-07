@@ -180,6 +180,71 @@ void main() {
     });
   }
 
+  test('two rapid publish taps submit only one episode', () async {
+    final repository = _PendingEpisodeRepository();
+    final container = ProviderContainer(
+      overrides: [
+        episodeUploadRepositoryProvider.overrideWithValue(repository),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(episodeUploadProvider);
+    final notifier = container.read(episodeUploadProvider.notifier);
+    notifier
+      ..selectStandaloneEpisode()
+      ..updateTitle('Only once')
+      ..updateDescription('No duplicate uploads.')
+      ..setAudioFile('one.mp3', Uint8List.fromList([1, 2, 3]));
+
+    final first = notifier.publish();
+    final second = notifier.publish();
+    expect(repository.publishCalls, 1);
+
+    repository.publishResult.complete(
+      EpisodePublishResult(
+        episodeId: '44',
+        title: 'Only once',
+        publishedAt: DateTime.now(),
+      ),
+    );
+    await Future.wait([first, second]);
+    expect(container.read(episodeUploadProvider).isSuccess, isTrue);
+  });
+
+  test('a late draft event cannot reopen a completed save overlay', () async {
+    final repository = _ProgressEmittingEpisodeRepository();
+    addTearDown(repository.events.close);
+    final container = ProviderContainer(
+      overrides: [
+        episodeUploadRepositoryProvider.overrideWithValue(repository),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(episodeUploadProvider);
+    for (var attempt = 0;
+        attempt < 50 && !repository.events.hasListener;
+        attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    expect(repository.events.hasListener, isTrue);
+    final notifier = container.read(episodeUploadProvider.notifier);
+    notifier.updateTitle('Saved episode');
+    await notifier.saveDraft();
+    expect(container.read(episodeUploadProvider).isSavingDraft, isFalse);
+
+    repository.events.add(
+      const EpisodeUploadProgress(
+        status: EpisodeUploadStatus.savingDraft,
+        progress: 1,
+        message: 'Late draft progress',
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    final state = container.read(episodeUploadProvider);
+    expect(state.isSavingDraft, isFalse);
+    expect(state.draft.id, '1');
+  });
+
   test(
     'publish enters uploading state before the repository completes',
     () async {
@@ -227,6 +292,7 @@ void main() {
 
 class _PendingEpisodeRepository implements EpisodeUploadRepository {
   final publishResult = Completer<EpisodePublishResult>();
+  int publishCalls = 0;
 
   @override
   Stream<EpisodeUploadProgress> get uploadProgress => const Stream.empty();
@@ -243,8 +309,10 @@ class _PendingEpisodeRepository implements EpisodeUploadRepository {
   Future<Duration> parseAudioDuration(String filePath) async => Duration.zero;
 
   @override
-  Future<EpisodePublishResult> publish(EpisodeDraft draft) =>
-      publishResult.future;
+  Future<EpisodePublishResult> publish(EpisodeDraft draft) {
+    publishCalls++;
+    return publishResult.future;
+  }
 
   @override
   Future<String> saveDraft(EpisodeDraft draft) async => '1';
@@ -263,4 +331,11 @@ class _PendingEpisodeRepository implements EpisodeUploadRepository {
 
   @override
   Future<void> deleteEpisode(String episodeId) async {}
+}
+
+class _ProgressEmittingEpisodeRepository extends _PendingEpisodeRepository {
+  final events = StreamController<EpisodeUploadProgress>.broadcast();
+
+  @override
+  Stream<EpisodeUploadProgress> get uploadProgress => events.stream;
 }
