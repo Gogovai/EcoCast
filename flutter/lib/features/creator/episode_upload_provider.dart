@@ -68,6 +68,7 @@ class EpisodeUploadState {
   EpisodeUploadState copyWith({
     EpisodeDraft? draft,
     EpisodeUploadProgress? progress,
+    bool clearProgress = false,
     List<String>? trendingTags,
     List<PodcastChoice>? myPodcasts,
     String? selectedPodcastId,
@@ -81,7 +82,7 @@ class EpisodeUploadState {
   }) {
     return EpisodeUploadState(
       draft: draft ?? this.draft,
-      progress: progress ?? this.progress,
+      progress: clearProgress ? null : progress ?? this.progress,
       trendingTags: trendingTags ?? this.trendingTags,
       myPodcasts: myPodcasts ?? this.myPodcasts,
       selectedPodcastId: clearSelectedPodcast
@@ -164,7 +165,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       selectedPodcastId: id,
       isStandaloneEpisode: false,
       draft: state.draft.copyWith(podcastId: id),
-      progress: null,
+      clearProgress: true,
     );
   }
 
@@ -173,7 +174,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       clearSelectedPodcast: true,
       isStandaloneEpisode: true,
       draft: state.draft.copyWith(clearPodcast: true, isPremium: false),
-      progress: null,
+      clearProgress: true,
     );
   }
 
@@ -256,12 +257,14 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       throw ArgumentError.value(bytes, 'bytes', 'Must not be empty');
     state = state.copyWith(
       draft: state.draft.copyWith(audioFilePath: path, audioFileBytes: bytes),
-      progress: null,
+      clearProgress: true,
     );
   }
 
-  void removeAudio() =>
-      state = state.copyWith(draft: state.draft.copyWith(clearAudio: true));
+  void removeAudio() => state = state.copyWith(
+    draft: state.draft.copyWith(clearAudio: true),
+    clearProgress: true,
+  );
 
   static const XTypeGroup _imageTypes = XTypeGroup(
     label: 'Images',
@@ -280,7 +283,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
             thumbnailPath: file.name,
             thumbnailBytes: bytes,
           ),
-          progress: null,
+          clearProgress: true,
         );
       }
     } catch (error) {
@@ -289,8 +292,10 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     }
   }
 
-  void removeThumbnail() =>
-      state = state.copyWith(draft: state.draft.copyWith(clearThumbnail: true));
+  void removeThumbnail() => state = state.copyWith(
+    draft: state.draft.copyWith(clearThumbnail: true),
+    clearProgress: true,
+  );
 
   void updateChapterTitleInput(String value) =>
       state = state.copyWith(chapterTitleInput: value);
@@ -376,22 +381,32 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
   }
 
   Future<void> saveDraft() async {
-    if (state.isSavingDraft) return;
+    if (state.isSavingDraft || state.isPublishing) return;
     if (state.draft.title.trim().isEmpty) {
       _setError('Add an episode title before saving the draft.');
       return;
     }
     try {
       final id = await _repo.saveDraft(state.draft);
-      if (ref.mounted)
-        state = state.copyWith(draft: state.draft.copyWith(id: id));
+      if (ref.mounted) {
+        state = state.copyWith(
+          draft: state.draft.copyWith(id: id),
+          // The repository's final savingDraft progress event must not leave
+          // the blocking overlay visible after persistence completes.
+          progress: const EpisodeUploadProgress(
+            status: EpisodeUploadStatus.idle,
+            progress: 1,
+            message: 'Draft saved.',
+          ),
+        );
+      }
     } catch (error) {
       _setError(_friendlyError(error, 'Could not save the episode draft.'));
     }
   }
 
   Future<void> publish() async {
-    if (state.isPublishing) return;
+    if (state.isPublishing || state.isSavingDraft) return;
     if (state.hasErrors) {
       _setError(state.errors.values.join('; '));
       return;
