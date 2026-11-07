@@ -65,6 +65,8 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   Timer? _greetingTimer;
   Timer? _coverRefreshTimer;
   RealtimeChannel? _inviteChannel;
+  final Set<String> _shownStageInvitationIds = <String>{};
+  bool _stageInviteResponseBusy = false;
   String? _refreshedCoverUrl;
   String get _userId => ref.read(currentUserProvider)?.id ?? '';
   String get _userName => ref.read(currentUserProvider)?.displayName ?? '';
@@ -327,27 +329,90 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
 
   void _watchListenerInvites() {
     final client = SupabaseConfig.tryResolveClient();
-    if (client == null) return;
-    if (_inviteChannel != null) return;
+    final userId = client?.auth.currentUser?.id ?? _userId;
+    if (client == null || userId.isEmpty || _inviteChannel != null) return;
+
+    // The DB invitation is authoritative. Broadcast is just a fast hint:
+    // it can be missed if the listener was offline or not yet subscribed.
     _inviteChannel = client.channel('invites:${widget.room.id}');
-    _inviteChannel
-        ?.onBroadcast(
+    _inviteChannel!
+        .onBroadcast(
           event: 'stage_invite',
           callback: (payload) {
-            try {
-              final data = Map<String, dynamic>.from(payload as Map);
-              final targetUserId = data['userId'] as String?;
-              final hostName = data['hostName'] as String? ?? 'The host';
-              if (targetUserId != null && targetUserId == _userId && mounted) {
-                _showInviteNotification(hostName);
-              }
-            } catch (_) {}
+            if (!mounted) return;
+            if (payload['userId'] == userId) {
+              unawaited(_refreshPendingStageInvite());
+            }
+          },
+        )
+        // Supabase already publishes user notifications to Realtime and
+        // applies owner RLS. The stage-invitations table itself is not in the
+        // publication, so listen for its durable notification instead.
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: userId,
+          ),
+          callback: (payload) {
+            if (!mounted || payload.newRecord['type'] != 'stageInvite') {
+              return;
+            }
+            final metadata = payload.newRecord['metadata'];
+            if (metadata is Map &&
+                metadata['room_public_id']?.toString() ==
+                    widget.room.id.toString()) {
+              unawaited(_refreshPendingStageInvite());
+            }
           },
         )
         .subscribe();
+
+    // Recover any unexpired invitation created before this listener
+    // finished connecting; don't rely solely on a transient toast.
+    unawaited(_refreshPendingStageInvite());
   }
 
-  void _showInviteNotification(String hostName) {
+  Future<void> _refreshPendingStageInvite() async {
+    if (!mounted || widget.isHost) return;
+    final client = SupabaseConfig.tryResolveClient();
+    final userId = client?.auth.currentUser?.id ?? _userId;
+    if (client == null || userId.isEmpty) return;
+    try {
+      final room = await client
+          .from('live_audio_rooms')
+          .select('"Id"')
+          .eq('PublicId', widget.room.id)
+          .maybeSingle();
+      final roomUuid = room?['Id'] as String?;
+      if (roomUuid == null) return;
+      final invitation = await client
+          .from('live_stage_invitations')
+          .select('id,expires_at')
+          .eq('room_id', roomUuid)
+          .eq('invitee_id', userId)
+          .eq('status', 'pending')
+          .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+      final invitationId = invitation?['id'] as String?;
+      if (!mounted || invitationId == null ||
+          !_shownStageInvitationIds.add(invitationId)) {
+        return;
+      }
+      _showInviteNotification('The host', invitationId);
+    } catch (error) {
+      // A transient network failure must not blank or interrupt the room.
+      debugPrint('[stage] unable to fetch pending invitation: $error');
+    }
+  }
+
+  void _showInviteNotification(String hostName, String invitationId) {
+    if (!mounted) return;
     final snackBar = SnackBar(
       duration: const Duration(seconds: 15),
       behavior: SnackBarBehavior.floating,
@@ -355,22 +420,80 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         children: [
           const Icon(Icons.record_voice_over, color: _Live.red, size: 18),
           const SizedBox(width: 10),
-          Expanded(child: Text('$hostName invited you to join the stage')),
+          Expanded(
+            child: Text('$hostName invited you to join the stage'),
+          ),
         ],
       ),
       action: SnackBarAction(
-        label: 'Accept',
+        label: 'Respond',
         textColor: _Live.red,
         onPressed: () {
-          _acceptInvite();
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          unawaited(_promptStageInvite(invitationId));
         },
       ),
     );
     ScaffoldMessenger.of(context).showSnackBar(snackBar);
-    Timer(const Duration(seconds: 15), () {
-      if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    });
+  }
+
+  Future<void> _promptStageInvite(String invitationId) async {
+    if (_stageInviteResponseBusy || !mounted) return;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Join the stage?'),
+        content: const Text(
+          'Accept to join the live conversation with your microphone, '
+          'or decline to stay in the audience.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Decline'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Accept invitation'),
+          ),
+        ],
+      ),
+    );
+    if (accepted == null || !mounted) return;
+    final client = SupabaseConfig.tryResolveClient();
+    if (client == null) {
+      _toast('You need to be signed in to respond to this invitation.');
+      return;
+    }
+    _stageInviteResponseBusy = true;
+    try {
+      final response = await client.rpc(
+        'respond_stage_invitation',
+        params: {
+          'p_invitation_id': invitationId,
+          'p_accept': accepted,
+        },
+      );
+      if (response is! Map || response['ok'] != true) {
+        throw StateError(
+          response is Map
+              ? (response['reason']?.toString() ?? 'Invitation could not be processed.')
+              : 'Invitation could not be processed.',
+        );
+      }
+      if (!mounted) return;
+      if (accepted) {
+        await _acceptInvite();
+      } else {
+        _toast('Stage invitation declined. You remain a listener.');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _shownStageInvitationIds.remove(invitationId);
+      _toast('Could not respond to this invitation: $error');
+    } finally {
+      _stageInviteResponseBusy = false;
+    }
   }
 
   Future<void> _requestStage() async {
