@@ -80,6 +80,22 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   @override
   Stream<EpisodeUploadProgress> get uploadProgress => _progressController.stream;
 
+  /// Fail before uploading any media when the signed-in user cannot create
+  /// episodes. Storage ownership alone does not prove creator permission:
+  /// episodes INSERT RLS separately requires public.is_creator().
+  Future<void> _requireCreatorAccess() async {
+    if (_client.auth.currentUser == null) {
+      throw StateError('Sign in to upload an episode.');
+    }
+    final canPublish = await _client.rpc('is_creator');
+    if (canPublish != true) {
+      throw StateError(
+        'Your account needs Creator access before uploading episodes. '
+        'Complete Creator onboarding in Creator Center, then try again.',
+      );
+    }
+  }
+
   /// Maps the draft visibility onto the DB status + scheduling columns.
   /// Lowercase statuses (`published` / `draft` / `scheduled`) match the
   /// `podcasts` table CHECK constraint and the Studio dashboard's draft /
@@ -286,6 +302,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
   @override
   Future<String> saveDraft(EpisodeDraft draft) async {
+    await _requireCreatorAccess();
     _progressController.add(const EpisodeUploadProgress(
       status: EpisodeUploadStatus.savingDraft,
       progress: 0.5,
@@ -362,6 +379,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
   @override
   Future<EpisodePublishResult> publish(EpisodeDraft draft) async {
+    await _requireCreatorAccess();
     final (:status, :scheduledFor) = _statusFor(draft);
     final podcastUuid = await _resolvePodcastUuid(draft.podcastId);
 
