@@ -87,6 +87,7 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
 
   /// Invites an existing member onto the stage.
   Future<void> _inviteMember(AudienceMember member, {String? role}) async {
+    if (ref.read(liveHostProvider).busy) return;
     final notifier = ref.read(liveHostProvider.notifier);
     if (role != null) {
       await notifier.setMemberRole(member.id, role);
@@ -94,6 +95,11 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
       await notifier.inviteSpeaker(member.id);
     }
     if (!mounted) return;
+    final error = ref.read(liveHostProvider).error;
+    if (error != null) {
+      _toast('Could not invite ${member.name}: $error');
+      return;
+    }
     _toast(
       role != null
           ? '${member.name} added as co-host'
