@@ -820,7 +820,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<void> requestToSpeak(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
+    if (uuid == null) throw StateError('Live room $roomId not found.');
     final result = await _client.rpc(
       'request_to_speak',
       params: {'p_room_id': uuid},
@@ -846,7 +846,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<void> cancelRequestToSpeak(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
+    if (uuid == null) throw StateError('Live room $roomId not found.');
     final result = await _client.rpc(
       'cancel_speaker_request',
       params: {'p_room_id': uuid},
@@ -860,8 +860,11 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<void> leaveStage(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
-    await _client.rpc('leave_stage', params: {'p_room_id': uuid});
+    if (uuid == null) throw StateError('Live room $roomId not found.');
+    final result = await _client.rpc('leave_stage', params: {'p_room_id': uuid});
+    if (result is Map && result['ok'] == false) {
+      throw StateError('Could not leave the stage: ${result['reason'] ?? 'unknown_error'}');
+    }
     final userId = _client.auth.currentUser?.id;
     if (userId != null) await _syncLiveKitParticipantRole(roomId, userId);
     _emitStageLocal(roomId, StageStatus.listener);
@@ -1010,7 +1013,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     try {
       // The agent is the only publisher; local just_audio playback would not
       // reach listeners and would double-play after the LiveKit track arrives.
-      await _client.functions.invoke(
+      final response = await _client.functions.invoke(
         'livekit-background-audio',
         body: {
           'room_id': roomId,
@@ -1020,6 +1023,13 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           'action': action,
         },
       );
+      // A 2xx response is not enough: the Edge Function may explicitly
+      // reject delivery when the LiveKit worker is unavailable.
+      if (response.data is Map && response.data['ok'] == false) {
+        throw StateError(
+          'Room audio was not delivered: ${response.data['error'] ?? 'service unavailable'}',
+        );
+      }
     } catch (error) {
       if (previous != null) {
         try {
