@@ -20,6 +20,10 @@ void main() {
     final mp3 = XFile.fromData(
       Uint8List.fromList([0x49, 0x44, 0x33, 0, 0, 0]),
       name: 'Sunday Sermon.MP3',
+      // cross_file's native VM XFile.fromData ignores 'name' and derives
+      // it from 'path'; web XFile.fromData uses 'name'. Set both so this
+      // fixture tests the same picked filename on every platform.
+      path: 'Sunday Sermon.MP3',
       mimeType: 'audio/mpeg',
     );
     await notifier.usePickedAudioFile(mp3);
@@ -40,6 +44,7 @@ void main() {
     final invalid = XFile.fromData(
       Uint8List.fromList([1, 2, 3]),
       name: 'script.exe',
+      path: 'script.exe',
     );
     await expectLater(notifier.usePickedAudioFile(invalid), throwsStateError);
     expect(container.read(episodeUploadProvider).draft.hasAudio, isFalse);
