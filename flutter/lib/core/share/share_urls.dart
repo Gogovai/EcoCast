@@ -114,7 +114,7 @@ bool isValidEcoCastShareUrl(String url) => _parseTrustedShareUrl(url) != null;
 /// Never parse untrusted external URLs as internal navigation destinations.
 (ShareContentType?, String?) parseShareUrl(String url) {
   final result = _parseTrustedShareUrl(url);
-  return result == null ? (null, null) : result;
+  return result ?? (null, null);
 }
 
 String _publicUrl(ShareContentType type, String id) =>

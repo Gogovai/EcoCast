@@ -1,92 +1,103 @@
-# EcoCast production readiness report — 2026-11-07
+# EcoCast Production Readiness Report
 
-**Audit branch:** `audit/full-ecocast-20261106` (commit `7999c3e`, 0 ahead/0 behind `origin/master`)
-**Host:** Windows 11 Pro 23H2, x64
+**Audit date:** 2026-11-07
+**Baseline:** `7999c3e633412b2692ec1b9c75d72089a00dec7d`
+**Audit branch:** `audit/ecocast-complete-20261106`
+**Verdict:** **NOT PRODUCTION-READY**
 
-This report supersedes the 2026-08-16 `PRODUCTION_READINESS_REPORT.md` (previous audit, run on a
-never-connected host). It records the 2026-11-07 state only; the older document is kept in git
-history and may be discarded by the owner.
+This report supersedes the earlier production-readiness report at this path. It reflects the current audit evidence and does not claim any unexecuted test as passed.
 
-## 1. Verdict
+## 1. Readiness Matrix
 
-| Dimension | Verdict |
-| --- | --- |
-| Flutter analyzer / tests | **READY** — clean analyzer, 171/171 tests pass, 20.1% coverage |
-| Web release build | **READY** — `flutter build web --release --no-tree-shake-icons` succeeds |
-| Android / iOS / Windows | **NOT READY** — toolchain/host blockers (see §3), no signed artifacts |
-| Real-device execution | **NOT READY** — no attached device/emulator and no sandbox credentials |
-| Production deep links / sharing | **NOT READY** — native app-link verification is unconfigured (see §5) |
-| Backend vault | **SOURCE READY** — migrations reflect the last audited state, but the live vault was never reached this session (no credentials) |
+| Area | Status | Evidence |
+|---|---|---|
+| Dart static analysis | **PASS** | `flutter analyze`: 0 issues |
+| Flutter automated tests | **PASS** | 169/169 passed |
+| Test coverage | **PARTIAL** | 20.08% line coverage; mostly unit/widget |
+| Formatting gate | **FAIL** | 267 files would change |
+| Edge Function type check | **PASS** | `deno check` exit 0 after fixes |
+| Edge Function lint | **FAIL (style)** | 25 problems; no repo lint config |
+| Web release build | **PASS with CI flag** | `--no-tree-shake-icons`, 416.6 s on final audit-worktree run |
+| Web runtime smoke | **PARTIAL** | Chrome reached onboarding in demo mode; Supabase-dependent behavior unverified |
+| Default web command | **FAIL** | Dynamic `IconData` tree-shaking |
+| Android debug/release build | **BLOCKED** | Missing `jlink.exe` in configured JDK |
+| Windows release build | **BLOCKED** | Developer Mode/symlink support disabled |
+| iOS/macOS build | **NOT RUN** | Windows host |
+| Device/E2E testing | **BLOCKED** | No emulator/device, no staging credentials |
+| Native App Links / Universal Links | **NOT READY** | Android association file and iOS associated-domains entitlement are absent from the repository |
+| RLS coverage | **PASS** | 99 tables, 0 without RLS |
+| Sensitive table isolation | **PASS** | Verification/payout/admin/roles/audit/push/secrets protected |
+| Profile privacy | **FAIL (medium)** | Anon can read PII columns; currently null |
+| Live-room privacy | **FAIL (medium)** | Anon reads rooms, member IDs and speaker requests |
+| Storage policies | **PASS** | Owner-scoped writes; private premium bucket checks |
+| Payment idempotency | **PASS (review)** | FOR UPDATE + unique session IDs |
+| Payment webhook runtime | **FAIL until fix deployed** | Critical TDZ crash fixed locally, not deployed |
+| Schema/migration reproducibility | **FAIL (high)** | 9 missing tables; history diverged |
+| Super chat | **FAIL (high)** | RPC references missing table; unsafe latent insert policy |
+| Live message integrity | **FAIL (medium)** | `message_type` spoofing possible |
 
-**Overall: the application surface this audit exercised is clean; the platform package,
-on-device journeys and production deep links are not ready for store launch. Release is
-blocked on environment/host work and the documented checklist below, not on source defects.**
+## 2. Release Blockers (P0)
 
-## 2. Checklist status
+1. **Deploy and verify the Paystack webhook fix.**
+   The fix removes a `ReferenceError` that prevented mobile-money success/refund events from being processed. Until deployed, a paid mobile-money purchase may not credit coins.
+   Required evidence: staging webhook replay for success, duplicate success, failed charge and refund.
 
-| Item | Status |
-| --- | --- |
-| `flutter analyze` | PASS — 0 issues (6 findings on day 1; all fixed with source, verified clean) |
-| `flutter test --coverage` | PASS — 171 tests, exit 0, 20.1% coverage |
-| `flutter build web --release` | PASS |
-| `flutter build apk --debug` | BLOCKED — JDK 21 lacks `jlink.exe` |
-| `flutter build windows --release` | BLOCKED — Developer Mode / symlink support |
-| iOS simulator/device | NOT RUN — no macOS |
-| Real devices | NOT RUN — no Android/iOS device or emulator |
-| Live backend reachability | **BLOCKED — no credentials** (see §4) |
-| Anonymous LiveKit probes | PASS — covered by the test suite |
-| Deep links (Android App Links / iOS) | PARTIAL — manifest declares App Links; native verification files missing |
-| Secrets scanning | PASS — no `service_role`/`sk_live`/private keys; anon JWT only |
+2. **Reconcile Supabase migration history and restore missing schema.**
+   Production is missing 9 tables from an applied migration, including `super_chats`. The repo contains 5 unapplied migrations and 12 applied migrations absent from the repo, with 3 version mismatches. Fresh environments cannot reproduce production.
 
-## 3. Platform readiness
+3. **Remove anon access to profile PII columns.**
+   `contact_email` and `date_of_birth` are selectable by anon; current values are null, so this is a latent disclosure. Use column privileges, a public view or a private PII table.
 
-### 3.1 Android
-- **Resolvable before launch:** install a full (non-trimmed) Temurin JDK 21 and set it via
-  `flutter config --jdk-dir` so the Gradle `JdkImageTransform` has `jlink.exe`; then
-  `flutter build apk --debug` and `--release`.
-- Release signing: build config only assigns `signingConfigs.release` with owner keystore;
-  no silent debug-key fallback. Owner must supply a keystore before a signed release can be
-  produced.
+4. **Reduce public live-room metadata exposure.**
+   Anon can enumerate hosts, member user IDs and speaker requests. Use a curated public room view and restrict base tables.
 
-### 3.2 Windows
-- Enable Developer Mode (`start ms-settings:developers`) or package on a symlink-enabled
-  image. No source change required.
+5. **Fix the Android build environment.**
+   The configured JDK lacks `jlink.exe`; `flutter build apk` fails at Gradle `JdkImageTransform`. Install a full JDK 21 and point Flutter at it.
 
-### 3.3 iOS
-- Not possible on this host; requires macOS + Xcode. Required entitlements are present
-  (`aps-environment`); the app does not request photo library access in `Info.plist`
-  (gallery picks use PHPicker on iOS 14+, so advisory only).
+6. **Complete device E2E testing.**
+   Authentication, LiveKit, payment callbacks, push, native sharing and deep links were not executed on a device. These remain BLOCKED, not passed.
 
-## 4. Backend readiness
+7. **Configure native deep-link association before release.**
+   Android declares `autoVerify` for seven `ecocast.vercel.app` path prefixes, but the repository contains no `assetlinks.json`; verification requires the release signing-certificate SHA-256. The iOS debug/release entitlements contain push settings only and no associated domains. Add the Android/iOS site association configuration using the actual release identifiers, then verify both domains and cold/warm links on devices. The live domain was not checked.
 
-- Migrations in `flutter/supabase/migrations` (113 files) are the source of record:
-  no RLS gaps, privileges granted per policy, webhook webhooks verify signatures at the
-  package level, `verify_jwt=false` on `push-notify`/`stripe-checkout` is correct for their
-  role.
-- The live vault (`rxhtbajuimtfnjbqhfji`) was **not reachable** this session — no sandbox
-  credentials exist in the repo. A backstop reconciliation against the live project is
-  required before any production deployment.
+## 3. P1 Hardening Before Scale
 
-## 5. Deep-link readiness (documented, not a code defect of this audit)
+1. Add a `MessageType` CHECK/allowlist and reject client `'system'` messages.
+2. Add `FOR UPDATE` to `approve_withdrawal`/`reject_withdrawal`.
+3. Remove the `with_check = true` INSERT policy on `bible_scripture_cache`.
+4. Review all authenticated/anon-executable `SECURITY DEFINER` functions; set safe `search_path` and least-privilege grants.
+5. Add rate limiting to `send_live_reaction`.
+6. Enable Supabase leaked-password protection.
+7. Resolve the formatting gate or explicitly exempt it in CI.
+8. Run a staging-configured Chrome smoke test; the local demo-mode smoke reached onboarding but logged that Supabase was not configured.
+9. Configure and verify Android App Links and iOS Universal Links with release signing/team identifiers and device tests.
 
-- Android: `android:autoVerify` declared on the launcher activity; the manifest lists the
-  `ecocast.vercel.app` path prefixes. **Missing:** `assetlinks.json` at the origin root.
-  Requires the release keystore's SHA-256 fingerprint (owner-side; not available here).
-- iOS: entitlements lack `com.apple.developer.associated-domains`; the app's Info.plist
-  has no `AppleTeams` / associated domains entry, and the web `/.well-known/apple-app-site-association`
-  rewrite would serve `index.html` on the Vercel deploy (root `vercel.json` rewrites
-  `/(.*)` → `/index.html`).
-- **Remediation:** create `assetlinks.json` from the release keystore SHA-256 and the
-  team file `apple-app-site-association` with `applinks: ecocast.vercel.app` active;
-  add the associated-domains entitlement; verify with a cold-start link on a real device.
-  Until then, native link verification is unavailable and deep links fall back to the app
-  (no crash, no data exposure).
+## 4. P2 Quality and Operations
 
-## 6. Recommendation
+1. Refactor the icon token abstraction to const `IconData` so default web release tree-shaking works (or keep the documented CI flag).
+2. Replace the dead super-chat UI or wire it to a corrected RPC/table.
+3. Add integration tests for payment webhook event handling and RPC authorization.
+4. Add tests for profile PII column access and live-room public views.
+5. Address advisor performance warnings (`auth_rls_initplan`, duplicate permissive policies) after functional blockers.
+6. Add a staging E2E pipeline with seeded users, LiveKit rooms and payment sandbox event replay.
 
-- Merge this audit branch only after the §3 environment blockers and §5 deep-link files are
-  addressed; the Flutter surface itself is clean and ready.
-- Do not deploy the web app to production with `verify_jwt` unset on any new webhook until
-  signature verification is re-audited on the live vault.
-- Add an integration-test tier (`integration_test/`) once a device/emulator is available —
-  currently the tree has 0 integration tests and ~20% coverage.
+## 5. Go/No-Go Checklist
+
+- [ ] Critical Paystack fix deployed and verified in staging
+- [ ] Migration history reconciled; missing tables restored with RLS
+- [ ] PII column access restricted
+- [ ] Live-room public exposure restricted
+- [ ] Super-chat table/RPC/UI decision implemented
+- [ ] Android debug and release APKs built on a complete JDK
+- [ ] Web release built with the approved CI command
+- [ ] Windows build validated or explicitly out of scope
+- [ ] Android `assetlinks.json` and iOS associated-domains entitlement deployed and verified
+- [ ] Device E2E: auth, playback, live audio, payments, push, sharing/deep links
+- [ ] Security advisor critical/high findings triaged
+- [ ] Formatting/lint gates agreed with the team
+
+## 6. Sign-off Statement
+
+The application code is analyzable, testable and largely well-structured, and the critical backend security boundaries are in better shape than the raw advisor counts suggest. However, the combination of an undeployed critical payment fix, divergent production schema, latent PII/live-room exposure and unexecuted device E2E means EcoCast should not be declared production-ready today.
+
+Recommended decision: **HOLD production release** until the P0 list is closed, then re-run this audit's automated gates and the blocked E2E matrix in staging.

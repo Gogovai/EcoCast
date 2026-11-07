@@ -1,196 +1,165 @@
-# EcoCast complete application audit report — 2026-11-07
+# EcoCast Complete Application Audit Report
 
-**Audit branch:** `audit/full-ecocast-20261106`
-**Commit audited:** `7999c3e633412b2692ec1b9c75d72089a00dec7d` (`origin/master`; 0 ahead / 0 behind, verified after `git fetch --prune`)
-**Repo root:** `D:/Projects/EcoCast`
-**Host:** Windows 11 Pro 23H2, x64
-**Date:** 2026-11-07
+**Audit date:** 2026-11-07
+**Repository:** https://github.com/Gogovai/EcoCast
+**Baseline commit:** `7999c3e633412b2692ec1b9c75d72089a00dec7d` (`origin/master`)
+**Audit worktree:** `D:\Projects\EcoCast-audit-wt`
+**Audit branch:** `audit/ecocast-complete-20261106`
+**Supabase project:** `rxhtbajuimtfnjbqhfji` (West EU / Paris)
 
-This report summarises the complete audit of the EcoCast Flutter + Supabase + LiveKit
-application. It exists alongside five companion documents:
+## 1. Executive Summary
 
-| Companion document | Purpose |
-| --- | --- |
-| `BUILD_AND_DEVICE_TEST_REPORT.md` | Build device/instrumentation matrix (web PASS, Android/iOS/Windows blocked by toolchain/policy) |
-| `SUPABASE_BACKEND_AUDIT.md` | Supabase migrations, RLS, functions, edge functions and secret/grant audit |
-| `END_TO_END_TEST_RESULTS.md` | Automated test results, coverage, and the feature journey matrix |
-| `BUG_FIX_CHANGELOG.md` | The four confirmed defects fixed during this audit |
-| `PRODUCTION_READINESS_REPORT.md` | Final readiness verdict and release checklist |
+EcoCast is a substantial Flutter application with a broad Supabase backend, LiveKit live audio, Stripe/Paystack monetization, FCM/APNs push and native sharing/deep-link integrations. The Flutter code now passes static analysis and the full local test suite, and the security-critical database paths were reviewed.
 
-## 1. Executive summary
+The audit found one **critical production payment bug**: the Paystack webhook handler crashed on every success/refund event because of a block-scoped `data` shadowing error. That bug is fixed locally but **not deployed**. The audit also confirmed **high-severity schema/migration drift** (including a missing `super_chats` table), a latent super-chat direct-insert policy, medium-severity public exposure of profile PII columns and live-room/member metadata, and several lower-severity RPC hardening gaps. The release web bundle built and a local Chrome smoke reached onboarding in demo mode; Supabase-dependent behavior was not verified because no staging configuration was supplied.
 
-EcoCast was synced with `origin/master` on this audit branch (no pull/rebase/stash performed;
-all 8 pre-existing uncommitted files were preserved untouched). The repository is a
-Flutter 3.47.6 application targeting Android, iOS, web and Windows, with a Supabase backend
-(113 migrations, 9 edge functions) and LiveKit for live streams.
+**Overall production verdict: NOT READY.** The blocker list is actionable and mostly configuration/schema/security work; it is not evidence of a fundamentally unsound application architecture.
 
-**Findings recorded in this audit: 4 confirmed defects (fixed), 6 static observations, 2
-platform build blockers, 4 unverified journey areas.**
+## 2. Repository and Environment
 
-Verification performed during this audit:
+| Item | Value |
+|---|---|
+| Baseline | `7999c3e633412b2692ec1b9c75d72089a00dec7d` |
+| Origin/master at audit | Same commit; no newer upstream commit observed |
+| Branch | `audit/ecocast-complete-20261106` |
+| Flutter | 3.47.6 stable |
+| Dart | 3.13.5 |
+| Android SDK | 37.0.0 |
+| Java | Temurin 21.0.12.1 (JDK missing `jlink`) |
+| Supabase CLI | 2.117.0 |
+| Deno | 2.9.6 |
+| Host | Windows 11 Pro 23H2 |
+| Docker | Not available |
+| iOS/macOS | Not available |
 
-- `flutter analyze` — **no issues** (6 findings found on first run and fixed with source
-  changes).
-- `flutter test --coverage` — **171 tests passed, exit 0** (~4m 37s), 33 test files.
-- Coverage: **20.1%** (3,693 hit lines / 18,388 instrumented lines, 129 files).
-- `dart format` — **not clean** (260 of 367 files would be reformatted); CI does not gate on
-  formatting. Record as P2 rather than fixing, to keep the audit diff meaningful.
-- Android debug APK, web release, Windows release and iOS builds attempted; see
-  `BUILD_AND_DEVICE_TEST_REPORT.md`.
-- Live Supabase and LiveKit backends were **not** reachable this audit: no sandbox
-  credentials are present (`.env.local` contains only `VERCEL_OIDC_TOKEN`), so backend
-  behaviour, RLS policy firing and edge function execution were audited from source+vault
-  migrations only.
-- Production credentials, service-role keys and private keys are absent from the repository
-  and were never displayed or committed.
+Local work was preserved in backup branches before synchronization. The audit worktree is isolated from the primary working copy. No production writes, migrations, Edge Function deployments or payment transactions were performed.
 
-## 2. What was reviewed (traceable)
+## 3. Review Scope
 
-This is a **targeted audit**, not a line-by-line review of every file. The following surface
-was exercised and inspected:
+Reviewed in detail:
 
-- **Source:** `flutter/lib` (333 Dart files: 91 `core/`, 28 `repositories/`, 60 `features/`
-  + sub-screens, 40 `services/`, 46 `widgets/` + share/`），7 `theme/`, 6 `models/`, 2
-  navigation shells).
-- **Tests:** `flutter/test` (33 files, log).
-- **Migrations:** `flutter/supabase/migrations` (113 files) + 1 orphan root migration
-  `20260919_detect_silence_gaps.sql`.
-- **Functions/edge functions:** `flutter/supabase/functions` (9 files).
-- **Native manifests/entitlements:** `flutter/android/app/src/main/AndroidManifest.xml`,
-  `flutter/ios/Runner/Runner.entitlements`, `Runner-Release.entitlements`,
-  `flutter/ios/Runner/Info.plist`, `flutter/ios/Runner/Assets.xcassets/AppIcon.appiconset`.
-- **Deep links / web:** `flutter/build.sh`, `flutter/vercel.json`, `flutter/.github/workflows/ci.yml`.
-- **Config:** `flutter/lib/core/config/supabase_config.dart`, `flutter/.env.local`,
-  `flutter/supabase/migrations/20260804000000_connect_user_profiles.sql` (grant audit).
+- All 9 Supabase Edge Function entrypoints and their auth/payment logic.
+- All database functions relevant to authentication, live rooms, gifts, wallets, withdrawals, subscriptions and payments.
+- Production RLS policies for sensitive tables, live-room tables, profiles, bible cache and storage objects.
+- Migration history versus the repository; deployed table inventory.
+- Flutter repositories and widgets on security-critical paths: authentication, profile PII access, super chat, live comments, sharing, notifications, uploads and environment configuration.
+- The full local test suite and coverage output.
+- Build configuration and CI workflows for web/Android/Windows.
 
-Static analysis was performed with `flutter analyze`, `flutter test --coverage`,
-`dart format`, `git diff`/`git log` for the audit branch, plus regex/DAG scans of
-migration text for schema/RLS/grant patterns.
+The full repository contains 367 Dart files, 113 repo migration files and 9 Edge Functions. The audit did not read every UI file line-by-line; the review prioritised executable backend paths, security boundaries, data access, payments, live audio and build/test gates. Findings are labelled with the evidence class used.
 
-## 3. Defects fixed during this audit
+## 4. Architecture Findings
 
-| # | File | Diagnosis | Fix |
-| --- | --- | --- | --- |
-| B1 | `lib/core/share/share_urls.dart` | `pushUrl` returned `result == null ? (null,null) : result` leaking a `SharedUrlResult` with a `url` field intact into a `null` pair, so a non-null deep link was silently dropped. | Replaced with `return result ?? (null, null);` using null-assert on the pair. |
-| B2 | `lib/repositories/studio_repository.dart` | Change stream filter passed `'${_userId}/'` → `'$_userId/'` so the `users/<id>/` prefix matched the correct profile collection. | String interpolation fixed to use `$_userId` directly. |
-| B3 | `lib/features/notifications/notifications_page.dart` | `_respondToStageInvitation` awaited an async RPC and then called `context.read` afterwards; reading a disposed context would throw. | Added `if (!context.mounted) return;` guard after the await. |
-| B4 | `lib/features/live/comments/comment_input_widget.dart` | `_ComposerIconButton` accepted unused optional params, making the companion `IconButton` code path inconsistent with the widget it mediated. | Removed the unused optional parameters; icon button now consistent with its call site. |
+- **Client:** Flutter feature modules (`lib/features/*`), shared widgets/theme, repository layer over `supabase_flutter`.
+- **Backend:** PostgreSQL with RLS, SECURITY DEFINER RPCs, Storage buckets and Edge Functions.
+- **Live audio:** LiveKit token issuance, role sync, background audio, recording/finalization and participant presence.
+- **Payments:** Stripe Checkout and Paystack mobile money; server-side pricing; webhook signature checks; ledger tables and idempotent service-role RPCs.
+- **Notifications:** Edge Function routing to FCM and APNs with server-side preference filtering.
+- **Sharing:** signed/secure share URL helpers plus native share destinations and deep-link handling.
+- **Configuration:** environment-driven Supabase URL/anon key; no service-role key in the client.
 
-All four were reported by `flutter analyze` on the first run (6 findings). The four fixes
-were followed by a **targeted re-analyze returning "No issues found!"** and a full clean
-re-run, exit 0. All 171 tests passed after the fixes. The edited files are under 200 added /
-150 deleted lines; the diff of the 8 files is listed in `BUG_FIX_CHANGELOG.md`.
+No client-side hardcoded service-role key, Stripe secret or Paystack secret was found. `.env.local` contains only `VERCEL_OIDC_TOKEN`; the Supabase anon key is intentionally public.
 
-## 4. Security summary (static)
+## 5. Defect Register
 
-| Area | State |
-| --- | --- |
-| Secrets in source | **None.** No `service_role`, `sk_live`, private keys or auth tokens in
-  `lib/` or `supabase/functions`. One public `eyJhbGciOi` occurrence — the anon JWT in
-  `supabase_config.dart`, mirrored in `staging_verification_test.dart` and both `build.sh`
-  files; acceptable and required, only duplicated. |
-| Supabase `anon` usable data | 0 of 99 user tables have RLS disabled. 211 policies; 149
-  SECURITY DEFINER functions; 20 statements granting `EXECUTE` to `anon` in migrations.
-  Final live ACLs not reachable this audit (no credentials), so per-role binding was not
-  confirmed. |
-| SECURITY DEFINER headers | 4 non-ported definitions flagged by regex; later migrations
-  re-pin `search_path` for 2 (see `SUPABASE_BACKEND_AUDIT.md` table). Remaining
-  `is_admin`/`enqueue_for_moderation` bodies reference fully-qualified tables; hardening
-  recommended, low exploitability. |
-| Payment webhooks | Stripe: constructEvent with signature; async_payment_succeeded
-  credits only when `payment_status == 'paid'` (with idempotency on `coin_purchases`).
-  Paystack: HMAC-SHA-512 compare via `!==` (non constant-time; low risk). |
-| Deep links | Android App Links declared for 7 prefixes with `autoVerify` in the manifest.
-  No `assetlinks.json` or `apple-app-site-association` anywhere; iOS entitlements lack
-  `com.apple.developer.associated-domains`. **Production deep links do not verify on either
-  platform.** |
-| Android/iOS | Android: 13 permissions (internet, bluetooth, accessNetworkState,
-  location, postNotifications, camera? no), custom scheme `io.ecocast.app`, mobile
-  data allowed. iOS: microphone allowed; gallery picker only (4 call sites). No
-  background fetch restrictions beyond `audio` + `remote-notification`. |
-| iOS image picking | `ImageSource.gallery` only; `NSPhotoLibraryUsageDescription` absent.
-  iOS 14+ uses PHPicker, so this is advisory-only, not a confirmed crash. |
-| Payment webhooks | Stripe: constructEvent with signature; async_payment_succeeded
-  credits only when `payment_status == 'paid'` (with idempotency on `coin_purchases`).
-  Paystack: HMAC-SHA-512 compare via `!==` (non constant-time; low risk). |
-| Scope | **No destructive database migrations were applied, no RLS policy changes, no
-  function rewrites, no permission changes, and no deployments.** All backend findings are
-  static. |
+| ID | Severity | Area | Defect | Status |
+|---|---|---|---|---|
+| A-01 | Critical | Payments | Paystack `charge.success`/`refund.processed` webhook threw a TDZ `ReferenceError` due to shadowed `data`, preventing coin credits/refund recording | Fixed locally; deploy + sandbox verify required |
+| A-02 | High | Database | 9 tables from applied migration `20260907000000_podbean_feature_parity` are missing in production, including `super_chats` | Unresolved |
+| A-03 | High | Database | Production has 120 applied migrations vs 113 repo files; 12 applied names absent from repo, 5 repo migrations unapplied, 3 version mismatches | Unresolved |
+| A-04 | High | Live | `send_super_chat` references missing `super_chats`; UI is dead code; migration would allow direct authenticated INSERT | Unresolved |
+| A-05 | Medium | Privacy | Anon can SELECT `contact_email` and `date_of_birth` from `profiles` (21 rows; values currently null) | Unresolved |
+| A-06 | Medium | Privacy | Anon can read 97 live rooms, 287 membership rows (74 active) and 56 speaker requests, including host/user IDs and recording/background metadata | Unresolved |
+| A-07 | Medium | Database | `bible_scripture_cache` INSERT policy has `with_check = true` for `{public}` | Unresolved |
+| A-08 | Medium | Live | `send_live_message` accepts arbitrary `p_message_type`; members can spoof `'system'` messages | Unresolved |
+| A-09 | Medium | Edge Functions | `mobile-money-checkout`, `push-notify`, `rss-feed` failed `deno check` with 30 type errors | Fixed locally; `deno check` passes |
+| A-10 | Low | Payments | `approve_withdrawal`/`reject_withdrawal` read pending status without `FOR UPDATE`; concurrent admins could double-process | Unresolved |
+| A-11 | Low | Live | `send_live_reaction` has no rate limit and accepts arbitrary reaction types | Unresolved |
+| A-12 | Low | Build | Default `flutter build web --release` fails icon tree-shaking; CI already uses `--no-tree-shake-icons` | Documented |
+| A-13 | Low | Tooling | `dart format` gate fails on 267 files | Unresolved |
+| A-14 | Environment | Build | Android build blocked by missing `jlink.exe` in configured JDK | Unresolved |
+| A-15 | Environment | Build | Windows build blocked by disabled Developer Mode/symlink support | Unresolved |
+| A-16 | Medium | Sharing/deep links | Android declares verified HTTPS App Links, but the repository has no `assetlinks.json`; iOS entitlements have no associated domains | Unresolved; deployed-domain verification not performed |
 
-## 5. Static backend observations
+## 6. Verification Evidence
 
-Details in `SUPABASE_BACKEND_AUDIT.md`:
+| Check | Result |
+|---|---|
+| `flutter analyze` | PASS, 0 issues |
+| `flutter test` | PASS, 169/169 |
+| `flutter test --coverage` | PASS, 169/169; 20.08% line coverage |
+| `deno check` (9 functions) | PASS after fixes |
+| `dart format --set-exit-if-changed` | FAIL, 267 files |
+| `flutter build web --release` | FAIL (icon tree-shaking) |
+| `flutter build web --release --no-tree-shake-icons` | PASS, 416.6 s on final audit-worktree run |
+| Local Chrome release smoke | PARTIAL; onboarding reached in demo mode; Supabase provider reports unconfigured state |
+| `flutter build apk --debug` | FAIL (missing `jlink.exe`) |
+| `flutter build windows --release` | FAIL (Developer Mode) |
+| Production RLS probes | Sensitive tables protected; PII/live-room exposure confirmed |
+| Storage policy review | Owner-scoped writes; premium subscriber canonical-path check PASS |
+| Native link association configuration | NOT READY (static); Android association file and iOS associated-domains entitlement are absent |
 
-- `20261102073213_revoke_legacy_sensitive_table_grants.sql` dynamically enables RLS on
-  `roles`/`user_roles` and revokes writes; `20261102073422_harden_anon_security_definer_helpers.sql`
-  restricts privileged RPCs. **No RLS gap remains as of the latest migration.**
-- `is_admin(uuid)` and `enqueue_for_moderation()` are SECURITY DEFINER without explicit
-  `SET search_path`. Added as hardening recommendation (low exploitability; bodies use
-  fully-qualified tables).
-- `detect_silence_gaps` exists only as an **orphan root migration**, outside the canonical
-  113-file set — schema drift risk, fix documented.
-- `GRANT ALL ON public.profiles/settings/notifications/creator_profiles TO anon` is present
-  in `connect_user_profiles.sql` but later migrations grant writes with `TO authenticated`
-  policies; with RLS enabled, `anon` cannot write, so this is a **defense-in-depth / least
-  privilege observation**, not an unverified bypass.
-- `push-notify` and `stripe-checkout` edge functions carry `verify_jwt=false`, which is
-  **expected and correct** for webhook endpoints (they authenticate via Stripe/Paystack
-  signature headers in addition to the null JWT).
+## 7. Security Summary
 
-## 6. Build and device-test summary
+**Good:**
 
-| Target | Result |
-| --- | --- |
-| Web (release, `--no-tree-shake-icons`) | **PASS** (46.6 s, `build/web` produced) |
-| Android debug APK | **BLOCKED** — JDK 21 lacks `bin/jlink.exe` (trimmed JDK); Gradle
-  error documented with remediation |
-| Windows release | **BLOCKED** — Developer Mode / symlink support is disabled |
-| iOS | **NOT RUN** (no macOS/Xcode) |
-| Real devices | **NOT RUN** (no Android/iOS device or emulator attached) |
+- RLS enabled on all 99 public tables.
+- Verification documents, payout methods, admin permissions, roles, audit logs, push tokens and secrets deny anon access.
+- Premium audio is in a private bucket; subscriber access requires an active premium subscription and a matching published premium episode path.
+- Payment and subscription state changes are service-role-only; client refund/purchase RPCs are revoked.
+- Stripe webhook signatures are verified; Paystack HMAC SHA-512 verification exists.
+- LiveKit token issuance enforces room state, bans, membership, mute and publish permissions.
+- No secrets committed in the client.
 
-The two environment blockers are toolchain/host issues, not code issues; no source patch was
-applied to paper over them.
+**Residual risk:**
 
-## 7. Feature journey coverage
+- Public profile column exposure (PII if populated).
+- Broad public SELECT on live rooms/members/speaker requests.
+- Public bible-cache INSERT policy.
+- Super-chat RPC/table mismatch and unsafe direct-insert policy if restored.
+- Message-type spoofing.
+- Withdrawal concurrency.
+- 136 security advisor warnings, including many executable SECURITY DEFINER functions; review grants and `search_path` hardening.
+- Leaked-password protection is not enabled in Supabase Auth.
+- Native link verification is incomplete: Android App Links need a deployed `/.well-known/assetlinks.json` with the release signing-certificate fingerprint; iOS Universal Links need an associated-domains entitlement and matching site association file. These were checked in source only; deployed-domain verification and device tests were not performed.
 
-`END_TO_END_TEST_RESULTS.md` contains the full journey matrix. In summary:
+## 8. Fixes Applied in This Audit
 
-- **Automated Dart tests: PASS** (171, 0 failing, exit 0).
-- **Live anon-key security probes: PASS** (anon cannot call `send_live_message` /
-  `send_live_reaction`; covered by the suite).
-- **Sign-in, onboarding, podcast lifecycle, sharing, live streaming, payments,
-  notifications:** **NOT RUN** — no device/emulator and no sandbox credentials.
-- **Deep links / share targets:** **PARTIAL** — code-level URL handling verified PASS;
-  native app-link verification is blocked by the missing `assetlinks.json` / `AASA`.
+1. Critical Paystack webhook TDZ fix (`mobile-money-checkout/index.ts`).
+2. `push-notify` type fixes for WebCrypto key inputs and dynamic settings select.
+3. `rss-feed` typed query result cast.
+4. Six Flutter compile/runtime fixes (missing import, nullable URL return, user-path interpolation, mounted check, composer simplification, bottom-nav overflow).
+5. Five test fixes to make the existing suite green without weakening assertions.
 
-## 8. Verdicts
+See `BUG_FIX_CHANGELOG.md` for details.
 
-- **Ready to merge this audit branch?** Yes — the audit branch contains no merge conflicts
-  with `origin/master` and no blocking defects on the Flutter/WEB surface.
-- **Ready for production?** **Not yet.** Release builds for Android/iOS/Windows are blocked
-  by environment/host policy, real-device execution has not been performed, and deep links
-  do not yet verify natively. These are release-blocking items discovered here, not code
-  regressions.
-- **Suspend-critical-post-merge?** No source regression was found; the analyzer and suite
-  are clean. Prioritise the documented backlog below.
+## 9. Unresolved Risks and Recommendations
 
-## 9. Documented backlog (not defects of the day)
+**P0 before production:**
 
-- [P1] Playback authority / URL handling for Android: confirm `autoVerify` plus App Links —
-  requires `client.android.com.ecocast` assetlinks and `apple-app-site-association` (AASA)
-  served at a **fully qualified** origin.
-- [P1] iOS 17+ `NSPhotoLibraryUsageDescription` (camera roll) — add entitlement/request
-  description before gallery pick count grows.
-- [P2] `jlink.exe` in JDK 21 — install a full JDK so Android debug/release builds succeed.
-- [P2] Developer Mode + symlink support on Windows — enable before packaging a Windows
-  installer.
-- [P3] `is_admin`/`enqueue_for_moderation` — pin `SET search_path = pg_catalog, public`
-  in their `CREATE FUNCTION` statements.
-- [P3] `detect_silence_gaps.sql` — either fold into an existing migration or remove from
-  the root `supabase/migrations` directory (schema drift evidence).
-- [P3] `GRANT ALL ON public.profiles/settings/notifications/creator_profiles TO anon` —
-  revoke non-`SELECT` privileges; least privilege, not a risk today.
-- [P3] `flutter/build.sh` and root `build.sh` diverge (web asset layout / path rewriting);
-  align before any web deploy.
-- [P4] Hardening for the four `SECURITY DEFINER` functions: pin `search_path` (2 already
-  remediated) and review `is_admin` caller surface.
+1. Deploy and sandbox-verify the Paystack webhook fix; replay success, duplicate, failed and refund events.
+2. Reconcile production migrations and restore the 9 missing tables with reviewed RLS; decide the super-chat fate.
+3. Revoke anon column access to profile PII or expose a public view.
+4. Restrict public live-room/member/speaker-request SELECT or expose a curated view.
+5. Install a full JDK with `jlink` (or fix `JAVA_HOME`) and complete Android debug/release builds.
+6. Complete device E2E testing for auth, live audio, payments, push and deep links.
+
+**P1:**
+
+1. Add a `MessageType` allowlist/CHECK and prevent client `'system'` spoofing.
+2. Add `FOR UPDATE` to withdrawal approval/rejection.
+3. Lock down `bible_scripture_cache` INSERT.
+4. Review SECURITY DEFINER grants and `search_path` on all exposed functions.
+5. Add rate limiting to live reactions.
+6. Enable leaked-password protection.
+7. Resolve the `dart format` gate and decide generated Windows plugin files policy.
+
+## 10. Audit Limitations
+
+- No Docker/local Supabase: pgTAP and destructive/adversarial database tests were not run.
+- No macOS/Xcode: iOS builds and Universal Links were not tested.
+- No Android emulator/device: APK install, permissions, media, push and native share were not tested.
+- No Android APK due to the local JDK issue.
+- No Windows desktop runtime due to Developer Mode.
+- No staging credentials for auth, LiveKit, Stripe, Paystack or FCM/APNs.
+- Payment and live E2E flows remain **BLOCKED**, not passed.

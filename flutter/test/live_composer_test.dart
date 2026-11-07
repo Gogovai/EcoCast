@@ -229,6 +229,7 @@ void main() {
         await tester.pump();
         await tester.enterText(_field, '   ');
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
         expect(_sendButton, findsOneWidget);
         await tester.tap(_sendButton);
         await tester.pump();
@@ -244,7 +245,9 @@ void main() {
         await tester.pump();
         expect(repo.sendCalls, 1);
         expect(repo.sent.single.text, 'hello live');
-        expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isFalse);
+        // Live chat deliberately keeps the keyboard open for consecutive
+        // messages; the draft is cleared but focus is retained.
+        expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isTrue);
         expect(find.bySemanticsLabel('Emoji'), findsNothing);
       },
     );

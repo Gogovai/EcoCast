@@ -102,6 +102,9 @@ class _NavButton extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: 11,

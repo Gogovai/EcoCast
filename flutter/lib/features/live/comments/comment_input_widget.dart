@@ -390,50 +390,36 @@ class _ComposerIconButton extends StatelessWidget {
     required this.tooltip,
     required this.type,
     required this.onTap,
-    this.size = 40,
-    this.highlight = false,
-    this.enabled = true,
   });
 
   final String tooltip;
   final EcoCastIconType type;
   final VoidCallback onTap;
-  final double size;
-  final bool highlight;
-  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = highlight
-        ? AppColors.accent
-        : AppColors.onImageSecondary;
     return Semantics(
       label: tooltip,
       button: true,
-      enabled: enabled,
       child: GestureDetector(
-        onTap: enabled ? onTap : null,
+        onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          width: size,
-          height: size,
+          width: 40,
+          height: 40,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: highlight
-                ? AppColors.accent.withValues(alpha: 0.22)
-                : Colors.white.withValues(alpha: 0.10),
+            color: Colors.white.withValues(alpha: 0.10),
             border: Border.all(
-              color: highlight
-                  ? AppColors.accentLine
-                  : Colors.white.withValues(alpha: 0.16),
+              color: Colors.white.withValues(alpha: 0.16),
             ),
           ),
           child: EcoCastIcon(
             type,
-            size: size * 0.48,
-            color: enabled ? activeColor : AppColors.onImageTertiary,
+            size: 40 * 0.48,
+            color: AppColors.onImageSecondary,
           ),
         ),
       ),

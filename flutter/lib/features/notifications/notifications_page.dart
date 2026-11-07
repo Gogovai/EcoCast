@@ -121,6 +121,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         'respond_stage_invitation',
         params: {'p_invitation_id': invitationId, 'p_accept': accept},
       );
+      if (!context.mounted) return;
       if (result is Map && result['ok'] != true) {
         final reason = result['reason'] as String? ?? 'unknown_error';
         _toast(context, switch (reason) {

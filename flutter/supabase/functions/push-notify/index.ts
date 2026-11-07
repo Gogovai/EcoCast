@@ -125,7 +125,7 @@ async function fcmAccessToken(): Promise<string> {
   const signingInput = `${header}.${claims}`;
   const key = await crypto.subtle.importKey(
     'pkcs8',
-    pemToBytes(fcmConfig.private_key),
+    pemToBytes(fcmConfig.private_key) as BufferSource,
     { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
     false,
     ['sign'],
@@ -244,7 +244,7 @@ async function apnsJwt(): Promise<string> {
   const signingInput = `${header}.${claims}`;
   const key = await crypto.subtle.importKey(
     'pkcs8',
-    pemToBytes(apnsAuthKey),
+    pemToBytes(apnsAuthKey) as BufferSource,
     { name: 'ECDSA', namedCurve: 'P-256' },
     false,
     ['sign'],
@@ -327,11 +327,12 @@ Deno.serve(async (req) => {
 
     // ── Preference filtering (server-side, matches notify_user) ──────────
     const prefColumn = type ? TYPE_PREFERENCE[type] : undefined;
-    const { data: settings, error: settingsError } = await serviceClient
+    const { data: settingsRow, error: settingsError } = await serviceClient
       .from('settings')
       .select(`push_enabled${prefColumn ? `,${prefColumn}` : ''}`)
       .eq('user_id', user_id)
       .maybeSingle();
+    const settings = settingsRow as unknown as Record<string, unknown> | null;
 
     if (settingsError) {
       return Response.json({ error: settingsError.message }, { status: 500 });
