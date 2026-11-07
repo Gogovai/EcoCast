@@ -79,6 +79,7 @@ class AppUser {
       fullName: fullName ?? this.fullName,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       username: username ?? this.username,
+      phone: this.phone,
       role: role ?? this.role,
     );
   }
