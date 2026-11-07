@@ -213,7 +213,9 @@ void main() {
 
   test('a late draft event cannot reopen a completed save overlay', () async {
     final repository = _ProgressEmittingEpisodeRepository();
-    addTearDown(repository.events.close);
+    addTearDown(() async {
+      await repository.events.close();
+    });
     final container = ProviderContainer(
       overrides: [
         episodeUploadRepositoryProvider.overrideWithValue(repository),
