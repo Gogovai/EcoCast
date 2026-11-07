@@ -109,6 +109,52 @@ void main() {
     expect(saved.hasError, isFalse);
   });
 
+  for (final expectation in <({EpisodeVisibility visibility, String message})>[
+    (
+      visibility: EpisodeVisibility.private,
+      message: 'Episode saved as a draft.',
+    ),
+    (
+      visibility: EpisodeVisibility.scheduled,
+      message: 'Episode scheduled.',
+    ),
+  ]) {
+    test('publish reports the correct ${expectation.visibility.name} outcome', () async {
+      final repository = _PendingEpisodeRepository();
+      final container = ProviderContainer(
+        overrides: [
+          episodeUploadRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(episodeUploadProvider);
+      final notifier = container.read(episodeUploadProvider.notifier);
+      notifier
+        ..selectStandaloneEpisode()
+        ..updateTitle('Unpublished episode')
+        ..updateDescription('A recording for later.')
+        ..updateVisibility(expectation.visibility)
+        ..setAudioFile('episode.mp3', Uint8List.fromList([1, 2, 3]));
+      if (expectation.visibility == EpisodeVisibility.scheduled) {
+        notifier.updateScheduledDate(DateTime.now().add(const Duration(days: 1)));
+      }
+
+      final publishing = notifier.publish();
+      repository.publishResult.complete(
+        EpisodePublishResult(
+          episodeId: '43',
+          title: 'Unpublished episode',
+          publishedAt: DateTime.now(),
+        ),
+      );
+      await publishing;
+
+      final finished = container.read(episodeUploadProvider);
+      expect(finished.isSuccess, isTrue);
+      expect(finished.progress?.message, expectation.message);
+    });
+  }
+
   test(
     'publish enters uploading state before the repository completes',
     () async {
