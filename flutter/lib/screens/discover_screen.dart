@@ -776,19 +776,21 @@ class _CreatorsGrid extends StatelessWidget {
           builder: (context, constraints) => DiscoveryGrid(
             children: filteredItems
                 .map(
-                  (c) => DiscoveryCard(
-                    coverUrl: c.avatar,
-                    title: c.name,
-                    subtitle: c.handle,
-                    metadata: '${c.followers} followers',
+                  (c) => CreatorDiscoveryCard(
+                    name: c.name,
+                    handle: normalizeHandle(c.handle),
+                    avatar: c.avatar,
+                    followers: c.followers,
+                    verified: c.verified,
                     width: _discoveryCardWidth(constraints.maxWidth),
-                    badge: c.verified ? '✓' : null,
-                    onTap: () => context.push(
-                      AppRoutes.publicProfile.replaceFirst(
-                        ':username',
-                        c.handle.replaceFirst('@', ''),
-                      ),
-                    ),
+                    onTap: normalizeHandle(c.handle).isEmpty
+                        ? null
+                        : () => context.push(
+                            AppRoutes.publicProfile.replaceFirst(
+                              ':username',
+                              Uri.encodeComponent(normalizeHandle(c.handle)),
+                            ),
+                          ),
                   ),
                 )
                 .toList(),
