@@ -49,6 +49,9 @@ class LiveParticipantGrid extends StatelessWidget {
         );
         final cellWidth = ((availableWidth - gap * 3) / 4).clamp(48.0, 90.0).toDouble();
         final avatarSize = (cellWidth - 6).clamp(42.0, 64.0).toDouble();
+        // A centered stage is always four seats wide, even on desktop.
+        // Without this bound Wrap places five to eight seats on one row.
+        final gridWidth = cellWidth * 4 + gap * 3;
 
         // Build the grid cells: filled slots for speakers, empty for the rest.
     final cells = <Widget>[];
@@ -100,11 +103,18 @@ class LiveParticipantGrid extends StatelessWidget {
         return RepaintBoundary(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: horizontalPadding),
-            child: Wrap(
-              spacing: gap,
-              runSpacing: AppSpacing.s,
-              alignment: WrapAlignment.center,
-              children: cells,
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1,
+              child: SizedBox(
+                width: gridWidth,
+                child: Wrap(
+                  spacing: gap,
+                  runSpacing: AppSpacing.s,
+                  alignment: WrapAlignment.center,
+                  children: cells,
+                ),
+              ),
             ),
           ),
         );
