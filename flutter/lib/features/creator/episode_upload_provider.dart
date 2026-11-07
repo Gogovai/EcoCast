@@ -435,6 +435,17 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     }
   }
 
+  /// Creator Studio refresh is best effort: a successful persisted episode
+  /// must not turn into an upload error if Studio is unavailable or unmounted.
+  Future<void> _refreshStudioAfterPublish() async {
+    try {
+      if (!ref.mounted) return;
+      await ref.read(studioProvider.notifier).loadAll(showLoader: false);
+    } catch (_) {
+      // The published episode remains saved; Studio may load on next visit.
+    }
+  }
+
   Future<void> publish() async {
     if (_publishingInFlight ||
         _savingDraftInFlight ||
@@ -462,9 +473,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
         // empty/shelved results while their screens stay mounted.
         ref.invalidate(newEpisodesProvider);
         ref.invalidate(discoverShelvesProvider);
-        unawaited(
-          ref.read(studioProvider.notifier).loadAll(showLoader: false),
-        );
+        unawaited(_refreshStudioAfterPublish());
         state = state.copyWith(
           publishResult: result,
           progress: EpisodeUploadProgress(
