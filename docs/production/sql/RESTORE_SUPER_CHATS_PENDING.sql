@@ -54,6 +54,10 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'reason', 'invalid_amount');
   END IF;
 
+  -- Serialize super-chat sends by payer so the rate limit is not bypassed
+  -- by concurrent requests. This does not replace the guarded coin debit.
+  PERFORM pg_advisory_xact_lock(hashtextextended('super_chat_sender:' || v_uid::text, 0));
+
   -- Spam prevention: cap super chats per user (20/min).
   IF (SELECT count(*) FROM public.super_chats
       WHERE user_id = v_uid AND created_at >= now() - interval '1 minute') >= 20 THEN
@@ -84,6 +88,15 @@ BEGIN
     WHEN p_amount >= 100 THEN 60
     ELSE 30
   END;
+
+  -- Creator wallets currently have NO unique constraint on CreatorId.
+  -- Serialize wallet creation by creator and reject any pre-existing
+  -- duplicate wallets instead of crediting an arbitrary account.
+  PERFORM pg_advisory_xact_lock(hashtextextended('creator_wallet:' || v_room."HostCreatorId"::text, 0));
+  IF (SELECT count(*) FROM public.creator_wallets
+      WHERE "CreatorId" = v_room."HostCreatorId") > 1 THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'duplicate_creator_wallets');
+  END IF;
 
   -- Atomic debit — the guarded UPDATE refuses when the balance is short.
   PERFORM public.ensure_wallet();
