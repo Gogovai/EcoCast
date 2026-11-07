@@ -307,6 +307,23 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             body: {'action': 'stop', 'room_id': widget.room.id},
           );
           final data = response.data;
+          // A 202 response includes a reserved path, not yet a playable file.
+          // Keep recording controls active until Storage upload completes.
+          if (data is Map && data['pending'] == true) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text(
+                  'Recording is still uploading. Tap Stop Recording again to finish saving.',
+                )),
+              );
+            }
+            return;
+          }
+          if (data is! Map || data['ok'] != true) {
+            throw StateError(data is Map && data['error'] is String
+                ? data['error'] as String
+                : 'LiveKit Egress did not confirm a completed recording.');
+          }
           storagePath = data is Map
               ? (data['storage_path'] as String? ?? '')
               : '';
@@ -469,13 +486,16 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       final client = SupabaseConfig.tryResolveClient();
       if (client == null) throw StateError('Supabase unavailable');
       final roomId = widget.room.id;
-      final ext = mimeType.contains('webm')
-          ? 'webm'
-          : mimeType.contains('ogg')
-          ? 'ogg'
-          : mimeType.contains('mp4')
-          ? 'm4a'
-          : 'webm';
+      final normalizedMime = mimeType.split(';').first.trim().toLowerCase();
+      final ext = switch (normalizedMime) {
+        'audio/webm' => 'webm',
+        'audio/ogg' => 'ogg',
+        'audio/mp4' => 'm4a',
+        'audio/mpeg' => 'mp3',
+        'audio/aac' => 'aac',
+        'audio/wav' || 'audio/x-wav' => 'wav',
+        _ => throw StateError('Unsupported recording format: $normalizedMime'),
+      };
       final userId = client.auth.currentUser?.id;
       if (userId == null) throw StateError('User not authenticated');
       final storagePath =
@@ -487,7 +507,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             Uint8List.fromList(bytes),
             fileOptions: FileOptions(
               upsert: false,
-              contentType: mimeType.split(';').first.trim(),
+              contentType: normalizedMime,
             ),
           );
       await _finalizeRecordingPath(storagePath, duration, mimeType);
@@ -525,6 +545,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     int? episodeId;
     final data = result.data;
     if (data is Map) {
+      if (data['ok'] != true) {
+        throw StateError(data['error'] is String
+            ? data['error'] as String
+            : 'Recording was not finalized by the server.');
+      }
       final rawEpisodeId = data['episode_public_id'] ??
           data['episode_id'] ??
           data['episodeId'] ??
@@ -540,6 +565,9 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             ? rawNestedId.toInt()
             : int.tryParse(rawNestedId?.toString() ?? '');
       }
+    }
+    if (episodeId == null || episodeId <= 0) {
+      throw StateError('The recording server did not return a valid episode ID.');
     }
     if (!mounted) return;
     final mins = duration ~/ 60;
