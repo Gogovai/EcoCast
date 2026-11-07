@@ -60,13 +60,13 @@ void main() {
   testWidgets('branded SVG share icon is vector-rendered and accessible',
       (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
           body: Center(
             child: Semantics(
               label: 'Share via WhatsApp',
               button: true,
-              child: ShareDestinationIcon(
+              child: const ShareDestinationIcon(
                 assetPath: 'assets/icons/share/share_whatsapp.svg',
                 brandColor: Color(0xFF25D366),
               ),

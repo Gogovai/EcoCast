@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:ecocast/features/live/comments/comment_input_widget.dart';
 import 'package:ecocast/features/live/comments/comment_models.dart';
-import 'package:ecocast/features/live/comments/comment_provider.dart';
 import 'package:ecocast/features/live/comments/comment_repository.dart';
 import 'package:ecocast/features/live/comments/room_membership_provider.dart';
 import 'package:flutter/material.dart';
@@ -119,6 +118,7 @@ void main() {
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Keep my message');
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('composer-send')));
     await tester.pumpAndSettle();
     expect(find.text('Keep my message'), findsOneWidget);
@@ -143,6 +143,7 @@ void main() {
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'First comment');
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('composer-send')));
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'Next comment');

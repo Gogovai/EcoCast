@@ -195,11 +195,11 @@ async function handleWebhook(event: { event: string; data: Record<string, unknow
     const reference = data.reference as string | undefined;
     const amount = Number(data.amount ?? 0);
     if (!reference) return { received: true, skipped: 'no_reference' };
-    const { data, error } = await serviceClient.rpc('complete_paystack_charge', {
+    const { data: completion, error } = await serviceClient.rpc('complete_paystack_charge', {
       p_reference: reference,
       p_amount_cents: amount,
     });
-    if (error || data?.ok !== true) throw new Error(`Paystack completion was not recorded: ${error?.message ?? data?.reason ?? 'unknown ledger error'}`);
+    if (error || completion?.ok !== true) throw new Error(`Paystack completion was not recorded: ${error?.message ?? completion?.reason ?? 'unknown ledger error'}`);
     return { received: true };
   }
 
@@ -207,8 +207,8 @@ async function handleWebhook(event: { event: string; data: Record<string, unknow
     const tx = data.transaction as Record<string, unknown> | undefined;
     const reference = (tx?.reference as string | undefined) ?? (data.reference as string | undefined);
     if (!reference) return { received: true, skipped: 'no_reference' };
-    const { data, error } = await serviceClient.rpc('refund_paystack_charge', { p_reference: reference });
-    if (error || data?.ok !== true) throw new Error(`Paystack refund was not recorded: ${error?.message ?? data?.reason ?? 'unknown ledger error'}`);
+    const { data: refund, error } = await serviceClient.rpc('refund_paystack_charge', { p_reference: reference });
+    if (error || refund?.ok !== true) throw new Error(`Paystack refund was not recorded: ${error?.message ?? refund?.reason ?? 'unknown ledger error'}`);
     return { received: true };
   }
 

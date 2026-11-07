@@ -9,10 +9,10 @@ import 'package:ecocast/core/config/supabase_config.dart';
 ///   flutter test test/environment_config_test.dart --dart-define=APP_ENV=production
 ///
 /// Credential contract: an explicit `--dart-define=SUPABASE_URL` /
-/// `SUPABASE_ANON_KEY` always wins. With no defines, **every** environment
-/// falls back to the EcoCast production project — there is no placeholder
-/// default, so [SupabaseConfig.isConfigured] is true and
-/// [SupabaseConfig.configWarning] is null for a plain build.
+/// `SUPABASE_ANON_KEY` always wins. Without explicit defines, only a
+/// production build falls back to the EcoCast production project. Development
+/// (the default for a plain test run) and staging stay disconnected so a local
+/// or staging build can never write to production by accident.
 void main() {
   // True only for a plain `flutter test` run (no --dart-define), which is the
   // only configuration where the fallback defaults below are observable.
@@ -27,12 +27,12 @@ void main() {
     expect(SupabaseConfig.env, AppEnvironment.development);
   });
 
-  test('every environment falls back to the production project', () {
+  test('development does not fall back to the production project', () {
     if (!noDefines) return;
-    expect(SupabaseConfig.url, SupabaseConfig.productionUrl);
-    expect(SupabaseConfig.anonKey, SupabaseConfig.productionAnonKey);
-    expect(SupabaseConfig.isConfigured, isTrue);
-    expect(SupabaseConfig.configWarning, isNull);
+    expect(SupabaseConfig.url, isEmpty);
+    expect(SupabaseConfig.anonKey, isEmpty);
+    expect(SupabaseConfig.isConfigured, isFalse);
+    expect(SupabaseConfig.configWarning, isNotNull);
   });
 
   test(

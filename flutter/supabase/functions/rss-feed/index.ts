@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
   const publicId = Number.parseInt(showParam, 10);
 
   // Resolve the show (published only).
-  const { data: show, error: showError } = await anon
+  const { data: showRow, error: showError } = await anon
     .from('podcasts')
     .select(
       '"Id","PublicId","Title","Subtitle","Description","Author","OwnerName",' +
@@ -94,6 +94,7 @@ Deno.serve(async (req) => {
     .eq('PublicId', publicId)
     .eq('Status', 'published')
     .maybeSingle();
+  const show = showRow as unknown as Record<string, unknown> | null;
 
   if (showError) {
     return new Response(`Feed error: ${showError.message}`, { status: 500 });

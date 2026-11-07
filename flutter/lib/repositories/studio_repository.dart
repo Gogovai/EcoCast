@@ -569,7 +569,7 @@ class SupabaseStudioRepository implements StudioRepository {
     if (bucketIndex < 0 || bucketIndex + 1 >= segments.length) return null;
     final path = segments.skip(bucketIndex + 1).join('/');
     // Only remove files inside the signed-in creator's own folder.
-    if (!path.startsWith('${_userId}/')) return null;
+    if (!path.startsWith('$_userId/')) return null;
     return path;
   }
 
