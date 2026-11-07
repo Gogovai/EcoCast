@@ -1,149 +1,96 @@
-# EcoCast — Production Readiness Report
+# EcoCast Production Readiness Report
 
-> **STATUS: HISTORICAL SNAPSHOT (August 5, 2026).**
-> This report predates the hardening and integration work (payments,
-> Paystack, push, OAuth, environment separation) and is kept for the record
-> only. For the current state, see `README.md` in this directory — current
-> production status lives in `ENVIRONMENTS.md`, `PAYMENTS_PUSH_SETUP.md` and
-> the security/performance/store checklists; remaining deployment
-> requirements are listed there too.
+**Audit date:** 2026-11-07
+**Baseline:** `7999c3e633412b2692ec1b9c75d72089a00dec7d`
+**Audit branch:** `audit/ecocast-complete-20261106`
+**Verdict:** **NOT PRODUCTION-READY**
 
-**Date:** August 5, 2026
-**App:** EcoCast (podcast + live audio platform)
-**Build:** Flutter (mobile + web), Supabase backend, Riverpod state, GoRouter navigation
+This report supersedes the earlier production-readiness report at this path. It reflects the current audit evidence and does not claim any unexecuted test as passed.
 
----
+## 1. Readiness Matrix
 
-## 1. Verdict
-
-**READY FOR INTERNAL / CLOSED TESTING — NOT YET STORE-SUBMITTABLE.**
-
-The application codebase is production-shaped: every screen renders, every route
-resolves, every repository is Supabase-backed (demo fallbacks only when no
-credentials are configured), the analyzer is clean, the test suite passes, and
-both the Android release APK and the web build compile successfully. The
-remaining work is **configuration and backend feature completion** (OAuth
-provider enablement, real Supabase credentials, iOS signing, audio engine,
-creator-verification document flow) — not placeholder code.
-
----
-
-## 2. Validation Matrix
-
-| Check | Command | Result |
+| Area | Status | Evidence |
 |---|---|---|
-| Dependencies | `flutter pub get` | ✅ |
-| Static analysis | `flutter analyze` | ✅ **0 issues found** |
-| Unit/widget tests | `flutter test` | ✅ **20/20 passed** |
-| Android release | `flutter build apk --release` | ✅ `app-release.apk` (57.7 MB) |
-| Web | `flutter build web` | ✅ `build/web` |
-| iOS | `flutter build ios` | ⚠️ **Not runnable on Windows** — requires macOS + Xcode + signing (see Remaining Issues) |
+| Dart static analysis | **PASS** | `flutter analyze`: 0 issues |
+| Flutter automated tests | **PASS** | 169/169 passed |
+| Test coverage | **PARTIAL** | 20.08% line coverage; mostly unit/widget |
+| Formatting gate | **FAIL** | 267 files would change |
+| Edge Function type check | **PASS** | `deno check` exit 0 after fixes |
+| Edge Function lint | **FAIL (style)** | 25 problems; no repo lint config |
+| Web release build | **PASS with CI flag** | `--no-tree-shake-icons`, 466 s |
+| Default web command | **FAIL** | Dynamic `IconData` tree-shaking |
+| Android debug/release build | **BLOCKED** | Missing `jlink.exe` in configured JDK |
+| Windows release build | **BLOCKED** | Developer Mode/symlink support disabled |
+| iOS/macOS build | **NOT RUN** | Windows host |
+| Device/E2E testing | **BLOCKED** | No emulator/device, no staging credentials |
+| RLS coverage | **PASS** | 99 tables, 0 without RLS |
+| Sensitive table isolation | **PASS** | Verification/payout/admin/roles/audit/push/secrets protected |
+| Profile privacy | **FAIL (medium)** | Anon can read PII columns; currently null |
+| Live-room privacy | **FAIL (medium)** | Anon reads rooms, member IDs and speaker requests |
+| Storage policies | **PASS** | Owner-scoped writes; private premium bucket checks |
+| Payment idempotency | **PASS (review)** | FOR UPDATE + unique session IDs |
+| Payment webhook runtime | **FAIL until fix deployed** | Critical TDZ crash fixed locally, not deployed |
+| Schema/migration reproducibility | **FAIL (high)** | 9 missing tables; history diverged |
+| Super chat | **FAIL (high)** | RPC references missing table; unsafe latent insert policy |
+| Live message integrity | **FAIL (medium)** | `message_type` spoofing possible |
 
----
+## 2. Release Blockers (P0)
 
-## 3. Architecture Verified
+1. **Deploy and verify the Paystack webhook fix.**
+   The fix removes a `ReferenceError` that prevented mobile-money success/refund events from being processed. Until deployed, a paid mobile-money purchase may not credit coins.
+   Required evidence: staging webhook replay for success, duplicate success, failed charge and refund.
 
-- **State:** Riverpod (Notifier / Provider / FutureProvider.autoDispose). All
-  notifiers manage lifecycle (`ref.onDispose`, stream-subscription cleanup).
-- **Navigation:** GoRouter with `StatefulShellRoute.indexedStack` (5 tabs keep
-  state), deep-link paths for every screen, auth-guarded redirect.
-- **Data:** Every repository exposes an abstract interface with a real
-  Supabase implementation selected whenever credentials are configured, and a
-  demo/mock fallback otherwise.
+2. **Reconcile Supabase migration history and restore missing schema.**
+   Production is missing 9 tables from an applied migration, including `super_chats`. The repo contains 5 unapplied migrations and 12 applied migrations absent from the repo, with 3 version mismatches. Fresh environments cannot reproduce production.
 
-### Repository inventory (all real)
+3. **Remove anon access to profile PII columns.**
+   `contact_email` and `date_of_birth` are selectable by anon; current values are null, so this is a latent disclosure. Use column privileges, a public view or a private PII table.
 
-| Repository | Backend | Status |
-|---|---|---|
-| AuthenticationRepository | Supabase Auth (email, OAuth, session, delete via RPC) | ✅ |
-| PodcastRepository | podcasts/episodes + engagement (likes, bookmarks, follows, history, resume position, `record_play`) | ✅ |
-| FollowRepository | `user_follows` | ✅ |
-| CommentRepository | live comments + Realtime | ✅ |
-| LiveRepository | `live_audio_rooms` + presence/analytics Realtime + join/leave RPCs | ✅ |
-| LiveHostRepository | room/member tables + host RPCs + **`createRoom` (new)** | ✅ |
-| GiftRepository | `gift_catalog` + `send_gift` RPC + wallet snapshot | ✅ |
-| WalletRepository | `ensure_wallet` / `get_wallet_snapshot` / `purchase_coins` / withdrawal RPCs | ✅ |
-| StudioRepository | `get_creator_dashboard` RPC | ✅ |
-| CreatorAnalyticsRepository | `get_creator_dashboard` RPC | ✅ |
-| NotificationRepository | notifications table + Realtime | ✅ |
-| SettingsRepository | settings table | ✅ |
-| ReactionRepository | live reactions | ✅ |
-| Podcast/Episode UploadRepos | Supabase Storage (`covers`, `audio`) + real OS file picking | ✅ |
-| ShareRepository, OfflineCacheRepository | share / local cache | ✅ |
+4. **Reduce public live-room metadata exposure.**
+   Anon can enumerate hosts, member user IDs and speaker requests. Use a curated public room view and restrict base tables.
 
----
+5. **Fix the Android build environment.**
+   The configured JDK lacks `jlink.exe`; `flutter build apk` fails at Gradle `JdkImageTransform`. Install a full JDK 21 and point Flutter at it.
 
-## 4. Working Features (verified)
+6. **Complete device E2E testing.**
+   Authentication, LiveKit, payment callbacks, push, native sharing and deep links were not executed on a device. These remain BLOCKED, not passed.
 
-### Auth & account
-- Email login / registration (listener by default — creator onboarding only from Settings)
-- Persistent session + auto-login via `onAuthStateChange`
-- Password reset (email flow), password update
-- Email verification state handling in registration
-- Profile update, logout, **self-service delete account** (new `delete_account` RPC)
-- Google / Apple OAuth implemented (requires dashboard provider enablement — §6)
+## 3. P1 Hardening Before Scale
 
-### Content
-- Home: trending/new/recommended podcast rails, hero carousel, categories, popular creators — all from `PodcastRepository`/`LiveRepository`
-- Discover: real search + category filtering over repository data, pull-to-refresh wired
-- Podcast detail: episodes, follow/like/bookmark/download persisted to engagement tables, real follower counts, real pull-to-refresh, clipboard share
-- Player: play/pause, seek, ±15s skip, playback speed, sleep timer, queue, **shuffle + repeat (wired)**, resume-position restore + `savePosition`, mini-player sync
+1. Add a `MessageType` CHECK/allowlist and reject client `'system'` messages.
+2. Add `FOR UPDATE` to `approve_withdrawal`/`reject_withdrawal`.
+3. Remove the `with_check = true` INSERT policy on `bible_scripture_cache`.
+4. Review all authenticated/anon-executable `SECURITY DEFINER` functions; set safe `search_path` and least-privilege grants.
+5. Add rate limiting to `send_live_reaction`.
+6. Enable Supabase leaked-password protection.
+7. Resolve the formatting gate or explicitly exempt it in CI.
+8. Decide whether generated Windows plugin registrant files should be committed; remove the untracked `deno.lock` produced by the audit.
 
-### Live
-- Live tab: rooms feed, category chips, **Go Live creates a real room** (`live_audio_rooms` insert, RLS-gated) and opens it in host mode
-- **Room cards now open the full room screen** (audience HUD, comments, reactions, gifts) — replaces the old "Opening…" toast
-- Host control panel (mic, record, lock, title/category, speaker queue approve/reject, invite, mute, block) via live host RPCs + Realtime
-- Comments, replies, emoji reactions, gifts (catalog + send + wallet balance), pinned messages
+## 4. P2 Quality and Operations
 
-### Creator economy
-- Creator studio dashboard, analytics (range selector works), upload podcast/episode (real file pickers), wallet with coins/revenue/withdrawals/transactions, withdrawal page (replaced placeholder)
+1. Refactor the icon token abstraction to const `IconData` so default web release tree-shaking works (or keep the documented CI flag).
+2. Replace the dead super-chat UI or wire it to a corrected RPC/table.
+3. Add integration tests for payment webhook event handling and RPC authorization.
+4. Add tests for profile PII column access and live-room public views.
+5. Address advisor performance warnings (`auth_rls_initplan`, duplicate permissive policies) after functional blockers.
+6. Add a staging E2E pipeline with seeded users, LiveKit rooms and payment sandbox event replay.
 
-### Library / profile / settings / notifications
-- Library sections backed by repository data; profile loads real user + stats + activity
-- Settings: dark mode, autoplay/auto-download persistence, legal links (real URLs), logout, delete account
-- Notifications: real table + Realtime, tap-through to related screens, mark-read/dismiss
+## 5. Go/No-Go Checklist
 
----
+- [ ] Critical Paystack fix deployed and verified in staging
+- [ ] Migration history reconciled; missing tables restored with RLS
+- [ ] PII column access restricted
+- [ ] Live-room public exposure restricted
+- [ ] Super-chat table/RPC/UI decision implemented
+- [ ] Android debug and release APKs built on a complete JDK
+- [ ] Web release built with the approved CI command
+- [ ] Windows build validated or explicitly out of scope
+- [ ] Device E2E: auth, playback, live audio, payments, push, sharing/deep links
+- [ ] Security advisor critical/high findings triaged
+- [ ] Formatting/lint gates agreed with the team
 
-## 5. Placeholder / Mock Removal Summary
+## 6. Sign-off Statement
 
-- 4 mock-only repositories replaced with real Supabase implementations (follow, gifts, analytics, studio)
-- Withdrawal screen (was `Text('Withdrawal')`) → real wallet-backed page
-- Gift combo-bundle `TODO` → implemented
-- Fake connectivity `_ping` → real table
-- Mock cover/banner/audio paths → real OS file picking (`file_selector`)
-- Player fallback no longer hardcodes podcast id 1
-- Live room cards: dead `_FeaturedRoomCard`/`_RoomCard`/`_EmptyRooms` code removed; room taps navigate for real
-- Analytics chart empty-data crashes guarded
-- 5 "coming soon" toasts remain **only** in Creator Verification (document upload, identity, premium) — all require backend work, not code stubs
+The application code is analyzable, testable and largely well-structured, and the critical backend security boundaries are in better shape than the raw advisor counts suggest. However, the combination of an undeployed critical payment fix, divergent production schema, latent PII/live-room exposure and unexecuted device E2E means EcoCast should not be declared production-ready today.
 
----
-
-## 6. Blockers Before Submission
-
-| # | Blocker | Type | Where |
-|---|---|---|---|
-| 1 | Supabase project credentials not wired (demo mode active) | Config | `--dart-define` env vars |
-| 2 | Google / Apple OAuth providers not enabled + redirect URLs + Apple URL scheme `io.ecocast.app` | Config | Supabase dashboard + `Info.plist` |
-| 3 | iOS build/signing not verifiable on Windows | Tooling | macOS required |
-| 4 | Creator verification document upload + admin review workflow | Backend | storage + admin tooling |
-| 5 | Playlists feature (no table/repo/CRUD) | Backend | Library → Playlists |
-| 6 | Real audio playback engine (progress is simulated; no streaming/background playback) | Feature | player |
-| 7 | Push notifications (FCM/APNs) — in-app only today | Feature | notifications |
-| 8 | Payments (Stripe) for coin purchases / premium subscription | Integration | wallet, verification |
-
-Full detail in **REMAINING_ISSUES_REPORT.md**.
-
----
-
-## 7. Files Modified (this session)
-
-- `flutter/lib/features/player/player_provider.dart` — `RepeatMode` → `PlayerRepeatMode` (name collision fix)
-- `flutter/lib/features/player/player_page.dart` — repeat icon/color references
-- `flutter/lib/core/services/auth_service.dart` — `deleteAccount()` → `delete_account` RPC
-- `flutter/supabase/migrations/20260805000000_add_delete_account_rpc.sql` — **new** secure self-delete RPC
-- `flutter/lib/repositories/live_host_repository.dart` — `createRoom` (interface + mock + Supabase)
-- `flutter/lib/features/live/live_page.dart` — Go Live wired; dead widgets removed; imports pruned
-- `flutter/lib/features/live/live_room_screen.dart` — **new** full-screen room experience
-- `flutter/lib/features/live/widgets/live_discovery_page.dart` — room taps navigate for real
-- `flutter/lib/core/router/app_routes.dart`, `app_router.dart` — `/live-room` route + args
+Recommended decision: **HOLD production release** until the P0 list is closed, then re-run this audit's automated gates and the blocked E2E matrix in staging.
