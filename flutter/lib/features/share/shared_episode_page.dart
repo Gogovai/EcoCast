@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../data/ecocast.dart' show artworkUrl, playEpisodeAndOpen;
+import '../../data/ecocast.dart' show artworkUrl;
+import '../../core/router/app_routes.dart';
+import '../player/player_provider.dart';
 import '../../repositories/podcast_repository.dart';
 
 /// Resolves the stable public episode ID in links such as
@@ -24,9 +27,27 @@ final sharedEpisodeProvider = FutureProvider.family<NewEpisodeEntry?, int>(
 );
 
 class SharedEpisodePage extends ConsumerWidget {
-  const SharedEpisodePage({super.key, required this.publicId});
+  const SharedEpisodePage({
+    super.key,
+    required this.publicId,
+    this.initialPositionSeconds = 0,
+  });
 
   final int publicId;
+  final int initialPositionSeconds;
+
+  Future<void> _openPlayback(BuildContext context, WidgetRef ref, NewEpisodeEntry entry) async {
+    if (initialPositionSeconds > 0) {
+      await ref.read(playerProvider.notifier).resumeFrom(
+        entry.podcast,
+        entry.episode,
+        Duration(seconds: initialPositionSeconds.clamp(0, 86400)),
+      );
+    } else {
+      await ref.read(playerProvider.notifier).start(entry.podcast, entry.episode);
+    }
+    if (context.mounted) context.push(AppRoutes.player);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -92,12 +113,7 @@ class SharedEpisodePage extends ConsumerWidget {
                     FilledButton.icon(
                       icon: const Icon(Icons.play_arrow_rounded),
                       label: const Text('Play episode'),
-                      onPressed: () => playEpisodeAndOpen(
-                        context,
-                        ref,
-                        entry.podcast,
-                        entry.episode,
-                      ),
+                      onPressed: () => _openPlayback(context, ref, entry),
                     ),
                   ],
                 ),
