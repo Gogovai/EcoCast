@@ -13,6 +13,7 @@ import '../features/notifications/notifications_data.dart';
 import '../features/home/home_provider.dart' show unreadNotificationsProvider;
 import '../repositories/live_repository.dart';
 import '../repositories/notification_repository.dart';
+import '../repositories/offline_cache_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -141,6 +142,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     if (confirmed != true || !mounted) return;
     try {
       await ref.read(notificationRepositoryProvider).delete(notification.id);
+      try {
+        await ref.read(offlineCacheRepositoryProvider).remove(
+          CacheArea.notifications, CacheArea.singleKey,
+        );
+      } catch (_) { /* Cache cleanup is best effort. */ }
       if (!mounted) return;
       setState(() {
         _notifications.removeWhere((n) => n.id == notification.id);
@@ -185,6 +191,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     setState(() => _deletingAll = true);
     try {
       await ref.read(notificationRepositoryProvider).deleteAll();
+      try {
+        await ref.read(offlineCacheRepositoryProvider).remove(
+          CacheArea.notifications, CacheArea.singleKey,
+        );
+      } catch (_) { /* Server delete succeeded; cache cleanup is best effort. */ }
       if (!mounted) return;
       setState(() {
         _notifications = [];
