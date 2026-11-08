@@ -10,6 +10,7 @@ import '../features/live/live_data.dart';
 import '../features/live/live_room_list_provider.dart';
 import '../features/live/live_room_screen.dart' show LiveRoomRouteArgs;
 import '../features/notifications/notifications_data.dart';
+import '../features/home/home_provider.dart' show unreadNotificationsProvider;
 import '../repositories/live_repository.dart';
 import '../repositories/notification_repository.dart';
 import '../responsive/responsive.dart';
@@ -144,6 +145,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       setState(() {
         _notifications.removeWhere((n) => n.id == notification.id);
       });
+      ref.invalidate(unreadNotificationsProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Notification deleted')),
       );
@@ -189,6 +191,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         _allRead = false;
         _deletingAll = false;
       });
+      ref.invalidate(unreadNotificationsProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('All notifications cleared')),
       );
