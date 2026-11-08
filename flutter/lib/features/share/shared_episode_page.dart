@@ -41,7 +41,7 @@ class SharedEpisodePage extends ConsumerWidget {
       await ref.read(playerProvider.notifier).resumeFrom(
         entry.podcast,
         entry.episode,
-        Duration(seconds: initialPositionSeconds.clamp(0, 86400)),
+        Duration(seconds: initialPositionSeconds.clamp(0, 86400).toInt()),
       );
     } else {
       await ref.read(playerProvider.notifier).start(entry.podcast, entry.episode);
