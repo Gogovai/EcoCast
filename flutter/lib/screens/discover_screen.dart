@@ -10,6 +10,7 @@ import '../core/widgets/ecocast_icon.dart';
 import '../core/widgets/app_network_image.dart';
 import '../data/ecocast.dart';
 import '../features/discover/discover_models.dart';
+import '../features/discover/category_photography.dart';
 import '../features/discover/discovery_cards.dart';
 import '../features/home/home_data.dart';
 import '../features/home/home_models.dart';
@@ -841,7 +842,7 @@ class _CategoriesGrid extends StatelessWidget {
             children: items
                 .map(
                   (c) => DiscoveryCard(
-                    coverUrl: '',
+                    coverUrl: categoryPhotoUrl(c.slug, name: c.name),
                     title: c.name,
                     subtitle: '${c.podcastCount} shows',
                     width: _discoveryCardWidth(constraints.maxWidth),
