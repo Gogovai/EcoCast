@@ -42,8 +42,8 @@ class BottomNavBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 56,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
           child: Row(
             children: [
               for (var i = 0; i < _items.length; i++)
@@ -92,6 +92,7 @@ class _NavButton extends StatelessWidget {
           onTap: onTap,
           canRequestFocus: true,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(

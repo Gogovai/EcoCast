@@ -18,7 +18,8 @@ void main() {
   // only configuration where the fallback defaults below are observable.
   const noDefines =
       String.fromEnvironment('APP_ENV') == '' &&
-      String.fromEnvironment('SUPABASE_URL') == '';
+      String.fromEnvironment('SUPABASE_URL') == '' &&
+      String.fromEnvironment('SUPABASE_ANON_KEY') == '';
 
   test('environment defaults to development when not explicitly set', () {
     if (!noDefines) return;
@@ -29,6 +30,18 @@ void main() {
 
   test('development does not fall back to the production project', () {
     if (!noDefines) return;
+    expect(SupabaseConfig.url, isEmpty);
+    expect(SupabaseConfig.anonKey, isEmpty);
+    expect(SupabaseConfig.isConfigured, isFalse);
+    expect(SupabaseConfig.configWarning, isNotNull);
+  });
+
+  test('staging requires explicit Supabase credentials', () {
+    if (AppEnvironment.current != AppEnvironment.staging ||
+        String.fromEnvironment('SUPABASE_URL') != '' ||
+        String.fromEnvironment('SUPABASE_ANON_KEY') != '') {
+      return;
+    }
     expect(SupabaseConfig.url, isEmpty);
     expect(SupabaseConfig.anonKey, isEmpty);
     expect(SupabaseConfig.isConfigured, isFalse);
