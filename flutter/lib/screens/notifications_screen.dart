@@ -31,6 +31,7 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   bool _allRead = false;
+  bool _deletingAll = false;
   int _filterIndex = 0;
   List<AppNotification> _notifications = [];
   bool _loading = true;
@@ -115,6 +116,91 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   void _markAllRead() {
     setState(() => _allRead = true);
     ref.read(notificationRepositoryProvider).markAllRead().catchError((_) {});
+  }
+
+  /// Delete a single notification only after a clear user confirmation.
+  Future<void> _deleteNotification(AppNotification notification) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete notification?'),
+        content: const Text('This notification will be permanently deleted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(notificationRepositoryProvider).delete(notification.id);
+      if (!mounted) return;
+      setState(() {
+        _notifications.removeWhere((n) => n.id == notification.id);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Notification deleted')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not delete notification. Try again.')),
+      );
+    }
+  }
+
+  /// Clear every notification owned by this account, even if it is filtered
+  /// out, beyond the first page, or previously archived.
+  Future<void> _clearAllNotifications() async {
+    if (_deletingAll) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear all notifications?'),
+        content: const Text(
+          'All your notifications, including archived items, will be '
+          'permanently deleted. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Clear all'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _deletingAll = true);
+    try {
+      await ref.read(notificationRepositoryProvider).deleteAll();
+      if (!mounted) return;
+      setState(() {
+        _notifications = [];
+        _allRead = false;
+        _deletingAll = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('All notifications cleared')),
+      );
+      // Reset filtered and search views as well so no stale results linger.
+      await _load();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _deletingAll = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not clear notifications. Try again.')),
+      );
+    }
   }
 
   /// Archive a notification (declutters the inbox) with an Undo snackbar.
@@ -214,6 +300,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           : _ActionStyle.glass,
       onAction: action?.$2,
       onArchive: () => _archive(n),
+      onDelete: () => _deleteNotification(n),
     );
   }
 
@@ -258,16 +345,27 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                               ),
                             ],
                           ),
-                          GestureDetector(
-                            onTap: _markAllRead,
-                            child: const Text(
-                              'Mark all as read',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.evergreenBright,
+                          PopupMenuButton<String>(
+                            tooltip: 'Notification actions',
+                            icon: const Icon(Icons.more_vert_rounded),
+                            enabled: !_deletingAll,
+                            onSelected: (action) {
+                              if (action == 'read') {
+                                _markAllRead();
+                              } else if (action == 'clear') {
+                                _clearAllNotifications();
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'read',
+                                child: Text('Mark all as read'),
                               ),
-                            ),
+                              PopupMenuItem(
+                                value: 'clear',
+                                child: Text('Clear all notifications'),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -539,6 +637,7 @@ class _NotificationCard extends StatelessWidget {
     this.actionStyle = _ActionStyle.glass,
     this.onAction,
     this.onArchive,
+    this.onDelete,
     this.unread = false,
     this.read = false,
   });
@@ -554,6 +653,7 @@ class _NotificationCard extends StatelessWidget {
   final _ActionStyle actionStyle;
   final VoidCallback? onAction;
   final VoidCallback? onArchive;
+  final VoidCallback? onDelete;
   final bool unread;
   final bool read;
 
@@ -628,6 +728,19 @@ class _NotificationCard extends StatelessWidget {
                       label: actionLabel!,
                       style: actionStyle,
                       onTap: onAction,
+                    ),
+                  ],
+                  if (onDelete != null) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: onDelete,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 15),
+                      label: const Text('Delete'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.coral,
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                     ),
                   ],
                   if (onArchive != null) ...[
