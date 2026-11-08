@@ -24,10 +24,8 @@ void main() {
       title: 'Live & Loud',
     );
     const url = 'https://example.org/episode/123?t=45&ref=guest';
-    final whatsapp =
-        universal.SharePlatform.whatsApp.buildUrl(content, url);
-    final telegram =
-        universal.SharePlatform.telegram.buildUrl(content, url);
+    final whatsapp = universal.SharePlatform.whatsApp.buildUrl(content, url);
+    final telegram = universal.SharePlatform.telegram.buildUrl(content, url);
     expect(whatsapp, contains(Uri.encodeComponent(url)));
     expect(telegram, contains(Uri.encodeComponent(url)));
     expect(whatsapp, contains('Live%20%26%20Loud'));
@@ -37,30 +35,39 @@ void main() {
     expect(universal.SharePlatform.x.label, 'X');
     expect(live.SharePlatform.x.label, 'X');
     expect(universal.SharePlatform.whatsAppBusiness.label, 'WhatsApp Business');
-    expect(universal.SharePlatform.whatsAppBusiness.requiresNativeSheet, isTrue);
+    expect(
+      universal.SharePlatform.whatsAppBusiness.requiresNativeSheet,
+      isTrue,
+    );
     expect(live.SharePlatform.whatsappBusiness.label, 'WhatsApp Business');
-    expect(live.SharePlatform.whatsappBusiness.assetPath,
-        'assets/icons/share/share_whatsapp_business.svg');
+    expect(
+      live.SharePlatform.whatsappBusiness.assetPath,
+      'assets/icons/share/share_whatsapp_business.svg',
+    );
   });
 
-  testWidgets('Instagram keeps a multi-colour branded background',
-      (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Scaffold(
-        body: ShareDestinationIcon(
-          assetPath: 'assets/icons/share/share_instagram.svg',
-          brandColor: Color(0xFFE4405F),
+  testWidgets('Instagram keeps a multi-colour branded background', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ShareDestinationIcon(
+            assetPath: 'assets/icons/share/share_instagram.svg',
+            brandColor: Color(0xFFE4405F),
+          ),
         ),
       ),
-    ));
+    );
     final container = tester.widget<Container>(find.byType(Container).first);
     expect((container.decoration as BoxDecoration).gradient, isNotNull);
   });
 
-  testWidgets('branded SVG share icon is vector-rendered and accessible',
-      (tester) async {
+  testWidgets('branded SVG share icon is vector-rendered and accessible', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
           body: Center(
             child: Semantics(

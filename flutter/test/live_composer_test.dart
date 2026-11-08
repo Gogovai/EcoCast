@@ -244,7 +244,7 @@ void main() {
         await tester.pump();
         expect(repo.sendCalls, 1);
         expect(repo.sent.single.text, 'hello live');
-        expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isFalse);
+        expect(tester.widget<TextField>(_field).focusNode!.hasFocus, isTrue);
         expect(find.bySemanticsLabel('Emoji'), findsNothing);
       },
     );
@@ -456,32 +456,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     });
 
-    testWidgets('stage controls are provided by the room footer, not the field', (
-      tester,
-    ) async {
-      // The comment field itself owns only text entry and send.
-      await _pumpComposer(
-        tester,
-        role: CommentAuthorRole.viewer,
-        viewport: const Size(360, 640),
-      );
-      expect(find.bySemanticsLabel('Request to speak'), findsNothing);
-      expect(find.bySemanticsLabel('Mute microphone'), findsNothing);
-      expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
+    testWidgets(
+      'stage controls are provided by the room footer, not the field',
+      (tester) async {
+        // The comment field itself owns only text entry and send.
+        await _pumpComposer(
+          tester,
+          role: CommentAuthorRole.viewer,
+          viewport: const Size(360, 640),
+        );
+        expect(find.bySemanticsLabel('Request to speak'), findsNothing);
+        expect(find.bySemanticsLabel('Mute microphone'), findsNothing);
+        expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
 
-      // Host and speaker controls remain siblings in the room footer.
-      await _pumpComposer(
-        tester,
-        role: CommentAuthorRole.host,
-        viewport: const Size(360, 640),
-      );
-      expect(find.bySemanticsLabel('Request to speak'), findsNothing);
-      // No microphone button is rendered inside the composer.
-      expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
+        // Host and speaker controls remain siblings in the room footer.
+        await _pumpComposer(
+          tester,
+          role: CommentAuthorRole.host,
+          viewport: const Size(360, 640),
+        );
+        expect(find.bySemanticsLabel('Request to speak'), findsNothing);
+        // No microphone button is rendered inside the composer.
+        expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 50));
-    });
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
 
     testWidgets(
       'composer stays above the on-screen keyboard on a small device',

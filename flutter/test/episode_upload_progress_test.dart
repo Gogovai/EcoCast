@@ -78,10 +78,16 @@ class _PendingEpisodeRepository implements EpisodeUploadRepository {
   Future<String> saveDraft(EpisodeDraft draft) async => '1';
 
   @override
-  Future<String> uploadAudioBytes(Uint8List bytes, String ext) async =>
-      'audio-url';
+  Future<String> uploadAudioBytes(
+    Uint8List bytes,
+    String ext, {
+    bool isPremium = false,
+  }) async => 'audio-url';
 
   @override
   Future<String> uploadThumbnailBytes(Uint8List bytes, String ext) async =>
       'thumbnail-url';
+
+  @override
+  Future<void> deleteEpisode(String episodeId) async {}
 }

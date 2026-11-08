@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('bottom navigation exposes four accessible destinations',
-      (tester) async {
+  testWidgets('bottom navigation exposes four accessible destinations', (
+    tester,
+  ) async {
     var selected = -1;
     await tester.pumpWidget(
       MaterialApp(
@@ -27,8 +28,7 @@ void main() {
     expect(selected, 2);
   });
 
-  testWidgets('bottom navigation fits narrow phone viewport',
-      (tester) async {
+  testWidgets('bottom navigation fits narrow phone viewport', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -36,10 +36,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          bottomNavigationBar: BottomNavBar(
-            currentIndex: 0,
-            onSelect: (_) {},
-          ),
+          bottomNavigationBar: BottomNavBar(currentIndex: 0, onSelect: (_) {}),
         ),
       ),
     );

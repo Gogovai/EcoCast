@@ -9,16 +9,14 @@ import 'package:ecocast/core/config/supabase_config.dart';
 ///   flutter test test/environment_config_test.dart --dart-define=APP_ENV=production
 ///
 /// Credential contract: an explicit `--dart-define=SUPABASE_URL` /
-/// `SUPABASE_ANON_KEY` always wins. With no defines, **every** environment
-/// falls back to the EcoCast production project — there is no placeholder
-/// default, so [SupabaseConfig.isConfigured] is true and
-/// [SupabaseConfig.configWarning] is null for a plain build.
+/// `SUPABASE_ANON_KEY` always wins. Development and staging stay disconnected
+/// without explicit credentials; only production uses the production fallback.
 void main() {
-  // True only for a plain `flutter test` run (no --dart-define), which is the
-  // only configuration where the fallback defaults below are observable.
+  // True only when no environment or Supabase credential defines are supplied.
   const noDefines =
       String.fromEnvironment('APP_ENV') == '' &&
-      String.fromEnvironment('SUPABASE_URL') == '';
+      String.fromEnvironment('SUPABASE_URL') == '' &&
+      String.fromEnvironment('SUPABASE_ANON_KEY') == '';
 
   test('environment defaults to development when not explicitly set', () {
     if (!noDefines) return;
@@ -27,8 +25,34 @@ void main() {
     expect(SupabaseConfig.env, AppEnvironment.development);
   });
 
-  test('every environment falls back to the production project', () {
-    if (!noDefines) return;
+  test('development does not fall back to the production project', () {
+    if (!noDefines || AppEnvironment.current != AppEnvironment.development) {
+      return;
+    }
+    expect(SupabaseConfig.url, isEmpty);
+    expect(SupabaseConfig.anonKey, isEmpty);
+    expect(SupabaseConfig.isConfigured, isFalse);
+    expect(SupabaseConfig.configWarning, isNotNull);
+  });
+
+  test('staging requires explicit Supabase credentials', () {
+    if (AppEnvironment.current != AppEnvironment.staging ||
+        String.fromEnvironment('SUPABASE_URL') != '' ||
+        String.fromEnvironment('SUPABASE_ANON_KEY') != '') {
+      return;
+    }
+    expect(SupabaseConfig.url, isEmpty);
+    expect(SupabaseConfig.anonKey, isEmpty);
+    expect(SupabaseConfig.isConfigured, isFalse);
+    expect(SupabaseConfig.configWarning, isNotNull);
+  });
+
+  test('production alone falls back to the production project', () {
+    if (AppEnvironment.current != AppEnvironment.production ||
+        String.fromEnvironment('SUPABASE_URL') != '' ||
+        String.fromEnvironment('SUPABASE_ANON_KEY') != '') {
+      return;
+    }
     expect(SupabaseConfig.url, SupabaseConfig.productionUrl);
     expect(SupabaseConfig.anonKey, SupabaseConfig.productionAnonKey);
     expect(SupabaseConfig.isConfigured, isTrue);

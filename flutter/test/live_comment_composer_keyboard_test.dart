@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:ecocast/features/live/comments/comment_input_widget.dart';
 import 'package:ecocast/features/live/comments/comment_models.dart';
-import 'package:ecocast/features/live/comments/comment_provider.dart';
 import 'package:ecocast/features/live/comments/comment_repository.dart';
 import 'package:ecocast/features/live/comments/room_membership_provider.dart';
 import 'package:flutter/material.dart';
@@ -71,8 +70,9 @@ Future<void> _pumpComposer(WidgetTester tester, _CommentRepository repo) async {
 }
 
 void main() {
-  testWidgets('keyboard opens with send action, preserves draft on dismissal',
-      (tester) async {
+  testWidgets('keyboard opens with send action, preserves draft on dismissal', (
+    tester,
+  ) async {
     final repo = _CommentRepository();
     await _pumpComposer(tester, repo);
     expect(find.text('Say something...'), findsOneWidget);
@@ -94,8 +94,9 @@ void main() {
     tester.view.resetViewInsets();
   });
 
-  testWidgets('blank input cannot send and Return submits exactly once',
-      (tester) async {
+  testWidgets('blank input cannot send and Return submits exactly once', (
+    tester,
+  ) async {
     final repo = _CommentRepository();
     await _pumpComposer(tester, repo);
     await tester.tap(find.byType(TextField));
@@ -112,13 +113,15 @@ void main() {
     expect(find.text('A real comment'), findsNothing);
   });
 
-  testWidgets('failed sends keep draft; pending sends cannot duplicate',
-      (tester) async {
+  testWidgets('failed sends keep draft; pending sends cannot duplicate', (
+    tester,
+  ) async {
     final repo = _CommentRepository()..reject = true;
     await _pumpComposer(tester, repo);
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Keep my message');
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('composer-send')));
     await tester.pumpAndSettle();
     expect(find.text('Keep my message'), findsOneWidget);
@@ -136,13 +139,15 @@ void main() {
     expect(find.text('Keep my message'), findsNothing);
   });
 
-  testWidgets('editing during a pending send does not erase new draft',
-      (tester) async {
+  testWidgets('editing during a pending send does not erase new draft', (
+    tester,
+  ) async {
     final repo = _CommentRepository()..pending = Completer<void>();
     await _pumpComposer(tester, repo);
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'First comment');
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('composer-send')));
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'Next comment');

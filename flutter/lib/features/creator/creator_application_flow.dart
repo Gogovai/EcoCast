@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_config.dart';
 import '../../core/router/app_routes.dart';
@@ -395,8 +396,8 @@ class _CreatorApplicationFlowState
                     _uploadingVerificationDoc
                         ? 'Uploading...'
                         : _verificationDocUrl != null
-                            ? 'Document Uploaded'
-                            : 'Choose Image',
+                        ? 'Document Uploaded'
+                        : 'Choose Image',
                   ),
                 ),
                 if (_verificationDocUrl != null) ...[
@@ -587,17 +588,24 @@ class _CreatorApplicationFlowState
             return document;
           }
         }
-        throw StateError('The active ${type.databaseValue} document is unavailable.');
+        throw StateError(
+          'The active ${type.databaseValue} document is unavailable.',
+        );
       }
 
       final creatorAgreement = requireDocument(LegalDocType.creatorAgreement);
       final terms = requireDocument(LegalDocType.termsOfService);
       final privacy = requireDocument(LegalDocType.privacyPolicy);
       final unacceptedDocuments = activeDocuments
-          .where((document) => !_acceptedLegalDocumentIds.contains(document.documentId))
+          .where(
+            (document) =>
+                !_acceptedLegalDocumentIds.contains(document.documentId),
+          )
           .toList();
       if (unacceptedDocuments.isNotEmpty) {
-        throw StateError('Accept every required legal document before submitting.');
+        throw StateError(
+          'Accept every required legal document before submitting.',
+        );
       }
 
       // Persist every version-specific acceptance before the submission RPC
@@ -606,7 +614,9 @@ class _CreatorApplicationFlowState
         await legalRepository.acceptDocument(document.documentId);
       }
 
-      final applicationRepository = ref.read(creatorApplicationRepositoryProvider);
+      final applicationRepository = ref.read(
+        creatorApplicationRepositoryProvider,
+      );
       await applicationRepository.upsertApplication(
         legalName: _legalNameController.text.trim(),
         displayName: _displayNameController.text.trim(),
@@ -636,7 +646,9 @@ class _CreatorApplicationFlowState
     } catch (error) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Could not submit creator application: $error')),
+          SnackBar(
+            content: Text('Could not submit creator application: $error'),
+          ),
         );
       }
       return;
@@ -655,7 +667,9 @@ class _CreatorApplicationFlowState
     if (_uploadingVerificationDoc) return;
     if (_verificationDocType == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select a verification document type first.')),
+        const SnackBar(
+          content: Text('Select a verification document type first.'),
+        ),
       );
       return;
     }
@@ -689,14 +703,18 @@ class _CreatorApplicationFlowState
       }
       final bytes = await picked.readAsBytes();
       if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
-        throw StateError('The verification image must be between 1 byte and 15 MB.');
+        throw StateError(
+          'The verification image must be between 1 byte and 15 MB.',
+        );
       }
       final safeExtension = mimeType == 'image/jpeg'
           ? 'jpg'
           : mimeType.split('/').last;
       final objectPath =
           '$userId/creator-verification/${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
-      await client.storage.from('verification').uploadBinary(
+      await client.storage
+          .from('verification')
+          .uploadBinary(
             objectPath,
             bytes,
             fileOptions: FileOptions(contentType: mimeType, upsert: false),
@@ -744,7 +762,6 @@ class _CreatorApplicationFlowState
       }
     });
   }
-
 }
 
 class _StepData {
