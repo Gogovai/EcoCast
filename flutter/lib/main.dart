@@ -22,7 +22,16 @@ import 'repositories/offline_cache_repository.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  if (kIsWeb && kDebugMode) {
+  // Keep the normal Flutter Web pointer-event path during debugging.
+  // Forcing semantics on for every Chrome debug session can interfere with
+  // pointer hit testing on some engine/browser combinations. Screen readers
+  // can still opt in through Flutter's standard accessibility affordance.
+  // Developers testing accessibility explicitly may enable this flag.
+  const forceDebugWebSemantics = bool.fromEnvironment(
+    'ENABLE_DEBUG_WEB_SEMANTICS',
+    defaultValue: false,
+  );
+  if (kIsWeb && kDebugMode && forceDebugWebSemantics) {
     SemanticsBinding.instance.ensureSemantics();
   }
 
