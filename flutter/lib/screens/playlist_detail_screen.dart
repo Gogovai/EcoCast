@@ -11,6 +11,8 @@ import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../core/router/app_routes.dart';
+import '../core/share/share_models.dart';
+import '../features/share/widgets/universal_share_sheet.dart';
 import '../features/home/widgets/mini_player.dart';
 import '../features/player/player_provider.dart';
 
@@ -90,11 +92,25 @@ class PlaylistDetailScreen extends ConsumerWidget {
                           GlassIconButton(
                             icon: Icons.ios_share_outlined,
                             color: AppColors.textSecondary,
-                          ),
-                          SizedBox(width: 12),
-                          GlassIconButton(
-                            icon: Icons.more_vert,
-                            color: AppColors.textSecondary,
+                            onTap: playlist == null ? null : () {
+                              if (!playlist.isPublic) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Make this playlist public before sharing.'),
+                                  ),
+                                );
+                                return;
+                              }
+                              showUniversalShare(
+                                context,
+                                content: ShareContent.playlist(
+                                  id: playlist.id.toString(),
+                                  title: playlist.name,
+                                  description: playlist.description,
+                                  thumbnailUrl: playlist.artworkUrl,
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),
