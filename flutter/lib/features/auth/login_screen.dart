@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/utils/auth_errors.dart';
 import '../../../repositories/authentication_repository.dart';
 import 'auth_design_tokens.dart';
@@ -132,19 +133,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: AppSpacing.l),
               // Login button
-              GestureDetector(
-                onTap: _login,
-                child: Container(
-                  height: 48,
-                  decoration: AuthT.primaryBtnDec(),
-                  child: Center(
-                    child: _loading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AuthT.bg),
-                          )
-                        : Text('Log in', style: AuthT.bodyBold.copyWith(color: AuthT.bg)),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: _loading ? null : _login,
+                  borderRadius: BorderRadius.circular(AppRadius.l),
+                  child: Ink(
+                    height: 48,
+                    decoration: AuthT.primaryBtnDec(),
+                    child: Center(
+                      child: _loading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AuthT.bg,
+                              ),
+                            )
+                          : Text(
+                              'Log in',
+                              style: AuthT.bodyBold.copyWith(color: AuthT.bg),
+                            ),
+                    ),
                   ),
                 ),
               ),
