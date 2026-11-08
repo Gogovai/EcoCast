@@ -89,7 +89,10 @@ class ShareNotifier extends Notifier<ShareSheetState> {
 
       final details = await Future.wait<dynamic>([
         _repo.getInviteCode(roomId).catchError((_) => ''),
-        _repo.getShareStats(roomId).catchError((_) => null),
+        _repo.getShareStats(roomId).then<ShareStats?>(
+          (stats) => stats,
+          onError: (_) => null,
+        ),
         _repo.getRecentShares(roomId).catchError((_) => <ShareEvent>[]),
       ]);
       if (!ref.mounted || _roomId != roomId) return;
