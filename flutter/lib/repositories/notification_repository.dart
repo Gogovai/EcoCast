@@ -197,23 +197,11 @@ class SupabaseNotificationRepository implements NotificationRepository {
 
   @override
   Future<void> deleteAll() async {
-    final rows = await _client
-        .from('notifications')
-        .select('id')
-        .eq('user_id', _userId)
-        .eq('is_archived', false);
-    final ids = rows.map((r) => (r['id'] as num).toInt()).toList();
-    if (ids.isEmpty) return;
-    // Chunked so one request never carries a huge array.
-    for (var i = 0; i < ids.length; i += 100) {
-      await _client.rpc(
-        'bulk_notification_action',
-        params: {
-          'p_ids': ids.sublist(i, (i + 100).clamp(0, ids.length)),
-          'p_action': 'delete',
-        },
-      );
-    }
+    // A user-requested "Clear all" must include archived and unloaded
+    // notifications, not just the first page of the active inbox. One
+    // owner-scoped DELETE avoids partial success across many RPC batches.
+    // notifications_delete_own RLS restricts this to auth.uid() as well.
+    await _client.from('notifications').delete().eq('user_id', _userId);
   }
 
   @override
