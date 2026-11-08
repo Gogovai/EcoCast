@@ -19,7 +19,11 @@ import '../features/creator/episode_upload_data.dart';
 
 abstract class EpisodeUploadRepository {
   /// Upload audio bytes and return a remote URL.
-  Future<String> uploadAudioBytes(Uint8List bytes, String ext, {bool isPremium = false});
+  Future<String> uploadAudioBytes(
+    Uint8List bytes,
+    String ext, {
+    bool isPremium = false,
+  });
 
   /// Upload thumbnail bytes and return a remote URL.
   Future<String> uploadThumbnailBytes(Uint8List bytes, String ext);
@@ -64,10 +68,11 @@ abstract class EpisodeUploadRepository {
 /// chapter metadata written alongside.
 class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   SupabaseEpisodeUploadRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
-  final _progressController = StreamController<EpisodeUploadProgress>.broadcast();
+  final _progressController =
+      StreamController<EpisodeUploadProgress>.broadcast();
 
   String get _userId {
     final user = _client.auth.currentUser;
@@ -78,7 +83,24 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   }
 
   @override
-  Stream<EpisodeUploadProgress> get uploadProgress => _progressController.stream;
+  Stream<EpisodeUploadProgress> get uploadProgress =>
+      _progressController.stream;
+
+  /// Fail before uploading any media when the signed-in user cannot create
+  /// episodes. Storage ownership alone does not prove creator permission:
+  /// episodes INSERT RLS separately requires public.is_creator().
+  Future<void> _requireCreatorAccess() async {
+    if (_client.auth.currentUser == null) {
+      throw StateError('Sign in to upload an episode.');
+    }
+    final canPublish = await _client.rpc('is_creator');
+    if (canPublish != true) {
+      throw StateError(
+        'Your account needs Creator access before uploading episodes. '
+        'Complete Creator onboarding in Creator Center, then try again.',
+      );
+    }
+  }
 
   /// Maps the draft visibility onto the DB status + scheduling columns.
   /// Lowercase statuses (`published` / `draft` / `scheduled`) match the
@@ -145,7 +167,10 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       throw StateError('The selected file exceeds the upload size limit.');
     }
     final uid = _userId;
-    final normalizedExt = ext.trim().toLowerCase().replaceFirst(RegExp(r'^\.'), '');
+    final normalizedExt = ext.trim().toLowerCase().replaceFirst(
+      RegExp(r'^\.'),
+      '',
+    );
     final allowedExtensions = isAudio
         ? const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac', 'webm'}
         : const {'jpg', 'jpeg', 'png', 'webp'};
@@ -156,23 +181,25 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     // within the same millisecond for the same creator.
     final path = '$uid/${DateTime.now().microsecondsSinceEpoch}.$normalizedExt';
 
-    _progressController.add(EpisodeUploadProgress(
-      status: status,
-      progress: 0.0,
-      message: message,
-    ));
+    _progressController.add(
+      EpisodeUploadProgress(status: status, progress: 0.0, message: message),
+    );
 
-    await _client.storage.from(bucket).uploadBinary(
+    await _client.storage
+        .from(bucket)
+        .uploadBinary(
           path,
           bytes,
           fileOptions: FileOptions(contentType: contentType),
         );
 
-    _progressController.add(EpisodeUploadProgress(
-      status: status,
-      progress: 1.0,
-      message: 'Uploaded!',
-    ));
+    _progressController.add(
+      EpisodeUploadProgress(
+        status: status,
+        progress: 1.0,
+        message: 'Uploaded!',
+      ),
+    );
 
     // Free audio is publicly streamable for podcast directories and RSS.
     // Premium audio must never expose a public enclosure or long-lived URL.
@@ -182,14 +209,20 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     return _client.storage.from(bucket).getPublicUrl(path);
   }
 
-  Future<bool> _removeReplacedMedia(String? oldUrl, String? newUrl, String bucket) async {
+  Future<bool> _removeReplacedMedia(
+    String? oldUrl,
+    String? newUrl,
+    String bucket,
+  ) async {
     if (oldUrl == null || oldUrl.isEmpty || oldUrl == newUrl) return true;
     final uri = Uri.tryParse(oldUrl);
     if (uri == null) return false;
     if (oldUrl.startsWith('premium-audio/')) {
       if (bucket != 'premium-audio') return false;
       try {
-        await _client.storage.from(bucket).remove([oldUrl.substring('premium-audio/'.length)]);
+        await _client.storage.from(bucket).remove([
+          oldUrl.substring('premium-audio/'.length),
+        ]);
         return true;
       } catch (_) {
         return false;
@@ -200,8 +233,8 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     final path = uri.path.contains(marker)
         ? uri.path.split(marker).last
         : uri.path.contains(signedMarker)
-            ? uri.path.split(signedMarker).last
-            : null;
+        ? uri.path.split(signedMarker).last
+        : null;
     if (path == null || path.isEmpty) return false;
     try {
       await _client.storage.from(bucket).remove([Uri.decodeComponent(path)]);
@@ -242,14 +275,14 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       'Chapters': d.chapters.isEmpty
           ? null
           : d.chapters
-              .map(
-                (c) => {
-                  'title': c.title,
-                  'start_seconds': c.startTime.inSeconds,
-                  'end_seconds': c.endTime?.inSeconds,
-                },
-              )
-              .toList(),
+                .map(
+                  (c) => {
+                    'title': c.title,
+                    'start_seconds': c.startTime.inSeconds,
+                    'end_seconds': c.endTime?.inSeconds,
+                  },
+                )
+                .toList(),
       'Tags': d.tags,
       'Status': status,
       'ScheduledFor': scheduledFor?.toIso8601String(),
@@ -265,54 +298,71 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   }
 
   @override
-  Future<String> uploadAudioBytes(Uint8List bytes, String ext, {bool isPremium = false}) => _uploadBytes(
-        bytes,
-        ext,
-        isPremium ? 'premium-audio' : 'audio',
-      contentType: _audioContentType(ext),
-        status: EpisodeUploadStatus.uploadingAudio,
-        message: 'Uploading audio...',
-      );
+  Future<String> uploadAudioBytes(
+    Uint8List bytes,
+    String ext, {
+    bool isPremium = false,
+  }) => _uploadBytes(
+    bytes,
+    ext,
+    isPremium ? 'premium-audio' : 'audio',
+    contentType: _audioContentType(ext),
+    status: EpisodeUploadStatus.uploadingAudio,
+    message: 'Uploading audio...',
+  );
 
   @override
-  Future<String> uploadThumbnailBytes(Uint8List bytes, String ext) => _uploadBytes(
+  Future<String> uploadThumbnailBytes(Uint8List bytes, String ext) =>
+      _uploadBytes(
         bytes,
         ext,
         'thumbnails',
-      contentType: _imageContentType(ext),
+        contentType: _imageContentType(ext),
         status: EpisodeUploadStatus.uploadingThumbnail,
         message: 'Uploading thumbnail...',
       );
 
   @override
   Future<String> saveDraft(EpisodeDraft draft) async {
-    _progressController.add(const EpisodeUploadProgress(
-      status: EpisodeUploadStatus.savingDraft,
-      progress: 0.5,
-      message: 'Saving draft...',
-    ));
+    await _requireCreatorAccess();
+    _progressController.add(
+      const EpisodeUploadProgress(
+        status: EpisodeUploadStatus.savingDraft,
+        progress: 0.5,
+        message: 'Saving draft...',
+      ),
+    );
     final podcastUuid = await _resolvePodcastUuid(draft.podcastId);
     final existing = draft.id == null
         ? null
         : await _client
-            .from('episodes')
-            .select('"AudioUrl","ThumbnailUrl","Guid"')
-            .eq('PublicId', int.tryParse(draft.id!) ?? -1)
-            .eq('CreatorId', _userId)
-            .maybeSingle();
+              .from('episodes')
+              .select('"AudioUrl","ThumbnailUrl","Guid"')
+              .eq('PublicId', int.tryParse(draft.id!) ?? -1)
+              .eq('CreatorId', _userId)
+              .maybeSingle();
     if (draft.id != null && existing == null) {
-      throw StateError('Episode not found or not owned by the signed-in creator.');
+      throw StateError(
+        'Episode not found or not owned by the signed-in creator.',
+      );
     }
     String? audioUrl = existing?['AudioUrl'] as String?;
     if (draft.audioFileBytes != null && draft.audioFileBytes!.isNotEmpty) {
       final ext = draft.audioFilePath?.split('.').lastOrNull ?? 'mp3';
-      audioUrl = await uploadAudioBytes(draft.audioFileBytes!, ext, isPremium: draft.isPremium);
+      audioUrl = await uploadAudioBytes(
+        draft.audioFileBytes!,
+        ext,
+        isPremium: draft.isPremium,
+      );
     }
     // Prevent changing a premium episode to public (or vice versa) without
     // re-uploading audio into the appropriate storage bucket.
-    if (audioUrl != null && audioUrl.isNotEmpty &&
+    if (audioUrl != null &&
+        audioUrl.isNotEmpty &&
         audioUrl.startsWith('premium-audio/') != draft.isPremium) {
-      throw StateError('Changing premium visibility requires re-uploading the audio file.');
+      throw StateError(
+        'Changing premium visibility requires re-uploading the audio file.',
+      );
     }
     String? thumbnailUrl = existing?['ThumbnailUrl'] as String?;
     if (draft.thumbnailBytes != null && draft.thumbnailBytes!.isNotEmpty) {
@@ -341,9 +391,18 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .select('"PublicId"')
           .single();
       publicId = (updated['PublicId'] as num).toInt();
-      await _removeReplacedMedia(existing?['AudioUrl'] as String?, audioUrl,
-          (existing?['AudioUrl'] as String?)?.startsWith('premium-audio/') == true ? 'premium-audio' : 'audio');
-      await _removeReplacedMedia(existing?['ThumbnailUrl'] as String?, thumbnailUrl, 'thumbnails');
+      await _removeReplacedMedia(
+        existing?['AudioUrl'] as String?,
+        audioUrl,
+        (existing?['AudioUrl'] as String?)?.startsWith('premium-audio/') == true
+            ? 'premium-audio'
+            : 'audio',
+      );
+      await _removeReplacedMedia(
+        existing?['ThumbnailUrl'] as String?,
+        thumbnailUrl,
+        'thumbnails',
+      );
     } else {
       final inserted = await _client
           .from('episodes')
@@ -352,16 +411,19 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .single();
       publicId = (inserted['PublicId'] as num).toInt();
     }
-    _progressController.add(const EpisodeUploadProgress(
-      status: EpisodeUploadStatus.savingDraft,
-      progress: 1.0,
-      message: 'Draft saved!',
-    ));
+    _progressController.add(
+      const EpisodeUploadProgress(
+        status: EpisodeUploadStatus.savingDraft,
+        progress: 1.0,
+        message: 'Draft saved!',
+      ),
+    );
     return '$publicId';
   }
 
   @override
   Future<EpisodePublishResult> publish(EpisodeDraft draft) async {
+    await _requireCreatorAccess();
     final (:status, :scheduledFor) = _statusFor(draft);
     final podcastUuid = await _resolvePodcastUuid(draft.podcastId);
 
@@ -379,33 +441,47 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .eq('CreatorId', _userId)
           .maybeSingle();
       if (existingEpisode == null) {
-        throw StateError('Episode not found or not owned by the signed-in creator.');
+        throw StateError(
+          'Episode not found or not owned by the signed-in creator.',
+        );
       }
       audioUrl = existingEpisode['AudioUrl'] as String?;
       thumbnailUrl = existingEpisode['ThumbnailUrl'] as String?;
     }
     if (draft.audioFileBytes != null && draft.audioFileBytes!.isNotEmpty) {
       final audioExt = draft.audioFilePath?.split('.').lastOrNull ?? 'mp3';
-      audioUrl = await uploadAudioBytes(draft.audioFileBytes!, audioExt, isPremium: draft.isPremium);
+      audioUrl = await uploadAudioBytes(
+        draft.audioFileBytes!,
+        audioExt,
+        isPremium: draft.isPremium,
+      );
     }
     if (draft.thumbnailBytes != null && draft.thumbnailBytes!.isNotEmpty) {
       final thumbExt = draft.thumbnailPath?.split('.').lastOrNull ?? 'jpg';
-      thumbnailUrl = await uploadThumbnailBytes(draft.thumbnailBytes!, thumbExt);
+      thumbnailUrl = await uploadThumbnailBytes(
+        draft.thumbnailBytes!,
+        thumbExt,
+      );
     }
-    if (audioUrl != null && audioUrl.isNotEmpty &&
+    if (audioUrl != null &&
+        audioUrl.isNotEmpty &&
         audioUrl.startsWith('premium-audio/') != draft.isPremium) {
-      throw StateError('Changing premium visibility requires re-uploading the audio file.');
+      throw StateError(
+        'Changing premium visibility requires re-uploading the audio file.',
+      );
     }
     if ((status == 'published' || status == 'scheduled') &&
         (audioUrl == null || audioUrl.isEmpty)) {
       throw StateError('An audio file is required before publishing.');
     }
 
-    _progressController.add(const EpisodeUploadProgress(
-      status: EpisodeUploadStatus.publishing,
-      progress: 0.6,
-      message: 'Publishing episode...',
-    ));
+    _progressController.add(
+      const EpisodeUploadProgress(
+        status: EpisodeUploadStatus.publishing,
+        progress: 0.6,
+        message: 'Publishing episode...',
+      ),
+    );
 
     final row = _toRow(
       draft,
@@ -437,9 +513,18 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
           .select('"PublicId"')
           .single();
       publicId = (updated['PublicId'] as num).toInt();
-      await _removeReplacedMedia(existing?['AudioUrl'] as String?, audioUrl,
-          (existing?['AudioUrl'] as String?)?.startsWith('premium-audio/') == true ? 'premium-audio' : 'audio');
-      await _removeReplacedMedia(existing?['ThumbnailUrl'] as String?, thumbnailUrl, 'thumbnails');
+      await _removeReplacedMedia(
+        existing?['AudioUrl'] as String?,
+        audioUrl,
+        (existing?['AudioUrl'] as String?)?.startsWith('premium-audio/') == true
+            ? 'premium-audio'
+            : 'audio',
+      );
+      await _removeReplacedMedia(
+        existing?['ThumbnailUrl'] as String?,
+        thumbnailUrl,
+        'thumbnails',
+      );
     } else {
       final inserted = await _client
           .from('episodes')
@@ -449,13 +534,15 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       publicId = (inserted['PublicId'] as num).toInt();
     }
 
-    _progressController.add(EpisodeUploadProgress(
-      status: EpisodeUploadStatus.success,
-      progress: 1.0,
-      message: status == 'scheduled'
-          ? 'Episode scheduled!'
-          : 'Episode published successfully!',
-    ));
+    _progressController.add(
+      EpisodeUploadProgress(
+        status: EpisodeUploadStatus.success,
+        progress: 1.0,
+        message: status == 'scheduled'
+            ? 'Episode scheduled!'
+            : 'Episode published successfully!',
+      ),
+    );
     return EpisodePublishResult(
       episodeId: '$publicId',
       title: draft.title,
@@ -474,7 +561,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
         .eq('CreatorId', _userId)
         .maybeSingle();
     if (existing == null) {
-      throw StateError('Episode not found or not owned by the signed-in creator.');
+      throw StateError(
+        'Episode not found or not owned by the signed-in creator.',
+      );
     }
 
     await _client
@@ -487,15 +576,21 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
     final cleanupErrors = <String>[];
     for (final item in [
-      (existing['AudioUrl'] as String?,
-          (existing['AudioUrl'] as String?)?.startsWith('premium-audio/') == true ? 'premium-audio' : 'audio'),
+      (
+        existing['AudioUrl'] as String?,
+        (existing['AudioUrl'] as String?)?.startsWith('premium-audio/') == true
+            ? 'premium-audio'
+            : 'audio',
+      ),
       (existing['ThumbnailUrl'] as String?, 'thumbnails'),
     ]) {
       final removed = await _removeReplacedMedia(item.$1, null, item.$2);
       if (!removed) cleanupErrors.add(item.$2);
     }
     if (cleanupErrors.isNotEmpty) {
-      throw StateError('Episode deleted, but media cleanup failed: ${cleanupErrors.join('; ')}');
+      throw StateError(
+        'Episode deleted, but media cleanup failed: ${cleanupErrors.join('; ')}',
+      );
     }
   }
 
@@ -531,9 +626,21 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 
   @override
   List<String> getTrendingTags() => const [
-    'interview', 'storytelling', 'deep-dive', 'tutorial',
-    'behind-the-scenes', 'qa', 'solo', 'guest', 'recap',
-    'bonus', 'highlight', 'discussion', 'debate', 'review', 'news',
+    'interview',
+    'storytelling',
+    'deep-dive',
+    'tutorial',
+    'behind-the-scenes',
+    'qa',
+    'solo',
+    'guest',
+    'recap',
+    'bonus',
+    'highlight',
+    'discussion',
+    'debate',
+    'review',
+    'news',
   ];
 
   @override
@@ -576,13 +683,17 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
 // Riverpod providers
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-final episodeUploadRepositoryProvider = Provider<EpisodeUploadRepository>((ref) {
+final episodeUploadRepositoryProvider = Provider<EpisodeUploadRepository>((
+  ref,
+) {
   final client = SupabaseConfig.tryResolveClient();
   if (client != null) {
     return SupabaseEpisodeUploadRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    throw StateError('Supabase is not configured. Build with production credentials.');
+    throw StateError(
+      'Supabase is not configured. Build with production credentials.',
+    );
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

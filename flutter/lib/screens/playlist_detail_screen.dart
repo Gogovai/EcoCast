@@ -11,18 +11,21 @@ import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../core/router/app_routes.dart';
+import '../core/share/share_models.dart';
+import '../features/share/widgets/universal_share_sheet.dart';
 import '../features/home/widgets/mini_player.dart';
 import '../features/player/player_provider.dart';
 
-final _playlistProvider =
-    FutureProvider.family<Playlist?, int>((ref, id) {
-      return ref.watch(playlistRepositoryProvider).getPlaylist(id);
-    });
+final _playlistProvider = FutureProvider.family<Playlist?, int>((ref, id) {
+  return ref.watch(playlistRepositoryProvider).getPlaylist(id);
+});
 
-final _playlistItemsProvider =
-    FutureProvider.family<List<PlaylistItem>, int>((ref, id) {
-      return ref.watch(playlistRepositoryProvider).getPlaylistItems(id);
-    });
+final _playlistItemsProvider = FutureProvider.family<List<PlaylistItem>, int>((
+  ref,
+  id,
+) {
+  return ref.watch(playlistRepositoryProvider).getPlaylistItems(id);
+});
 
 class PlaylistDetailScreen extends ConsumerWidget {
   const PlaylistDetailScreen({super.key, this.playlistId = 1});
@@ -63,7 +66,8 @@ class PlaylistDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final playlistAsync = ref.watch(_playlistProvider(playlistId));
     final playlist = playlistAsync.value;
-    final items = ref.watch(_playlistItemsProvider(playlistId)).value ?? const [];
+    final items =
+        ref.watch(_playlistItemsProvider(playlistId)).value ?? const [];
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -71,64 +75,68 @@ class PlaylistDetailScreen extends ConsumerWidget {
         child: ResponsiveFrame(
           maxWidth: AppResponsive.maxColumnWidth,
           child: Stack(
-          children: [
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      GlassIconButton(
-                        icon: Icons.chevron_left,
-                        iconSize: 24,
-                        color: AppColors.textSecondary,
-                        onTap: () => context.pop(),
-                      ),
-                      Row(
-                        children: [
-                          GlassIconButton(
-                            icon: Icons.ios_share_outlined,
-                            color: AppColors.textSecondary,
-                          ),
-                          SizedBox(width: 12),
-                          GlassIconButton(
-                            icon: Icons.more_vert,
-                            color: AppColors.textSecondary,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.only(bottom: 150),
-                    children: [
-                      _PlaylistHero(
-                        playlist: playlist,
-                        items: items,
-                        onPlayAll: items.isEmpty
-                            ? null
-                            : () async {
-                                final (podcast, episode) =
-                                    playable(items.first);
-                                await playEpisode(context, ref, podcast, episode);
-                              },
-                      ),
-                      _PlaylistDescription(playlist: playlist),
-                      const _PlaylistTabs(),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(
+            children: [
+              Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        GlassIconButton(
+                          icon: Icons.chevron_left,
+                          iconSize: 24,
+                          color: AppColors.textSecondary,
+                          onTap: () => context.pop(),
+                        ),
+                        Row(
                           children: [
-                            for (final item in items)
-                              _EpisodeTile(
-                                title: item.title,
-                                meta: '${item.podcastTitle} • ${item.duration}',
-                                artworkUrl: artworkUrl(item.coverPhotoId),
-                                onTap: () async {
-                                  final (podcast, episode) = playable(item);
+                            GlassIconButton(
+                              icon: Icons.ios_share_outlined,
+                              color: AppColors.textSecondary,
+                              onTap: playlist == null
+                                  ? null
+                                  : () {
+                                      if (!playlist.isPublic) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Make this playlist public before sharing.',
+                                                ),
+                                              ),
+                                            );
+                                        return;
+                                      }
+                                      showUniversalShare(
+                                        context,
+                                        content: ShareContent.playlist(
+                                          id: playlist.id.toString(),
+                                          title: playlist.name,
+                                          description: playlist.description,
+                                          thumbnailUrl: playlist.artworkUrl,
+                                        ),
+                                      );
+                                    },
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.only(bottom: 150),
+                      children: [
+                        _PlaylistHero(
+                          playlist: playlist,
+                          items: items,
+                          onPlayAll: items.isEmpty
+                              ? null
+                              : () async {
+                                  final (podcast, episode) = playable(
+                                    items.first,
+                                  );
                                   await playEpisode(
                                     context,
                                     ref,
@@ -136,65 +144,92 @@ class PlaylistDetailScreen extends ConsumerWidget {
                                     episode,
                                   );
                                 },
-                              ),
-                            if (items.isEmpty)
-                              Padding(
-                                padding: EdgeInsets.symmetric(vertical: 24),
-                                child: Text(
-                                  'This playlist has no episodes yet.',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textTertiary,
-                                  ),
+                        ),
+                        _PlaylistDescription(playlist: playlist),
+                        const _PlaylistTabs(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            children: [
+                              for (final item in items)
+                                _EpisodeTile(
+                                  title: item.title,
+                                  meta:
+                                      '${item.podcastTitle} • ${item.duration}',
+                                  artworkUrl: artworkUrl(item.coverPhotoId),
+                                  onTap: () async {
+                                    final (podcast, episode) = playable(item);
+                                    await playEpisode(
+                                      context,
+                                      ref,
+                                      podcast,
+                                      episode,
+                                    );
+                                  },
                                 ),
-                              ),
-                            const SizedBox(height: 16),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: AppColors.border,
-                                  width: 2,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.add_circle_outline,
-                                      size: 18, color: AppColors.textTertiary),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Add More Episodes',
+                              if (items.isEmpty)
+                                Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 24),
+                                  child: Text(
+                                    'This playlist has no episodes yet.',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w700,
                                       color: AppColors.textTertiary,
                                     ),
                                   ),
-                                ],
+                                ),
+                              const SizedBox(height: 16),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: AppColors.border,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.add_circle_outline,
+                                      size: 18,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Add More Episodes',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textTertiary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: MiniPlayer(
-                onOpen: () => context.push(AppRoutes.player),
-                onClose: () => ref.read(playerProvider.notifier).stop(),
+                ],
               ),
-            ),
-          ],
-        ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: MiniPlayer(
+                  onOpen: () => context.push(AppRoutes.player),
+                  onClose: () => ref.read(playerProvider.notifier).stop(),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -227,7 +262,8 @@ class _PlaylistHero extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(32),
               border: Border.all(color: AppColors.border),
-              color: playlist?.color.withValues(alpha: 0.2) ??
+              color:
+                  playlist?.color.withValues(alpha: 0.2) ??
                   AppColors.surfaceSubtle,
               boxShadow: [
                 BoxShadow(
@@ -298,8 +334,11 @@ class _PlaylistHero extends StatelessWidget {
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.play_arrow_rounded,
-                            size: 20, color: Colors.black),
+                        Icon(
+                          Icons.play_arrow_rounded,
+                          size: 20,
+                          color: Colors.black,
+                        ),
                         SizedBox(width: 8),
                         Text(
                           'Play All',
@@ -328,8 +367,11 @@ class _PlaylistHero extends StatelessWidget {
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.favorite_border,
-                        size: 20, color: AppColors.evergreenBright),
+                    Icon(
+                      Icons.favorite_border,
+                      size: 20,
+                      color: AppColors.evergreenBright,
+                    ),
                     SizedBox(width: 8),
                     Text(
                       'Add to Library',
@@ -408,7 +450,10 @@ class _PlaylistTabs extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Container(height: 0.5, color: AppColors.border.withValues(alpha: 0.5)),
+          Container(
+            height: 0.5,
+            color: AppColors.border.withValues(alpha: 0.5),
+          ),
           const SizedBox(height: 24),
         ],
       ),

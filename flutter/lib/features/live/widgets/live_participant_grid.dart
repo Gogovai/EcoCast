@@ -47,64 +47,80 @@ class LiveParticipantGrid extends StatelessWidget {
           0.0,
           double.infinity,
         );
-        final cellWidth = ((availableWidth - gap * 3) / 4).clamp(48.0, 90.0).toDouble();
+        final cellWidth = ((availableWidth - gap * 3) / 4)
+            .clamp(48.0, 90.0)
+            .toDouble();
         final avatarSize = (cellWidth - 6).clamp(42.0, 64.0).toDouble();
+        // A centered stage is always four seats wide, even on desktop.
+        // Without this bound Wrap places five to eight seats on one row.
+        final gridWidth = cellWidth * 4 + gap * 3;
 
         // Build the grid cells: filled slots for speakers, empty for the rest.
-    final cells = <Widget>[];
-    for (var i = 0; i < maxSlots; i++) {
-      if (i < speakers.length) {
-        final callingNumber = speakers
-            .take(i + 1)
-            .where((speaker) => !speaker.isHost)
-            .length;
-        cells.add(
-          SizedBox(
-            width: cellWidth,
-            child: _FilledSpeakerCell(
-              speaker: speakers[i],
-              callingNumber: callingNumber,
-              cellWidth: cellWidth,
-              avatarSize: avatarSize,
-              onTap: onTapSpeaker == null
-                  ? null
-                  : () => onTapSpeaker!(speakers[i]),
-            ),
-          ),
-        );
-      } else {
-        final callingNumber =
-            speakers.where((speaker) => !speaker.isHost).length +
-            (i - speakers.length) +
-            1;
-        final slot = SizedBox(
-          width: cellWidth,
-          child: _EmptyCoHostCell(position: callingNumber, cellWidth: cellWidth, avatarSize: avatarSize),
-        );
-        cells.add(
-          onTapEmptySlot == null
-              ? slot
-              : Semantics(
-                  button: true,
-                  label: 'Invite a co-host into slot ${i + 1}',
-                  child: GestureDetector(
-                    onTap: onTapEmptySlot,
-                    behavior: HitTestBehavior.opaque,
-                    child: slot,
-                  ),
+        final cells = <Widget>[];
+        for (var i = 0; i < maxSlots; i++) {
+          if (i < speakers.length) {
+            final callingNumber = speakers
+                .take(i + 1)
+                .where((speaker) => !speaker.isHost)
+                .length;
+            cells.add(
+              SizedBox(
+                width: cellWidth,
+                child: _FilledSpeakerCell(
+                  speaker: speakers[i],
+                  callingNumber: callingNumber,
+                  cellWidth: cellWidth,
+                  avatarSize: avatarSize,
+                  onTap: onTapSpeaker == null
+                      ? null
+                      : () => onTapSpeaker!(speakers[i]),
                 ),
-        );
-      }
-    }
+              ),
+            );
+          } else {
+            final callingNumber =
+                speakers.where((speaker) => !speaker.isHost).length +
+                (i - speakers.length) +
+                1;
+            final slot = SizedBox(
+              width: cellWidth,
+              child: _EmptyCoHostCell(
+                position: callingNumber,
+                cellWidth: cellWidth,
+                avatarSize: avatarSize,
+              ),
+            );
+            cells.add(
+              onTapEmptySlot == null
+                  ? slot
+                  : Semantics(
+                      button: true,
+                      label: 'Invite a co-host into slot ${i + 1}',
+                      child: GestureDetector(
+                        onTap: onTapEmptySlot,
+                        behavior: HitTestBehavior.opaque,
+                        child: slot,
+                      ),
+                    ),
+            );
+          }
+        }
 
         return RepaintBoundary(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: horizontalPadding),
-            child: Wrap(
-              spacing: gap,
-              runSpacing: AppSpacing.s,
-              alignment: WrapAlignment.center,
-              children: cells,
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1,
+              child: SizedBox(
+                width: gridWidth,
+                child: Wrap(
+                  spacing: gap,
+                  runSpacing: AppSpacing.s,
+                  alignment: WrapAlignment.center,
+                  children: cells,
+                ),
+              ),
             ),
           ),
         );
@@ -150,7 +166,10 @@ class _FilledSpeakerCell extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: speaker.speaking && !speaker.isMuted && !speaker.isForceMuted
+                    color:
+                        speaker.speaking &&
+                            !speaker.isMuted &&
+                            !speaker.isForceMuted
                         ? const Color(0xFFE63946).withValues(alpha: 0.7)
                         : Colors.white.withValues(alpha: 0.12),
                     width: speaker.speaking ? 2.5 : 1,
@@ -190,7 +209,9 @@ class _FilledSpeakerCell extends StatelessWidget {
               Positioned(
                 right: 0,
                 bottom: 0,
-                child: _MicBadge(muted: speaker.isMuted || speaker.isForceMuted),
+                child: _MicBadge(
+                  muted: speaker.isMuted || speaker.isForceMuted,
+                ),
               ),
             ],
           ),
@@ -266,14 +287,17 @@ class _FilledSpeakerCell extends StatelessWidget {
       ),
     );
   }
-
 }
 
 /// An empty calling slot: gray circle with "+" icon and position label.
 /// Includes a dark vignette behind the label for WCAG contrast against
 /// busy background artwork.
 class _EmptyCoHostCell extends StatelessWidget {
-  const _EmptyCoHostCell({required this.position, required this.cellWidth, required this.avatarSize});
+  const _EmptyCoHostCell({
+    required this.position,
+    required this.cellWidth,
+    required this.avatarSize,
+  });
 
   final int position;
   final double cellWidth;

@@ -400,7 +400,8 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
           .limit(1)
           .maybeSingle();
       final invitationId = invitation?['id'] as String?;
-      if (!mounted || invitationId == null ||
+      if (!mounted ||
+          invitationId == null ||
           !_shownStageInvitationIds.add(invitationId)) {
         return;
       }
@@ -420,9 +421,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         children: [
           const Icon(Icons.record_voice_over, color: _Live.red, size: 18),
           const SizedBox(width: 10),
-          Expanded(
-            child: Text('$hostName invited you to join the stage'),
-          ),
+          Expanded(child: Text('$hostName invited you to join the stage')),
         ],
       ),
       action: SnackBarAction(
@@ -469,15 +468,13 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     try {
       final response = await client.rpc(
         'respond_stage_invitation',
-        params: {
-          'p_invitation_id': invitationId,
-          'p_accept': accepted,
-        },
+        params: {'p_invitation_id': invitationId, 'p_accept': accepted},
       );
       if (response is! Map || response['ok'] != true) {
         throw StateError(
           response is Map
-              ? (response['reason']?.toString() ?? 'Invitation could not be processed.')
+              ? (response['reason']?.toString() ??
+                    'Invitation could not be processed.')
               : 'Invitation could not be processed.',
         );
       }
@@ -515,7 +512,9 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
           .read(liveStageStatusProvider(roomId).future)
           .timeout(const Duration(seconds: 5));
       if (stage.status != StageStatus.speaker) {
-        _toast('The stage invitation could not be confirmed. Please ask the host to invite you again.');
+        _toast(
+          'The stage invitation could not be confirmed. Please ask the host to invite you again.',
+        );
         return;
       }
       if (stage.isMuted) {
@@ -531,10 +530,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         if (!mounted) return;
         final voice = ref.read(liveVoiceProvider);
         final notifier = ref.read(liveVoiceProvider.notifier);
-        if (voice.isReadyForPublishRole(
-              true,
-              hasRoom: notifier.room != null,
-            ) &&
+        if (voice.isReadyForPublishRole(true, hasRoom: notifier.room != null) &&
             voice.micEnabled &&
             voice.localAudioPublished) {
           _toast('Joined the stage. Your microphone is on.');
@@ -545,8 +541,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
 
       final voice = ref.read(liveVoiceProvider);
       _toast(
-        voice.error ??
-            'You are on stage, but microphone audio is not ready. Check microphone permission and retry audio.',
+        voice.error ?? 'You are on stage, but microphone audio is not ready. Check microphone permission and retry audio.',
       );
     } catch (error) {
       _toast('Could not join stage audio: $error');
@@ -651,7 +646,7 @@ class _MobileRoom extends StatelessWidget {
           children: [
             _Header(room: room, stats: stats, isHost: isHost, onExit: onExit),
             SizedBox(height: compact ? 2 : 6),
-                      _LiveStageHeader(speakers: speakers),
+            _LiveStageHeader(speakers: speakers),
             SizedBox(height: compact ? 2 : 6),
             if (speakers != null)
               _SpeakerGrid(speakers: speakers!, slots: 10, compact: compact)
@@ -668,7 +663,9 @@ class _MobileRoom extends StatelessWidget {
                 message: hostState?.greetingMessage.trim().isNotEmpty == true
                     ? hostState!.greetingMessage.trim()
                     : 'Thanks for joining the live room. Feel free to join the conversation!',
-                userName: userName.trim().isEmpty ? 'Listener' : userName.trim(),
+                userName: userName.trim().isEmpty
+                    ? 'Listener'
+                    : userName.trim(),
                 onDismiss: onDismissGreeting,
               ),
             Expanded(
@@ -780,7 +777,7 @@ class _DesktopRoom extends StatelessWidget {
                         onExit: onExit,
                       ),
                       const SizedBox(height: 8),
-            _LiveStageHeader(speakers: speakers),
+                      _LiveStageHeader(speakers: speakers),
                       const SizedBox(height: 10),
                       if (speakers != null)
                         _SpeakerGrid(speakers: speakers!, slots: 10)
@@ -1498,7 +1495,9 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
     if (url == null || url.isEmpty) return;
 
     try {
-      await ref.read(liveHostProvider.notifier).setBackgroundAudio(
+      await ref
+          .read(liveHostProvider.notifier)
+          .setBackgroundAudio(
             url: url,
             volume: volume,
             isPlaying: host!.backgroundAudioPlaying,
@@ -1526,7 +1525,8 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
     final hasBackgroundAudio = host?.backgroundAudioUrl?.isNotEmpty ?? false;
     // Scaffold may consume MediaQuery.viewInsets when resizing its body.
     // The underlying FlutterView still reports the native keyboard height.
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0 ||
+    final keyboardVisible =
+        MediaQuery.viewInsetsOf(context).bottom > 0 ||
         View.of(context).viewInsets.bottom > 0;
 
     return Container(
@@ -1620,18 +1620,22 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                     )
                   else ...[
                     _CircleActionButton(
-                      icon: (widget.voice.micEnabled && widget.stage?.isMuted != true)
+                      icon:
+                          (widget.voice.micEnabled &&
+                              widget.stage?.isMuted != true)
                           ? Icons.mic_rounded
                           : Icons.mic_off_rounded,
                       semanticLabel: widget.stage?.isMuted == true
                           ? 'Microphone muted by the host'
                           : widget.voice.micEnabled
-                              ? 'Mute microphone'
-                              : 'Turn microphone on',
+                          ? 'Mute microphone'
+                          : 'Turn microphone on',
                       onTap: widget.stage?.isMuted == true
                           ? () {}
                           : widget.onToggleMic,
-                      active: !widget.voice.micEnabled || widget.stage?.isMuted == true,
+                      active:
+                          !widget.voice.micEnabled ||
+                          widget.stage?.isMuted == true,
                     ),
                     const SizedBox(width: 6),
                     _CircleActionButton(

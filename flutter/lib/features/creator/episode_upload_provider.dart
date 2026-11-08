@@ -5,6 +5,9 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../repositories/episode_upload_repository.dart';
+import '../home/home_provider.dart' show newEpisodesProvider;
+import '../discover/discover_provider.dart' show discoverShelvesProvider;
+import 'studio_provider.dart' show studioProvider;
 import 'episode_upload_data.dart';
 
 class EpisodeUploadState {
@@ -68,6 +71,7 @@ class EpisodeUploadState {
   EpisodeUploadState copyWith({
     EpisodeDraft? draft,
     EpisodeUploadProgress? progress,
+    bool clearProgress = false,
     List<String>? trendingTags,
     List<PodcastChoice>? myPodcasts,
     String? selectedPodcastId,
@@ -81,7 +85,7 @@ class EpisodeUploadState {
   }) {
     return EpisodeUploadState(
       draft: draft ?? this.draft,
-      progress: progress ?? this.progress,
+      progress: clearProgress ? null : progress ?? this.progress,
       trendingTags: trendingTags ?? this.trendingTags,
       myPodcasts: myPodcasts ?? this.myPodcasts,
       selectedPodcastId: clearSelectedPodcast
@@ -106,6 +110,8 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
   EpisodeUploadRepository get _repo =>
       ref.read(episodeUploadRepositoryProvider);
   StreamSubscription<EpisodeUploadProgress>? _progressSub;
+  bool _savingDraftInFlight = false;
+  bool _publishingInFlight = false;
 
   @override
   EpisodeUploadState build() {
@@ -122,7 +128,24 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       if (!ref.mounted) return;
       await _progressSub?.cancel();
       _progressSub = _repo.uploadProgress.listen((progress) {
-        if (ref.mounted) state = state.copyWith(progress: progress);
+        if (!ref.mounted) return;
+        // The broadcast stream may deliver the last progress event after the
+        // corresponding Future completed. Never reopen a finished overlay.
+        if (progress.status == EpisodeUploadStatus.savingDraft &&
+            !_savingDraftInFlight) {
+          return;
+        }
+        if (const {
+              EpisodeUploadStatus.uploadingAudio,
+              EpisodeUploadStatus.uploadingThumbnail,
+              EpisodeUploadStatus.publishing,
+              EpisodeUploadStatus.success,
+            }.contains(progress.status) &&
+            !_savingDraftInFlight &&
+            !_publishingInFlight) {
+          return;
+        }
+        state = state.copyWith(progress: progress);
       });
     } catch (error) {
       if (ref.mounted)
@@ -164,7 +187,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       selectedPodcastId: id,
       isStandaloneEpisode: false,
       draft: state.draft.copyWith(podcastId: id),
-      progress: null,
+      clearProgress: true,
     );
   }
 
@@ -173,7 +196,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       clearSelectedPodcast: true,
       isStandaloneEpisode: true,
       draft: state.draft.copyWith(clearPodcast: true, isPremium: false),
-      progress: null,
+      clearProgress: true,
     );
   }
 
@@ -208,7 +231,9 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       await usePickedAudioFile(file);
     } catch (error) {
       if (ref.mounted) {
-        _setError(_friendlyError(error, 'Could not read the selected audio file.'));
+        _setError(
+          _friendlyError(error, 'Could not read the selected audio file.'),
+        );
       }
     }
   }
@@ -223,14 +248,25 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     final filename = file.name;
     final dot = filename.lastIndexOf('.');
     final extension = dot < 0 ? '' : filename.substring(dot + 1).toLowerCase();
-    if (!const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac', 'webm'}
-        .contains(extension)) {
-      throw StateError('Unsupported audio file type. Choose MP3, M4A, AAC, WAV, OGG, FLAC or WebM.');
+    if (!const {
+      'mp3',
+      'm4a',
+      'aac',
+      'wav',
+      'ogg',
+      'flac',
+      'webm',
+    }.contains(extension)) {
+      throw StateError(
+        'Unsupported audio file type. Choose MP3, M4A, AAC, WAV, OGG, FLAC or WebM.',
+      );
     }
     final bytes = await file.readAsBytes();
     const maxSize = 200 * 1024 * 1024;
     if (bytes.isEmpty) {
-      throw StateError('The selected audio file is empty. Please choose a different file.');
+      throw StateError(
+        'The selected audio file is empty. Please choose a different file.',
+      );
     }
     if (bytes.length > maxSize) {
       throw StateError('Audio file is too large. Maximum size is 200 MB.');
@@ -256,12 +292,14 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       throw ArgumentError.value(bytes, 'bytes', 'Must not be empty');
     state = state.copyWith(
       draft: state.draft.copyWith(audioFilePath: path, audioFileBytes: bytes),
-      progress: null,
+      clearProgress: true,
     );
   }
 
-  void removeAudio() =>
-      state = state.copyWith(draft: state.draft.copyWith(clearAudio: true));
+  void removeAudio() => state = state.copyWith(
+    draft: state.draft.copyWith(clearAudio: true),
+    clearProgress: true,
+  );
 
   static const XTypeGroup _imageTypes = XTypeGroup(
     label: 'Images',
@@ -280,7 +318,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
             thumbnailPath: file.name,
             thumbnailBytes: bytes,
           ),
-          progress: null,
+          clearProgress: true,
         );
       }
     } catch (error) {
@@ -289,8 +327,10 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     }
   }
 
-  void removeThumbnail() =>
-      state = state.copyWith(draft: state.draft.copyWith(clearThumbnail: true));
+  void removeThumbnail() => state = state.copyWith(
+    draft: state.draft.copyWith(clearThumbnail: true),
+    clearProgress: true,
+  );
 
   void updateChapterTitleInput(String value) =>
       state = state.copyWith(chapterTitleInput: value);
@@ -376,22 +416,56 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
   }
 
   Future<void> saveDraft() async {
-    if (state.isSavingDraft) return;
+    if (_savingDraftInFlight ||
+        _publishingInFlight ||
+        state.isSavingDraft ||
+        state.isPublishing) {
+      return;
+    }
     if (state.draft.title.trim().isEmpty) {
       _setError('Add an episode title before saving the draft.');
       return;
     }
+    _savingDraftInFlight = true;
     try {
       final id = await _repo.saveDraft(state.draft);
-      if (ref.mounted)
-        state = state.copyWith(draft: state.draft.copyWith(id: id));
+      if (ref.mounted) {
+        state = state.copyWith(
+          draft: state.draft.copyWith(id: id),
+          // The repository's final savingDraft progress event must not leave
+          // the blocking overlay visible after persistence completes.
+          progress: const EpisodeUploadProgress(
+            status: EpisodeUploadStatus.idle,
+            progress: 1,
+            message: 'Draft saved.',
+          ),
+        );
+      }
     } catch (error) {
       _setError(_friendlyError(error, 'Could not save the episode draft.'));
+    } finally {
+      _savingDraftInFlight = false;
+    }
+  }
+
+  /// Creator Studio refresh is best effort: a successful persisted episode
+  /// must not turn into an upload error if Studio is unavailable or unmounted.
+  Future<void> _refreshStudioAfterPublish() async {
+    try {
+      if (!ref.mounted) return;
+      await ref.read(studioProvider.notifier).loadAll(showLoader: false);
+    } catch (_) {
+      // The published episode remains saved; Studio may load on next visit.
     }
   }
 
   Future<void> publish() async {
-    if (state.isPublishing) return;
+    if (_publishingInFlight ||
+        _savingDraftInFlight ||
+        state.isPublishing ||
+        state.isSavingDraft) {
+      return;
+    }
     if (state.hasErrors) {
       _setError(state.errors.values.join('; '));
       return;
@@ -403,20 +477,33 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
         message: 'Preparing your episode upload...',
       ),
     );
+    _publishingInFlight = true;
     try {
       final result = await _repo.publish(state.draft);
       if (ref.mounted) {
+        // Freshly published episodes must be discoverable without restarting
+        // the entire app. These providers otherwise retain the pre-upload
+        // empty/shelved results while their screens stay mounted.
+        ref.invalidate(newEpisodesProvider);
+        ref.invalidate(discoverShelvesProvider);
+        unawaited(_refreshStudioAfterPublish());
         state = state.copyWith(
           publishResult: result,
           progress: EpisodeUploadProgress(
             status: EpisodeUploadStatus.success,
             progress: 1,
-            message: 'Episode published successfully!',
+            message: state.draft.visibility == EpisodeVisibility.private
+                ? 'Episode saved as a draft.'
+                : state.draft.visibility == EpisodeVisibility.scheduled
+                ? 'Episode scheduled.'
+                : 'Episode published successfully!',
           ),
         );
       }
     } catch (error) {
       _setError(_friendlyError(error, 'Could not publish the episode.'));
+    } finally {
+      _publishingInFlight = false;
     }
   }
 

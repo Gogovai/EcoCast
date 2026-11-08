@@ -46,9 +46,6 @@ void main() {
     await tester.ensureVisible(find.text('Create account'));
     await tester.tap(find.text('Create account'));
     await tester.pump();
-    expect(
-      find.text('Password must be at least 8 characters'),
-      findsOneWidget,
-    );
+    expect(find.text('Password must be at least 8 characters'), findsOneWidget);
   });
 }

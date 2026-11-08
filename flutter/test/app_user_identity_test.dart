@@ -9,7 +9,11 @@ void main() {
   });
 
   test('name whitespace is removed and initials use meaningful words', () {
-    const user = AppUser(id: 'abc', email: 'listener@example.com', fullName: '  Ada   Kofi  ');
+    const user = AppUser(
+      id: 'abc',
+      email: 'listener@example.com',
+      fullName: '  Ada   Kofi  ',
+    );
     expect(user.displayName, 'Ada   Kofi');
     expect(user.initials, 'AK');
   });

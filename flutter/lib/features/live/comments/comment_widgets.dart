@@ -38,18 +38,20 @@ class CommentBubble extends StatelessWidget {
   // ── Type-specific styling ──────────────────────────────────────────
 
   Color get _accentColor => switch (comment.authorRole) {
-        CommentAuthorRole.host => const Color(0xFFE63946),
-        CommentAuthorRole.speaker => AppColors.onImageSecondary,
-        CommentAuthorRole.moderator => AppColors.violet,
-        CommentAuthorRole.system => Colors.transparent,
-        CommentAuthorRole.viewer => Colors.white,
-      };
+    CommentAuthorRole.host => const Color(0xFFE63946),
+    CommentAuthorRole.speaker => AppColors.onImageSecondary,
+    CommentAuthorRole.moderator => AppColors.violet,
+    CommentAuthorRole.system => Colors.transparent,
+    CommentAuthorRole.viewer => Colors.white,
+  };
 
   Color get _bgColor {
     if (comment.isSystem) return Colors.transparent;
-    if (comment.isGift) return const Color(0xFFE63946).withValues(alpha: 0x14 / 255);
+    if (comment.isGift)
+      return const Color(0xFFE63946).withValues(alpha: 0x14 / 255);
     if (comment.isJoin) return Colors.transparent;
-    if (comment.isHighlighted) return const Color(0xFFE63946).withValues(alpha: 0x10 / 255);
+    if (comment.isHighlighted)
+      return const Color(0xFFE63946).withValues(alpha: 0x10 / 255);
     if (comment.authorRole == CommentAuthorRole.host) {
       return const Color(0xFFE63946).withValues(alpha: 0x10 / 255);
     }
@@ -61,7 +63,8 @@ class CommentBubble extends StatelessWidget {
 
   Color get _borderColor {
     if (comment.isPinned) return const Color(0xFFE63946).withValues(alpha: 0.5);
-    if (comment.isHighlighted) return const Color(0xFFE63946).withValues(alpha: 0.3);
+    if (comment.isHighlighted)
+      return const Color(0xFFE63946).withValues(alpha: 0.3);
     if (comment.isGift) return const Color(0xFFE63946).withValues(alpha: 0.3);
     if (comment.authorRole == CommentAuthorRole.host) {
       return const Color(0xFFE63946).withValues(alpha: 0.25);
@@ -90,10 +93,7 @@ class CommentBubble extends StatelessWidget {
 
     // ── Gift messages ────────────────────────────────────────────
     if (comment.isGift) {
-      return _GiftBubble(
-        comment: comment,
-        onTap: onTap,
-      );
+      return _GiftBubble(comment: comment, onTap: onTap);
     }
 
     // ── Normal / Host / Moderator / Pinned / Highlighted ─────────
@@ -156,10 +156,7 @@ class CommentBubble extends StatelessWidget {
                           color: const Color(0xFFE63946),
                         ),
                       if (comment.authorRole == CommentAuthorRole.moderator)
-                        _BadgeChip(
-                          label: 'Mod',
-                          color: AppColors.violet,
-                        ),
+                        _BadgeChip(label: 'Mod', color: AppColors.violet),
                       // ── Pinned icon ────────────────────────────
                       if (comment.isPinned)
                         const Padding(
@@ -303,8 +300,9 @@ class _PresenceMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent =
-        isLeave ? AppColors.onImageSecondary : const Color(0xFFE63946);
+    final accent = isLeave
+        ? AppColors.onImageSecondary
+        : const Color(0xFFE63946);
     final bg = isLeave
         ? Colors.white.withValues(alpha: 0.04)
         : const Color(0xFFE63946).withValues(alpha: 0x08 / 255);
@@ -360,10 +358,7 @@ class _PresenceMessage extends StatelessWidget {
 // ── Gift message ──────────────────────────────────────────────────────
 
 class _GiftBubble extends StatelessWidget {
-  const _GiftBubble({
-    required this.comment,
-    required this.onTap,
-  });
+  const _GiftBubble({required this.comment, required this.onTap});
 
   final LiveComment comment;
   final VoidCallback? onTap;
@@ -569,25 +564,39 @@ class CommentContextMenu extends StatelessWidget {
           _MenuAction(
             icon: Icons.reply_rounded,
             label: 'Reply',
-            onTap: () { Navigator.of(context).pop(); onReply(); },
+            onTap: () {
+              Navigator.of(context).pop();
+              onReply();
+            },
           ),
           if (isHost || isModerator) ...[
             _MenuAction(
-              icon: comment.isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+              icon: comment.isPinned
+                  ? Icons.push_pin_rounded
+                  : Icons.push_pin_outlined,
               label: comment.isPinned ? 'Unpin' : 'Pin',
-              onTap: () { Navigator.of(context).pop(); comment.isPinned ? onUnpin() : onPin(); },
+              onTap: () {
+                Navigator.of(context).pop();
+                comment.isPinned ? onUnpin() : onPin();
+              },
             ),
             _MenuAction(
               icon: Icons.delete_outline_rounded,
               label: 'Delete',
               color: AppColors.coral,
-              onTap: () { Navigator.of(context).pop(); onDelete(); },
+              onTap: () {
+                Navigator.of(context).pop();
+                onDelete();
+              },
             ),
             _MenuAction(
               icon: Icons.volume_off_rounded,
               label: 'Mute User',
               color: AppColors.coral,
-              onTap: () { Navigator.of(context).pop(); onMute(); },
+              onTap: () {
+                Navigator.of(context).pop();
+                onMute();
+              },
             ),
           ],
           if (isHost) ...[
@@ -595,19 +604,28 @@ class CommentContextMenu extends StatelessWidget {
               icon: Icons.block_rounded,
               label: 'Block User',
               color: AppColors.coralHot,
-              onTap: () { Navigator.of(context).pop(); onBlock(); },
+              onTap: () {
+                Navigator.of(context).pop();
+                onBlock();
+              },
             ),
           ],
           _MenuAction(
             icon: Icons.copy_rounded,
             label: 'Copy',
-            onTap: () { Navigator.of(context).pop(); onCopy(); },
+            onTap: () {
+              Navigator.of(context).pop();
+              onCopy();
+            },
           ),
           _MenuAction(
             icon: Icons.outlined_flag_rounded,
             label: 'Report',
             color: AppColors.coral,
-            onTap: () { Navigator.of(context).pop(); onReport(); },
+            onTap: () {
+              Navigator.of(context).pop();
+              onReport();
+            },
           ),
         ],
       ),

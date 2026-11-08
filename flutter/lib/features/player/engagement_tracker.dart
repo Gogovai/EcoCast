@@ -47,26 +47,29 @@ class EngagementTracker {
   ///
   /// [eventType] must be one of: play, pause, seek_forward, seek_backward,
   /// skip, complete, speed_change.
-  /// [episodeId] is the UUID of the episode being engaged with.
+  /// [episodeId] is the numeric public episode ID used by the player.
+  /// The tracker resolves it to the episode UUID before writing events.
   /// [positionSeconds] is the playback position when the event occurred.
   void record({
     required String eventType,
-    required String episodeId,
+    required int episodeId,
     required double positionSeconds,
   }) {
     final client = SupabaseConfig.tryResolveClient();
     final userId = client?.auth.currentUser?.id;
-    if (userId == null) return;
+    if (userId == null || episodeId <= 0) return;
 
     _ensureStarted();
 
-    _buffer.add(_EngagementEvent(
-      userId: userId,
-      episodeId: episodeId,
-      eventType: eventType,
-      positionSeconds: positionSeconds,
-      createdAt: DateTime.now().toUtc(),
-    ));
+    _buffer.add(
+      _EngagementEvent(
+        userId: userId,
+        episodeId: episodeId,
+        eventType: eventType,
+        positionSeconds: positionSeconds,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
 
     // Flush immediately on high-value events.
     if (eventType == 'pause' || eventType == 'complete') {
@@ -92,13 +95,32 @@ class EngagementTracker {
     _buffer.clear();
 
     try {
-      await client.from('engagement_events').insert(batch.map((e) => {
-            'user_id': e.userId,
-            'episode_id': e.episodeId,
-            'event_type': e.eventType,
-            'position_seconds': e.positionSeconds,
-            'created_at': e.createdAt.toIso8601String(),
-          }).toList());
+      // The player holds episodes.PublicId (bigint), but the engagement
+      // table requires episodes.Id (uuid). Resolve unique public IDs once
+      // per batch rather than inserting strings such as "49" into UUID fields.
+      final publicIds = batch.map((event) => event.episodeId).toSet().toList();
+      final rows = await client
+          .from('episodes')
+          .select('"Id","PublicId"')
+          .inFilter('PublicId', publicIds);
+      final uuidByPublicId = engagementEpisodeUuidIndex(rows);
+      final payload = [
+        for (final event in batch)
+          if (uuidByPublicId.containsKey(event.episodeId))
+            {
+              'user_id': event.userId,
+              'episode_id': uuidByPublicId[event.episodeId]!,
+              'event_type': event.eventType,
+              'position_seconds': event.positionSeconds,
+              'created_at': event.createdAt.toIso8601String(),
+            },
+      ];
+      // Episodes that are no longer readable or were removed are not retried
+      // forever as invalid UUIDs. Network/server failures still hit catch and
+      // re-enqueue the batch for a later attempt.
+      if (payload.isNotEmpty) {
+        await client.from('engagement_events').insert(payload);
+      }
     } catch (e) {
       debugPrint('[engagement] flush failed: $e');
       // Re-enqueue so events aren't lost on transient failures.
@@ -126,8 +148,24 @@ class _EngagementEvent {
   });
 
   final String userId;
-  final String episodeId;
+  final int episodeId;
   final String eventType;
   final double positionSeconds;
   final DateTime createdAt;
+}
+
+/// Converts PostgREST episode identity rows into the index needed for
+/// engagement-event inserts. Invalid/incomplete rows are ignored.
+Map<int, String> engagementEpisodeUuidIndex(
+  Iterable<Map<String, dynamic>> rows,
+) {
+  final result = <int, String>{};
+  for (final row in rows) {
+    final publicId = row['PublicId'];
+    final uuid = row['Id'];
+    if (publicId is num && publicId > 0 && uuid is String && uuid.isNotEmpty) {
+      result[publicId.toInt()] = uuid;
+    }
+  }
+  return result;
 }

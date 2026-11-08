@@ -81,7 +81,7 @@ class ProfileEditResult {
 /// Supabase-backed implementation backed by the Sprint 7 RPCs + tables.
 class SupabaseProfileRepository implements ProfileRepository {
   SupabaseProfileRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
@@ -128,33 +128,80 @@ class SupabaseProfileRepository implements ProfileRepository {
 
   @override
   Future<ProfileView> getPublicProfile(String username) async {
-    final handle = username.replaceFirst('@', '');
+    final handle = username.replaceFirst('@', '').trim();
+    if (handle.isEmpty) throw StateError('profile_not_found');
+    // Public identity is read from profiles, not the owner-only users table.
     final user = await _client
         .from('profiles')
         .select(
           'id,display_name,username,bio,avatar_url,cover_url,website,country,created_at',
         )
-        .eq('username', handle)
+        .ilike('username', handle)
         .maybeSingle();
-    if (user == null) {
-      throw StateError('profile_not_found');
-    }
-    final roleRow = await _client
-        .from('users')
-        .select('role')
-        .eq('id', user['id'] as String)
-        .maybeSingle();
-    final creatorRow = await _client
-        .from('creator_profiles')
-        .select('is_verified')
-        .eq('user_id', user['id'] as String)
-        .maybeSingle();
+    if (user == null) throw StateError('profile_not_found');
 
-    final stats = await getStats(user['id'] as String);
+    final userId = user['id'] as String;
+    // users_select_own RLS hides another person's role; an absent users row
+    // must not make a creator appear as a listener or block their profile.
+    // A public creator_profiles row is a safe public indication of creator
+    // status and a public podcast is another legitimate signal.
+    Map<String, dynamic>? creatorRow;
+    try {
+      creatorRow = await _client
+          .from('creator_profiles')
+          .select('is_verified')
+          .eq('user_id', userId)
+          .maybeSingle();
+    } catch (_) {
+      // Optional creator badge metadata cannot hide the public identity.
+    }
+
+    var isCreator = creatorRow != null;
+    if (!isCreator) {
+      try {
+        final published = await _client
+            .from('podcasts')
+            .select('Id')
+            .eq('CreatorId', userId)
+            .eq('Status', 'published')
+            .eq('IsPublic', true)
+            .limit(1);
+        isCreator = published.isNotEmpty;
+      } catch (_) {
+        // A profile is still viewable when optional content is unavailable.
+      }
+    }
+
+    if (!isCreator) {
+      try {
+        // Some creators publish standalone episodes before creating a
+        // podcast or completing optional creator_profiles metadata.
+        final publishedEpisodes = await _client
+            .from('episodes')
+            .select('"Id"')
+            .eq('CreatorId', userId)
+            .eq('Status', 'published')
+            .eq('IsPublished', true)
+            .eq('IsPremium', false)
+            .limit(1);
+        isCreator = publishedEpisodes.isNotEmpty;
+      } catch (_) {
+        // Public identity remains available even if content lookup fails.
+      }
+    }
+
+    // Public profile statistics are supplementary. RPC outages or missing
+    // grants should never be misrepresented as a nonexistent user.
+    ProfileStats stats;
+    try {
+      stats = await getStats(userId);
+    } catch (_) {
+      stats = const ProfileStats();
+    }
 
     return ProfileView(
-      userId: user['id'] as String,
-      displayName: user['display_name'] as String? ?? 'Creator',
+      userId: userId,
+      displayName: user['display_name'] as String? ?? 'EcoCast member',
       username: user['username'] as String? ?? handle,
       avatarUrl: photoUrlOrId(user['avatar_url'] as String? ?? ''),
       coverUrl: photoUrlOrId(user['cover_url'] as String? ?? ''),
@@ -162,7 +209,7 @@ class SupabaseProfileRepository implements ProfileRepository {
       website: user['website'] as String? ?? '',
       country: user['country'] as String? ?? '',
       joined: _formatJoined(dbDateTime(user['created_at'])),
-      role: roleRow?['role'] as String? ?? 'listener',
+      role: isCreator ? 'creator' : 'listener',
       verified: creatorRow?['is_verified'] as bool? ?? false,
       followers: stats.followersLabel,
       following: stats.followingLabel,
@@ -172,8 +219,18 @@ class SupabaseProfileRepository implements ProfileRepository {
   static String _formatJoined(DateTime? date) {
     if (date == null) return '';
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${months[date.month - 1]} ${date.year}';
   }
@@ -211,11 +268,7 @@ class SupabaseProfileRepository implements ProfileRepository {
   }) async {
     final rows = await _client.rpc(
       'get_followers',
-      params: {
-        'p_user_id': userId,
-        'p_limit': limit,
-        'p_offset': offset,
-      },
+      params: {'p_user_id': userId, 'p_limit': limit, 'p_offset': offset},
     );
     return _rowsToViews(rows as List);
   }
@@ -228,11 +281,7 @@ class SupabaseProfileRepository implements ProfileRepository {
   }) async {
     final rows = await _client.rpc(
       'get_following',
-      params: {
-        'p_user_id': userId,
-        'p_limit': limit,
-        'p_offset': offset,
-      },
+      params: {'p_user_id': userId, 'p_limit': limit, 'p_offset': offset},
     );
     return _rowsToViews(rows as List);
   }
@@ -250,7 +299,9 @@ class SupabaseProfileRepository implements ProfileRepository {
   Future<LiveRoom?> getLiveRoomForCreator(String creatorUserId) async {
     final row = await _client
         .from('live_audio_rooms')
-        .select('"Id","PublicId","Title","Category","ListenerCount","Status","CoverImageUrl"')
+        .select(
+          '"Id","PublicId","Title","Category","ListenerCount","Status","CoverImageUrl"',
+        )
         .eq('HostCreatorId', creatorUserId)
         .eq('Status', 'live')
         .order('"StartedAt"', ascending: false)
@@ -343,10 +394,10 @@ class SupabaseProfileRepository implements ProfileRepository {
       'bio': bio.trim(),
     };
     // Keep `users` (auth metadata mirror) in sync with `profiles`.
-    await _client.from('users').update({
-      'full_name': displayName.trim(),
-      'username': handle,
-    }).eq('id', _userId);
+    await _client
+        .from('users')
+        .update({'full_name': displayName.trim(), 'username': handle})
+        .eq('id', _userId);
     await _client.from('profiles').update(patch).eq('id', _userId);
     return ProfileEditResult(
       displayName: displayName.trim(),
@@ -375,7 +426,9 @@ final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
     return SupabaseProfileRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    throw StateError('Supabase is not configured. Build with production credentials.');
+    throw StateError(
+      'Supabase is not configured. Build with production credentials.',
+    );
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

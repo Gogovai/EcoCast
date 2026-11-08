@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,6 +6,8 @@ import '../../core/animations/app_animations.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/icons/icon_sizes.dart';
 import '../../core/router/app_routes.dart';
+import '../../core/share/share_models.dart';
+import '../share/widgets/universal_share_sheet.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_gradients.dart';
 import '../../core/theme/app_radius.dart';
@@ -147,9 +148,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
     if (p == null) return;
     final ep = episode ?? (_episodes.isNotEmpty ? _episodes.first : null);
     if (ep == null) return;
-    ref
-        .read(playerProvider.notifier)
-        .start(p, ep);
+    ref.read(playerProvider.notifier).start(p, ep);
     context.push(AppRoutes.player);
   }
 
@@ -158,23 +157,23 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
   void _openCreator(String username) {
     final clean = username.replaceFirst('@', '').trim();
     if (clean.isEmpty) return;
-    context.push(
-      AppRoutes.publicProfile.replaceFirst(':username', clean),
-    );
+    context.push(AppRoutes.publicProfile.replaceFirst(':username', clean));
   }
 
   void _onShare() {
-    final title = _podcast?.title ?? 'Podcast';
-    final id = int.tryParse(widget.podcastId) ?? 0;
-    Clipboard.setData(ClipboardData(text: 'https://ecocast.vercel.app/podcast/$id'));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Link to "$title" copied'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    final podcast = _podcast;
+    if (podcast == null) return;
+    showUniversalShare(
+      context,
+      content: ShareContent.podcast(
+        id: podcast.id.toString(),
+        title: podcast.title,
+        description: podcast.description,
+        thumbnailUrl: podcast.cover,
+        creatorName: podcast.creator,
+        creatorHandle: podcast.creatorUsername,
+      ),
+    );
   }
 
   @override
@@ -185,8 +184,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
 
     if (_loading || _podcast == null) {
       return Scaffold(
-        backgroundColor:
-            AppColors.background,
+        backgroundColor: AppColors.background,
         body: ListView(
           physics: const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
@@ -223,8 +221,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
     }
 
     return Scaffold(
-      backgroundColor:
-          AppColors.background,
+      backgroundColor: AppColors.background,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(
@@ -232,8 +229,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
           ),
           child: RefreshIndicator(
             color: AppColors.eco,
-            backgroundColor:
-                AppColors.surface,
+            backgroundColor: AppColors.surface,
             onRefresh: _onRefresh,
             // Episodes are built lazily (SliverList) so a large catalog never
             // builds every row — or fires its per-card engagement requests —
@@ -242,9 +238,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverToBoxAdapter(child: _buildHero(isDark)),
-                SliverToBoxAdapter(
-                  child: _buildInfoTop(isDark, text, muted),
-                ),
+                SliverToBoxAdapter(child: _buildInfoTop(isDark, text, muted)),
                 if (_episodes.isNotEmpty)
                   SliverToBoxAdapter(
                     child: _buildEpisodesHeader(isDark, text, muted),
@@ -304,9 +298,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
           ),
           // React: `linear-gradient(to bottom, rgba(0,0,0,0.25) 0%, transparent 40%, rgba(0,0,0,0.85) 100%)`.
           const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: AppGradients.detailScrim,
-            ),
+            decoration: BoxDecoration(gradient: AppGradients.detailScrim),
           ),
           // Glass back + bookmark + share buttons.
           Positioned(
@@ -429,10 +421,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
                 ),
               ),
               const SizedBox(width: AppSpacing.s),
-              FollowButton(
-                following: _following,
-                onPressed: _toggleFollow,
-              ),
+              FollowButton(following: _following, onPressed: _toggleFollow),
             ],
           ),
           const SizedBox(height: AppSpacing.l),
@@ -447,12 +436,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
                 text: text,
                 muted: muted,
               ),
-              _Stat(
-                label: 'Plays',
-                value: p.plays,
-                text: text,
-                muted: muted,
-              ),
+              _Stat(label: 'Plays', value: p.plays, text: text, muted: muted),
               _Stat(
                 label: 'Duration',
                 value: p.duration,
@@ -477,10 +461,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
               Semantics(
                 label: _liked ? 'Unlike' : 'Like',
                 button: true,
-                child: _LikeButton(
-                  liked: _liked,
-                  onTap: _toggleLike,
-                ),
+                child: _LikeButton(liked: _liked, onTap: _toggleLike),
               ),
             ],
           ),
@@ -489,7 +470,6 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
           // ── Description (expand / collapse) ──────────────────
           _ExpandableDescription(text: p.description, isDark: isDark),
           const SizedBox(height: AppSpacing.xxl),
-
         ],
       ),
     );
@@ -655,8 +635,8 @@ class _LikeButton extends StatelessWidget {
             color: liked
                 ? AppColors.coral.withValues(alpha: 0x25 / 255)
                 : (isDark
-                    ? Colors.white.withValues(alpha: 0.10)
-                    : Colors.black.withValues(alpha: 0.10)),
+                      ? Colors.white.withValues(alpha: 0.10)
+                      : Colors.black.withValues(alpha: 0.10)),
           ),
         ),
         child: Icon(
@@ -686,8 +666,7 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
 
   @override
   Widget build(BuildContext context) {
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
     const collapsedLines = 3;
 
     return LayoutBuilder(
@@ -717,8 +696,9 @@ class _ExpandableDescriptionState extends State<_ExpandableDescription> {
               child: Text(
                 widget.text,
                 maxLines: _expanded ? null : collapsedLines,
-                overflow:
-                    _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                overflow: _expanded
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.body,
@@ -854,163 +834,162 @@ class _EpisodeCardState extends ConsumerState<_EpisodeCard> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final text = AppColors.textPrimary;
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sPlus),
       child: SurfaceCard(
         padding: const EdgeInsets.all(AppSpacing.mPlus),
         child: Column(
-        children: [
-          Row(
-            children: [
-              // React: 44×44 `${ECO}18` number tile.
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.eco.withValues(alpha: 0x18 / 255),
-                  borderRadius: BorderRadius.circular(AppRadius.thumb),
-                ),
-                child: Text(
-                  '#${widget.episode.number}',
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.meta,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.eco,
+          children: [
+            Row(
+              children: [
+                // React: 44×44 `${ECO}18` number tile.
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.eco.withValues(alpha: 0x18 / 255),
+                    borderRadius: BorderRadius.circular(AppRadius.thumb),
                   ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.mPlus),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.episode.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.cardTitle,
-                        fontWeight: FontWeight.w700,
-                        color: text,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${widget.episode.date} · ${widget.episode.duration}'
-                      ' · ${widget.episode.plays} plays',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.caption,
-                        color: muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.s),
-              // React: 34×34 `${ECO}18` play circle.
-              Semantics(
-                label: 'Play ${widget.episode.title}',
-                button: true,
-                child: GestureDetector(
-                  onTap: widget.onPlay,
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.eco.withValues(alpha: 0x18 / 255),
-                    ),
-                    child: const Icon(
-                      Icons.play_arrow_rounded,
+                  child: Text(
+                    '#${widget.episode.number}',
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.meta,
+                      fontWeight: FontWeight.w800,
                       color: AppColors.eco,
-                      size: AppIconSizes.playInline,
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.m),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : Colors.black.withValues(alpha: 0.05),
-          ),
-          const SizedBox(height: AppSpacing.s),
-          Row(
-            children: [
-              // Duration (requirement: episode duration).
-              Expanded(
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.schedule_rounded,
-                      size: AppIconSizes.chevron,
-                      color: muted,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      widget.episode.duration,
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.caption,
-                        fontWeight: FontWeight.w600,
-                        color: muted,
+                const SizedBox(width: AppSpacing.mPlus),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.episode.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.cardTitle,
+                          fontWeight: FontWeight.w700,
+                          color: text,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${widget.episode.date} · ${widget.episode.duration}'
+                        ' · ${widget.episode.plays} plays',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.caption,
+                          color: muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.s),
+                // React: 34×34 `${ECO}18` play circle.
+                Semantics(
+                  label: 'Play ${widget.episode.title}',
+                  button: true,
+                  child: GestureDetector(
+                    onTap: widget.onPlay,
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.eco.withValues(alpha: 0x18 / 255),
+                      ),
+                      child: const Icon(
+                        Icons.play_arrow_rounded,
+                        color: AppColors.eco,
+                        size: AppIconSizes.playInline,
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              Semantics(
-                label: _downloaded ? 'Downloaded' : 'Download',
-                button: true,
-                child: _IconAction(
-                  icon: Icons.download_rounded,
-                  activeIcon: Icons.download_done_rounded,
-                  active: _downloaded,
-                  color: AppColors.eco,
-                  onTap: _toggleDownload,
+              ],
+            ),
+            const SizedBox(height: AppSpacing.m),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : Colors.black.withValues(alpha: 0.05),
+            ),
+            const SizedBox(height: AppSpacing.s),
+            Row(
+              children: [
+                // Duration (requirement: episode duration).
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: AppIconSizes.chevron,
+                        color: muted,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        widget.episode.duration,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.caption,
+                          fontWeight: FontWeight.w600,
+                          color: muted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.xsPlus),
-              Semantics(
-                label: _bookmarked ? 'Bookmarked' : 'Bookmark',
-                button: true,
-                child: _IconAction(
-                  icon: Icons.bookmark_border_rounded,
-                  activeIcon: Icons.bookmark_rounded,
-                  active: _bookmarked,
-                  color: AppColors.eco,
-                  onTap: _toggleBookmark,
+                Semantics(
+                  label: _downloaded ? 'Downloaded' : 'Download',
+                  button: true,
+                  child: _IconAction(
+                    icon: Icons.download_rounded,
+                    activeIcon: Icons.download_done_rounded,
+                    active: _downloaded,
+                    color: AppColors.eco,
+                    onTap: _toggleDownload,
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.xsPlus),
-              Semantics(
-                label: _liked ? 'Liked' : 'Like',
-                button: true,
-                child: _IconAction(
-                  icon: Icons.favorite_border_rounded,
-                  activeIcon: Icons.favorite_rounded,
-                  active: _liked,
-                  color: AppColors.coral,
-                  onTap: _toggleLike,
+                const SizedBox(width: AppSpacing.xsPlus),
+                Semantics(
+                  label: _bookmarked ? 'Bookmarked' : 'Bookmark',
+                  button: true,
+                  child: _IconAction(
+                    icon: Icons.bookmark_border_rounded,
+                    activeIcon: Icons.bookmark_rounded,
+                    active: _bookmarked,
+                    color: AppColors.eco,
+                    onTap: _toggleBookmark,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
-      ),
+                const SizedBox(width: AppSpacing.xsPlus),
+                Semantics(
+                  label: _liked ? 'Liked' : 'Like',
+                  button: true,
+                  child: _IconAction(
+                    icon: Icons.favorite_border_rounded,
+                    activeIcon: Icons.favorite_rounded,
+                    active: _liked,
+                    color: AppColors.coral,
+                    onTap: _toggleLike,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1052,8 +1031,8 @@ class _IconAction extends StatelessWidget {
             color: active
                 ? color.withValues(alpha: 0x18 / 255)
                 : (isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.black.withValues(alpha: 0.04)),
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : Colors.black.withValues(alpha: 0.04)),
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Icon(
@@ -1062,8 +1041,8 @@ class _IconAction extends StatelessWidget {
             color: active
                 ? color
                 : (isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.lightTextSecondary),
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary),
           ),
         ),
       ),

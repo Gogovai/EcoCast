@@ -903,7 +903,9 @@ class SupabasePodcastRepository implements PodcastRepository {
         .from('profiles')
         .select('id,display_name,username,avatar_url')
         .inFilter('id', candidateIds);
-    final byId = {for (final profile in profileRows) profile['id'] as String: profile};
+    final byId = {
+      for (final profile in profileRows) profile['id'] as String: profile,
+    };
 
     // The canonical account follow graph is user_follows. Podcast FollowersCount
     // is a legacy content metric and must never be shown as creator followers.
@@ -915,14 +917,19 @@ class SupabasePodcastRepository implements PodcastRepository {
     for (final follow in followRows) {
       final creatorId = follow['following_id'] as String?;
       if (creatorId != null) {
-        followersByCreator.update(creatorId, (count) => count + 1, ifAbsent: () => 1);
+        followersByCreator.update(
+          creatorId,
+          (count) => count + 1,
+          ifAbsent: () => 1,
+        );
       }
     }
 
     final rankedIds = byId.keys.toList()
       ..sort((a, b) {
-        final followerOrder = (followersByCreator[b] ?? 0)
-            .compareTo(followersByCreator[a] ?? 0);
+        final followerOrder = (followersByCreator[b] ?? 0).compareTo(
+          followersByCreator[a] ?? 0,
+        );
         if (followerOrder != 0) return followerOrder;
         return (playsByCreator[b] ?? 0).compareTo(playsByCreator[a] ?? 0);
       });
@@ -959,6 +966,67 @@ class SupabasePodcastRepository implements PodcastRepository {
     return await getTrendingPodcasts(limit: 12);
   }
 
+  /// Fetch one published episode for Creator Studio's play button. Unlike a
+  /// latest-N feed, this works even when the creator's episode is older than
+  /// the most recent public Discover shelf.
+  Future<NewEpisodeEntry?> getPublishedEpisodeForPlayback(int publicId) async {
+    final row = await _client
+        .from('episodes')
+        .select(_episodeColumns.join(','))
+        .eq('PublicId', publicId)
+        .eq('IsPublished', true)
+        .eq('Status', 'published')
+        .maybeSingle();
+    if (row == null) return null;
+
+    final episode = _episodeFromRow(row);
+    if (episode.audioUrl == null || episode.audioUrl!.isEmpty) return null;
+    final podcastUuid = row['PodcastId'] as String?;
+
+    if (podcastUuid != null) {
+      final podcastRow = await _client
+          .from('podcasts')
+          .select(_podcastColumns.join(','))
+          .eq('Id', podcastUuid)
+          .maybeSingle();
+      if (podcastRow == null) return null;
+      final podcasts = await _mapPodcastRows([podcastRow]);
+      if (podcasts.isEmpty) return null;
+      return NewEpisodeEntry(episode: episode, podcast: podcasts.first);
+    }
+
+    Map<String, dynamic>? creator;
+    final creatorId = row['CreatorId'] as String?;
+    if (creatorId != null) {
+      try {
+        creator = await _client
+            .from('profiles')
+            .select('id,display_name,username,avatar_url')
+            .eq('id', creatorId)
+            .maybeSingle();
+      } catch (_) {
+        // Public audio is playable even if profile metadata is unavailable.
+      }
+    }
+    return NewEpisodeEntry(
+      episode: episode,
+      podcast: Podcast(
+        id: 0,
+        title: 'Standalone episode',
+        creator: creator?['display_name'] as String? ?? 'EcoCast Creator',
+        creatorAvatar: photoIdFromUrl(creator?['avatar_url'] as String? ?? ''),
+        cover: episode.artworkUrl ?? '',
+        duration: episode.duration,
+        category: 'Episode',
+        plays: episode.plays,
+        isLive: false,
+        episodes: 1,
+        description: episode.description ?? '',
+        creatorUsername: creator?['username'] as String? ?? '',
+      ),
+    );
+  }
+
   @override
   Future<List<NewEpisodeEntry>> getNewEpisodes({int limit = 10}) async {
     if (limit <= 0) return const [];
@@ -993,7 +1061,11 @@ class SupabasePodcastRepository implements PodcastRepository {
         .toList();
     final mappedPodcasts = await _mapPodcastRows(nestedPodcastRows);
     final podcastsByUuid = <String, Podcast>{};
-    for (var i = 0; i < nestedPodcastRows.length && i < mappedPodcasts.length; i++) {
+    for (
+      var i = 0;
+      i < nestedPodcastRows.length && i < mappedPodcasts.length;
+      i++
+    ) {
       final id = nestedPodcastRows[i]['Id'] as String?;
       if (id != null) podcastsByUuid[id] = mappedPodcasts[i];
     }
@@ -1029,12 +1101,17 @@ class SupabasePodcastRepository implements PodcastRepository {
         .toList();
     final creators = <String, Map<String, dynamic>>{};
     if (creatorIds.isNotEmpty) {
-      final creatorRows = await _client
-          .from('profiles')
-          .select('id,display_name,username,avatar_url')
-          .inFilter('id', creatorIds);
-      for (final row in creatorRows) {
-        creators[row['id'] as String] = row;
+      try {
+        final creatorRows = await _client
+            .from('profiles')
+            .select('id,display_name,username,avatar_url')
+            .inFilter('id', creatorIds);
+        for (final row in creatorRows) {
+          creators[row['id'] as String] = row;
+        }
+      } catch (_) {
+        // Profile metadata is optional. Anonymous users can browse published
+        // standalone audio even when profiles are not publicly selectable.
       }
     }
 
@@ -1216,9 +1293,9 @@ class SupabasePodcastRepository implements PodcastRepository {
     final podcasts = await _mapPodcastRows(list('podcasts'));
     final creators = list('creators').map(_creatorFromRow).toList();
     final hashtags = list('hashtags').map(DiscoverHashtag.fromJson).toList();
-    final categories = list(
-      'categories',
-    ).map(DiscoverCategory.fromJson).toList();
+    final categories = list('categories')
+        .map(DiscoverCategory.fromJson)
+        .toList();
     final episodes = list('episodes').map(EpisodeHit.fromJson).toList();
     final standaloneResult = await _client.rpc(
       'get_standalone_episodes',
@@ -1235,9 +1312,9 @@ class SupabasePodcastRepository implements PodcastRepository {
         ),
       );
     }
-    final liveRooms = list(
-      'live_rooms',
-    ).map(DiscoverLiveRoom.fromJson).toList();
+    final liveRooms = list('live_rooms')
+        .map(DiscoverLiveRoom.fromJson)
+        .toList();
 
     return DiscoverSearchResults(
       podcasts: podcasts,

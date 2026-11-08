@@ -62,8 +62,7 @@ Future<void> main() async {
       }(),
   ]);
 
-  if (SupabaseConfig.env == AppEnvironment.production &&
-      !supabaseInitialized) {
+  if (SupabaseConfig.env == AppEnvironment.production && !supabaseInitialized) {
     _showBackendUnavailable();
     return;
   }

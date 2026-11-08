@@ -141,13 +141,15 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
       // a Hive hiccup (uninitialized box, teardown) must never surface as an
       // unhandled async error.
       if (state.channel == null && !state.unreadOnly && state.query.isEmpty) {
-        unawaited(_cache
-            .write<List<dynamic>>(
-              CacheArea.notifications,
-              CacheArea.singleKey,
-              items.map((n) => n.toJson()).toList(),
-            )
-            .catchError((_) {}));
+        unawaited(
+          _cache
+              .write<List<dynamic>>(
+                CacheArea.notifications,
+                CacheArea.singleKey,
+                items.map((n) => n.toJson()).toList(),
+              )
+              .catchError((_) {}),
+        );
       }
     } catch (_) {
       if (_disposed) return;
@@ -169,8 +171,7 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
           isLoading: false,
           isRefreshing: false,
           isSearching: false,
-          error: () =>
-              'Could not load notifications. Check your connection and try again.',
+          error: () => 'Could not load notifications. Check your connection and try again.',
         );
       }
     }
@@ -287,9 +288,7 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
   }
 
   void selectAllVisible() {
-    state = state.copyWith(
-      selected: {for (final n in state.items) n.id},
-    );
+    state = state.copyWith(selected: {for (final n in state.items) n.id});
   }
 
   // ── Mutations (optimistic) ────────────────────────────────────────
@@ -319,12 +318,17 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
   void archive(int id) {
     final before = state.items;
     state = state.copyWith(
-      items: [for (final n in state.items) if (n.id != id) n],
+      items: [
+        for (final n in state.items)
+          if (n.id != id) n,
+      ],
       selected: {...state.selected}..remove(id),
     );
-    unawaited(_repo.markArchived(id).catchError((_) {
-      if (!_disposed) state = state.copyWith(items: before);
-    }));
+    unawaited(
+      _repo.markArchived(id).catchError((_) {
+        if (!_disposed) state = state.copyWith(items: before);
+      }),
+    );
   }
 
   void restore(int id) {
@@ -335,12 +339,17 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
   void delete(int id) {
     final before = state.items;
     state = state.copyWith(
-      items: [for (final n in state.items) if (n.id != id) n],
+      items: [
+        for (final n in state.items)
+          if (n.id != id) n,
+      ],
       selected: {...state.selected}..remove(id),
     );
-    unawaited(_repo.delete(id).catchError((_) {
-      if (!_disposed) state = state.copyWith(items: before);
-    }));
+    unawaited(
+      _repo.delete(id).catchError((_) {
+        if (!_disposed) state = state.copyWith(items: before);
+      }),
+    );
   }
 
   void deleteAll() {
@@ -350,9 +359,19 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
       selected: const {},
       isSelectMode: false,
     );
-    unawaited(_repo.deleteAll().catchError((_) {
-      if (!_disposed) state = state.copyWith(items: before);
-    }));
+    unawaited(() async {
+      try {
+        await _repo.deleteAll();
+        // A deleted message must not reappear from Hive in offline mode.
+        try {
+          await _cache.remove(CacheArea.notifications, CacheArea.singleKey);
+        } catch (_) {
+          // Database delete already succeeded; do not roll it back locally.
+        }
+      } catch (_) {
+        if (!_disposed) state = state.copyWith(items: before);
+      }
+    }());
   }
 
   /// Selection-mode bulk action: 'read' | 'archive' | 'delete'.
@@ -360,13 +379,18 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
     final ids = state.selected.toList();
     if (ids.isEmpty) return;
     final before = state.items;
-    final updated = [for (final n in state.items) ...switch (action) {
-      'read' => [if (ids.contains(n.id)) n.copyWith(read: true) else n],
-      'archive' => [if (ids.contains(n.id)) n.copyWith(isArchived: true) else n],
-      // Only the selected ids leave the feed — everything else stays.
-      'delete' => [if (!ids.contains(n.id)) n],
-      _ => [n],
-    }];
+    final updated = [
+      for (final n in state.items)
+        ...switch (action) {
+          'read' => [if (ids.contains(n.id)) n.copyWith(read: true) else n],
+          'archive' => [
+            if (ids.contains(n.id)) n.copyWith(isArchived: true) else n,
+          ],
+          // Only the selected ids leave the feed — everything else stays.
+          'delete' => [if (!ids.contains(n.id)) n],
+          _ => [n],
+        },
+    ];
     state = state.copyWith(
       items: updated,
       selected: const {},
@@ -424,7 +448,10 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
         state = state.copyWith(items: updated);
       case NotificationEventType.deleted:
         state = state.copyWith(
-          items: [for (final i in state.items) if (i.id != n.id) i],
+          items: [
+            for (final i in state.items)
+              if (i.id != n.id) i,
+          ],
         );
     }
   }
@@ -444,5 +471,5 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
 
 final notificationsProvider =
     NotifierProvider<NotificationsNotifier, NotificationsState>(
-  NotificationsNotifier.new,
-);
+      NotificationsNotifier.new,
+    );

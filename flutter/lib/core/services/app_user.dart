@@ -20,11 +20,10 @@ class AppUser {
     return AppUser(
       id: user.id,
       email: user.email ?? '',
-      fullName: metadata['full_name'] as String? ??
-          metadata['name'] as String? ??
-          '',
-      avatarUrl: metadata['avatar_url'] as String? ??
-          metadata['picture'] as String?,
+      fullName:
+          metadata['full_name'] as String? ?? metadata['name'] as String? ?? '',
+      avatarUrl:
+          metadata['avatar_url'] as String? ?? metadata['picture'] as String?,
       username: metadata['username'] as String?,
       phone: user.phone,
     );
@@ -54,8 +53,7 @@ class AppUser {
 
   /// Platform staff (admin / moderator) — granted by admins, gates the
   /// Administration panel and also retains access to creator tools.
-  bool get isStaff =>
-      role == UserRole.admin || role == UserRole.moderator;
+  bool get isStaff => role == UserRole.admin || role == UserRole.moderator;
 
   /// Initials for avatar placeholder.
   String get initials {
@@ -79,7 +77,7 @@ class AppUser {
       fullName: fullName ?? this.fullName,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       username: username ?? this.username,
-      phone: this.phone,
+      phone: phone,
       role: role ?? this.role,
     );
   }
@@ -90,9 +88,4 @@ class AppUser {
 /// Everyone starts as [listener]. Creator onboarding happens later from
 /// Settings → Creator Center; admin / moderator are granted by admins
 /// (Sprint 13) and gate the Administration panel.
-enum UserRole {
-  listener,
-  creator,
-  admin,
-  moderator,
-}
+enum UserRole { listener, creator, admin, moderator }

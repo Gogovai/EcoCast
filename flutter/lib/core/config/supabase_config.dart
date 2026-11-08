@@ -18,17 +18,20 @@ abstract final class SupabaseConfig {
   static const AppEnvironment env = AppEnvironment.current;
 
   /// The EcoCast production Supabase project (West EU — Paris).
-  static const String productionUrl = 'https://rxhtbajuimtfnjbqhfji.supabase.co';
+  static const String productionUrl =
+      'https://rxhtbajuimtfnjbqhfji.supabase.co';
 
   /// Public (anon) key for the EcoCast production project — safe to ship;
   /// RLS protects the data.
   static const String productionAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ4aHRiYWp1aW10Zm5qYnFoZmppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1Njg0MDgsImV4cCI6MjEwMTE0NDQwOH0.DDUX42kUvnnFxsWotV5qr1eP6Vc5gXJhF3_EDHeQwio';
 
-  static const String _defaultUrl =
-      env == AppEnvironment.production ? productionUrl : '';
-  static const String _defaultAnonKey =
-      env == AppEnvironment.production ? productionAnonKey : '';
+  static const String _defaultUrl = env == AppEnvironment.production
+      ? productionUrl
+      : '';
+  static const String _defaultAnonKey = env == AppEnvironment.production
+      ? productionAnonKey
+      : '';
 
   // An explicitly blank deployment define must not replace a valid
   // production fallback. A *partial* override must still fail closed; never
@@ -58,8 +61,7 @@ abstract final class SupabaseConfig {
   /// Empty and partial overrides cannot accidentally configure a different
   /// project. Production restores its public project fallback only when
   /// *both* overrides are empty; staging/development remain disconnected.
-  static bool get isConfigured =>
-      isConfiguredWith(url: url, anonKey: anonKey);
+  static bool get isConfigured => isConfiguredWith(url: url, anonKey: anonKey);
 
   /// Pure predicate of [isConfigured] so the contract is directly testable.
   static bool isConfiguredWith({required String url, required String anonKey}) {
@@ -84,8 +86,8 @@ abstract final class SupabaseConfig {
       return env == AppEnvironment.production
           ? 'EcoCast cannot start: production Supabase configuration is incomplete.'
           : 'Supabase is not configured — development/demo mode. Provide '
-              '--dart-define=SUPABASE_URL and --dart-define=SUPABASE_ANON_KEY '
-              'to connect to a real project.';
+                '--dart-define=SUPABASE_URL and --dart-define=SUPABASE_ANON_KEY '
+                'to connect to a real project.';
     }
     return null;
   }

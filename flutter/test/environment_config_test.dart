@@ -77,21 +77,25 @@ void main() {
     },
   );
 
-  test('both blank overrides restore production fallback but never in staging', () {
-    const explicitUrl = String.fromEnvironment('SUPABASE_URL');
-    const explicitKey = String.fromEnvironment('SUPABASE_ANON_KEY');
-    if (explicitUrl.trim().isNotEmpty || explicitKey.trim().isNotEmpty) return;
+  test(
+    'both blank overrides restore production fallback but never in staging',
+    () {
+      const explicitUrl = String.fromEnvironment('SUPABASE_URL');
+      const explicitKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+      if (explicitUrl.trim().isNotEmpty || explicitKey.trim().isNotEmpty)
+        return;
 
-    if (AppEnvironment.current == AppEnvironment.production) {
-      expect(SupabaseConfig.url, SupabaseConfig.productionUrl);
-      expect(SupabaseConfig.anonKey, SupabaseConfig.productionAnonKey);
-      expect(SupabaseConfig.isConfigured, isTrue);
-    } else {
-      expect(SupabaseConfig.url, isEmpty);
-      expect(SupabaseConfig.anonKey, isEmpty);
-      expect(SupabaseConfig.isConfigured, isFalse);
-    }
-  });
+      if (AppEnvironment.current == AppEnvironment.production) {
+        expect(SupabaseConfig.url, SupabaseConfig.productionUrl);
+        expect(SupabaseConfig.anonKey, SupabaseConfig.productionAnonKey);
+        expect(SupabaseConfig.isConfigured, isTrue);
+      } else {
+        expect(SupabaseConfig.url, isEmpty);
+        expect(SupabaseConfig.anonKey, isEmpty);
+        expect(SupabaseConfig.isConfigured, isFalse);
+      }
+    },
+  );
 
   test('only one Supabase define supplied is rejected', () {
     const explicitUrl = String.fromEnvironment('SUPABASE_URL');

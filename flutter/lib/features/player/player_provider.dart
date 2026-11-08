@@ -384,9 +384,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final podcast = state.podcast;
     final shouldPlay = podcast != null;
     _engineActive = false;
-    unawaited(
-      _enqueueEngineLoad(() => EcoCastAudioEngine.instance.stop()),
-    );
+    unawaited(_enqueueEngineLoad(() => EcoCastAudioEngine.instance.stop()));
     state = PlayerState(
       podcast: podcast,
       episode: episode,
@@ -798,11 +796,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
 
-    state = state.copyWith(
-      currentAd: ad,
-      isPlayingAd: true,
-      isPlaying: false,
-    );
+    state = state.copyWith(currentAd: ad, isPlayingAd: true, isPlaying: false);
 
     try {
       final adRepo = ref.read(adRepositoryProvider);
@@ -826,11 +820,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (!ref.mounted) return;
     state = completed
         ? const PlayerState(isPlaying: false)
-        : state.copyWith(
-            currentAd: null,
-            isPlayingAd: false,
-            isPlaying: false,
-          );
+        : state.copyWith(currentAd: null, isPlayingAd: false, isPlaying: false);
   }
 
   /// Handles a user click/tap on the currently-playing ad overlay.
@@ -945,10 +935,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
             if (path.isEmpty || path.contains('..')) {
               throw StateError('Invalid premium audio reference.');
             }
-            url = await client.storage.from('premium-audio').createSignedUrl(path, 3600);
+            url = await client.storage
+                .from('premium-audio')
+                .createSignedUrl(path, 3600);
           } catch (_) {
             if (item.id == episode.id) {
-              throw StateError('Premium access is unavailable or your subscription has expired.');
+              throw StateError(
+                'Premium access is unavailable or your subscription has expired.',
+              );
             }
             // A denied premium item must not prevent free episodes in the
             // same queue from playing.
@@ -957,7 +951,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
         }
         resolved.add((episode: item, url: url));
       }
-      final startIndex = resolved.indexWhere((entry) => entry.episode.id == episode.id);
+      final startIndex = resolved.indexWhere(
+        (entry) => entry.episode.id == episode.id,
+      );
       if (startIndex < 0) {
         throw StateError('You do not have access to this episode.');
       }
@@ -1068,7 +1064,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (episodeId == null) return;
     EngagementTracker.instance.record(
       eventType: eventType,
-      episodeId: episodeId.toString(),
+      episodeId: episodeId,
       positionSeconds: state.positionSeconds.toDouble(),
     );
   }

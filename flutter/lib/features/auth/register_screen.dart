@@ -56,7 +56,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
     setState(() => _loading = true);
     try {
-      await ref.read(authUserProvider.notifier).signUpWithEmail(email: email, password: password, fullName: name);
+      await ref
+          .read(authUserProvider.notifier)
+          .signUpWithEmail(email: email, password: password, fullName: name);
       if (mounted) {
         context.push(AppRoutes.emailVerification, extra: email);
       }
@@ -90,7 +92,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     width: 44,
                     height: 44,
                     decoration: AuthT.circleBtnDec(),
-                    child: const Icon(Icons.arrow_back, size: 20, color: AuthT.textPrimary),
+                    child: const Icon(
+                      Icons.arrow_back,
+                      size: 20,
+                      color: AuthT.textPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -99,7 +105,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               const Text('Create your account', style: AuthT.headline),
               const SizedBox(height: 8),
               // Subtitle
-              const Text('Make your place in the EcoCast community.', style: AuthT.subtitle),
+              const Text(
+                'Make your place in the EcoCast community.',
+                style: AuthT.subtitle,
+              ),
               const SizedBox(height: 28),
               // Name field
               const Text('Name', style: AuthT.label),
@@ -127,16 +136,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 controller: _passwordController,
                 obscureText: _obscurePassword,
                 style: AuthT.inputText,
-                decoration: AuthT.inputDec(hint: 'At least 8 characters').copyWith(
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                      size: 20,
-                      color: AuthT.textSecondary,
+                decoration: AuthT.inputDec(hint: 'At least 8 characters')
+                    .copyWith(
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                          size: 20,
+                          color: AuthT.textSecondary,
+                        ),
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                      ),
                     ),
-                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                  ),
-                ),
                 onSubmitted: (_) => _register(),
               ),
               const SizedBox(height: 28),
@@ -151,9 +165,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AuthT.bg),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AuthT.bg,
+                            ),
                           )
-                        : Text('Create account', style: AuthT.bodyBold.copyWith(color: AuthT.bg)),
+                        : Text(
+                            'Create account',
+                            style: AuthT.bodyBold.copyWith(color: AuthT.bg),
+                          ),
                   ),
                 ),
               ),

@@ -13,6 +13,8 @@ import '../../core/theme/app_typography.dart';
 import '../../core/widgets/live_badge.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../repositories/studio_repository.dart';
+import '../../repositories/podcast_repository.dart';
+import '../../data/ecocast.dart' show playEpisodeAndOpen;
 import '../../screens/main_shell.dart';
 import 'studio_data.dart';
 import 'studio_provider.dart';
@@ -43,7 +45,6 @@ String _formatCompact(int value) {
 //   • Drafts & scheduled content
 //   • Recent notifications & transactions
 // ═══════════════════════════════════════════════════════════════════
-
 
 class CreatorStudioPage extends ConsumerStatefulWidget {
   const CreatorStudioPage({super.key});
@@ -78,7 +79,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
     super.dispose();
   }
 
-@override
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Fresh data whenever the app returns to the foreground.
     if (state == AppLifecycleState.resumed) {
@@ -87,6 +88,34 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
   }
 
   Future<void> _refresh() => ref.read(studioProvider.notifier).loadAll();
+
+  Future<void> _playStudioEpisode(StudioEpisode episode) async {
+    try {
+      final repository = ref.read(podcastRepositoryProvider);
+      // Creator Studio has an episode's public ID, not its audio URL. Fetch the
+      // full playable record rather than treating the decorative row as media.
+      final entry = repository is SupabasePodcastRepository
+          ? await repository.getPublishedEpisodeForPlayback(episode.id)
+          : (await repository.getNewEpisodes(limit: 100))
+                .where((item) => item.episode.id == episode.id)
+                .firstOrNull;
+      if (!mounted) return;
+      if (entry == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This episode has no playable published audio.'),
+          ),
+        );
+        return;
+      }
+      await playEpisodeAndOpen(context, ref, entry.podcast, entry.episode);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load this episode: $error')),
+      );
+    }
+  }
 
   Future<void> _confirmDeleteEpisode(StudioEpisode episode) async {
     final ok = await showDialog<bool>(
@@ -103,9 +132,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.coral,
-            ),
+            style: TextButton.styleFrom(foregroundColor: AppColors.coral),
             child: const Text('Delete'),
           ),
         ],
@@ -113,8 +140,9 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
     );
     if (ok != true || !mounted) return;
     try {
-      final deleted =
-          await ref.read(studioRepositoryProvider).deleteEpisode(episode.id);
+      final deleted = await ref
+          .read(studioRepositoryProvider)
+          .deleteEpisode(episode.id);
       ref.read(studioProvider.notifier).loadAll(showLoader: false);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -154,23 +182,24 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
     final episodes = q.isEmpty
         ? state.latestEpisodes
         : state.latestEpisodes
-            .where((e) => _matches(q, e.title) || _matches(q, e.podcast))
-            .toList();
+              .where((e) => _matches(q, e.title) || _matches(q, e.podcast))
+              .toList();
     final liveSessions = q.isEmpty
         ? state.latestLiveSessions
         : state.latestLiveSessions
-            .where((s) => _matches(q, s.title) || _matches(q, s.category))
-            .toList();
-    final drafts =
-        q.isEmpty ? state.drafts : state.drafts.where((e) => _matches(q, e.title)).toList();
+              .where((s) => _matches(q, s.title) || _matches(q, s.category))
+              .toList();
+    final drafts = q.isEmpty
+        ? state.drafts
+        : state.drafts.where((e) => _matches(q, e.title)).toList();
     final scheduled = q.isEmpty
         ? state.scheduled
         : state.scheduled.where((e) => _matches(q, e.title)).toList();
     final notifications = q.isEmpty
         ? state.notifications
         : state.notifications
-            .where((n) => _matches(q, n.title) || _matches(q, n.body))
-            .toList();
+              .where((n) => _matches(q, n.title) || _matches(q, n.body))
+              .toList();
     final transactions = q.isEmpty
         ? state.transactions
         : state.transactions.where((t) => _matches(q, t.description)).toList();
@@ -213,22 +242,38 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
             ),
             // ── Latest live sessions ────────────────────────
             SliverToBoxAdapter(
-              child: _buildLatestLiveSessions(state, isDark, sessions: liveSessions),
+              child: _buildLatestLiveSessions(
+                state,
+                isDark,
+                sessions: liveSessions,
+              ),
             ),
             // ── Achievements ────────────────────────────────
             SliverToBoxAdapter(child: _buildAchievements(state, isDark)),
             // ── Drafts & Scheduled ──────────────────────────
             SliverToBoxAdapter(
-              child: _buildDraftsScheduled(state, isDark,
-                  drafts: drafts, scheduled: scheduled),
+              child: _buildDraftsScheduled(
+                state,
+                isDark,
+                drafts: drafts,
+                scheduled: scheduled,
+              ),
             ),
             // ── Notifications ───────────────────────────────
             SliverToBoxAdapter(
-              child: _buildNotifications(state, isDark, notifications: notifications),
+              child: _buildNotifications(
+                state,
+                isDark,
+                notifications: notifications,
+              ),
             ),
             // ── Transactions ────────────────────────────────
             SliverToBoxAdapter(
-              child: _buildTransactions(state, isDark, transactions: transactions),
+              child: _buildTransactions(
+                state,
+                isDark,
+                transactions: transactions,
+              ),
             ),
             if (nothingFound)
               SliverToBoxAdapter(
@@ -274,9 +319,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                 ),
               ),
             // ── Bottom padding ──────────────────────────────
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 120),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 120)),
           ],
         ),
       ),
@@ -380,17 +423,11 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.l),
-            borderSide: BorderSide(
-              color: AppColors.border,
-              width: 1,
-            ),
+            borderSide: BorderSide(color: AppColors.border, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.l),
-            borderSide: const BorderSide(
-              color: AppColors.eco,
-              width: 1,
-            ),
+            borderSide: const BorderSide(color: AppColors.eco, width: 1),
           ),
         ),
       ),
@@ -561,13 +598,15 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                     icon: Icons.live_tv_rounded,
                     label: 'Go\nLive',
                     color: AppColors.coralHot,
-                    onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(1),
+                    onTap: () =>
+                        ref.read(mainShellTabProvider.notifier).switchTo(1),
                   ),
                   _ActionTile(
                     icon: Icons.library_music_rounded,
                     label: 'Manage\nPodcasts',
                     color: AppColors.indigo,
-                    onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(3),
+                    onTap: () =>
+                        ref.read(mainShellTabProvider.notifier).switchTo(3),
                   ),
                   _ActionTile(
                     icon: Icons.attach_money_rounded,
@@ -824,6 +863,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
             if (i > 0) const SizedBox(height: AppSpacing.s),
             _EpisodeRow(
               episode: episodes[i],
+              onPlay: () => _playStudioEpisode(episodes[i]),
               onDelete: () => _confirmDeleteEpisode(episodes[i]),
             ),
           ],
@@ -866,12 +906,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
   Widget _buildAchievements(StudioState state, bool isDark) {
     if (state.achievements.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        0,
-        AppSpacing.section,
-        0,
-        0,
-      ),
+      padding: const EdgeInsets.fromLTRB(0, AppSpacing.section, 0, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -922,10 +957,12 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
               icon: Icons.edit_note_rounded,
               count: drafts.length,
               items: drafts
-                  .map((e) => _MiniEpisodeRow(
-                        episode: e,
-                        onDelete: () => _confirmDeleteEpisode(e),
-                      ))
+                  .map(
+                    (e) => _MiniEpisodeRow(
+                      episode: e,
+                      onDelete: () => _confirmDeleteEpisode(e),
+                    ),
+                  )
                   .toList(),
             ),
           ),
@@ -937,10 +974,12 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
               icon: Icons.schedule_rounded,
               count: scheduled.length,
               items: scheduled
-                  .map((e) => _MiniEpisodeRow(
-                        episode: e,
-                        onDelete: () => _confirmDeleteEpisode(e),
-                      ))
+                  .map(
+                    (e) => _MiniEpisodeRow(
+                      episode: e,
+                      onDelete: () => _confirmDeleteEpisode(e),
+                    ),
+                  )
                   .toList(),
             ),
           ),
@@ -979,10 +1018,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
               children: [
                 for (var i = 0; i < notifications.length; i++) ...[
                   if (i > 0)
-                    Container(
-                      height: 1,
-                      color: AppColors.rowSeparator,
-                    ),
+                    Container(height: 1, color: AppColors.rowSeparator),
                   _NotificationRow(notification: notifications[i]),
                 ],
               ],
@@ -1023,10 +1059,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
               children: [
                 for (var i = 0; i < transactions.length; i++) ...[
                   if (i > 0)
-                    Container(
-                      height: 1,
-                      color: AppColors.rowSeparator,
-                    ),
+                    Container(height: 1, color: AppColors.rowSeparator),
                   _TransactionRow(transaction: transactions[i]),
                 ],
               ],
@@ -1171,7 +1204,9 @@ class _StatTile extends StatelessWidget {
                 fontFamily: AppTypography.fontFamily,
                 fontSize: 9,
                 fontWeight: FontWeight.w700,
-                color: stat.changePositive ? AppColors.ecoLight : AppColors.coral,
+                color: stat.changePositive
+                    ? AppColors.ecoLight
+                    : AppColors.coral,
               ),
             ),
           ],
@@ -1278,10 +1313,7 @@ class _AnalyticsTile extends StatelessWidget {
               Icon(analytics.icon, size: 16, color: analytics.color),
               const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 1,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(
                   color: analytics.trendUp
                       ? AppColors.eco.withValues(alpha: 0x15 / 255)
@@ -1360,9 +1392,7 @@ class _MiniChart extends StatelessWidget {
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 600),
                   curve: Curves.easeOutCubic,
-                  height: maxVal > 0
-                      ? (data[i].value / maxVal) * 80
-                      : 0,
+                  height: maxVal > 0 ? (data[i].value / maxVal) * 80 : 0,
                   decoration: BoxDecoration(
                     color: AppColors.ecoLight,
                     borderRadius: BorderRadius.circular(3),
@@ -1389,9 +1419,10 @@ class _MiniChart extends StatelessWidget {
 
 /// Episode row.
 class _EpisodeRow extends StatelessWidget {
-  const _EpisodeRow({required this.episode, this.onDelete});
+  const _EpisodeRow({required this.episode, this.onPlay, this.onDelete});
 
   final StudioEpisode episode;
+  final VoidCallback? onPlay;
   final VoidCallback? onDelete;
 
   @override
@@ -1405,17 +1436,14 @@ class _EpisodeRow extends StatelessWidget {
       child: Row(
         children: [
           // ── Play icon ───────────────────────────────────────
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.coral.withValues(alpha: 0x15 / 255),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.play_arrow_rounded,
-              color: AppColors.coral,
-              size: 22,
+          IconButton(
+            onPressed: onPlay,
+            tooltip: 'Play episode',
+            icon: const Icon(Icons.play_arrow_rounded),
+            iconSize: 22,
+            color: AppColors.coral,
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.coral.withValues(alpha: 0x15 / 255),
             ),
           ),
           const SizedBox(width: AppSpacing.m),
@@ -1644,9 +1672,7 @@ class _AchievementBadge extends StatelessWidget {
               fontFamily: AppTypography.fontFamily,
               fontSize: 9,
               fontWeight: FontWeight.w600,
-              color: unlocked
-                  ? AppColors.textPrimary
-                  : AppColors.textTertiary,
+              color: unlocked ? AppColors.textPrimary : AppColors.textTertiary,
             ),
           ),
         ],
@@ -1695,14 +1721,12 @@ class _ContentSection extends StatelessWidget {
               ),
               const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 1,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(
                   color: AppColors.cardBorder,
                   borderRadius: BorderRadius.circular(AppRadius.circle),
-                ),                  child: Text(
+                ),
+                child: Text(
                   '$count',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,

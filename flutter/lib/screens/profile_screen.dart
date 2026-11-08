@@ -172,7 +172,6 @@ class _ProfileHeader extends StatelessWidget {
                 ),
                 child: Avatar(photoId: avatar, size: 112),
               ),
-
             ],
           ),
           const SizedBox(height: 16),

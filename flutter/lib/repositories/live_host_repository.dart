@@ -680,13 +680,18 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (uuid == null) throw StateError('Live room $roomId not found.');
     // Delegate to end_live_room which cleans presence, updates analytics,
     // and verifies host authorization Ã¢â‚¬â€ a direct UPDATE skips all of that.
-    final response = await _client.rpc('end_live_room', params: {'p_room_id': uuid});
+    final response = await _client.rpc(
+      'end_live_room',
+      params: {'p_room_id': uuid},
+    );
     if (response is! Map || response['ok'] != true) {
       // A successful HTTP response can still contain {ok:false}; never tell
       // the host the room ended when the authorization/state RPC rejected it.
-      throw StateError(response is Map && response['reason'] != null
-          ? 'Could not end live room: ${response['reason']}'
-          : 'Could not confirm that the room ended.');
+      throw StateError(
+        response is Map && response['reason'] != null
+            ? 'Could not end live room: ${response['reason']}'
+            : 'Could not confirm that the room ended.',
+      );
     }
     return _fetchHostState(roomId, uuid);
   }
@@ -861,9 +866,14 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   Future<void> leaveStage(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
-    final result = await _client.rpc('leave_stage', params: {'p_room_id': uuid});
+    final result = await _client.rpc(
+      'leave_stage',
+      params: {'p_room_id': uuid},
+    );
     if (result is Map && result['ok'] == false) {
-      throw StateError('Could not leave the stage: ${result['reason'] ?? 'unknown_error'}');
+      throw StateError(
+        'Could not leave the stage: ${result['reason'] ?? 'unknown_error'}',
+      );
     }
     final userId = _client.auth.currentUser?.id;
     if (userId != null) await _syncLiveKitParticipantRole(roomId, userId);
@@ -1109,7 +1119,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           controller.add(
             LiveStageStatus(
               StageStatus.speaker,
-              isMuted: (member?['IsMuted'] as bool? ?? false) ||
+              isMuted:
+                  (member?['IsMuted'] as bool? ?? false) ||
                   (member?['IsForceMuted'] as bool? ?? false),
             ),
           );

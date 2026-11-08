@@ -33,7 +33,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (_loading) return;
     final email = _emailController.text.trim();
     final password = _passwordController.text;
-    if (email.isEmpty || password.isEmpty ||
+    if (email.isEmpty ||
+        password.isEmpty ||
         !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter a valid email and password')),
@@ -42,7 +43,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
     setState(() => _loading = true);
     try {
-      await ref.read(authUserProvider.notifier).signInWithEmail(email: email, password: password);
+      await ref
+          .read(authUserProvider.notifier)
+          .signInWithEmail(email: email, password: password);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Signed in — welcome back!')),
@@ -52,9 +55,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (mounted) {
         final message = AuthErrors.map(e);
         if (message.isNotEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Sign in failed: $message')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Sign in failed: $message')));
         }
       }
     } finally {
@@ -81,7 +84,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     width: 44,
                     height: 44,
                     decoration: AuthT.circleBtnDec(),
-                    child: const Icon(Icons.arrow_back, size: 20, color: AuthT.textPrimary),
+                    child: const Icon(
+                      Icons.arrow_back,
+                      size: 20,
+                      color: AuthT.textPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -90,7 +97,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const Text('Welcome back', style: AuthT.headline),
               const SizedBox(height: 8),
               // Subtitle
-              const Text('Log in to pick up where you left off.', style: AuthT.subtitle),
+              const Text(
+                'Log in to pick up where you left off.',
+                style: AuthT.subtitle,
+              ),
               const SizedBox(height: 32),
               // Email field
               const Text('Email', style: AuthT.label),
@@ -112,11 +122,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 decoration: AuthT.inputDec(hint: 'Your password').copyWith(
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
                       size: 20,
                       color: AuthT.textSecondary,
                     ),
-                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
                   ),
                 ),
                 onSubmitted: (_) => _login(),
@@ -127,7 +140,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 alignment: Alignment.centerLeft,
                 child: GestureDetector(
                   onTap: () => context.push(AppRoutes.forgotPassword),
-                  child: Text('Forgot password?', style: AuthT.bodyBold.copyWith(color: AuthT.primaryText)),
+                  child: Text(
+                    'Forgot password?',
+                    style: AuthT.bodyBold.copyWith(color: AuthT.primaryText),
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.l),
@@ -142,9 +158,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AuthT.bg),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AuthT.bg,
+                            ),
                           )
-                        : Text('Log in', style: AuthT.bodyBold.copyWith(color: AuthT.bg)),
+                        : Text(
+                            'Log in',
+                            style: AuthT.bodyBold.copyWith(color: AuthT.bg),
+                          ),
                   ),
                 ),
               ),
@@ -156,7 +178,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const Text('New to EcoCast? ', style: AuthT.subtitle),
                   GestureDetector(
                     onTap: () => context.push(AppRoutes.register),
-                    child: Text('Create account', style: AuthT.bodyBold.copyWith(color: AuthT.primaryText)),
+                    child: Text(
+                      'Create account',
+                      style: AuthT.bodyBold.copyWith(color: AuthT.primaryText),
+                    ),
                   ),
                 ],
               ),

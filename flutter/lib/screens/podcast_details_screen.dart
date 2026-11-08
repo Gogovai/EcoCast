@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../core/config/supabase_config.dart';
 import '../core/router/app_routes.dart';
+import '../core/share/share_models.dart';
+import '../features/share/widgets/universal_share_sheet.dart';
 import '../core/theme/app_radius.dart';
 import '../core/widgets/skeleton.dart';
 import '../data/ecocast.dart';
@@ -20,15 +22,13 @@ import '../widgets/common.dart';
 import '../features/home/widgets/mini_player.dart';
 import '../features/player/player_provider.dart';
 
-final _podcastProvider =
-    FutureProvider.family<Podcast, int>((ref, id) {
-      return ref.watch(podcastRepositoryProvider).getPodcast(id);
-    });
+final _podcastProvider = FutureProvider.family<Podcast, int>((ref, id) {
+  return ref.watch(podcastRepositoryProvider).getPodcast(id);
+});
 
-final _episodesProvider =
-    FutureProvider.family<List<Episode>, int>((ref, id) {
-      return ref.watch(podcastRepositoryProvider).getEpisodes(id);
-    });
+final _episodesProvider = FutureProvider.family<List<Episode>, int>((ref, id) {
+  return ref.watch(podcastRepositoryProvider).getEpisodes(id);
+});
 
 final _canManagePodcastProvider = FutureProvider.family<bool, int>((
   ref,
@@ -73,21 +73,18 @@ Future<void> _confirmDeletePodcast(
   );
   if (confirmed != true || !context.mounted) return;
   try {
-    await ref
-        .read(podcastUploadRepositoryProvider)
-        .deletePodcast('$podcastId');
+    await ref.read(podcastUploadRepositoryProvider).deletePodcast('$podcastId');
     ref.invalidate(_podcastProvider(podcastId));
     ref.invalidate(_episodesProvider(podcastId));
     if (!context.mounted) return;
     context.pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Deleted “$title”.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Deleted “$title”.')));
   } catch (error) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Could not delete podcast: $error')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Could not delete podcast: $error')));
   }
 }
 
@@ -130,6 +127,19 @@ class PodcastDetailsScreen extends ConsumerWidget {
                             GlassIconButton(
                               icon: Icons.ios_share_outlined,
                               color: AppColors.textPrimary,
+                              onTap: podcast == null
+                                  ? null
+                                  : () => showUniversalShare(
+                                      context,
+                                      content: ShareContent.podcast(
+                                        id: podcast.id.toString(),
+                                        title: podcast.title,
+                                        description: podcast.description,
+                                        thumbnailUrl: podcast.cover,
+                                        creatorName: podcast.creator,
+                                        creatorHandle: podcast.creatorUsername,
+                                      ),
+                                    ),
                             ),
                             SizedBox(width: 12),
                             GlassIconButton(
@@ -155,11 +165,21 @@ class PodcastDetailsScreen extends ConsumerWidget {
                             physics: const NeverScrollableScrollPhysics(),
                             padding: const EdgeInsets.all(16),
                             children: const [
-                              Center(child: SkeletonBlock(width: 160, height: 160, radius: AppRadius.l)),
+                              Center(
+                                child: SkeletonBlock(
+                                  width: 160,
+                                  height: 160,
+                                  radius: AppRadius.l,
+                                ),
+                              ),
                               SizedBox(height: 16),
-                              Center(child: SkeletonBlock(width: 200, height: 22)),
+                              Center(
+                                child: SkeletonBlock(width: 200, height: 22),
+                              ),
                               SizedBox(height: 8),
-                              Center(child: SkeletonBlock(width: 140, height: 14)),
+                              Center(
+                                child: SkeletonBlock(width: 140, height: 14),
+                              ),
                               SizedBox(height: 24),
                               SkeletonListRow(),
                               SkeletonListRow(),
@@ -224,7 +244,8 @@ class _PodcastHero extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.watch(podcastRepositoryProvider);
-    final following = ref.watch(_isFollowingProvider(podcast.id)).value ?? false;
+    final following =
+        ref.watch(_isFollowingProvider(podcast.id)).value ?? false;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -284,10 +305,7 @@ class _PodcastHero extends ConsumerWidget {
             children: [
               _StatBlock(value: podcast.plays, label: 'PLAYS'),
               const SizedBox(width: 24, child: _VertDivider()),
-              _StatBlock(
-                value: '${podcast.episodes}',
-                label: 'EPISODES',
-              ),
+              _StatBlock(value: '${podcast.episodes}', label: 'EPISODES'),
             ],
           ),
           const SizedBox(height: 24),
@@ -378,10 +396,9 @@ class _PodcastHero extends ConsumerWidget {
   }
 }
 
-final _isFollowingProvider =
-    FutureProvider.family<bool, int>((ref, id) {
-      return ref.watch(podcastRepositoryProvider).isFollowing(id);
-    });
+final _isFollowingProvider = FutureProvider.family<bool, int>((ref, id) {
+  return ref.watch(podcastRepositoryProvider).isFollowing(id);
+});
 
 class _StatBlock extends StatelessWidget {
   const _StatBlock({required this.value, required this.label});
@@ -466,7 +483,11 @@ class _TagsAndDescription extends StatelessWidget {
 }
 
 class _EpisodeTabs extends ConsumerWidget {
-  const _EpisodeTabs({required this.podcast, required this.episodes, required this.canManage});
+  const _EpisodeTabs({
+    required this.podcast,
+    required this.episodes,
+    required this.canManage,
+  });
 
   final Podcast podcast;
   final List<Episode> episodes;
@@ -513,37 +534,57 @@ class _EpisodeTabs extends ConsumerWidget {
                     episode: episode,
                     podcast: podcast,
                     premium: episode.isPremium,
-                    isSubscriber: ref.watch(premiumSubscriberProvider).value ?? false,
+                    isSubscriber:
+                        ref.watch(premiumSubscriberProvider).value ?? false,
                     canManage: canManage,
                     onDelete: () async {
                       final confirmed = await showDialog<bool>(
                         context: context,
                         builder: (dialogContext) => AlertDialog(
                           title: const Text('Delete episode?'),
-                          content: Text('Delete “${episode.title}” permanently?'),
+                          content: Text(
+                            'Delete “${episode.title}” permanently?',
+                          ),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-                            TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
+                              child: const Text('Cancel'),
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, true),
+                              child: const Text('Delete'),
+                            ),
                           ],
                         ),
                       );
                       if (confirmed != true || !context.mounted) return;
                       try {
-                        await ref.read(episodeUploadRepositoryProvider).deleteEpisode('${episode.id}');
+                        await ref
+                            .read(episodeUploadRepositoryProvider)
+                            .deleteEpisode('${episode.id}');
                         ref.invalidate(_episodesProvider(podcast.id));
                         ref.invalidate(_podcastProvider(podcast.id));
-                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Episode deleted.')));
+                        if (context.mounted)
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Episode deleted.')),
+                          );
                       } catch (error) {
-                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete episode: $error')));
+                        if (context.mounted)
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Could not delete episode: $error'),
+                            ),
+                          );
                       }
                     },
                     onTap: () {
                       // Paywall guard (defense-in-depth; RLS already hides
                       // premium rows from non-subscribers).
                       if (episode.isPremium) {
-                        final subscribed = ref
-                            .read(premiumSubscriberProvider)
-                            .value ?? false;
+                        final subscribed =
+                            ref.read(premiumSubscriberProvider).value ?? false;
                         if (!subscribed) {
                           _showPremiumSheet(context);
                           return;
@@ -656,7 +697,9 @@ class _LatestEpisodeRow extends StatelessWidget {
                         child: isSubscriber
                             ? _PremiumChip(
                                 label: 'PREMIUM ✓',
-                                background: AppColors.gold.withValues(alpha: 0.18),
+                                background: AppColors.gold.withValues(
+                                  alpha: 0.18,
+                                ),
                                 foreground: AppColors.gold,
                               )
                             : const _PremiumChip(label: 'PREMIUM'),
@@ -682,9 +725,17 @@ class _LatestEpisodeRow extends StatelessWidget {
           if (canManage)
             PopupMenuButton<String>(
               tooltip: 'Episode options',
-              onSelected: (value) { if (value == 'delete') onDelete?.call(); },
-              itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete episode'))],
-              icon: const Icon(Icons.more_vert, size: 18, color: AppColors.textDim),
+              onSelected: (value) {
+                if (value == 'delete') onDelete?.call();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'delete', child: Text('Delete episode')),
+              ],
+              icon: const Icon(
+                Icons.more_vert,
+                size: 18,
+                color: AppColors.textDim,
+              ),
             ),
         ],
       ),
@@ -693,11 +744,7 @@ class _LatestEpisodeRow extends StatelessWidget {
 }
 
 class _PremiumChip extends StatelessWidget {
-  const _PremiumChip({
-    required this.label,
-    this.background,
-    this.foreground,
-  });
+  const _PremiumChip({required this.label, this.background, this.foreground});
 
   final String label;
   final Color? background;
@@ -741,10 +788,7 @@ Future<void> _startPremiumCheckout(
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          behavior: SnackBarBehavior.floating,
-        ),
+        SnackBar(content: Text(e.message), behavior: SnackBarBehavior.floating),
       );
   }
 }
@@ -761,77 +805,79 @@ Future<void> _showPremiumSheet(BuildContext context) {
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (sheetContext) {
-      return Consumer(builder: (context, ref, _) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.textDim,
-                      borderRadius: BorderRadius.circular(2),
+      return Consumer(
+        builder: (context, ref, _) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            child: SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.textDim,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Premium Episode',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'This episode is available to EcoCast Premium subscribers. ',
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.5,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.gold,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    onPressed: () {
-                      Navigator.of(sheetContext).pop();
-                      _startPremiumCheckout(ref, messenger);
-                    },
-                    child: const Text(
-                      'Get Premium',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Premium Episode',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    child: Text(
-                      'Not now',
-                      style: TextStyle(color: AppColors.textTertiary),
+                  const SizedBox(height: 8),
+                  Text(
+                    'This episode is available to EcoCast Premium subscribers. ',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.5,
+                      color: AppColors.textTertiary,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.gold,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        _startPremiumCheckout(ref, messenger);
+                      },
+                      child: const Text(
+                        'Get Premium',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      child: Text(
+                        'Not now',
+                        style: TextStyle(color: AppColors.textTertiary),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        );
-      });
+          );
+        },
+      );
     },
   );
 }

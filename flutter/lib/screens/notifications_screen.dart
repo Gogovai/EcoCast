@@ -10,8 +10,10 @@ import '../features/live/live_data.dart';
 import '../features/live/live_room_list_provider.dart';
 import '../features/live/live_room_screen.dart' show LiveRoomRouteArgs;
 import '../features/notifications/notifications_data.dart';
+import '../features/home/home_provider.dart' show unreadNotificationsProvider;
 import '../repositories/live_repository.dart';
 import '../repositories/notification_repository.dart';
+import '../repositories/offline_cache_repository.dart';
 import '../responsive/responsive.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -31,6 +33,7 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   bool _allRead = false;
+  bool _deletingAll = false;
   int _filterIndex = 0;
   List<AppNotification> _notifications = [];
   bool _loading = true;
@@ -45,12 +48,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   /// Channel for each filter chip (null = all).
   static NotifChannel? _channelFor(int index) => switch (index) {
-        1 => NotifChannel.podcasts,
-        2 => NotifChannel.live,
-        3 => NotifChannel.wallet,
-        4 => NotifChannel.social,
-        _ => null,
-      };
+    1 => NotifChannel.podcasts,
+    2 => NotifChannel.live,
+    3 => NotifChannel.wallet,
+    4 => NotifChannel.social,
+    _ => null,
+  };
 
   @override
   void initState() {
@@ -117,6 +120,110 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     ref.read(notificationRepositoryProvider).markAllRead().catchError((_) {});
   }
 
+  /// Delete a single notification only after a clear user confirmation.
+  Future<void> _deleteNotification(AppNotification notification) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete notification?'),
+        content: const Text('This notification will be permanently deleted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(notificationRepositoryProvider).delete(notification.id);
+      try {
+        await ref
+            .read(offlineCacheRepositoryProvider)
+            .remove(CacheArea.notifications, CacheArea.singleKey);
+      } catch (_) {
+        /* Cache cleanup is best effort. */
+      }
+      if (!mounted) return;
+      setState(() {
+        _notifications.removeWhere((n) => n.id == notification.id);
+      });
+      ref.invalidate(unreadNotificationsProvider);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Notification deleted')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not delete notification. Try again.'),
+        ),
+      );
+    }
+  }
+
+  /// Clear every notification owned by this account, even if it is filtered
+  /// out, beyond the first page, or previously archived.
+  Future<void> _clearAllNotifications() async {
+    if (_deletingAll) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear all notifications?'),
+        content: const Text(
+          'All your notifications, including archived items, will be '
+          'permanently deleted. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Clear all'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _deletingAll = true);
+    try {
+      await ref.read(notificationRepositoryProvider).deleteAll();
+      try {
+        await ref
+            .read(offlineCacheRepositoryProvider)
+            .remove(CacheArea.notifications, CacheArea.singleKey);
+      } catch (_) {
+        /* Server delete succeeded; cache cleanup is best effort. */
+      }
+      if (!mounted) return;
+      setState(() {
+        _notifications = [];
+        _allRead = false;
+        _deletingAll = false;
+      });
+      ref.invalidate(unreadNotificationsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('All notifications cleared')),
+      );
+      // Reset filtered and search views as well so no stale results linger.
+      await _load();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _deletingAll = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not clear notifications. Try again.'),
+        ),
+      );
+    }
+  }
+
   /// Archive a notification (declutters the inbox) with an Undo snackbar.
   void _archive(AppNotification n) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -144,8 +251,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   List<AppNotification> get _yesterday =>
       _notifications.where((n) => n.group == NotifGroup.yesterday).toList();
   List<AppNotification> get _earlier => _notifications
-      .where((n) =>
-          n.group == NotifGroup.week || n.group == NotifGroup.earlier)
+      .where((n) => n.group == NotifGroup.week || n.group == NotifGroup.earlier)
       .toList();
 
   /// Reads a metadata value as an int — the mock fixtures carry ids as
@@ -185,9 +291,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     if (podcastId != null) {
       return (
         'Open Podcast',
-        () => context.push(
-          AppRoutes.podcast.replaceFirst(':id', '$podcastId'),
-        ),
+        () => context.push(AppRoutes.podcast.replaceFirst(':id', '$podcastId')),
       );
     }
     return null;
@@ -214,6 +318,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           : _ActionStyle.glass,
       onAction: action?.$2,
       onArchive: () => _archive(n),
+      onDelete: () => _deleteNotification(n),
     );
   }
 
@@ -226,276 +331,287 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         child: ResponsiveFrame(
           maxWidth: AppResponsive.maxColumnWidth,
           child: Stack(
-          children: [
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
+            children: [
+              Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                GlassIconButton(
+                                  icon: Icons.chevron_left,
+                                  iconSize: 20,
+                                  color: AppColors.textSecondary,
+                                  onTap: () => Navigator.of(context).pop(),
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  'Notifications',
+                                  style: TextStyle(
+                                    fontFamily: AppFonts.display,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            PopupMenuButton<String>(
+                              tooltip: 'Notification actions',
+                              icon: const Icon(Icons.more_vert_rounded),
+                              enabled: !_deletingAll,
+                              onSelected: (action) {
+                                if (action == 'read') {
+                                  _markAllRead();
+                                } else if (action == 'clear') {
+                                  _clearAllNotifications();
+                                }
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'read',
+                                  child: Text('Mark all as read'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'clear',
+                                  child: Text('Clear all notifications'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          height: 36,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
                             children: [
-                              GlassIconButton(
-                                icon: Icons.chevron_left,
-                                iconSize: 20,
-                                color: AppColors.textSecondary,
-                                onTap: () => Navigator.of(context).pop(),
-                              ),
-                              const SizedBox(width: 12),
-                              Text(
-                                'Notifications',
-                                style: TextStyle(
-                                  fontFamily: AppFonts.display,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.5,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          GestureDetector(
-                            onTap: _markAllRead,
-                            child: const Text(
-                              'Mark all as read',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.evergreenBright,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        height: 36,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          children: [
-                            for (var i = 0; i < _filters.length; i++) ...[
-                              GestureDetector(
-                                onTap: () {
-                                  setState(() => _filterIndex = i);
-                                  _load();
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: i == _filterIndex
-                                        ? AppColors.evergreen
-                                        : AppColors.surface,
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
+                              for (var i = 0; i < _filters.length; i++) ...[
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() => _filterIndex = i);
+                                    _load();
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
                                       color: i == _filterIndex
-                                          ? Colors.transparent
-                                          : AppColors.border,
+                                          ? AppColors.evergreen
+                                          : AppColors.surface,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: i == _filterIndex
+                                            ? Colors.transparent
+                                            : AppColors.border,
+                                      ),
                                     ),
-                                  ),
-                                  child: Text(
-                                    _filters[i],
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: i == _filterIndex
-                                          ? Colors.white
-                                          : AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceSubtle.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Row(
-                          children: [
-                            const SizedBox(width: 16),
-                            Icon(
-                              Icons.search,
-                              size: 18,
-                              color: AppColors.textTertiary,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: TextField(
-                                controller: _searchController,
-                                onChanged: _onSearchChanged,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: AppColors.textPrimary,
-                                ),
-                                decoration: InputDecoration(
-                                  hintText: 'Search notifications...',
-                                  hintStyle: TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.textTertiary,
-                                  ),
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                ),
-                              ),
-                            ),
-                            if (_query.isNotEmpty)
-                              GestureDetector(
-                                onTap: _clearSearch,
-                                child: Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: Icon(
-                                    Icons.close,
-                                    size: 16,
-                                    color: AppColors.textTertiary,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: _loading
-                      ? const Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.evergreen,
-                          ),
-                        )
-                      : _error != null && _notifications.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(32),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.notifications_off_outlined,
-                                      size: 40,
-                                      color: AppColors.textDim,
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Text(
-                                      _error!,
-                                      textAlign: TextAlign.center,
+                                    child: Text(
+                                      _filters[i],
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: AppColors.textTertiary,
+                                        fontWeight: FontWeight.w700,
+                                        color: i == _filterIndex
+                                            ? Colors.white
+                                            : AppColors.textSecondary,
                                       ),
                                     ),
-                                    const SizedBox(height: 16),
-                                    GestureDetector(
-                                      onTap: _load,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 24,
-                                          vertical: 10,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.evergreen,
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: const Text(
-                                          'Retry',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
-                                          ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceSubtle.withValues(
+                              alpha: 0.5,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              const SizedBox(width: 16),
+                              Icon(
+                                Icons.search,
+                                size: 18,
+                                color: AppColors.textTertiary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: TextField(
+                                  controller: _searchController,
+                                  onChanged: _onSearchChanged,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: 'Search notifications...',
+                                    hintStyle: TextStyle(
+                                      fontSize: 14,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                              if (_query.isNotEmpty)
+                                GestureDetector(
+                                  onTap: _clearSearch,
+                                  child: Padding(
+                                    padding: EdgeInsets.all(12),
+                                    child: Icon(
+                                      Icons.close,
+                                      size: 16,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: _loading
+                        ? const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.evergreen,
+                            ),
+                          )
+                        : _error != null && _notifications.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(32),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.notifications_off_outlined,
+                                    size: 40,
+                                    color: AppColors.textDim,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    _error!,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  GestureDetector(
+                                    onTap: _load,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 24,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.evergreen,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: const Text(
+                                        'Retry',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
                                         ),
                                       ),
                                     ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : _notifications.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(32),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _query.isNotEmpty
+                                        ? Icons.search_off_rounded
+                                        : Icons.notifications_none_rounded,
+                                    size: 40,
+                                    color: AppColors.textDim,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _query.isNotEmpty
+                                        ? 'No notifications match "$_query"'
+                                        : 'You\'re all caught up!',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.only(bottom: 140),
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (_today.isNotEmpty) ...[
+                                      const _DateLabel('Today'),
+                                      for (final n in _today) _cardFor(n),
+                                    ],
+                                    if (_yesterday.isNotEmpty) ...[
+                                      const _DateLabel('Yesterday'),
+                                      for (final n in _yesterday) _cardFor(n),
+                                    ],
+                                    if (_earlier.isNotEmpty) ...[
+                                      const _DateLabel('Earlier'),
+                                      for (final n in _earlier) _cardFor(n),
+                                    ],
                                   ],
                                 ),
                               ),
-                            )
-                          : _notifications.isEmpty
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(32),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          _query.isNotEmpty
-                                              ? Icons.search_off_rounded
-                                              : Icons.notifications_none_rounded,
-                                          size: 40,
-                                          color: AppColors.textDim,
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Text(
-                                          _query.isNotEmpty
-                                              ? 'No notifications match "$_query"'
-                                              : 'You\'re all caught up!',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            color: AppColors.textTertiary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                )
-                              : ListView(
-                                  padding: const EdgeInsets.only(bottom: 140),
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 20,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          if (_today.isNotEmpty) ...[
-                                            const _DateLabel('Today'),
-                                            for (final n in _today)
-                                              _cardFor(n),
-                                          ],
-                                          if (_yesterday.isNotEmpty) ...[
-                                            const _DateLabel('Yesterday'),
-                                            for (final n in _yesterday)
-                                              _cardFor(n),
-                                          ],
-                                          if (_earlier.isNotEmpty) ...[
-                                            const _DateLabel('Earlier'),
-                                            for (final n in _earlier)
-                                              _cardFor(n),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                ),
-              ],
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: MiniPlayer(
-                onOpen: () => context.push(AppRoutes.player),
-                onClose: () => ref.read(playerProvider.notifier).stop(),
+                            ],
+                          ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: MiniPlayer(
+                  onOpen: () => context.push(AppRoutes.player),
+                  onClose: () => ref.read(playerProvider.notifier).stop(),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -539,6 +655,7 @@ class _NotificationCard extends StatelessWidget {
     this.actionStyle = _ActionStyle.glass,
     this.onAction,
     this.onArchive,
+    this.onDelete,
     this.unread = false,
     this.read = false,
   });
@@ -554,6 +671,7 @@ class _NotificationCard extends StatelessWidget {
   final _ActionStyle actionStyle;
   final VoidCallback? onAction;
   final VoidCallback? onArchive;
+  final VoidCallback? onDelete;
   final bool unread;
   final bool read;
 
@@ -628,6 +746,19 @@ class _NotificationCard extends StatelessWidget {
                       label: actionLabel!,
                       style: actionStyle,
                       onTap: onAction,
+                    ),
+                  ],
+                  if (onDelete != null) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: onDelete,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 15),
+                      label: const Text('Delete'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.coral,
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                     ),
                   ],
                   if (onArchive != null) ...[

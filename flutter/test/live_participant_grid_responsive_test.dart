@@ -89,5 +89,4 @@ void main() {
     );
     expect(find.byIcon(Icons.mic_off_rounded), findsOneWidget);
   });
-
 }

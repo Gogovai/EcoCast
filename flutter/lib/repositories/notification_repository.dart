@@ -70,7 +70,7 @@ abstract class NotificationRepository {
 /// owner-scoped RPCs; inserts/updates/deletes arrive via Realtime.
 class SupabaseNotificationRepository implements NotificationRepository {
   SupabaseNotificationRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
@@ -119,8 +119,7 @@ class SupabaseNotificationRepository implements NotificationRepository {
       avatar: row['avatar'] as String? ?? '',
       group: _groupFrom(createdAt),
       channel: NotifChannel.fromName(row['channel'] as String?),
-      metadata:
-          (row['metadata'] as Map?)?.cast<String, dynamic>() ?? const {},
+      metadata: (row['metadata'] as Map?)?.cast<String, dynamic>() ?? const {},
       isArchived: row['is_archived'] as bool? ?? false,
       read: row['is_read'] as bool? ?? false,
       readAt: dbDateTime(row['read_at']),
@@ -137,7 +136,9 @@ class SupabaseNotificationRepository implements NotificationRepository {
   }) async {
     var query = _client
         .from('notifications')
-        .select('id,type,channel,title,body,avatar,is_read,is_archived,read_at,metadata,created_at')
+        .select(
+          'id,type,channel,title,body,avatar,is_read,is_archived,read_at,metadata,created_at',
+        )
         .eq('user_id', _userId)
         .eq('is_archived', false);
     if (channel != null) query = query.eq('channel', channel.name);
@@ -197,23 +198,11 @@ class SupabaseNotificationRepository implements NotificationRepository {
 
   @override
   Future<void> deleteAll() async {
-    final rows = await _client
-        .from('notifications')
-        .select('id')
-        .eq('user_id', _userId)
-        .eq('is_archived', false);
-    final ids = rows.map((r) => (r['id'] as num).toInt()).toList();
-    if (ids.isEmpty) return;
-    // Chunked so one request never carries a huge array.
-    for (var i = 0; i < ids.length; i += 100) {
-      await _client.rpc(
-        'bulk_notification_action',
-        params: {
-          'p_ids': ids.sublist(i, (i + 100).clamp(0, ids.length)),
-          'p_action': 'delete',
-        },
-      );
-    }
+    // A user-requested "Clear all" must include archived and unloaded
+    // notifications, not just the first page of the active inbox. One
+    // owner-scoped DELETE avoids partial success across many RPC batches.
+    // notifications_delete_own RLS restricts this to auth.uid() as well.
+    await _client.from('notifications').delete().eq('user_id', _userId);
   }
 
   @override
@@ -251,8 +240,8 @@ class SupabaseNotificationRepository implements NotificationRepository {
             final event = payload.eventType == PostgresChangeEvent.delete
                 ? NotificationEventType.deleted
                 : payload.eventType == PostgresChangeEvent.update
-                    ? NotificationEventType.updated
-                    : NotificationEventType.inserted;
+                ? NotificationEventType.updated
+                : NotificationEventType.inserted;
             controller.add(NotificationEvent(event, _fromRow(row)));
           },
         )
@@ -264,8 +253,10 @@ class SupabaseNotificationRepository implements NotificationRepository {
   }
 
   @override
-  Future<void> registerPushToken(String token,
-      {String platform = 'android'}) async {
+  Future<void> registerPushToken(
+    String token, {
+    String platform = 'android',
+  }) async {
     await _client.rpc(
       'register_push_token',
       params: {'p_token': token, 'p_platform': platform},
@@ -286,7 +277,9 @@ final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
     return SupabaseNotificationRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    throw StateError('Supabase is not configured. Build with production credentials.');
+    throw StateError(
+      'Supabase is not configured. Build with production credentials.',
+    );
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

@@ -40,10 +40,26 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   int _step = 0; // 0: name, 1: avatar, 2: interests
 
   static const _interests = [
-    'Comedy', 'True Crime', 'News', 'Sports', 'Business',
-    'Health', 'Education', 'Music', 'Technology', 'Society',
-    'Arts', 'Religion', 'Kids', 'Government', 'History',
-    'Science', 'Travel', 'Food', 'Fashion', 'Nature',
+    'Comedy',
+    'True Crime',
+    'News',
+    'Sports',
+    'Business',
+    'Health',
+    'Education',
+    'Music',
+    'Technology',
+    'Society',
+    'Arts',
+    'Religion',
+    'Kids',
+    'Government',
+    'History',
+    'Science',
+    'Travel',
+    'Food',
+    'Fashion',
+    'Nature',
   ];
 
   @override
@@ -107,9 +123,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save profile: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to save profile: $e')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -173,7 +189,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                       height: 3,
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       decoration: BoxDecoration(
-                        color: i <= _step ? AppColors.amber : AppColors.surfaceSubtle,
+                        color: i <= _step
+                            ? AppColors.amber
+                            : AppColors.surfaceSubtle,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -204,7 +222,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                   onPressed: _busy ? null : _next,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.amber,
-                    disabledBackgroundColor: AppColors.amber.withValues(alpha: 0.5),
+                    disabledBackgroundColor: AppColors.amber.withValues(
+                      alpha: 0.5,
+                    ),
                     foregroundColor: AppColors.onAccent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(26),
@@ -254,10 +274,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       const Text(
         'This is how others will see you on EcoCast.',
         textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 14,
-          color: AppColors.textSecondary,
-        ),
+        style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
       ),
       const SizedBox(height: 32),
       TextField(
@@ -285,7 +302,10 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
             borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: AppColors.amber, width: 2),
           ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
         ),
       ),
       const SizedBox(height: 12),
@@ -293,10 +313,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
         controller: _bioController,
         maxLines: 3,
         maxLength: 150,
-        style: const TextStyle(
-          fontSize: 14,
-          color: AppColors.textPrimary,
-        ),
+        style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
         decoration: InputDecoration(
           hintText: 'Add a bio (optional)',
           hintStyle: const TextStyle(color: AppColors.textTertiary),
@@ -314,7 +331,10 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
             borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: AppColors.amber, width: 2),
           ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
         ),
       ),
     ];
@@ -337,10 +357,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       const Text(
         'Help others recognize you on EcoCast.',
         textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 14,
-          color: AppColors.textSecondary,
-        ),
+        style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
       ),
       const SizedBox(height: 40),
       Center(
@@ -361,7 +378,11 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                 : const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.camera_alt_outlined, size: 32, color: AppColors.textTertiary),
+                      Icon(
+                        Icons.camera_alt_outlined,
+                        size: 32,
+                        color: AppColors.textTertiary,
+                      ),
                       SizedBox(height: 4),
                       Text(
                         'Add Photo',
@@ -396,10 +417,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       const Text(
         'Choose at least 3 to personalize your feed.',
         textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 14,
-          color: AppColors.textSecondary,
-        ),
+        style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
       ),
       const SizedBox(height: 32),
       Wrap(

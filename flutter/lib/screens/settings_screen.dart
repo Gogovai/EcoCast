@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/router/app_routes.dart';
 import '../core/services/fcm_service.dart';
@@ -320,9 +321,7 @@ class _CreatorSection extends StatelessWidget {
         children: [
           _SettingRow(
             title: isCreator ? 'Creator Dashboard' : 'Become a Creator',
-            subtitle: isCreator
-                ? 'Balance, analytics and your studio'
-                : 'Fill in your details and request approval to host live rooms and publish podcasts',
+            subtitle: isCreator ? 'Balance, analytics and your studio' : 'Fill in your details and request approval to host live rooms and publish podcasts',
             trailing: isCreator
                 ? const Icon(
                     Icons.chevron_right_rounded,
@@ -1040,6 +1039,24 @@ class _AppearanceCard extends StatelessWidget {
   }
 }
 
+Future<void> _shareEcoCastApp(BuildContext context) async {
+  try {
+    await SharePlus.instance.share(
+      ShareParams(
+        text: 'Discover podcasts, live audio and creators on EcoCast.\nhttps://ecocast.vercel.app',
+        subject: 'Join me on EcoCast',
+      ),
+    );
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Could not open sharing. Please try again.'),
+      ),
+    );
+  }
+}
+
 class _AboutCard extends StatelessWidget {
   const _AboutCard();
 
@@ -1055,6 +1072,17 @@ class _AboutCard extends StatelessWidget {
               '1.0.0',
               style: TextStyle(fontSize: 12, color: AppColors.textDim),
             ),
+          ),
+          Divider(height: 1, thickness: 1, color: AppColors.divider),
+          _SettingRow(
+            title: 'Share EcoCast',
+            subtitle: 'Invite someone to use the app',
+            trailing: Icon(
+              Icons.ios_share_rounded,
+              size: 18,
+              color: AppColors.evergreenBright,
+            ),
+            onTap: () => _shareEcoCastApp(context),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
