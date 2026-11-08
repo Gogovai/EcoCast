@@ -49,3 +49,11 @@
 
 Preserve all worktree edits in `D:\Projects\EcoCast` and `D:\Projects\EcoCast-Validation`. Back up changed files, selectively restore updated files from `origin/fix/web-profile-privacy-rpc-20261107`, format them, run focused tests, full analyzer/tests/web release build, then real Chrome end-to-end.
 
+
+## 2026-11-08 VS Code follow-up: analyzer and engagement repairs
+
+- Local validation reported `undefined_method` for `ShareContent.audiobook` in `share_destination_links_test.dart`. Replaced that nonexistent factory with the supported `const ShareContent(type: ShareContentType.audiobook, ...)` constructor. This was the **sole analyzer error in the provided log**; the subsequent partial test compile failures do not yet establish other failing tests.
+- Separately, the running player logged `22P02 invalid input syntax for type uuid: "49"` when the engagement tracker flushed. Read-only Supabase schema verification confirmed `episodes."PublicId"` is bigint, `episodes."Id"` is uuid, `engagement_events.episode_id` is uuid, and episode public ID 49 exists.
+- Repaired `engagement_tracker.dart` to accept the numeric public ID from `player_provider.dart` and resolve unique IDs through `episodes` before writing analytics UUIDs. Failed database/network writes still requeue events; removed or unreadable episode identities are skipped instead of producing permanent invalid UUID retries.
+- Added `flutter/test/engagement_episode_uuid_test.dart` to verify the ID-to-UUID mapping and rejection of incomplete identity rows.
+- **Revalidation not yet complete:** user needs to selectively synchronize the four corrected files (including the new test) and rerun `flutter analyze`, the focused tests, the full suite and release build. Nothing here should trigger migration, GitHub Actions, a merge or a production deployment.
