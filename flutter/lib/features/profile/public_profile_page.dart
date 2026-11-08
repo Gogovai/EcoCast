@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -22,6 +21,8 @@ import '../../repositories/authentication_repository.dart';
 import '../../repositories/follow_repository.dart';
 import '../../repositories/podcast_repository.dart';
 import '../../repositories/profile_repository.dart';
+import '../../core/share/share_models.dart';
+import '../share/widgets/universal_share_sheet.dart';
 import 'profile_data.dart';
 import 'profile_widgets.dart';
 
@@ -223,9 +224,17 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   Future<void> _share() async {
     final profile = _profile;
     if (profile == null) return;
-    final url = 'https://ecocast.vercel.app/profile/${profile.username}';
-    await Clipboard.setData(ClipboardData(text: url));
-    if (mounted) _toast('Profile link copied');
+    await showUniversalShare(
+      context,
+      content: ShareContent.creatorProfile(
+        id: profile.username.replaceFirst('@', ''),
+        title: profile.displayName,
+        description: profile.bio,
+        thumbnailUrl: profile.avatarUrl,
+        creatorName: profile.displayName,
+        creatorHandle: profile.username,
+      ),
+    );
   }
 
   void _openOverflow() {
