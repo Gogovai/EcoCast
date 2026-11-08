@@ -350,9 +350,19 @@ class NotificationsNotifier extends Notifier<NotificationsState> {
       selected: const {},
       isSelectMode: false,
     );
-    unawaited(_repo.deleteAll().catchError((_) {
-      if (!_disposed) state = state.copyWith(items: before);
-    }));
+    unawaited(() async {
+      try {
+        await _repo.deleteAll();
+        // A deleted message must not reappear from Hive in offline mode.
+        try {
+          await _cache.remove(CacheArea.notifications, CacheArea.singleKey);
+        } catch (_) {
+          // Database delete already succeeded; do not roll it back locally.
+        }
+      } catch (_) {
+        if (!_disposed) state = state.copyWith(items: before);
+      }
+    }());
   }
 
   /// Selection-mode bulk action: 'read' | 'archive' | 'delete'.
