@@ -37,6 +37,7 @@ import '../../features/creator/withdrawal_page.dart';
 import '../../features/live/live_page.dart';
 import '../../features/live/live_room_screen.dart';
 import '../../features/settings/settings_subpages.dart';
+import '../../features/share/shared_episode_page.dart';
 import '../../features/onboarding/onboarding_page.dart';
 import '../../features/splash/splash_page.dart';
 import '../../features/wallet/wallet_page.dart';
@@ -152,6 +153,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.callback, pageBuilder: (_, state) => AppPageTransitions.fade(const OAuthCallbackPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.publicProfile, pageBuilder: (_, state) => AppPageTransitions.slideRight(CreatorProfileScreen(username: state.pathParameters['username']!), state.uri.toString())),
       GoRoute(path: AppRoutes.podcast, pageBuilder: (_, state) => AppPageTransitions.slideRight(PodcastDetailsScreen(podcastId: int.parse(state.pathParameters['id']!)), state.uri.toString())),
+      GoRoute(path: '/episode/:id', pageBuilder: (_, state) => AppPageTransitions.slideRight(SharedEpisodePage(publicId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0), state.uri.toString())),
       GoRoute(path: AppRoutes.playlist, pageBuilder: (_, state) => AppPageTransitions.slideRight(PlaylistDetailScreen(playlistId: int.parse(state.pathParameters['id']!)), state.uri.toString())),
       GoRoute(path: AppRoutes.player, pageBuilder: (_, state) => AppPageTransitions.slideUp(PlayerScreen(podcast: (state.extra as PlayerRouteArgs?)?.podcast, episode: (state.extra as PlayerRouteArgs?)?.episode), state.uri.toString())),
       GoRoute(path: AppRoutes.liveRoom, pageBuilder: (_, state) => AppPageTransitions.slideUp(LiveRoomScreen(room: (state.extra as LiveRoomRouteArgs?)?.room, isHost: (state.extra as LiveRoomRouteArgs?)?.isHost ?? false), state.uri.toString())),
