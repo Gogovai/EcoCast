@@ -141,17 +141,12 @@ class _ProfileToolbar extends StatelessWidget {
             onTap: onBack,
           ),
           const Spacer(),
-          _ToolbarButton(
-            icon: EcoCastIconType.share,
-            label: 'Share profile',
-            onTap: onShare ?? () {},
-          ),
-          const SizedBox(width: 8),
-          _ToolbarButton(
-            icon: EcoCastIconType.more,
-            label: 'More options',
-            onTap: () {},
-          ),
+          if (onShare != null)
+            _ToolbarButton(
+              icon: EcoCastIconType.share,
+              label: 'Share profile',
+              onTap: onShare!,
+            ),
         ],
       ),
     );
