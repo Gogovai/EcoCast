@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/router/app_routes.dart';
-import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_radius.dart';
-import '../../../core/widgets/google_logo.dart';
-import '../../../widgets/brand_logo.dart';
-import '../../../repositories/authentication_repository.dart';
+import '../../core/router/app_routes.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_radius.dart';
+import '../../core/widgets/google_logo.dart';
+import '../../widgets/brand_logo.dart';
+import '../../repositories/authentication_repository.dart';
 import 'auth_design_tokens.dart';
 
 /// Welcome screen — UXMagic layout with EcoCast theme and logo.
