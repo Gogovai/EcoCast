@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/share/share_models.dart';
+import '../features/share/widgets/universal_share_sheet.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../data/ecocast.dart';
@@ -689,14 +690,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 
   void _shareEpisode(Episode? episode, Podcast? podcast) {
-    if (episode == null) return;
-    final url = 'https://ecocast.vercel.app/episode/${episode.id}';
-    Clipboard.setData(ClipboardData(text: url));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Episode link copied to clipboard'),
-        duration: Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
+    if (episode == null || episode.id == null) return;
+    showUniversalShare(
+      context,
+      content: ShareContent.episode(
+        id: episode.id!.toString(),
+        title: episode.title,
+        description: episode.description,
+        thumbnailUrl: episode.artworkUrl ?? podcast?.cover,
+        creatorName: podcast?.creator,
+        creatorHandle: podcast?.creatorUsername,
+        durationSeconds: episode.durationSeconds,
       ),
     );
   }
