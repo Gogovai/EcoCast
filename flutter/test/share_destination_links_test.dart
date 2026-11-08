@@ -27,7 +27,7 @@ void main() {
         'https://ecocast.vercel.app/playlist/11',
       ),
       (
-        ShareContent.audiobook(id: '18', title: 'Audiobook'),
+        const ShareContent(type: ShareContentType.audiobook, id: '18', title: 'Audiobook'),
         'https://ecocast.vercel.app/audiobook/18',
       ),
     ];
