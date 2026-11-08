@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/widgets/google_logo.dart';
 import '../../../widgets/brand_logo.dart';
 import '../../../repositories/authentication_repository.dart';
@@ -104,7 +105,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 }
 
 // ─── Buttons ────────────────────────────────────────────────
-
+//
+// Use Material InkWell instead of a bare GestureDetector for proper mouse,
+// touch, keyboard activation and button semantics on Flutter Web.
 class _PrimaryButton extends StatelessWidget {
   const _PrimaryButton({required this.label, required this.onPressed});
 
@@ -113,13 +116,20 @@ class _PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onPressed,
-      child: Container(
-        height: 48,
-        decoration: AuthT.primaryBtnDec(),
-        child: Center(
-          child: Text(label, style: AuthT.bodyBold.copyWith(color: AuthT.bg)),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(AppRadius.l),
+        child: Ink(
+          height: 48,
+          decoration: AuthT.primaryBtnDec(),
+          child: Center(
+            child: Text(
+              label,
+              style: AuthT.bodyBold.copyWith(color: AuthT.bg),
+            ),
+          ),
         ),
       ),
     );
@@ -134,12 +144,16 @@ class _SecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onPressed,
-      child: Container(
-        height: 48,
-        decoration: AuthT.secondaryBtnDec(),
-        child: Center(child: Text(label, style: AuthT.bodyBold)),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(AppRadius.l),
+        child: Ink(
+          height: 48,
+          decoration: AuthT.secondaryBtnDec(),
+          child: Center(child: Text(label, style: AuthT.bodyBold)),
+        ),
       ),
     );
   }
@@ -153,21 +167,25 @@ class _GoogleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onPressed,
-      child: Container(
-        height: 48,
-        decoration: AuthT.googleBtnDec(),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const GoogleLogo(size: 20),
-            const SizedBox(width: AppSpacing.m),
-            Text(
-              loading ? 'Connecting…' : 'Continue with Google',
-              style: AuthT.bodyBold,
-            ),
-          ],
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: loading ? null : onPressed,
+        borderRadius: BorderRadius.circular(AppRadius.l),
+        child: Ink(
+          height: 48,
+          decoration: AuthT.googleBtnDec(),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const GoogleLogo(size: 20),
+              const SizedBox(width: AppSpacing.m),
+              Text(
+                loading ? 'Connecting…' : 'Continue with Google',
+                style: AuthT.bodyBold,
+              ),
+            ],
+          ),
         ),
       ),
     );
