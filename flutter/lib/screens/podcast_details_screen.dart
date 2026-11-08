@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../core/config/supabase_config.dart';
 import '../core/router/app_routes.dart';
+import '../core/share/share_models.dart';
+import '../features/share/widgets/universal_share_sheet.dart';
 import '../core/theme/app_radius.dart';
 import '../core/widgets/skeleton.dart';
 import '../data/ecocast.dart';
@@ -130,6 +132,17 @@ class PodcastDetailsScreen extends ConsumerWidget {
                             GlassIconButton(
                               icon: Icons.ios_share_outlined,
                               color: AppColors.textPrimary,
+                              onTap: podcast == null ? null : () => showUniversalShare(
+                                context,
+                                content: ShareContent.podcast(
+                                  id: podcast.id.toString(),
+                                  title: podcast.title,
+                                  description: podcast.description,
+                                  thumbnailUrl: podcast.cover,
+                                  creatorName: podcast.creator,
+                                  creatorHandle: podcast.creatorUsername,
+                                ),
+                              ),
                             ),
                             SizedBox(width: 12),
                             GlassIconButton(
