@@ -115,6 +115,7 @@ void main() {
             ]),
             200,
             headers: {'content-type': 'application/json'},
+          request: request,
           );
         }
         if (request.url.path.endsWith('/profiles')) {
@@ -125,9 +126,10 @@ void main() {
             }),
             403,
             headers: {'content-type': 'application/json'},
+          request: request,
           );
         }
-        return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        return http.Response('[]', 200, headers: {'content-type': 'application/json'}, request: request);
       }),
     );
     addTearDown(client.dispose);
@@ -169,6 +171,7 @@ void main() {
             }),
             200,
             headers: {'content-type': 'application/json'},
+          request: request,
           );
         }
         if (request.url.path.endsWith('/profiles')) {
@@ -176,9 +179,10 @@ void main() {
             jsonEncode({'id': 'creator-uuid', 'display_name': 'Creator'}),
             200,
             headers: {'content-type': 'application/json'},
+          request: request,
           );
         }
-        return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        return http.Response('[]', 200, headers: {'content-type': 'application/json'}, request: request);
       }),
     );
     addTearDown(client.dispose);
