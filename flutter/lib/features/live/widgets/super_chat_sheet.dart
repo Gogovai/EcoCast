@@ -60,6 +60,7 @@ class _SuperChatSheetState extends ConsumerState<_SuperChatSheet> {
   }
 
   Future<void> _send() async {
+    if (_busy) return;
     final text = _message.text.trim();
     if (text.isEmpty) {
       setState(() => _error = 'Add a message to your super chat.');

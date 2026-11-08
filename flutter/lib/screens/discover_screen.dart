@@ -10,6 +10,7 @@ import '../core/widgets/ecocast_icon.dart';
 import '../core/widgets/app_network_image.dart';
 import '../data/ecocast.dart';
 import '../features/discover/discover_models.dart';
+import '../features/discover/category_photography.dart';
 import '../features/discover/discovery_cards.dart';
 import '../features/home/home_data.dart';
 import '../features/home/home_models.dart';
@@ -270,19 +271,43 @@ class _Header extends ConsumerWidget {
               ],
             ),
             const SizedBox(width: 4),
-            GestureDetector(
-              onTap: () => context.push(AppRoutes.profile),
-              child: Container(
-                width: 38,
-                height: 38,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceSubtle,
-                  shape: BoxShape.circle,
+            Semantics(
+              button: true,
+              label: 'Open your profile',
+              child: Tooltip(
+                message: 'Your profile',
+                child: Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    onTap: () => context.push(AppRoutes.profile),
+                    customBorder: const CircleBorder(),
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: const BoxDecoration(
+                            color: AppColors.surfaceSubtle,
+                            shape: BoxShape.circle,
+                          ),
+                          child: avatar.isEmpty
+                              ? const EcoCastIcon(
+                                  EcoCastIconType.profile,
+                                  size: 21,
+                                )
+                              : AppNetworkImage(
+                                  url: avatarUrl(avatar, width: 120),
+                                  fit: BoxFit.cover,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                child: avatar.isEmpty
-                    ? const EcoCastIcon(EcoCastIconType.profile, size: 19)
-                    : AppNetworkImage(url: avatarUrl(avatar, width: 100)),
               ),
             ),
           ],
@@ -776,19 +801,21 @@ class _CreatorsGrid extends StatelessWidget {
           builder: (context, constraints) => DiscoveryGrid(
             children: filteredItems
                 .map(
-                  (c) => DiscoveryCard(
-                    coverUrl: c.avatar,
-                    title: c.name,
-                    subtitle: c.handle,
-                    metadata: '${c.followers} followers',
+                  (c) => CreatorDiscoveryCard(
+                    name: c.name,
+                    handle: normalizeHandle(c.handle),
+                    avatar: c.avatar,
+                    followers: c.followers,
+                    verified: c.verified,
                     width: _discoveryCardWidth(constraints.maxWidth),
-                    badge: c.verified ? '✓' : null,
-                    onTap: () => context.push(
-                      AppRoutes.publicProfile.replaceFirst(
-                        ':username',
-                        c.handle.replaceFirst('@', ''),
-                      ),
-                    ),
+                    onTap: normalizeHandle(c.handle).isEmpty
+                        ? null
+                        : () => context.push(
+                            AppRoutes.publicProfile.replaceFirst(
+                              ':username',
+                              Uri.encodeComponent(normalizeHandle(c.handle)),
+                            ),
+                          ),
                   ),
                 )
                 .toList(),
@@ -815,7 +842,7 @@ class _CategoriesGrid extends StatelessWidget {
             children: items
                 .map(
                   (c) => DiscoveryCard(
-                    coverUrl: '',
+                    coverUrl: categoryPhotoUrl(c.slug, name: c.name),
                     title: c.name,
                     subtitle: '${c.podcastCount} shows',
                     width: _discoveryCardWidth(constraints.maxWidth),

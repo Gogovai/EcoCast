@@ -77,13 +77,42 @@ void main() {
     },
   );
 
+  test('both blank overrides restore production fallback but never in staging', () {
+    const explicitUrl = String.fromEnvironment('SUPABASE_URL');
+    const explicitKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+    if (explicitUrl.trim().isNotEmpty || explicitKey.trim().isNotEmpty) return;
+
+    if (AppEnvironment.current == AppEnvironment.production) {
+      expect(SupabaseConfig.url, SupabaseConfig.productionUrl);
+      expect(SupabaseConfig.anonKey, SupabaseConfig.productionAnonKey);
+      expect(SupabaseConfig.isConfigured, isTrue);
+    } else {
+      expect(SupabaseConfig.url, isEmpty);
+      expect(SupabaseConfig.anonKey, isEmpty);
+      expect(SupabaseConfig.isConfigured, isFalse);
+    }
+  });
+
+  test('only one Supabase define supplied is rejected', () {
+    const explicitUrl = String.fromEnvironment('SUPABASE_URL');
+    const explicitKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+    if (explicitUrl.trim().isNotEmpty && explicitKey.trim().isEmpty) {
+      expect(SupabaseConfig.anonKey, isEmpty);
+      expect(SupabaseConfig.isConfigured, isFalse);
+    }
+    if (explicitKey.trim().isNotEmpty && explicitUrl.trim().isEmpty) {
+      expect(SupabaseConfig.url, isEmpty);
+      expect(SupabaseConfig.isConfigured, isFalse);
+    }
+  });
+
   test('isConfigured and configWarning are exact inverses', () {
     if (SupabaseConfig.isConfigured) {
       expect(SupabaseConfig.configWarning, isNull);
       expect(SupabaseConfig.url, isNot(contains('your-project')));
       expect(SupabaseConfig.anonKey, isNot(contains('your-anon')));
     } else {
-      // Only reachable when placeholder credentials are supplied via defines.
+      // When a build has incomplete or placeholder credentials.
       expect(SupabaseConfig.configWarning, isNotNull);
     }
   });

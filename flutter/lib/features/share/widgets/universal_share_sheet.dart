@@ -359,6 +359,21 @@ class _UniversalShareContentState
   @override
   Widget build(BuildContext context) {
     final shareService = ref.read(shareServiceProvider);
+    // Show and copy exactly the same deep link used by destinations. The
+    // original sheet displayed a plain URL even when a timestamp/referral
+    // link was actually shared elsewhere.
+    final shareLink = widget.initialPositionSeconds != null &&
+            widget.content.type == ShareContentType.episode
+        ? shareService.generateTimestampShareUrl(
+            widget.content,
+            widget.initialPositionSeconds!,
+          )
+        : widget.referrerId != null
+            ? shareService.generateReferralShareUrl(
+                widget.content,
+                widget.referrerId!,
+              )
+            : shareService.generateShareUrl(widget.content);
 
     return CustomScrollView(
       controller: widget.scrollController,
@@ -381,7 +396,7 @@ class _UniversalShareContentState
               AppSpacing.m,
             ),
             child: _LinkBar(
-              link: shareService.generateShareUrl(widget.content),
+              link: shareLink,
               copied: _copied,
               onCopy: () => _copyLink(shareService),
             ),
@@ -429,7 +444,7 @@ class _UniversalShareContentState
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
               child: _QrCodeWidget(
                 key: widget.qrKey,
-                data: shareService.generateShareUrl(widget.content),
+                data: shareLink,
                 onToggle: () => widget.onQrCodeToggle(!widget.showQrCode),
               ),
             ),
@@ -460,7 +475,12 @@ class _UniversalShareContentState
   }
 
   Future<void> _copyLink(ShareService service) async {
-    final result = await service.copyLink(widget.content);
+    final result = await service.shareToPlatform(
+      SharePlatform.copyLink,
+      widget.content,
+      positionSeconds: widget.initialPositionSeconds,
+      referrerId: widget.referrerId,
+    );
     if (result.success) {
       setState(() => _copied = true);
       _copyResetTimer?.cancel();

@@ -420,10 +420,15 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
     final profile = await _client
         .from('profiles')
         .select(
-          'display_name,username,bio,avatar_url,cover_url,website,contact_email,country,created_at',
+          'display_name,username,bio,avatar_url,cover_url,website,country,created_at',
         )
         .eq('id', userId)
         .maybeSingle();
+    // Contact email must never be loaded through public profile SELECT.
+    final sensitive = await _client.rpc('get_my_profile_sensitive');
+    final privateProfile = sensitive is Map
+        ? Map<String, dynamic>.from(sensitive)
+        : <String, dynamic>{};
     final creator = await _client
         .from('creator_profiles')
         .select(
@@ -451,7 +456,7 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
       avatarUrl: profile?['avatar_url'] as String?,
       coverUrl: profile?['cover_url'] as String?,
       website: profile?['website'] as String?,
-      contactEmail: profile?['contact_email'] as String?,
+      contactEmail: privateProfile['contact_email'] as String?,
       country: profile?['country'] as String? ?? '',
       joined: '${dbDateTime(profile?['created_at'])?.year ?? ''}',
       categories: categories,

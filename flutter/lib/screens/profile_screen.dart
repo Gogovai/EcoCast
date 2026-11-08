@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
 import '../core/services/app_user.dart';
-import '../core/widgets/app_network_image.dart';
+import '../core/widgets/avatar.dart';
 import '../data/ecocast.dart';
 import '../features/library/playlist_data.dart' show Playlist;
 import '../features/profile/profile_data.dart';
@@ -124,9 +124,8 @@ class _ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatar = avatarUrl.trim().isEmpty
-        ? '1494790108377-be9c29b29330'
-        : avatarUrl.trim();
+    // Never display a stock-photo identity for a user who has no avatar.
+    final avatar = avatarUrl.trim();
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       child: Column(
@@ -171,28 +170,9 @@ class _ProfileHeader extends StatelessWidget {
                     width: 2,
                   ),
                 ),
-                child: ClipOval(
-                  child: AppNetworkImage(
-                    url: artworkUrl(avatar, width: 256),
-                    cacheBuster: avatarUrl.isNotEmpty
-                        ? avatarUrl.hashCode.toString()
-                        : null,
-                  ),
-                ),
+                child: Avatar(photoId: avatar, size: 112),
               ),
-              Positioned(
-                right: 4,
-                bottom: 4,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: AppColors.evergreen,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.background, width: 2),
-                  ),
-                  child: const Icon(Icons.check, size: 14, color: Colors.white),
-                ),
-              ),
+
             ],
           ),
           const SizedBox(height: 16),

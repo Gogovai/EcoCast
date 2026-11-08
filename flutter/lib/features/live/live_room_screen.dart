@@ -631,11 +631,19 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           },
         );
         final resultData = result.data;
-        if (resultData is Map && resultData['ok'] == false) {
+        if (resultData is! Map || resultData['ok'] != true) {
           throw StateError(
-            resultData['error']?.toString() ??
-                'The recording service rejected finalization.',
+            resultData is Map && resultData['error'] != null
+                ? resultData['error'].toString()
+                : 'The recording service did not confirm finalization.',
           );
+        }
+        final rawEpisodeId = resultData['episode_public_id'];
+        final episodeId = rawEpisodeId is num
+            ? rawEpisodeId.toInt()
+            : int.tryParse(rawEpisodeId?.toString() ?? '');
+        if (episodeId == null || episodeId <= 0) {
+          throw StateError('The recording service did not return a valid episode ID.');
         }
         return true;
       } catch (error) {
@@ -1014,6 +1022,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                 ? CreatorLiveRoomLayout(
                     room: room,
                     onExitRequest: _handleExitRequest,
+                    onEndRequest: () => _endHostRoom(),
                   )
                 : PodbeanLiveRoomLayout(
                     room: room,

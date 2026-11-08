@@ -25,6 +25,9 @@
           mimeType = 'audio/webm';
         } else if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) {
           mimeType = 'audio/ogg;codecs=opus';
+        } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+          // Safari frequently supports MP4/AAC recording but not WebM/OGG.
+          mimeType = 'audio/mp4';
         } else {
           console.error('[LiveRecorder] No supported MIME type');
           return false;

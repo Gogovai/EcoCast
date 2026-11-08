@@ -39,8 +39,12 @@ class AppUser {
   final UserRole role;
 
   /// Display name with fallback.
-  String get displayName =>
-      fullName.isNotEmpty ? fullName : email.split('@').first;
+  String get displayName {
+    final name = fullName.trim();
+    if (name.isNotEmpty) return name;
+    final emailName = email.split('@').first.trim();
+    return emailName.isNotEmpty ? emailName : 'Listener';
+  }
 
   /// Whether this account has the Creator role (backend `users.role`).
   ///
@@ -56,7 +60,7 @@ class AppUser {
   /// Initials for avatar placeholder.
   String get initials {
     final parts = displayName.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty) return 'U';
+    if (parts.isEmpty || parts.first.isEmpty) return 'U';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
@@ -75,6 +79,7 @@ class AppUser {
       fullName: fullName ?? this.fullName,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       username: username ?? this.username,
+      phone: phone,
       role: role ?? this.role,
     );
   }

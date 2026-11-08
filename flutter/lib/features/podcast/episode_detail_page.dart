@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import '../../data/ecocast.dart' show artworkUrl;
 
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/share/share_models.dart';
+import '../share/widgets/universal_share_sheet.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_shadows.dart';
@@ -107,18 +108,20 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
   }
 
   void _share() {
-    final id = widget.episode.id ?? 0;
-    Clipboard.setData(
-      ClipboardData(text: 'https://ecocast.vercel.app/episode/$id'),
+    final episode = widget.episode;
+    if (episode.id == null) return;
+    showUniversalShare(
+      context,
+      content: ShareContent.episode(
+        id: episode.id!.toString(),
+        title: episode.title,
+        description: episode.description,
+        thumbnailUrl: episode.artworkUrl ?? widget.podcast.cover,
+        creatorName: widget.podcast.creator,
+        creatorHandle: widget.podcast.creatorUsername,
+        durationSeconds: episode.durationSeconds,
+      ),
     );
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Link copied'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
   }
 
   void _playEpisode() {

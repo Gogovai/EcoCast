@@ -1068,7 +1068,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (episodeId == null) return;
     EngagementTracker.instance.record(
       eventType: eventType,
-      episodeId: episodeId.toString(),
+      episodeId: episodeId,
       positionSeconds: state.positionSeconds.toDouble(),
     );
   }

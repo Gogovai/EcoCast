@@ -7,7 +7,19 @@ check which section it is in first.
 
 ---
 
-## 0. Latest application-wide audit (2026-10-19)
+## Current web-first checkpoint (2026-11-07) — DRAFT, NOT RELEASED
+
+Start here: [WEB_RELEASE_HANDOFF_2026-11-07.md](WEB_RELEASE_HANDOFF_2026-11-07.md) is the current end-to-end checklist from splash/login to logout and the VS Code local validation boundary. The active work is draft GitHub [PR #77](https://github.com/Gogovai/EcoCast/pull/77) on `fix/web-profile-privacy-rpc-20261107`.
+
+Supporting live-backed checkpoints: [WEB_FIRST_BACKEND_REMEDIATION_2026-11-07.md](WEB_FIRST_BACKEND_REMEDIATION_2026-11-07.md) and [MEDIA_UPLOAD_LIVE_RECORDING_AUDIT_2026-11-07.md](MEDIA_UPLOAD_LIVE_RECORDING_AUDIT_2026-11-07.md).
+
+Supabase is healthy, 128 production migrations were recorded, seven compatible missing tables were restored, and the ended-room-state trigger and two FK indexes were applied. The source fixes for stage invitation accept/decline, room layouts, MP3 upload, profiles, auth fail-closed handling and recording recovery are **not yet compiled**. The production draft audio bucket is still publicly readable by direct URL. Super Chat financial SQL, authenticated-user privacy cutover, LiveKit worker deployment and two-participant E2E require further proof. Payment secrets and native/Play Store releases were deferred. **HOLD: do not merge or certify production readiness from source inspection alone.**
+
+A Windows VS Code test runner is at `scripts/validate_ecocast_web.ps1`. The historical October/August reports below describe prior snapshots, **not** current master or current draft status.
+
+---
+
+## 0. Historical application-wide audit (2026-10-19)
 
 `MERGE_VERIFICATION_2026-10-19.md` — documents how the audit fixes were
 reconciled onto `master` (`728d536`, fast-forward, no history rewrite): the
@@ -28,10 +40,10 @@ merge verification document for how its findings map onto `master` today.
 
 ---
 
-## 1. Current production status (authoritative today)
+## 1. Previous production reference documents (August 2026 snapshot)
 
-These documents reflect the code as of **August 16, 2026** and are the ones
-to rely on for day-to-day work and deployments.
+These documents reflect the code as of **August 16, 2026** and are useful background only.
+For current release readiness, use the 2026-11-07 checkpoint above.
 
 | Document | What it covers |
 |---|---|

@@ -1,3 +1,5 @@
+-- Exact SQL captured from the migration recorded in production Supabase.
+-- Canonical version: 20261104151359; recorded name: full_app_audit_repairs.
 -- EcoCast production-audit repairs.
 -- This migration is committed to the feature branch only. It has NOT been
 -- applied to any Supabase project.
@@ -892,3 +894,4 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.record_play(uuid, integer, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.record_play(uuid, integer, integer) TO authenticated;
+

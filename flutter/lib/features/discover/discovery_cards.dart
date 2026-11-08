@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/app_network_image.dart';
+import '../../core/widgets/avatar.dart';
 import '../../core/widgets/ecocast_icon.dart';
 import '../../data/ecocast.dart';
 import '../../features/home/home_data.dart' show Podcast;
@@ -49,6 +50,114 @@ class DiscoveryCardDimensions {
   static const double titleMaxLines = 2;
   static const double subtitleMaxLines = 1;
   static const double metadataMaxLines = 1;
+}
+
+/// Creator identity is not square podcast cover art. Use a circular avatar,
+/// readable handle and verified status so users can distinguish a person from
+/// a podcast in dense responsive Discover grids.
+class CreatorDiscoveryCard extends StatelessWidget {
+  const CreatorDiscoveryCard({
+    super.key,
+    required this.name,
+    required this.handle,
+    required this.avatar,
+    required this.followers,
+    required this.verified,
+    required this.width,
+    this.onTap,
+  });
+
+  final String name;
+  final String handle;
+  final String avatar;
+  final String followers;
+  final bool verified;
+  final double width;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final avatarSize = (width * 0.45).clamp(52.0, 80.0).toDouble();
+    return Semantics(
+      button: onTap != null,
+      enabled: onTap != null,
+      label: '$name, @$handle, $followers followers'
+          '${verified ? ', verified creator' : ''}',
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.m),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.m),
+          child: Container(
+            width: width,
+            constraints: const BoxConstraints(minHeight: 206),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(AppRadius.m),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Avatar(photoId: avatar.trim(), size: avatarSize),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name.trim().isEmpty ? 'Creator' : name.trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (verified) ...[
+                      const SizedBox(width: 3),
+                      const Icon(
+                        Icons.verified_rounded,
+                        size: 15,
+                        color: AppColors.evergreenBright,
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  handle.isEmpty ? 'Creator profile' : '@$handle',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '$followers followers',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textTertiary,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A square discovery card with cover art and metadata — matches Spotify/Apple Podcasts style

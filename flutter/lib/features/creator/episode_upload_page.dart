@@ -1837,7 +1837,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
             ),
             const SizedBox(height: AppSpacing.xxl),
             Text(
-              'Episode Published!',
+              state.draft.visibility == EpisodeVisibility.private
+                  ? 'Episode Saved as Draft!'
+                  : state.draft.visibility == EpisodeVisibility.scheduled
+                  ? 'Episode Scheduled!'
+                  : 'Episode Published!',
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.titleL,

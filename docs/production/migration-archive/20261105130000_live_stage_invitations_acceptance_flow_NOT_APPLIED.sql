@@ -1,3 +1,5 @@
+-- Archived pre-canonical revision. Not applied in production; do not replay automatically.
+-- Replaced by the actual applied migration 20261105142204.
 create table if not exists public.live_stage_invitations (
   id uuid primary key default gen_random_uuid(),
   room_id uuid not null references public.live_audio_rooms("Id") on delete cascade,

@@ -74,30 +74,38 @@ class ShareNotifier extends Notifier<ShareSheetState> {
     _roomId = roomId;
     _refreshTimer?.cancel();
     state = const ShareSheetState();
+
     try {
-      final results = await Future.wait([
-        _repo.getShareLink(roomId),
-        _repo.getInviteCode(roomId),
-        _repo.getShareStats(roomId),
-        _repo.getRecentShares(roomId),
-      ]);
+      // The invitation link is the primary reason to open this sheet.
+      // Analytics, invite codes, or recent-share failures must never block it.
+      final link = await _repo.getShareLink(roomId);
       if (!ref.mounted || _roomId != roomId) return;
-      state = state.copyWith(
-        shareLink: results[0] as String,
-        inviteCode: results[1] as String,
-        stats: () => results[2] as ShareStats,
-        recentShares: results[3] as List<ShareEvent>,
-        isLoading: false,
-      );
+      state = state.copyWith(shareLink: link, isLoading: false);
+
       _refreshTimer = Timer.periodic(const Duration(seconds: 3), (_) {
         final id = _roomId;
         if (id != null && ref.mounted) _refreshStats(id);
       });
+
+      final details = await Future.wait<dynamic>([
+        _repo.getInviteCode(roomId).catchError((_) => ''),
+        _repo.getShareStats(roomId).then<ShareStats?>(
+          (stats) => stats,
+          onError: (_) => null,
+        ),
+        _repo.getRecentShares(roomId).catchError((_) => <ShareEvent>[]),
+      ]);
+      if (!ref.mounted || _roomId != roomId) return;
+      state = state.copyWith(
+        inviteCode: details[0] as String,
+        stats: () => details[1] as ShareStats?,
+        recentShares: details[2] as List<ShareEvent>,
+      );
     } catch (_) {
       if (!ref.mounted || _roomId != roomId) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: () => 'Could not load sharing options. Please retry.',
+        errorMessage: () => 'Could not load the room link. Please retry.',
       );
     }
   }

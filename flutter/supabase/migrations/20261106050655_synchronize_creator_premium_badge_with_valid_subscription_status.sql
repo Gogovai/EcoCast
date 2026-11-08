@@ -1,6 +1,4 @@
--- Production-applied 2026-11-06. Keep creator premium badges in sync with
--- paid subscription status and non-null future expiration; do not treat
--- incomplete, past_due, canceled or expired subscriptions as verified.
+-- Production migration recovered from recorded Supabase SQL; version 20261106050655.
 CREATE OR REPLACE FUNCTION public.grant_premium(p_user_id uuid, p_plan text, p_stripe_session text, p_period_end timestamp with time zone DEFAULT NULL::timestamp with time zone, p_stripe_subscription text DEFAULT NULL::text, p_stripe_customer text DEFAULT NULL::text, p_status text DEFAULT 'active'::text)
  RETURNS jsonb
  LANGUAGE plpgsql

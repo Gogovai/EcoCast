@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,6 +6,8 @@ import '../../core/animations/app_animations.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/icons/icon_sizes.dart';
 import '../../core/router/app_routes.dart';
+import '../../core/share/share_models.dart';
+import '../share/widgets/universal_share_sheet.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_gradients.dart';
 import '../../core/theme/app_radius.dart';
@@ -164,17 +165,19 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
   }
 
   void _onShare() {
-    final title = _podcast?.title ?? 'Podcast';
-    final id = int.tryParse(widget.podcastId) ?? 0;
-    Clipboard.setData(ClipboardData(text: 'https://ecocast.vercel.app/podcast/$id'));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Link to "$title" copied'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    final podcast = _podcast;
+    if (podcast == null) return;
+    showUniversalShare(
+      context,
+      content: ShareContent.podcast(
+        id: podcast.id.toString(),
+        title: podcast.title,
+        description: podcast.description,
+        thumbnailUrl: podcast.cover,
+        creatorName: podcast.creator,
+        creatorHandle: podcast.creatorUsername,
+      ),
+    );
   }
 
   @override

@@ -14,7 +14,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Awaitable, Callable
 from urllib.parse import unquote, urlsplit
 
 import httpx
@@ -74,6 +74,23 @@ async def _announce_audio_publisher(
     """Register command handling before exposing confirmed playback as ready."""
     room.on("data_received", handler)
     await _set_publisher_state(room, "playing", command_id)
+
+
+def _wrap_async_data_handler(
+    handler: Callable[..., Awaitable[None]],
+    pending_tasks: set[asyncio.Task[None]],
+) -> Callable[..., None]:
+    """LiveKit Room.on rejects coroutine callbacks; schedule work synchronously.
+
+    Retain spawned tasks until completion, and allow the entrypoint to cancel
+    them before closing the room/player. Never pass `async def` to Room.on.
+    """
+    def on_data_received(packet: Any, *args: Any) -> None:
+        task = asyncio.create_task(handler(packet, *args))
+        pending_tasks.add(task)
+        task.add_done_callback(pending_tasks.discard)
+
+    return on_data_received
 
 
 def _decode_signed_command(packet: Any, secret: str) -> dict[str, Any] | None:
@@ -173,7 +190,8 @@ async def _download_audio(url: str) -> str:
         if total == 0:
             raise ValueError("The selected audio file is empty.")
         return path
-    except Exception:
+    except BaseException:
+        # Task cancellation must also release partially downloaded music.
         try:
             os.unlink(path)
         except OSError:
@@ -219,6 +237,7 @@ async def entrypoint(ctx: JobContext) -> None:
     player = None
     playback = None
     playback_task = None
+    command_tasks: set[asyncio.Task[None]] = set()
     try:
         await ctx.connect()
         try:
@@ -334,6 +353,10 @@ async def entrypoint(ctx: JobContext) -> None:
             )
             await asyncio.sleep(0.75)
             if playback_task.done():
+                try:
+                    os.unlink(new_path)
+                except OSError:
+                    pass
                 await _set_publisher_state(ctx.room, "error", command_id)
                 logger.error("Requested background audio failed during startup")
                 return
@@ -350,10 +373,19 @@ async def entrypoint(ctx: JobContext) -> None:
         # The Edge Function treats this metadata as proof that the worker is
         # ready to receive targeted volume/play commands.
         await _announce_audio_publisher(
-            ctx.room, apply_command, initial_command_id
+            ctx.room,
+            _wrap_async_data_handler(apply_command, command_tasks),
+            initial_command_id,
         )
         await ctx.wait_for_disconnect()
     finally:
+        # Cancel in-flight signed commands before tearing down the player and
+        # unlinking temporary audio files. Otherwise late callbacks can race
+        # with cleanup and publish stale state.
+        for task in tuple(command_tasks):
+            task.cancel()
+        if command_tasks:
+            await asyncio.gather(*command_tasks, return_exceptions=True)
         if playback_task is not None:
             playback_task.cancel()
             await asyncio.gather(playback_task, return_exceptions=True)

@@ -11,6 +11,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'core/config/app_environment.dart';
 import 'core/config/supabase_config.dart';
 import 'core/services/fcm_service.dart';
 import 'core/theme/app_theme.dart';
@@ -32,6 +33,15 @@ Future<void> main() async {
   final configWarning = SupabaseConfig.configWarning;
   if (configWarning != null) debugPrint('EcoCast config: $configWarning');
 
+  // A misconfigured production build must never fall through to demo/mock
+  // authentication. Show a real error instead of a fake working app.
+  if (SupabaseConfig.env == AppEnvironment.production &&
+      !SupabaseConfig.isConfigured) {
+    _showBackendUnavailable();
+    return;
+  }
+
+  var supabaseInitialized = false;
   // Keep optional Firebase web SDK loading from delaying the first frame.
   await Future.wait([
     Hive.initFlutter(),
@@ -45,11 +55,18 @@ Future<void> main() async {
               authFlowType: AuthFlowType.pkce,
             ),
           );
+          supabaseInitialized = true;
         } catch (e) {
           debugPrint('Supabase init error: $e');
         }
       }(),
   ]);
+
+  if (SupabaseConfig.env == AppEnvironment.production &&
+      !supabaseInitialized) {
+    _showBackendUnavailable();
+    return;
+  }
 
   final darkTheme = AppTheme.dark;
   assert(darkTheme.brightness == Brightness.dark);
@@ -107,4 +124,43 @@ Future<void> _backgroundInit(ProviderContainer container) async {
   // predates the OAuth picture sync (stage/header avatars fell back to the
   // generic person icon). Avatar-only and failure-tolerant.
   unawaited(SupabaseAuthenticationRepository.backfillAvatarFromMetadata());
+}
+
+void _showBackendUnavailable() {
+  runApp(
+    const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: Color(0xFF111315),
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.cloud_off_outlined, size: 48, color: Colors.white70),
+                SizedBox(height: 16),
+                Text(
+                  'EcoCast is temporarily unavailable',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'The secure service could not initialize. '
+                  'Refresh the page or reopen EcoCast to retry.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

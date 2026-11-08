@@ -87,16 +87,21 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
 
   /// Invites an existing member onto the stage.
   Future<void> _inviteMember(AudienceMember member, {String? role}) async {
+    if (ref.read(liveHostProvider).busy) return;
     final notifier = ref.read(liveHostProvider.notifier);
-    if (role != null) {
-      await notifier.setMemberRole(member.id, role);
-    } else {
-      await notifier.inviteSpeaker(member.id);
-    }
+    // A listener must consent before becoming an active speaker. A direct
+    // co-host role change bypasses the pending-invite acceptance flow and
+    // can unexpectedly grant microphone privileges.
+    await notifier.inviteSpeaker(member.id);
     if (!mounted) return;
+    final error = ref.read(liveHostProvider).error;
+    if (error != null) {
+      _toast('Could not invite ${member.name}: $error');
+      return;
+    }
     _toast(
       role != null
-          ? '${member.name} added as co-host'
+          ? '${member.name} invited. Promote to co-host after they accept.'
           : '${member.name} invited to the stage',
     );
   }
@@ -397,46 +402,40 @@ class _MemberRow extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
-            onTap: busy ? null : onMakeCoHost,
-            behavior: HitTestBehavior.opaque,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppSpacing.s,
-                vertical: AppSpacing.xs,
+          Tooltip(
+            message: 'Invite as speaker, then promote to co-host after acceptance',
+            child: TextButton(
+              onPressed: busy ? null : onMakeCoHost,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(62, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                foregroundColor: AppColors.onImageSecondary,
               ),
-              child: Text(
+              child: const Text(
                 'Co-host',
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.caption,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.onImageSecondary,
                 ),
               ),
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
-          GestureDetector(
-            onTap: busy ? null : onInvite,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.m,
-                vertical: AppSpacing.xsPlus,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.eco.withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(AppRadius.circle),
-              ),
-              child: const Text(
-                'Invite',
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.caption,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                ),
+          FilledButton(
+            onPressed: busy ? null : onInvite,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(66, 48),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s),
+              backgroundColor: AppColors.eco,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text(
+              'Invite',
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.caption,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),

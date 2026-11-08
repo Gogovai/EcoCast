@@ -36,10 +36,13 @@ class CreatorLiveRoomLayout extends ConsumerStatefulWidget {
     super.key,
     required this.room,
     required this.onExitRequest,
+    required this.onEndRequest,
   });
 
   final LiveRoom room;
   final VoidCallback onExitRequest;
+  /// The parent owns the full Egress-finalize → room-end → LiveKit-close flow.
+  final Future<void> Function() onEndRequest;
 
   @override
   ConsumerState<CreatorLiveRoomLayout> createState() =>
@@ -296,7 +299,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       final elapsed = _recordingStartedAt == null
           ? 0
           : DateTime.now().difference(_recordingStartedAt!).inSeconds;
-      if (_serverRecordingActive) {
+      // After a page reload the local Egress flag resets, but the room's
+      // persisted IsRecording state can still represent an active Egress job.
+      if (_serverRecordingActive ||
+          ((host?.isRecording ?? false) &&
+              !LiveRecorder.instance.isRecording)) {
         late final String storagePath;
         late final String mimeType;
         var recordingDurationSeconds = elapsed;
@@ -307,17 +314,32 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             body: {'action': 'stop', 'room_id': widget.room.id},
           );
           final data = response.data;
-          storagePath = data is Map
-              ? (data['storage_path'] as String? ?? '')
-              : '';
-          mimeType = data is Map && data['mime_type'] is String
+          // A 202 response includes a reserved path, not yet a playable file.
+          // Keep recording controls active until Storage upload completes.
+          if (data is Map && data['pending'] == true) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text(
+                  'Recording is still uploading. Tap Stop Recording again to finish saving.',
+                )),
+              );
+            }
+            return;
+          }
+          if (data is! Map || data['ok'] != true) {
+            throw StateError(data is Map && data['error'] is String
+                ? data['error'] as String
+                : 'LiveKit Egress did not confirm a completed recording.');
+          }
+          storagePath = data['storage_path'] as String? ?? '';
+          mimeType = data['mime_type'] is String
               ? (data['mime_type'] as String)
                     .split(';')
                     .first
                     .trim()
                     .toLowerCase()
               : 'audio/mpeg';
-          if (data is Map && data['duration_seconds'] is num) {
+          if (data['duration_seconds'] is num) {
             recordingDurationSeconds = (data['duration_seconds'] as num)
                 .round();
           }
@@ -330,7 +352,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  'The mixed recording is still being finalized. Try End Recording again.',
+                  'Could not finish mixed recording. Check LiveKit Egress and retry End Recording.',
                 ),
               ),
             );
@@ -469,13 +491,16 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       final client = SupabaseConfig.tryResolveClient();
       if (client == null) throw StateError('Supabase unavailable');
       final roomId = widget.room.id;
-      final ext = mimeType.contains('webm')
-          ? 'webm'
-          : mimeType.contains('ogg')
-          ? 'ogg'
-          : mimeType.contains('mp4')
-          ? 'm4a'
-          : 'webm';
+      final normalizedMime = mimeType.split(';').first.trim().toLowerCase();
+      final ext = switch (normalizedMime) {
+        'audio/webm' => 'webm',
+        'audio/ogg' => 'ogg',
+        'audio/mp4' => 'm4a',
+        'audio/mpeg' => 'mp3',
+        'audio/aac' => 'aac',
+        'audio/wav' || 'audio/x-wav' => 'wav',
+        _ => throw StateError('Unsupported recording format: $normalizedMime'),
+      };
       final userId = client.auth.currentUser?.id;
       if (userId == null) throw StateError('User not authenticated');
       final storagePath =
@@ -487,7 +512,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             Uint8List.fromList(bytes),
             fileOptions: FileOptions(
               upsert: false,
-              contentType: mimeType.split(';').first.trim(),
+              contentType: normalizedMime,
             ),
           );
       await _finalizeRecordingPath(storagePath, duration, mimeType);
@@ -525,6 +550,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     int? episodeId;
     final data = result.data;
     if (data is Map) {
+      if (data['ok'] != true) {
+        throw StateError(data['error'] is String
+            ? data['error'] as String
+            : 'Recording was not finalized by the server.');
+      }
       final rawEpisodeId = data['episode_public_id'] ??
           data['episode_id'] ??
           data['episodeId'] ??
@@ -541,11 +571,13 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             : int.tryParse(rawNestedId?.toString() ?? '');
       }
     }
+    if (episodeId == null || episodeId <= 0) {
+      throw StateError('The recording server did not return a valid episode ID.');
+    }
     if (!mounted) return;
     final mins = duration ~/ 60;
     final secs = duration % 60;
-    if (episodeId != null && episodeId > 0) {
-      _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
+    _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -553,15 +585,6 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           ),
         ),
       );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Recording saved (${mins}m ${secs}s) — open Creator Studio to finish',
-          ),
-        ),
-      );
-    }
   }
 
   void _prevVerse() {
@@ -632,10 +655,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             child: const Text('Cancel', style: CR.bodyBold),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
-              ref.read(liveHostProvider.notifier).endLive();
-              widget.onExitRequest();
+              // Never end the database room directly here. The parent must
+              // save any active mixed recording and close LiveKit first.
+              await widget.onEndRequest();
             },
             child: const Text(
               'End',
@@ -656,6 +680,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       LiveRoomSettingsScreen(
         room: widget.room,
         onExitRequest: widget.onExitRequest,
+        onEndRequest: widget.onEndRequest,
       ),
     );
   }

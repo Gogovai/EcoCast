@@ -22,10 +22,13 @@ class LiveRoomSettingsScreen extends ConsumerStatefulWidget {
     super.key,
     required this.room,
     this.onExitRequest,
+    this.onEndRequest,
   });
 
   final LiveRoom room;
   final VoidCallback? onExitRequest;
+  /// Finalize Egress, end room in Supabase, then disconnect LiveKit.
+  final Future<void> Function()? onEndRequest;
 
   @override
   ConsumerState<LiveRoomSettingsScreen> createState() =>
@@ -82,7 +85,7 @@ class _LiveRoomSettingsScreenState
       setState(() => _uploadingBackdrop = true);
       await ref
           .read(liveHostProvider.notifier)
-          .setRoomCover(bytes, picked.path.split('.').last.toLowerCase());
+          .setRoomCover(bytes, picked.name.split('.').last.toLowerCase());
       if (!mounted) return;
       final error = ref.read(liveHostProvider).error;
       if (error != null) throw StateError(error);
@@ -126,12 +129,13 @@ class _LiveRoomSettingsScreenState
 
   Future<void> _uploadSong() async {
     if (_musicUploading || ref.read(liveHostProvider).busy) return;
+    setState(() => _musicUploading = true);
     try {
       final file = await openFile(acceptedTypeGroups: const [_audioTypes]);
       if (file == null) return;
       if (!mounted) return;
       final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) return;
+      if (bytes.isEmpty) throw StateError('The selected background music file is empty.');
       if (bytes.length > 25 * 1024 * 1024) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -148,17 +152,21 @@ class _LiveRoomSettingsScreenState
       final userId = client.auth.currentUser?.id;
       if (userId == null) throw StateError('Sign in to upload music.');
 
-      setState(() => _musicUploading = true);
-
       final dot = file.name.lastIndexOf('.');
-      final ext = dot < 0 ? 'mp3' : file.name.substring(dot + 1).toLowerCase();
+      if (dot < 0 || dot == file.name.length - 1) {
+        throw StateError('Choose an MP3, WAV, M4A, AAC or OGG audio file.');
+      }
+      final ext = file.name.substring(dot + 1).toLowerCase();
+      if (!const {'mp3', 'wav', 'm4a', 'aac', 'ogg'}.contains(ext)) {
+        throw StateError('Unsupported background audio file type: $ext');
+      }
       final contentType = switch (ext) {
         'mp3' => 'audio/mpeg',
         'wav' => 'audio/wav',
         'm4a' => 'audio/mp4',
         'aac' => 'audio/aac',
         'ogg' => 'audio/ogg',
-        _ => 'audio/mpeg',
+        _ => throw StateError('Unsupported background audio format: $ext'),
       };
       final path =
           '$userId/bg-music/${DateTime.now().millisecondsSinceEpoch}.$ext';
@@ -190,12 +198,13 @@ class _LiveRoomSettingsScreenState
         );
       }
     } catch (e) {
-      if (mounted) setState(() => _musicUploading = false);
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Could not upload music: $e')));
       }
+    } finally {
+      if (mounted) setState(() => _musicUploading = false);
     }
   }
 
@@ -1687,15 +1696,15 @@ class _LiveRoomSettingsScreenState
       ),
     );
     if (!mounted || confirmed != true) return;
-    await ref.read(liveHostProvider.notifier).endLive();
-    if (!mounted) return;
-    final error = ref.read(liveHostProvider).error;
-    if (error != null) {
-      _showMessage('Could not end live session: $error');
+    final endRequest = widget.onEndRequest;
+    if (endRequest == null) {
+      _showMessage('End the room using the host controls.');
       return;
     }
+    // Pop settings first, then let the parent finalize any mixed recording
+    // and close LiveKit. A direct endLive() here orphaned active Egress jobs.
     Navigator.of(context).pop();
-    widget.onExitRequest?.call();
+    await endRequest();
   }
 }
 

@@ -1,3 +1,5 @@
+-- Exact SQL captured from the migration recorded in production Supabase.
+-- Canonical version: 20261104151353; recorded name: fix_profile_follow_counts.
 -- Keep both public relationship counters accurate in profile lists and search.
 -- Counts are derived from the canonical user_follows relation (not cached UI state).
 
@@ -150,3 +152,4 @@ REVOKE ALL ON FUNCTION public.get_followers(uuid, int, int) FROM public;
 GRANT EXECUTE ON FUNCTION public.get_followers(uuid, int, int) TO authenticated, anon;
 REVOKE ALL ON FUNCTION public.get_following(uuid, int, int) FROM public;
 GRANT EXECUTE ON FUNCTION public.get_following(uuid, int, int) TO authenticated, anon;
+

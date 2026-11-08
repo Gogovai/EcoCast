@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/share/share_models.dart';
+import '../features/share/widgets/universal_share_sheet.dart';
 import '../core/widgets/ecocast_icon.dart';
 import '../core/widgets/follow_button.dart';
 import '../core/widgets/skeleton.dart';
@@ -31,6 +33,21 @@ final _creatorPodcastsProvider = FutureProvider.family<List<Podcast>, String>((
   return ref.watch(podcastRepositoryProvider).getPodcastsForCreator(userId);
 });
 
+void _shareCreatorProfile(BuildContext context, ProfileView profile) {
+  showUniversalShare(
+    context,
+    content: ShareContent.creatorProfile(
+      id: profile.username.replaceFirst('@', ''),
+      title: profile.displayName,
+      description: profile.bio,
+      thumbnailUrl: profile.avatarUrl,
+      creatorName: profile.displayName,
+      creatorHandle: profile.username,
+      creatorAvatarUrl: profile.avatarUrl,
+    ),
+  );
+}
+
 class CreatorProfileScreen extends ConsumerWidget {
   const CreatorProfileScreen({super.key, required this.username});
 
@@ -53,7 +70,12 @@ class CreatorProfileScreen extends ConsumerWidget {
             children: [
               Column(
                 children: [
-                  _ProfileToolbar(onBack: () => context.pop()),
+                  _ProfileToolbar(
+                      onBack: () => context.pop(),
+                      onShare: profileAsync.value == null
+                          ? null
+                          : () => _shareCreatorProfile(context, profileAsync.value!),
+                    ),
                   Expanded(
                     child: profileAsync.when(
                       loading: () => const _ProfileLoading(),
@@ -64,7 +86,10 @@ class CreatorProfileScreen extends ConsumerWidget {
                       data: (profile) => ListView(
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 150),
                         children: [
-                          _CreatorHero(profile: profile),
+                          _CreatorHero(
+                            profile: profile,
+                            onShare: () => _shareCreatorProfile(context, profile),
+                          ),
                           _CreatorPodcasts(
                             podcasts: podcastsAsync?.value ?? const [],
                             loading: podcastsAsync?.isLoading ?? false,
@@ -99,9 +124,10 @@ class CreatorProfileScreen extends ConsumerWidget {
 }
 
 class _ProfileToolbar extends StatelessWidget {
-  const _ProfileToolbar({required this.onBack});
+  const _ProfileToolbar({required this.onBack, this.onShare});
 
   final VoidCallback onBack;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -115,17 +141,12 @@ class _ProfileToolbar extends StatelessWidget {
             onTap: onBack,
           ),
           const Spacer(),
-          _ToolbarButton(
-            icon: EcoCastIconType.share,
-            label: 'Share profile',
-            onTap: () {},
-          ),
-          const SizedBox(width: 8),
-          _ToolbarButton(
-            icon: EcoCastIconType.more,
-            label: 'More options',
-            onTap: () {},
-          ),
+          if (onShare != null)
+            _ToolbarButton(
+              icon: EcoCastIconType.share,
+              label: 'Share profile',
+              onTap: onShare!,
+            ),
         ],
       ),
     );
@@ -172,9 +193,10 @@ class _ToolbarButton extends StatelessWidget {
 }
 
 class _CreatorHero extends StatelessWidget {
-  const _CreatorHero({required this.profile});
+  const _CreatorHero({required this.profile, required this.onShare});
 
   final ProfileView profile;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -279,7 +301,7 @@ class _CreatorHero extends StatelessWidget {
               _HeroActionButton(
                 icon: EcoCastIconType.share,
                 label: 'Share',
-                onTap: () {},
+                onTap: onShare,
               ),
             ],
           ),

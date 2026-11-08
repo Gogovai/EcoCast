@@ -54,15 +54,40 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   }
 
   Future<void> _pickAvatar() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 512, maxHeight: 512);
-    if (picked != null) {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+      );
+      if (picked == null || !mounted) return;
+      final name = picked.name.toLowerCase().trim();
+      final ext = name.endsWith('.png')
+          ? 'png'
+          : name.endsWith('.webp')
+          ? 'webp'
+          : name.endsWith('.jpeg') || name.endsWith('.jpg')
+          ? 'jpg'
+          : '';
+      if (ext.isEmpty) {
+        throw StateError('Choose a JPG, PNG or WebP profile image.');
+      }
       final bytes = await picked.readAsBytes();
-      final name = picked.name.toLowerCase();
+      // Live avatars bucket enforces 5 MiB and JPEG/PNG/WebP MIME only.
+      if (bytes.isEmpty || bytes.lengthInBytes > 5 * 1024 * 1024) {
+        throw StateError('Profile image must be non-empty and under 5 MB.');
+      }
+      if (!mounted) return;
       setState(() {
         _avatarBytes = bytes;
-        _avatarExt = name.endsWith('.png') ? 'png' : name.endsWith('.webp') ? 'webp' : 'jpg';
+        _avatarExt = ext;
       });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not select profile image: $error')),
+      );
     }
   }
 
@@ -120,10 +145,13 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                   else
                     const SizedBox(width: 48),
                   const Spacer(),
-                  GestureDetector(
-                    onTap: _complete,
+                  TextButton(
+                    onPressed: _busy ? null : () => context.go(AppRoutes.home),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(96, 48),
+                    ),
                     child: const Text(
-                      'Skip',
+                      'Skip for now',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,

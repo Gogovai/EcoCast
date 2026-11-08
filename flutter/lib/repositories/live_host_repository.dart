@@ -680,7 +680,14 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (uuid == null) throw StateError('Live room $roomId not found.');
     // Delegate to end_live_room which cleans presence, updates analytics,
     // and verifies host authorization Ã¢â‚¬â€ a direct UPDATE skips all of that.
-    await _client.rpc('end_live_room', params: {'p_room_id': uuid});
+    final response = await _client.rpc('end_live_room', params: {'p_room_id': uuid});
+    if (response is! Map || response['ok'] != true) {
+      // A successful HTTP response can still contain {ok:false}; never tell
+      // the host the room ended when the authorization/state RPC rejected it.
+      throw StateError(response is Map && response['reason'] != null
+          ? 'Could not end live room: ${response['reason']}'
+          : 'Could not confirm that the room ended.');
+    }
     return _fetchHostState(roomId, uuid);
   }
 
@@ -813,7 +820,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<void> requestToSpeak(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
+    if (uuid == null) throw StateError('Live room $roomId not found.');
     final result = await _client.rpc(
       'request_to_speak',
       params: {'p_room_id': uuid},
@@ -839,7 +846,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<void> cancelRequestToSpeak(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
+    if (uuid == null) throw StateError('Live room $roomId not found.');
     final result = await _client.rpc(
       'cancel_speaker_request',
       params: {'p_room_id': uuid},
@@ -853,8 +860,11 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   @override
   Future<void> leaveStage(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
-    await _client.rpc('leave_stage', params: {'p_room_id': uuid});
+    if (uuid == null) throw StateError('Live room $roomId not found.');
+    final result = await _client.rpc('leave_stage', params: {'p_room_id': uuid});
+    if (result is Map && result['ok'] == false) {
+      throw StateError('Could not leave the stage: ${result['reason'] ?? 'unknown_error'}');
+    }
     final userId = _client.auth.currentUser?.id;
     if (userId != null) await _syncLiveKitParticipantRole(roomId, userId);
     _emitStageLocal(roomId, StageStatus.listener);
@@ -916,9 +926,19 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Sign in to update the room backdrop.');
-    var ext = extension.toLowerCase();
-    const allowedExt = ['jpg', 'jpeg', 'png', 'webp'];
-    if (!allowedExt.contains(ext)) ext = 'jpg';
+    if (imageBytes.isEmpty) {
+      throw StateError('The selected room backdrop is empty.');
+    }
+    if (imageBytes.lengthInBytes > 10 * 1024 * 1024) {
+      throw StateError('Room backdrops must be 10 MB or smaller.');
+    }
+    final ext = extension.trim().toLowerCase().replaceFirst('.', '');
+    const allowedExt = {'jpg', 'jpeg', 'png', 'webp'};
+    if (!allowedExt.contains(ext)) {
+      // Do not rename HEIC/GIF bytes to JPEG: the Storage MIME and file
+      // contents would disagree, causing broken images on other devices.
+      throw StateError('Unsupported backdrop format. Choose JPG, PNG or WebP.');
+    }
     final path =
         '${user.id}/room-cover-${DateTime.now().millisecondsSinceEpoch}.$ext';
     await _client.storage
@@ -993,7 +1013,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     try {
       // The agent is the only publisher; local just_audio playback would not
       // reach listeners and would double-play after the LiveKit track arrives.
-      await _client.functions.invoke(
+      final response = await _client.functions.invoke(
         'livekit-background-audio',
         body: {
           'room_id': roomId,
@@ -1003,6 +1023,13 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           'action': action,
         },
       );
+      // A 2xx response is not enough: the Edge Function may explicitly
+      // reject delivery when the LiveKit worker is unavailable.
+      if (response.data is Map && response.data['ok'] == false) {
+        throw StateError(
+          'Room audio was not delivered: ${response.data['error'] ?? 'service unavailable'}',
+        );
+      }
     } catch (error) {
       if (previous != null) {
         try {
