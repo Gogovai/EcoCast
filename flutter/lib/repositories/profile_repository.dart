@@ -128,33 +128,62 @@ class SupabaseProfileRepository implements ProfileRepository {
 
   @override
   Future<ProfileView> getPublicProfile(String username) async {
-    final handle = username.replaceFirst('@', '');
+    final handle = username.replaceFirst('@', '').trim();
+    if (handle.isEmpty) throw StateError('profile_not_found');
+    // Public identity is read from profiles, not the owner-only users table.
     final user = await _client
         .from('profiles')
         .select(
           'id,display_name,username,bio,avatar_url,cover_url,website,country,created_at',
         )
-        .eq('username', handle)
+        .ilike('username', handle)
         .maybeSingle();
-    if (user == null) {
-      throw StateError('profile_not_found');
-    }
-    final roleRow = await _client
-        .from('users')
-        .select('role')
-        .eq('id', user['id'] as String)
-        .maybeSingle();
-    final creatorRow = await _client
-        .from('creator_profiles')
-        .select('is_verified')
-        .eq('user_id', user['id'] as String)
-        .maybeSingle();
+    if (user == null) throw StateError('profile_not_found');
 
-    final stats = await getStats(user['id'] as String);
+    final userId = user['id'] as String;
+    // users_select_own RLS hides another person's role; an absent users row
+    // must not make a creator appear as a listener or block their profile.
+    // A public creator_profiles row is a safe public indication of creator
+    // status and a public podcast is another legitimate signal.
+    Map<String, dynamic>? creatorRow;
+    try {
+      creatorRow = await _client
+          .from('creator_profiles')
+          .select('is_verified')
+          .eq('user_id', userId)
+          .maybeSingle();
+    } catch (_) {
+      // Optional creator badge metadata cannot hide the public identity.
+    }
+
+    var isCreator = creatorRow != null;
+    if (!isCreator) {
+      try {
+        final published = await _client
+            .from('podcasts')
+            .select('Id')
+            .eq('CreatorId', userId)
+            .eq('Status', 'published')
+            .eq('IsPublic', true)
+            .limit(1);
+        isCreator = published.isNotEmpty;
+      } catch (_) {
+        // A profile is still viewable when optional content is unavailable.
+      }
+    }
+
+    // Public profile statistics are supplementary. RPC outages or missing
+    // grants should never be misrepresented as a nonexistent user.
+    ProfileStats stats;
+    try {
+      stats = await getStats(userId);
+    } catch (_) {
+      stats = const ProfileStats();
+    }
 
     return ProfileView(
-      userId: user['id'] as String,
-      displayName: user['display_name'] as String? ?? 'Creator',
+      userId: userId,
+      displayName: user['display_name'] as String? ?? 'EcoCast member',
       username: user['username'] as String? ?? handle,
       avatarUrl: photoUrlOrId(user['avatar_url'] as String? ?? ''),
       coverUrl: photoUrlOrId(user['cover_url'] as String? ?? ''),
@@ -162,7 +191,7 @@ class SupabaseProfileRepository implements ProfileRepository {
       website: user['website'] as String? ?? '',
       country: user['country'] as String? ?? '',
       joined: _formatJoined(dbDateTime(user['created_at'])),
-      role: roleRow?['role'] as String? ?? 'listener',
+      role: isCreator ? 'creator' : 'listener',
       verified: creatorRow?['is_verified'] as bool? ?? false,
       followers: stats.followersLabel,
       following: stats.followingLabel,
