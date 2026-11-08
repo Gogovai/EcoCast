@@ -172,6 +172,24 @@ class SupabaseProfileRepository implements ProfileRepository {
       }
     }
 
+    if (!isCreator) {
+      try {
+        // Some creators publish standalone episodes before creating a
+        // podcast or completing optional creator_profiles metadata.
+        final publishedEpisodes = await _client
+            .from('episodes')
+            .select('"Id"')
+            .eq('CreatorId', userId)
+            .eq('Status', 'published')
+            .eq('IsPublished', true)
+            .eq('IsPremium', false)
+            .limit(1);
+        isCreator = publishedEpisodes.isNotEmpty;
+      } catch (_) {
+        // Public identity remains available even if content lookup fails.
+      }
+    }
+
     // Public profile statistics are supplementary. RPC outages or missing
     // grants should never be misrepresented as a nonexistent user.
     ProfileStats stats;
