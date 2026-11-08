@@ -84,11 +84,24 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
     final profileRepo = ref.read(profileRepositoryProvider);
     try {
       final profile = await profileRepo.getPublicProfile(widget.username);
-      final stats = await profileRepo.getStats(profile.userId);
+      ProfileStats stats;
+      try {
+        stats = await profileRepo.getStats(profile.userId);
+      } catch (_) {
+        // A statistics outage must not hide the public profile.
+        stats = const ProfileStats();
+      }
       final current = ref.read(currentUserProvider);
       final isOwn = current?.id == profile.userId;
 
-      final isBlocked = await profileRepo.isBlocked(profile.userId);
+      var isBlocked = false;
+      if (current != null && !isOwn) {
+        try {
+          isBlocked = await profileRepo.isBlocked(profile.userId);
+        } catch (_) {
+          // Block-state lookup is optional for rendering public identity.
+        }
+      }
 
       List<Podcast> podcasts = const [];
       if (profile.isCreator && !isBlocked) {
