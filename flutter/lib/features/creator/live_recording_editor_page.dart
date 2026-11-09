@@ -5,21 +5,23 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_config.dart';
 import '../../core/router/app_routes.dart';
-import '../home/home_provider.dart';
-import '../discover/discover_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/widgets/skeleton.dart';
+import '../discover/discover_provider.dart';
+import '../home/home_provider.dart';
 
 class LiveRecordingEditorPage extends ConsumerStatefulWidget {
   const LiveRecordingEditorPage({super.key, required this.episodeId});
   final int episodeId;
 
   @override
-  ConsumerState<LiveRecordingEditorPage> createState() => _LiveRecordingEditorPageState();
+  ConsumerState<LiveRecordingEditorPage> createState() =>
+      _LiveRecordingEditorPageState();
 }
 
-class _LiveRecordingEditorPageState extends ConsumerState<LiveRecordingEditorPage> {
+class _LiveRecordingEditorPageState
+    extends ConsumerState<LiveRecordingEditorPage> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _tagsController = TextEditingController();
@@ -74,7 +76,12 @@ class _LiveRecordingEditorPageState extends ConsumerState<LiveRecordingEditorPag
           ? tags.whereType<String>().join(', ')
           : '';
       _published = row['IsPublished'] == true || row['Status'] == 'published';
-      if (mounted) setState(() { _loading = false; _error = null; });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -168,13 +175,13 @@ class _LiveRecordingEditorPageState extends ConsumerState<LiveRecordingEditorPag
           'The server did not confirm a playable public recording.',
         );
       }
+      if (!mounted) return;
       // The Discover tab remains mounted inside an IndexedStack. Invalidate
-      // its cached feeds so a just-published recording becomes discoverable.
+      // its cached feeds so a just-published recording can be discovered.
       if (publish) {
         ref.invalidate(newEpisodesProvider);
         ref.invalidate(discoverShelvesProvider);
       }
-      if (!mounted) return;
       setState(() {
         _saving = false;
         _published = publish;
