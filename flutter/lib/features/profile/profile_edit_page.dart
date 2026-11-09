@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/skeleton.dart';
 import '../creator/creator_profile_data.dart';
+import 'avatar_crop_dialog.dart';
 import '../home/home_provider.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/creator_profile_repository.dart';
@@ -39,6 +42,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   // ── State ───────────────────────────────────────────────────────
   String _avatarPreview = '';
   bool _avatarChanged = false;
+  Uint8List? _avatarCropBytes;
   bool _loading = true;
   bool _saving = false;
   bool _avatarUploading = false;
@@ -168,61 +172,54 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   // ── Avatar picker ─────────────────────────────────────────────
 
   Future<void> _onAvatarTap() async {
+    if (_avatarUploading || _saving) return;
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
+      final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
+        maxWidth: 2048,
+        maxHeight: 2048,
+        imageQuality: 92,
       );
-      if (picked == null) return;
-
+      if (picked == null || !mounted) return;
+      final imageBytes = await picked.readAsBytes();
+      if (imageBytes.isEmpty) {
+        throw StateError('The selected image is empty.');
+      }
       if (!mounted) return;
-      setState(() => _avatarUploading = true);
-
-      final bytes = await picked.readAsBytes();
-      final pathExtension = picked.path.split('.').last.toLowerCase();
-      final ext = switch (pathExtension) {
-        'png' => 'png',
-        'webp' => 'webp',
-        _ => 'jpg',
-      };
-
-      final client = Supabase.instance.client;
-      final userId = client.auth.currentUser?.id;
-      if (userId == null) throw StateError('No signed-in user');
-
-      final path =
-          '$userId/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await client.storage
-          .from('avatars')
-          .uploadBinary(
-            path,
-            bytes,
-            fileOptions: FileOptions(
-              contentType: switch (ext) {
-                'png' => 'image/png',
-                'webp' => 'image/webp',
-                _ => 'image/jpeg',
-              },
-              upsert: true,
-            ),
-          );
-      final downloadUrl = client.storage.from('avatars').getPublicUrl(path);
-
-      if (!mounted) return;
+      // Do not upload immediately: the user first drags and zooms to frame
+      // their face. Cancel leaves their existing profile picture unchanged.
+      final cropped = await showAvatarCropDialog(context, imageBytes);
+      if (!mounted || cropped == null) return;
       setState(() {
-        _avatarPreview = downloadUrl;
+        _avatarCropBytes = cropped;
         _avatarChanged = true;
-        _avatarUploading = false;
       });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _avatarUploading = false);
-      _toast(context, 'Could not upload avatar. Please try again.');
+    } catch (error) {
+      if (mounted) {
+        _toast(context, 'Could not open image editor: $error');
+      }
     }
   }
+
+  static String _croppedAvatarExtension(Uint8List bytes) {
+    if (bytes.length > 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4e &&
+        bytes[3] == 0x47) {
+      return 'png';
+    }
+    if (bytes.length > 2 && bytes[0] == 0xff && bytes[1] == 0xd8) {
+      return 'jpg';
+    }
+    if (bytes.length > 12 &&
+        String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+        String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
+      return 'webp';
+    }
+    throw StateError('Crop resulted in an unsupported image format.');
+  }
+
 
   // ── Save ────────────────────────────────────────────────────────
 
@@ -317,9 +314,20 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       }
       await repo.updateSocialLinks(links);
 
-      // 4. Avatar (if changed).
-      if (_avatarChanged) {
-        await repo.changeAvatar(_avatarPreview);
+      // 4. Upload only the approved square crop, never the uncropped
+      // gallery image. Keep it locally until the user presses Save.
+      if (_avatarChanged && _avatarCropBytes != null) {
+        final crop = _avatarCropBytes!;
+        if (mounted) setState(() => _avatarUploading = true);
+        final imageUrl = await repo.uploadAvatarImage(
+          crop,
+          _croppedAvatarExtension(crop),
+        );
+        await repo.changeAvatar(imageUrl);
+        _avatarPreview = imageUrl;
+        _avatarCropBytes = null;
+        _avatarChanged = false;
+        if (mounted) setState(() => _avatarUploading = false);
       }
 
       // Refresh the canonical signed-in identity and discovery header after
@@ -328,15 +336,25 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       // display name when the editor closes.
       await ref.read(authUserProvider.notifier).refreshCurrentUser();
       ref.invalidate(homeUserProvider);
+      // The cached Home identity may otherwise repopulate the old picture
+      // while individual screens are rebuilding after the profile update.
+      ref.invalidate(homeCacheProvider);
 
       if (mounted) {
         _toast(context, 'Profile updated');
         context.pop();
       }
-    } catch (_) {
-      if (mounted) _toast(context, 'Could not save changes. Please try again.');
+    } catch (error) {
+      if (mounted) {
+        _toast(context, 'Could not save changes: $error');
+      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _avatarUploading = false;
+        });
+      }
     }
   }
 
@@ -495,14 +513,19 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: AppColors.surfaceSubtle,
-                image: _avatarPreview.isNotEmpty
+                image: _avatarCropBytes != null
                     ? DecorationImage(
-                        image: NetworkImage(_avatarPreview),
+                        image: MemoryImage(_avatarCropBytes!),
                         fit: BoxFit.cover,
                       )
-                    : null,
+                    : _avatarPreview.isNotEmpty
+                        ? DecorationImage(
+                            image: NetworkImage(_avatarPreview),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
               ),
-              child: _avatarPreview.isEmpty
+              child: _avatarCropBytes == null && _avatarPreview.isEmpty
                   ? const Icon(
                       Icons.person_rounded,
                       size: 48,
