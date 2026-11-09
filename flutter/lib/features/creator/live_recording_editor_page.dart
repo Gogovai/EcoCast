@@ -145,8 +145,8 @@ class _LiveRecordingEditorPageState
     if (_createdPodcastId != null) return _createdPodcastId!;
     final title = _newPodcastTitleController.text.trim();
     final description = _newPodcastDescriptionController.text.trim();
-    if (title.length < 3 || title.length > 150) {
-      throw StateError('Enter a new podcast title between 3 and 150 characters.');
+    if (title.length < 3 || title.length > 120) {
+      throw StateError('Enter a new podcast title between 3 and 120 characters.');
     }
     final now = DateTime.now().toUtc().toIso8601String();
     final created = await client
@@ -426,7 +426,7 @@ class _LiveRecordingEditorPageState
             key: const Key('recording_new_podcast_title'),
             controller: _newPodcastTitleController,
             enabled: !_saving && _createdPodcastId == null,
-            maxLength: 150,
+            maxLength: 120,
             decoration: const InputDecoration(
               labelText: 'New podcast title',
               border: OutlineInputBorder(),
