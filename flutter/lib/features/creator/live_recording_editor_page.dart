@@ -301,13 +301,13 @@ class _LiveRecordingEditorPageState
         final filename = parts[1];
         final privateRows = await client.storage
             .from('recording-drafts')
-            .list(path: folder, search: filename);
+            .list(path: folder, searchOptions: SearchOptions(search: filename));
         final privateFile = privateRows.where((e) => e.name == filename).firstOrNull;
         if (privateFile == null) {
           throw StateError('The private draft recording is missing.');
         }
         final publicRows = await client.storage
-            .from('audio').list(path: folder, search: filename);
+            .from('audio').list(path: folder, searchOptions: SearchOptions(search: filename));
         final publicFile = publicRows.where((e) => e.name == filename).firstOrNull;
         if (publicFile == null) {
           await client.storage.from('recording-drafts').copy(
