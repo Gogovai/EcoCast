@@ -71,7 +71,10 @@ void main() {
     );
   });
 
-  test('Telegram handoff launches app share URL without a preflight', () async {
+  test('Telegram HTTPS sharing opens directly on desktop', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
     final opened = <Uri>[];
     final service = ProductionShareService(
       openExternalUrl: (uri) async {
@@ -86,6 +89,7 @@ void main() {
     );
     expect(result.success, isTrue);
     expect(opened, hasLength(1));
+    expect(opened.single.scheme, 'https');
     expect(opened.single.host, 't.me');
     expect(
       opened.single.queryParameters['url'],
@@ -116,6 +120,32 @@ void main() {
     expect(opened.single.queryParameters['url'],
         'https://ecocast.vercel.app/episode/49');
     expect(opened.single.queryParameters['text'], 'Live & Loud');
+  });
+
+  test('Telegram falls back to HTTPS when the native app is unavailable', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final opened = <Uri>[];
+    final service = ProductionShareService(
+      openExternalUrl: (uri) async {
+        opened.add(uri);
+        return uri.scheme == 'https';
+      },
+    );
+
+    final result = await service.shareToPlatform(
+      SharePlatform.telegram,
+      episode,
+    );
+
+    expect(result.success, isTrue);
+    expect(opened, hasLength(2));
+    expect(opened[0].scheme, 'tg');
+    expect(opened[1].scheme, 'https');
+    expect(opened[1].host, 't.me');
+    expect(opened[1].queryParameters['url'],
+        'https://ecocast.vercel.app/episode/49');
   });
 
   test('unavailable destination copies the safe link instead', () async {
