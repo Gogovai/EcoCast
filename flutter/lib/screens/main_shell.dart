@@ -114,7 +114,11 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final tabIndex = ref.watch(mainShellTabProvider);
+    final storedTabIndex = ref.watch(mainShellTabProvider);
+    // /library is a shareable route, while tabs ordinarily live in
+    // IndexedStack state. Preserve the shell and player for direct visits.
+    final isLibraryRoute = GoRouterState.of(context).uri.path == AppRoutes.library;
+    final tabIndex = isLibraryRoute ? 2 : storedTabIndex;
     final player = ref.watch(playerProvider);
     // Keep the persistent player running, but never overlay text-entry UI.
     // Scaffold can consume MediaQuery keyboard insets after resizing, so use
@@ -162,6 +166,9 @@ class _MainShellState extends ConsumerState<MainShell> {
         onSelect: (i) {
           if (tabIndex == i) return;
           ref.read(mainShellTabProvider.notifier).switchTo(i);
+          // Once navigating away from /library, go back to the normal
+          // shell URL; otherwise the route would keep forcing tab 2.
+          if (isLibraryRoute) context.go(AppRoutes.home);
         },
       ),
     );
