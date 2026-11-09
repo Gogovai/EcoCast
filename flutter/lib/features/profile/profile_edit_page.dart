@@ -31,13 +31,13 @@ class ProfileEditPage extends ConsumerStatefulWidget {
 
 class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   // ── Controllers ─────────────────────────────────────────────────
-  late final TextEditingController _nameController;
-  late final TextEditingController _usernameController;
-  late final TextEditingController _bioController;
-  late final TextEditingController _websiteController;
-  late final TextEditingController _facebookController;
-  late final TextEditingController _twitterController;
-  late final TextEditingController _instagramController;
+  final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
+  final _bioController = TextEditingController();
+  final _websiteController = TextEditingController();
+  final _facebookController = TextEditingController();
+  final _twitterController = TextEditingController();
+  final _instagramController = TextEditingController();
 
   // ── State ───────────────────────────────────────────────────────
   String _avatarPreview = '';
@@ -51,7 +51,13 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   String? _usernameError;
 
   /// Snapshot of the settings when the page opened, used for dirty checking.
-  late CreatorProfileSettings _original;
+  CreatorProfileSettings _original = const CreatorProfileSettings(
+    displayName: '',
+    username: '',
+    bio: '',
+    country: '',
+  );
+  String? _loadError;
 
   /// Whether any field has changed since the page opened.
   bool get _socialLinksChanged =>
@@ -109,22 +115,23 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
 
       setState(() {
         _original = settings;
-        _nameController = TextEditingController(text: settings.displayName);
-        _usernameController = TextEditingController(text: settings.username);
-        _bioController = TextEditingController(text: settings.bio);
-        _websiteController = TextEditingController(
-          text: settings.website ?? '',
-        );
-        _facebookController = TextEditingController(text: facebook);
-        _twitterController = TextEditingController(text: twitter);
-        _instagramController = TextEditingController(text: instagram);
+        _nameController.text = settings.displayName;
+        _usernameController.text = settings.username;
+        _bioController.text = settings.bio;
+        _websiteController.text = settings.website ?? '';
+        _facebookController.text = facebook;
+        _twitterController.text = twitter;
+        _instagramController.text = instagram;
+        _loadError = null;
         _avatarPreview = settings.avatarUrl ?? '';
         _loading = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
-      _toast(context, 'Could not load profile.');
+      setState(() {
+        _loading = false;
+        _loadError = 'Could not load profile. Check your connection and retry.';
+      });
     }
   }
 
