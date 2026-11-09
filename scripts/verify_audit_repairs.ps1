@@ -4,7 +4,8 @@
 param(
   [string]$RepoPath = "D:\Projects\EcoCast",
   [switch]$IncludeAndroid,
-  [switch]$SkipWorker
+  [switch]$SkipWorker,
+  [switch]$CommitAndPushLockfile
 )
 $ErrorActionPreference = "Stop"
 $branch = "fix/general-audit-security-release-20261109"
@@ -49,5 +50,31 @@ Set-Location $root
 Write-Host "Review changed dependency lockfile below (DO NOT discard):" -ForegroundColor Yellow
 git status --short
 git diff -- flutter/pubspec.lock
-Write-Host "Automated QA completed. Follow physical-device and real-service test plan." -ForegroundColor Green
+
+# Explicit opt-in: commit and fast-forward push only the generated lockfile,
+# only after web analysis, tests and release compilation all passed.
+if ($CommitAndPushLockfile) {
+  $expectedHead = (& git rev-parse "origin/$branch").Trim()
+  $actualHead = (& git rev-parse HEAD).Trim()
+  if ($expectedHead -ne $actualHead) {
+    throw "Repair branch moved since QA began. Fetch and retest before pushing."
+  }
+  git add -- flutter/pubspec.lock
+  Check-Exit "Stage generated Flutter lockfile"
+  git diff --cached --check
+  Check-Exit "Check staged lockfile whitespace"
+  git diff --cached --quiet -- flutter/pubspec.lock
+  if ($LASTEXITCODE -eq 1) {
+    git commit -m "Lock Flutter web dependencies from verified QA run"
+    Check-Exit "Commit dependency lockfile"
+    git push origin "HEAD:refs/heads/$branch"
+    Check-Exit "Fast-forward push lockfile into repair branch"
+    Write-Host "PR repair branch now has the tested lockfile." -ForegroundColor Green
+  } elseif ($LASTEXITCODE -eq 0) {
+    Write-Host "Flutter dependency lockfile is already current." -ForegroundColor Green
+  } else {
+    throw "Unable to inspect dependency lockfile."
+  }
+}
+Write-Host "Automated web QA completed. Follow browser and real-service test plan." -ForegroundColor Green
 Write-Host "Independent QA checkout: $root" -ForegroundColor Cyan
