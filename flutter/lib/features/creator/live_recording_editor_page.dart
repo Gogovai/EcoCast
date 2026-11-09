@@ -181,28 +181,6 @@ class _LiveRecordingEditorPageState
     return id;
   }
 
-  Future<void> _publishOwnedPodcast(
-    SupabaseClient client,
-    String userId,
-    String podcastId,
-  ) async {
-    final saved = await client
-        .from('podcasts')
-        .update({
-          'IsPublic': true,
-          'Status': 'published',
-          'PublishedAt': DateTime.now().toUtc().toIso8601String(),
-          'UpdatedAt': DateTime.now().toUtc().toIso8601String(),
-        })
-        .eq('Id', podcastId)
-        .eq('CreatorId', userId)
-        .select('"Id"')
-        .maybeSingle();
-    if (saved == null) {
-      throw StateError('Could not confirm publication of your podcast.');
-    }
-  }
-
   Future<bool> _confirmPublishDraftPodcast() async {
     if (!mounted) return false;
     return await showDialog<bool>(
@@ -286,7 +264,8 @@ class _LiveRecordingEditorPageState
       _error = null;
     });
     String? newPublicCopyPath;
-    bool databaseConfirmed = false;
+    var copiedThisAttempt = false;
+    var databaseConfirmed = false;
     try {
       final tags = _tagsController.text
           .split(',')
@@ -312,42 +291,65 @@ class _LiveRecordingEditorPageState
           : null;
       String? promotedAudioUrl;
       if (draftPath != null) {
-        await client.storage.from('recording-drafts').copy(
-          draftPath,
-          draftPath,
-          destinationBucket: 'audio',
-        );
+        final parts = draftPath.split('/');
+        if (parts.length != 2 || parts[0] != userId) {
+          throw StateError('Recording path does not belong to this creator.');
+        }
+        // A retry may follow a successful copy and a lost database response.
+        // Reuse an identical existing object; never overwrite an arbitrary file.
+        final folder = parts[0];
+        final filename = parts[1];
+        final privateRows = await client.storage
+            .from('recording-drafts')
+            .list(path: folder, search: filename);
+        final privateFile = privateRows.where((e) => e.name == filename).firstOrNull;
+        if (privateFile == null) {
+          throw StateError('The private draft recording is missing.');
+        }
+        final publicRows = await client.storage
+            .from('audio').list(path: folder, search: filename);
+        final publicFile = publicRows.where((e) => e.name == filename).firstOrNull;
+        if (publicFile == null) {
+          await client.storage.from('recording-drafts').copy(
+            draftPath,
+            draftPath,
+            destinationBucket: 'audio',
+          );
+          copiedThisAttempt = true;
+        } else {
+          final privateSize = privateFile.metadata?['size'];
+          final publicSize = publicFile.metadata?['size'];
+          if (privateSize == null || publicSize == null ||
+              privateSize.toString() != publicSize.toString()) {
+            throw StateError(
+              'A different audio file already exists at the public path. '
+              'Publication was stopped to prevent overwriting it.',
+            );
+          }
+        }
         newPublicCopyPath = draftPath;
         promotedAudioUrl = client.storage.from('audio').getPublicUrl(draftPath);
       }
-      final now = DateTime.now().toUtc().toIso8601String();
-      final updates = <String, dynamic>{
-        'Title': title,
-        'Description': description,
-        'Tags': tags,
-        'PodcastId': destinationPodcastId,
-        'AudioUrl': ?promotedAudioUrl,
-        'Status': publish ? 'published' : 'draft',
-        'IsPublished': publish,
-        'UpdatedAt': now,
-      };
-      // Preserve the original publish timestamp when editing an already
-      // public recording. A draft has no public publish timestamp.
-      if (!publish) {
-        updates['PublishedAt'] = null;
-      } else if (!_published) {
-        updates['PublishedAt'] = now;
+      // One server-side transaction publishes the episode and, when
+      // explicitly approved, its parent podcast. The RPC re-verifies
+      // ownership and locks both rows before updating them.
+      final response = await client.rpc(
+        'save_live_recording_review',
+        params: {
+          'p_episode_id': widget.episodeId,
+          'p_title': title,
+          'p_description': description,
+          'p_tags': tags,
+          'p_podcast_id': destinationPodcastId,
+          'p_audio_url': promotedAudioUrl,
+          'p_publish': publish,
+          'p_publish_podcast': _publishPodcastAfterEpisode,
+        },
+      );
+      if (response is! Map) {
+        throw StateError('Server did not confirm recording save.');
       }
-      final saved = await client
-          .from('episodes')
-          .update(updates)
-          .eq('PublicId', widget.episodeId)
-          .eq('CreatorId', userId)
-          .select('"PublicId","Status","IsPublished","AudioUrl","PodcastId"')
-          .maybeSingle();
-      if (saved == null) {
-        throw StateError('Recording not found or you do not own it.');
-      }
+      final saved = Map<String, dynamic>.from(response);
       databaseConfirmed = true;
       if (saved['PodcastId'] != destinationPodcastId) {
         throw StateError('Server did not confirm the episode destination.');
@@ -359,14 +361,6 @@ class _LiveRecordingEditorPageState
         throw StateError(
           'The server did not confirm a playable public recording.',
         );
-      }
-      // Release the show only after the episode's published state and
-      // public audio URL have been persisted. A partial failure leaves
-      // a private show and can be retried without exposing a draft.
-      if (publish &&
-          _publishPodcastAfterEpisode &&
-          destinationPodcastId != null) {
-        await _publishOwnedPodcast(client, userId, destinationPodcastId);
       }
       if (newPublicCopyPath != null) {
         _originalAudioUrl = saved['AudioUrl'] as String?;
@@ -406,13 +400,27 @@ class _LiveRecordingEditorPageState
         context.go(AppRoutes.home);
       }
     } catch (e) {
-      // If publication failed before a confirmed database update, remove
-      // the temporary public copy; never expose an unpublished draft.
-      if (newPublicCopyPath != null && !databaseConfirmed) {
+      // Check actual server state before any compensating deletion. A
+      // timed-out response may have committed successfully; never delete
+      // a published file or an object created by a prior successful attempt.
+      if (newPublicCopyPath != null &&
+          copiedThisAttempt &&
+          !databaseConfirmed) {
         try {
-          await client.storage.from('audio').remove([newPublicCopyPath]);
+          final current = await client
+              .from('episodes')
+              .select('"IsPublished","AudioUrl"')
+              .eq('PublicId', widget.episodeId)
+              .eq('CreatorId', client.auth.currentUser?.id ?? '')
+              .maybeSingle();
+          final url = client.storage.from('audio').getPublicUrl(newPublicCopyPath);
+          if (current != null &&
+              (current['IsPublished'] != true || current['AudioUrl'] != url)) {
+            await client.storage.from('audio').remove([newPublicCopyPath]);
+          }
         } catch (_) {
-          // Display the underlying save error; cleanup is best effort.
+          // Keep the file if the server cannot prove it is safe to remove;
+          // retry/reconciliation can inspect the draft without data loss.
         }
       }
       if (mounted) {
@@ -674,11 +682,12 @@ class _LiveRecordingEditorPageState
                   label: Text(_saving ? 'Saving...' : 'Publish publicly'),
                 ),
                 const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: _saving ? null : () => _save(publish: false),
-                  icon: const Icon(Icons.save_outlined),
-                  label: const Text('Save draft'),
-                ),
+                if (!_published)
+                  OutlinedButton.icon(
+                    onPressed: _saving ? null : () => _save(publish: false),
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('Save draft'),
+                  ),
               ],
             ),
           ),
