@@ -78,7 +78,7 @@ class ProductionShareService implements ShareService {
         if (content.description?.trim().isNotEmpty ?? false)
           content.description!.trim(),
         link,
-      ].join('\\n');
+      ].join('\n');
 
   @override
   String generateShareUrl(ShareContent content) =>
@@ -159,7 +159,7 @@ class ProductionShareService implements ShareService {
           !kIsWeb &&
           (defaultTargetPlatform == TargetPlatform.android ||
               defaultTargetPlatform == TargetPlatform.iOS)) {
-        final message = content.title + '\\n' + canonicalUrl;
+        final message = content.title + '\n' + canonicalUrl;
         final appUrl = Uri.parse(
           'whatsapp://send?text=' + Uri.encodeComponent(message),
         );
