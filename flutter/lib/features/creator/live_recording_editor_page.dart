@@ -1,20 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_config.dart';
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/widgets/skeleton.dart';
+import '../discover/discover_provider.dart';
+import '../home/home_provider.dart';
 
-class LiveRecordingEditorPage extends StatefulWidget {
+class LiveRecordingEditorPage extends ConsumerStatefulWidget {
   const LiveRecordingEditorPage({super.key, required this.episodeId});
   final int episodeId;
 
   @override
-  State<LiveRecordingEditorPage> createState() => _LiveRecordingEditorPageState();
+  ConsumerState<LiveRecordingEditorPage> createState() =>
+      _LiveRecordingEditorPageState();
 }
 
-class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
+class _LiveRecordingEditorPageState
+    extends ConsumerState<LiveRecordingEditorPage> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _tagsController = TextEditingController();
@@ -69,7 +76,12 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
           ? tags.whereType<String>().join(', ')
           : '';
       _published = row['IsPublished'] == true || row['Status'] == 'published';
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -102,6 +114,33 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
           .toList(growable: false);
       final userId = client.auth.currentUser?.id;
       if (userId == null) throw StateError('Sign in to edit your recordings.');
+      if (publish) {
+        final current = await client
+            .from('episodes')
+            .select('"PodcastId"')
+            .eq('PublicId', widget.episodeId)
+            .eq('CreatorId', userId)
+            .maybeSingle();
+        if (current == null) {
+          throw StateError('Recording not found or you do not own it.');
+        }
+        final podcastId = current['PodcastId'] as String?;
+        if (podcastId != null) {
+          final podcast = await client
+              .from('podcasts')
+              .select('"IsPublic","Status"')
+              .eq('Id', podcastId)
+              .maybeSingle();
+          if (podcast == null ||
+              podcast['IsPublic'] != true ||
+              podcast['Status'] != 'published') {
+            throw StateError(
+              'The recording belongs to an unpublished or private podcast. '
+              'Publish that podcast before making this episode discoverable.',
+            );
+          }
+        }
+      }
       final now = DateTime.now().toUtc().toIso8601String();
       final updates = <String, dynamic>{
         'Title': title,
@@ -123,12 +162,26 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
           .update(updates)
           .eq('PublicId', widget.episodeId)
           .eq('CreatorId', userId)
-          .select('"PublicId"')
+          .select('"PublicId","Status","IsPublished","AudioUrl"')
           .maybeSingle();
       if (saved == null) {
         throw StateError('Recording not found or you do not own it.');
       }
+      if (publish &&
+          (saved['IsPublished'] != true ||
+              saved['Status'] != 'published' ||
+              (saved['AudioUrl'] as String? ?? '').trim().isEmpty)) {
+        throw StateError(
+          'The server did not confirm a playable public recording.',
+        );
+      }
       if (!mounted) return;
+      // The Discover tab remains mounted inside an IndexedStack. Invalidate
+      // its cached feeds so a just-published recording can be discovered.
+      if (publish) {
+        ref.invalidate(newEpisodesProvider);
+        ref.invalidate(discoverShelvesProvider);
+      }
       setState(() {
         _saving = false;
         _published = publish;
@@ -140,7 +193,14 @@ class _LiveRecordingEditorPageState extends State<LiveRecordingEditorPage> {
           ),
         ),
       );
-      if (publish) Navigator.of(context).pop(true);
+      // When a host stops a recording but keeps the room live, return to
+      // the room. After End Live, the room route was replaced, so popping
+      // returns to the previous screen. On a direct editor link, use Home.
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      } else {
+        context.go(AppRoutes.home);
+      }
     } catch (e) {
       if (mounted) {
         setState(() {

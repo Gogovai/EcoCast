@@ -12,7 +12,7 @@ import '../../player/player_provider.dart';
 /// 40×40px album art, play/pause (24px amber), next (20px white),
 /// 2px amber progress line at bottom.
 ///
-/// Tap to expand to full player. Swipe down to dismiss.
+/// Tap to expand to full player. Use X or swipe down to dismiss.
 class MiniPlayer extends ConsumerWidget {
   const MiniPlayer({super.key, required this.onOpen, required this.onClose});
 
@@ -102,17 +102,44 @@ class MiniPlayer extends ConsumerWidget {
                           color: isPlaying ? AppColors.amber : Colors.white,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       // ── Next (20px, white) ───────────────────
-                      GestureDetector(
-                        onTap: () {
+                      IconButton(
+                        tooltip: 'Skip forward',
+                        onPressed: () {
                           HapticFeedback.selectionClick();
                           ref.read(playerProvider.notifier).skipForward();
                         },
-                        child: const Icon(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 44,
+                        ),
+                        icon: const Icon(
                           Icons.skip_next_rounded,
                           size: 20,
                           color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      // A visible dismiss action must also work on desktop:
+                      // swipe-down dismissal alone is not discoverable.
+                      IconButton(
+                        key: const Key('mini_player_close_button'),
+                        tooltip: 'Close mini player',
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          onClose();
+                        },
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 44,
+                        ),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 20,
+                          color: Colors.white70,
                         ),
                       ),
                     ],
