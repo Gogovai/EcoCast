@@ -2,7 +2,9 @@
 /// A successful HTTP response is insufficient: an actual positive public ID
 /// must be present before the creator can be sent to the review editor.
 int? finalizedRecordingEpisodeId(Object? payload) {
-  if (payload is! Map || payload['ok'] != true) return null;
+  if (payload is! Map || payload['ok'] != true || payload['pending'] == true) {
+    return null;
+  }
 
   final nested = payload['episode'];
   final raw = payload['episode_public_id'] ??
@@ -12,7 +14,7 @@ int? finalizedRecordingEpisodeId(Object? payload) {
       payload['publicId'] ??
       (nested is Map ? (nested['PublicId'] ?? nested['publicId']) : null);
 
-  final id = raw is num ? raw.toInt() : int.tryParse(raw?.toString() ?? '');
+  final id = raw is int ? raw : int.tryParse(raw?.toString() ?? '');
   return id != null && id > 0 ? id : null;
 }
 
