@@ -1,0 +1,50 @@
+# EcoCast audit repair validation. Read-only to GitHub/master and backend.
+# Creates an independent worktree; original local modifications remain intact.
+param(
+  [string]$RepoPath = "D:\Projects\EcoCast",
+  [switch]$SkipAndroid,
+  [switch]$SkipWorker
+)
+$ErrorActionPreference = "Stop"
+$branch = "fix/general-audit-security-release-20261109"
+$stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$root = Join-Path (Split-Path $RepoPath -Parent) ("EcoCast-AuditQA-" + $stamp)
+function Check-Exit([string]$task) {
+  if ($LASTEXITCODE -ne 0) { throw "$task failed with exit code $LASTEXITCODE. Test checkout remains at $root" }
+}
+Set-Location $RepoPath
+git fetch origin
+Check-Exit "Git fetch"
+git worktree add --detach $root "origin/$branch"
+Check-Exit "Create independent QA worktree"
+Set-Location $root
+$one = Get-FileHash "supabase\functions\finalize-live-recording\index.ts" -Algorithm SHA256
+$two = Get-FileHash "flutter\supabase\functions\finalize-live-recording\index.ts" -Algorithm SHA256
+if ($one.Hash -ne $two.Hash) { throw "Two recording-finalizer sources differ." }
+Write-Host "Canonical and mirrored recording finalizers match." -ForegroundColor Green
+node --check flutter/tool/generate_web_associations.mjs
+Check-Exit "Mobile link generator syntax"
+Set-Location (Join-Path $root "flutter")
+flutter pub get
+Check-Exit "Flutter pub get"
+flutter analyze
+Check-Exit "Flutter analysis"
+flutter test
+Check-Exit "Complete Flutter test suite"
+flutter build web --release --no-tree-shake-icons --dart-define=APP_ENV=production
+Check-Exit "Flutter web release build"
+if (-not $SkipAndroid) {
+  flutter build apk --debug
+  Check-Exit "Flutter Android debug APK build"
+}
+if (-not $SkipWorker) {
+  Set-Location (Join-Path $root "services\livekit-background-audio")
+  python -m unittest test_agent.py
+  Check-Exit "LiveKit worker unit tests"
+}
+Set-Location $root
+Write-Host "Review changed dependency lockfile below (DO NOT discard):" -ForegroundColor Yellow
+git status --short
+git diff -- flutter/pubspec.lock
+Write-Host "Automated QA completed. Follow physical-device and real-service test plan." -ForegroundColor Green
+Write-Host "Independent QA checkout: $root" -ForegroundColor Cyan
