@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as image;
 
 /// Lets the creator move/zoom a portrait behind a circular avatar guide.
 /// A square image is saved so it displays consistently as a circle in every
@@ -62,7 +63,15 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
                       if (!mounted) return;
                       switch (result) {
                         case CropResult.success(:final croppedImage):
-                          Navigator.of(context).pop(croppedImage);
+                          try {
+                            final optimized = optimizeAvatarCrop(croppedImage);
+                            Navigator.of(context).pop(optimized);
+                          } catch (error) {
+                            setState(() {
+                              _cropping = false;
+                              _error = 'Could not prepare this photo: $error';
+                            });
+                          }
                         case CropResult.error(:final error):
                           setState(() {
                             _cropping = false;
@@ -121,6 +130,25 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
       ),
     );
   }
+}
+
+
+/// Converts the chosen square crop into a consistently sized, compressed
+/// JPEG. Large phone portraits otherwise exceed the 5 MiB avatar bucket cap.
+Uint8List optimizeAvatarCrop(Uint8List crop) {
+  final decoded = image.decodeImage(crop);
+  if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
+    throw StateError('The cropped image could not be decoded.');
+  }
+  if (decoded.width != decoded.height) {
+    throw StateError('The profile picture crop must be square.');
+  }
+  final resized = image.copyResize(decoded, width: 512, height: 512);
+  final result = Uint8List.fromList(image.encodeJpg(resized, quality: 88));
+  if (result.isEmpty || result.length > 5 * 1024 * 1024) {
+    throw StateError('The profile picture exceeds the 5 MB upload limit.');
+  }
+  return result;
 }
 
 /// Opens the crop editor and returns only an explicitly approved square crop.
