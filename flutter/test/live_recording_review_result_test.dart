@@ -27,6 +27,8 @@ void main() {
     expect(finalizedRecordingEpisodeId({'ok': true}), isNull);
     expect(finalizedRecordingEpisodeId({'ok': true, 'episode_public_id': 0}), isNull);
     expect(finalizedRecordingEpisodeId({'pending': true, 'episode_public_id': 1}), isNull);
+    expect(finalizedRecordingEpisodeId({'ok': true, 'pending': true, 'episode_public_id': 1}), isNull);
+    expect(finalizedRecordingEpisodeId({'ok': true, 'episode_public_id': 1.5}), isNull);
     expect(recordingReviewPath(null), isNull);
     expect(recordingReviewPath(-1), isNull);
   });
