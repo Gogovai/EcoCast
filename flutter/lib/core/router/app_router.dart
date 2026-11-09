@@ -84,6 +84,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: Listenable.merge([authRefresh, recoveryRefresh]),
     redirect: (context, state) {
       final location = state.matchedLocation;
+      // fullPath holds the route template (e.g. /live-recording/:id),
+      // whereas matchedLocation holds /live-recording/42. Verify both.
+      final routePattern = state.fullPath;
       final recoveryPending = recoveryRefresh.value;
       final isAuthRoute = location == AppRoutes.login ||
           location == AppRoutes.register ||
@@ -125,7 +128,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         AppRoutes.adMarketplace,
         AppRoutes.fanClub,
       };
-      if (creatorOnly.contains(location) && !isCreator) return AppRoutes.home;
+      if ((creatorOnly.contains(location) ||
+              creatorOnly.contains(routePattern)) &&
+          !isCreator) return AppRoutes.home;
       const adminOnly = {
         AppRoutes.admin,
         AppRoutes.adminDashboard,
@@ -143,6 +148,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.onboarding, pageBuilder: (_, state) => AppPageTransitions.fade(const OnboardingPage(), state.uri.toString())),
       GoRoute(path: '/', builder: (_, _) => const MainShell()),
       GoRoute(path: AppRoutes.home, builder: (_, _) => const MainShell()),
+      // Deep links and internal navigation to /library must land on the
+      // Library tab inside the persistent shell (player and bottom nav kept).
+      GoRoute(path: AppRoutes.library, builder: (_, _) => const MainShell()),
       GoRoute(path: AppRoutes.welcome, pageBuilder: (_, state) => AppPageTransitions.fade(const WelcomeScreen(), state.uri.toString())),
       GoRoute(path: AppRoutes.login, pageBuilder: (_, state) => AppPageTransitions.fade(const LoginScreen(), state.uri.toString())),
       GoRoute(path: AppRoutes.register, pageBuilder: (_, state) => AppPageTransitions.fade(const RegisterScreen(), state.uri.toString())),
