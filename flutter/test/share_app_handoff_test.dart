@@ -9,7 +9,7 @@ void main() {
 
   const episode = ShareContent(
     type: ShareContentType.episode,
-    id: 'episode-49',
+    id: '49',
     title: 'Live & Loud',
   );
 
@@ -38,7 +38,7 @@ void main() {
     expect(opened.single.host, 'send');
     expect(
       opened.single.queryParameters['text'],
-      contains('https://ecocast.vercel.app/episode/episode-49?t=90'),
+      contains('https://ecocast.vercel.app/episode/49?t=90'),
     );
   });
 
@@ -67,7 +67,7 @@ void main() {
     expect(opened[1].host, 'wa.me');
     expect(
       opened[1].queryParameters['text'],
-      contains('https://ecocast.vercel.app/episode/episode-49'),
+      contains('https://ecocast.vercel.app/episode/49'),
     );
   });
 
@@ -89,8 +89,33 @@ void main() {
     expect(opened.single.host, 't.me');
     expect(
       opened.single.queryParameters['url'],
-      'https://ecocast.vercel.app/episode/episode-49',
+      'https://ecocast.vercel.app/episode/49',
     );
+  });
+
+  test('Telegram opens its native chat picker on Android', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final opened = <Uri>[];
+    final service = ProductionShareService(
+      openExternalUrl: (uri) async {
+        opened.add(uri);
+        return true;
+      },
+    );
+    final result = await service.shareToPlatform(
+      SharePlatform.telegram,
+      episode,
+    );
+
+    expect(result.success, isTrue);
+    expect(opened, hasLength(1));
+    expect(opened.single.scheme, 'tg');
+    expect(opened.single.host, 'msg_url');
+    expect(opened.single.queryParameters['url'],
+        'https://ecocast.vercel.app/episode/49');
+    expect(opened.single.queryParameters['text'], 'Live & Loud');
   });
 
   test('unavailable destination copies the safe link instead', () async {
@@ -125,6 +150,6 @@ void main() {
     expect(result.success, isTrue);
     expect(result.copiedToClipboard, isTrue);
     expect(opened, hasLength(2));
-    expect(clipboardText, 'https://ecocast.vercel.app/episode/episode-49');
+    expect(clipboardText, 'https://ecocast.vercel.app/episode/49');
   });
 }
