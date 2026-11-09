@@ -122,12 +122,31 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     } catch (e) {
       debugPrint('[auth] role lookup failed, keeping default: $e');
     }
+    // Profiles is the canonical source for identity edits; users and OAuth
+    // metadata are mirrors that may lag behind. Read it independently so a
+    // transient profile request failure cannot erase the resolved role.
+    Map<String, dynamic>? profile;
+    try {
+      profile = await client
+          ?.from('profiles')
+          .select('display_name,username,avatar_url')
+          .eq('id', user.id)
+          .maybeSingle();
+    } catch (error) {
+      debugPrint('[auth] canonical profile refresh failed: $error');
+    }
     final authUser = AppUser.fromSupabaseUser(user);
     return authUser.copyWith(
       role: role,
-      avatarUrl: row?['avatar_url'] as String? ?? authUser.avatarUrl,
-      fullName: row?['full_name'] as String? ?? authUser.fullName,
-      username: row?['username'] as String? ?? authUser.username,
+      avatarUrl: profile?['avatar_url'] as String? ??
+          row?['avatar_url'] as String? ??
+          authUser.avatarUrl,
+      fullName: profile?['display_name'] as String? ??
+          row?['full_name'] as String? ??
+          authUser.fullName,
+      username: profile?['username'] as String? ??
+          row?['username'] as String? ??
+          authUser.username,
     );
   }
 
