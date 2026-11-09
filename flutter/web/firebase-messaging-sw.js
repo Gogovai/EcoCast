@@ -60,7 +60,7 @@ messaging.onBackgroundMessage((payload) => {
   // another would double-notify Chrome users; handle data-only messages here.
   if (payload.notification) return;
   const title = payload.data?.title || 'EcoCast';
-  const body = payload.notification?.body || '';
+  const body = payload.data?.body || '';
   const url = notificationUrl(payload.data || {});
 
   self.registration.showNotification(title, {
