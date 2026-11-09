@@ -213,25 +213,6 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     }
   }
 
-  static String _croppedAvatarExtension(Uint8List bytes) {
-    if (bytes.length > 4 &&
-        bytes[0] == 0x89 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x4e &&
-        bytes[3] == 0x47) {
-      return 'png';
-    }
-    if (bytes.length > 2 && bytes[0] == 0xff && bytes[1] == 0xd8) {
-      return 'jpg';
-    }
-    if (bytes.length > 12 &&
-        String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
-        String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
-      return 'webp';
-    }
-    throw StateError('Crop resulted in an unsupported image format.');
-  }
-
 
   // ── Save ────────────────────────────────────────────────────────
 
@@ -337,7 +318,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         if (mounted) setState(() => _avatarUploading = true);
         final imageUrl = await repo.uploadAvatarImage(
           crop,
-          _croppedAvatarExtension(crop),
+          'jpg',
         );
         await repo.changeAvatar(imageUrl);
         _avatarPreview = imageUrl;
