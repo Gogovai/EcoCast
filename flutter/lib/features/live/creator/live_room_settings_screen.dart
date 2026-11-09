@@ -243,10 +243,8 @@ class _LiveRoomSettingsScreenState
       _showMessage('Background audio is live for room listeners');
     } catch (error) {
       if (mounted) {
-        _showMessage(
-          'Playback is still unavailable: '
-          '${error.toString().replaceFirst('Bad state: ', '')}',
-        );
+        final message = error.toString().replaceFirst('Bad state: ', '');
+        _showMessage('Playback is still unavailable: $message');
       }
     } finally {
       if (mounted) setState(() => _musicUploading = false);
