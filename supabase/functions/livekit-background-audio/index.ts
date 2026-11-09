@@ -167,15 +167,19 @@ Deno.serve(async (req: Request) => {
         });
 
       let ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
-      for (let attempt = 0; attempt < 20 && !ready; attempt++) {
+      // A freshly dispatched agent may need time to join and decode the track.
+      // Keep confirmation strict, but allow up to 25 seconds for a cold start.
+      for (let attempt = 0; attempt < 50 && !ready; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 500));
         ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
       }
       if (!ready) {
         return reply(503, {
+          code: "audio_agent_not_ready",
+          retryable: true,
           error: playing
-            ? "Background audio playback was not confirmed. Check the LiveKit agent and selected audio file."
-            : "Background audio pause was not confirmed. Check the LiveKit agent.",
+            ? "Background audio is still starting or the worker is unavailable. Retry and check the LiveKit agent logs."
+            : "Background audio pause was not confirmed. Retry or check the LiveKit agent.",
         });
       }
     }
