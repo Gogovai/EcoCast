@@ -326,7 +326,7 @@ class _LiveRecordingEditorPageState
         'Description': description,
         'Tags': tags,
         'PodcastId': destinationPodcastId,
-        if (promotedAudioUrl != null) 'AudioUrl': promotedAudioUrl,
+        'AudioUrl': ?promotedAudioUrl,
         'Status': publish ? 'published' : 'draft',
         'IsPublished': publish,
         'UpdatedAt': now,
