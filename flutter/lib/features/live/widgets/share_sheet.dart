@@ -5,11 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
-import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/animations/app_animations.dart';
+import '../../../core/share/share.dart' as core;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_gradients.dart';
 import '../../../core/theme/app_radius.dart';
@@ -383,48 +381,68 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
 
   Future<void> _handleShare(SharePlatform platform) async {
     if (_sharing) return;
-    setState(() => _sharing = true);
-    try {
-      final notifier = ref.read(shareProvider.notifier);
-      final url = await notifier.shareToPlatform(
-        platform,
-        widget.roomId,
-        widget.roomTitle,
-      );
-      if (!mounted) return;
-      if (platform == SharePlatform.qrCode) {
-        return; // Expands the in-sheet QR code; not an external share.
-      }
-      if (platform == SharePlatform.copyLink) {
+    final notifier = ref.read(shareProvider.notifier);
+    if (platform == SharePlatform.qrCode) {
+      notifier.toggleQrCode();
+      return;
+    }
+    if (platform == SharePlatform.copyLink) {
+      try {
+        await notifier.copyLink();
         await notifier.recordSuccessfulShare(widget.roomId, platform);
         _showShareMessage('Link copied');
+      } catch (_) {
+        _showShareMessage('Could not copy link');
+      }
+      return;
+    }
+
+    // Use the already loaded room link. An awaited database URL lookup before
+    // opening WhatsApp can lose browser user activation and block the handoff.
+    final link = ref.read(shareProvider).shareLink;
+    final content = core.ShareContent.liveRoom(
+      id: widget.roomId.toString(),
+      title: 'Join ${widget.roomTitle} on EcoCast',
+    );
+    if (link.isEmpty || link != core.generateShareUrl(content)) {
+      _showShareMessage('This room link is unavailable. Please reload.');
+      return;
+    }
+
+    final destination = switch (platform) {
+      SharePlatform.whatsapp => core.SharePlatform.whatsApp,
+      SharePlatform.whatsappBusiness => core.SharePlatform.whatsAppBusiness,
+      SharePlatform.facebook => core.SharePlatform.facebook,
+      SharePlatform.x => core.SharePlatform.x,
+      SharePlatform.telegram => core.SharePlatform.telegram,
+      SharePlatform.instagram => core.SharePlatform.instagram,
+      SharePlatform.inviteFriends || SharePlatform.nativeShare =>
+        core.SharePlatform.nativeShare,
+      SharePlatform.copyLink => core.SharePlatform.copyLink,
+      SharePlatform.qrCode => core.SharePlatform.qrCode,
+    };
+
+    setState(() => _sharing = true);
+    try {
+      final result = await ref.read(core.shareServiceProvider).shareToPlatform(
+        destination,
+        content,
+      );
+      if (!mounted) return;
+      if (!result.success) {
+        if (result.error != 'Share cancelled') {
+          _showShareMessage(result.error ?? 'Could not open sharing');
+        }
         return;
       }
-      if (url == null || url.isEmpty) {
-        throw StateError('The share link is unavailable.');
-      }
-      if (platform == SharePlatform.nativeShare ||
+
+      if (result.copiedToClipboard) {
+        _showShareMessage('Link copied — paste it into ${platform.label}');
+      } else if (platform == SharePlatform.nativeShare ||
           platform == SharePlatform.whatsappBusiness ||
           platform == SharePlatform.inviteFriends) {
-        await SharePlus.instance.share(
-          ShareParams(
-            text: 'Join ${widget.roomTitle} on EcoCast\n$url',
-            subject: widget.roomTitle,
-          ),
-        );
-        _showShareMessage(platform == SharePlatform.whatsappBusiness
-            ? 'Choose WhatsApp Business if installed'
-            : 'Share options opened');
-      } else if (platform == SharePlatform.instagram) {
-        // Instagram does not support a universal web share intent for links.
-        await Clipboard.setData(ClipboardData(text: url));
-        _showShareMessage('Link copied — paste it into Instagram');
+        _showShareMessage('Share options opened — choose an app');
       } else {
-        final uri = Uri.parse(url);
-        if (!await canLaunchUrl(uri) ||
-            !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-          throw StateError('Could not open ${platform.label}.');
-        }
         _showShareMessage('Opened ${platform.label} sharing');
       }
       await notifier.recordSuccessfulShare(widget.roomId, platform);
