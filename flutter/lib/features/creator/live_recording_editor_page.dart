@@ -196,8 +196,8 @@ class _LiveRecordingEditorPageState
       // When a host stops a recording but keeps the room live, return to
       // the room. After End Live, the room route was replaced, so popping
       // returns to the previous screen. On a direct editor link, use Home.
-      if (context.canPop()) {
-        context.pop(true);
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
       } else {
         context.go(AppRoutes.home);
       }
