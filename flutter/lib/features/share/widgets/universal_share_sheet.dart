@@ -523,8 +523,9 @@ class _UniversalShareContentState
         final message = result.copiedToClipboard ||
                 platform == SharePlatform.instagram
             ? 'Link copied — paste it into ${platform.label}'
-            : platform == SharePlatform.nativeShare
-                ? 'Share options opened'
+            : platform == SharePlatform.nativeShare ||
+                    platform == SharePlatform.whatsAppBusiness
+                ? 'Share options opened — choose an app'
                 : 'Opened ${platform.label} sharing';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
