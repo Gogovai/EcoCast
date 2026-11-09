@@ -324,6 +324,135 @@ class _LiveRecordingEditorPageState
     }
   }
 
+  Widget _destinationPicker() {
+    Widget choice(RecordingDestination value, String label, IconData icon) {
+      return ChoiceChip(
+        key: Key('recording_destination_${value.name}'),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16),
+            const SizedBox(width: 6),
+            Text(label),
+          ],
+        ),
+        selected: _destination == value,
+        onSelected: _saving
+            ? null
+            : (_) => setState(() => _destination = value),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Where should this episode appear?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Choose a destination before saving or publishing your recording.',
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            choice(
+              RecordingDestination.standalone,
+              'Standalone',
+              Icons.audiotrack_rounded,
+            ),
+            choice(
+              RecordingDestination.existingPodcast,
+              'My podcast',
+              Icons.podcasts_rounded,
+            ),
+            choice(
+              RecordingDestination.newPodcast,
+              'New podcast',
+              Icons.add_circle_outline,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (_destination == RecordingDestination.standalone)
+          const Text(
+            'Publish as a standalone episode on Discover, without linking '
+            'it to a podcast.',
+          ),
+        if (_destination == RecordingDestination.existingPodcast) ...[
+          if (_podcastsError != null)
+            Text(_podcastsError!, style: const TextStyle(color: Colors.red)),
+          if (_availablePodcasts.isEmpty)
+            const Text(
+              'You have no podcasts yet. Choose New podcast to create one.',
+            )
+          else
+            DropdownButtonFormField<String>(
+              key: const Key('recording_existing_podcast_picker'),
+              initialValue: _availablePodcasts
+                      .any((p) => p.id == _selectedPodcastId)
+                  ? _selectedPodcastId
+                  : null,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Select your podcast',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final p in _availablePodcasts)
+                  DropdownMenuItem<String>(
+                    value: p.id,
+                    child: Text(
+                      p.discoverable ? p.title : '${p.title} (not public)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _selectedPodcastId = value),
+            ),
+          const SizedBox(height: 6),
+          const Text(
+            'Only public, published podcasts can host a public episode. '
+            'You can also save an unpublished episode draft.',
+          ),
+        ],
+        if (_destination == RecordingDestination.newPodcast) ...[
+          TextField(
+            key: const Key('recording_new_podcast_title'),
+            controller: _newPodcastTitleController,
+            enabled: !_saving && _createdPodcastId == null,
+            maxLength: 150,
+            decoration: const InputDecoration(
+              labelText: 'New podcast title',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _newPodcastDescriptionController,
+            enabled: !_saving && _createdPodcastId == null,
+            maxLines: 3,
+            maxLength: 1000,
+            decoration: const InputDecoration(
+              labelText: 'Podcast description (optional)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const Text(
+            'This creates a new public podcast with category Other and '
+            'language English when you save. You can change its artwork, '
+            'category and other details in Creator Studio.',
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -431,6 +560,8 @@ class _LiveRecordingEditorPageState
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 18),
+                _destinationPicker(),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: const TextStyle(color: Colors.red)),
