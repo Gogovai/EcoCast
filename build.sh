@@ -50,3 +50,7 @@ fi
 flutter build web --release \
   --no-tree-shake-icons \
   "${DEFINES[@]}"
+
+# Publish app-link association files only when actual release signing IDs
+# were provided. These assets must be copied after Flutter's web build.
+node tool/generate_web_associations.mjs build/web
