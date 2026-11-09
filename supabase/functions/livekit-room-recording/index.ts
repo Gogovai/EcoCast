@@ -127,7 +127,7 @@ Deno.serve(async (req: Request) => {
     const egressId = typeof metadata.egress_id === "string" ? metadata.egress_id : "";
     const storagePath = typeof metadata.egress_storage_path === "string" ? metadata.egress_storage_path : "";
     const recordingBucket = typeof metadata.egress_bucket === "string"
-      ? metadata.egress_bucket : s3Bucket;
+      ? metadata.egress_bucket : "audio";
 
     if (action === "end") {
       // Deleting the LiveKit room disconnects all listeners/speakers and stops
