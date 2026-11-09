@@ -62,7 +62,7 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
                     onCropped: (result) {
                       if (!mounted) return;
                       switch (result) {
-                        case CropResult.success(:final croppedImage):
+                        case CropSuccess(:final croppedImage):
                           try {
                             final optimized = optimizeAvatarCrop(croppedImage);
                             Navigator.of(context).pop(optimized);
@@ -72,10 +72,10 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
                               _error = 'Could not prepare this photo: $error';
                             });
                           }
-                        case CropResult.error(:final error):
+                        case CropFailure(:final cause):
                           setState(() {
                             _cropping = false;
-                            _error = 'Could not crop this photo: $error';
+                            _error = 'Could not crop this photo: $cause';
                           });
                       }
                     },
