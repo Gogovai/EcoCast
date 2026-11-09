@@ -225,7 +225,8 @@ class _LiveRoomSettingsScreenState
         .read(liveHostProvider.notifier)
         .setBackgroundAudio(url: url, volume: _bgVolume, isPlaying: true);
     final latest = ref.read(liveHostProvider);
-    if (latest.error != null) throw StateError(latest.error);
+    final error = latest.error;
+    if (error != null) throw StateError(error);
     if (latest.host?.backgroundAudioUrl != url ||
         latest.host?.backgroundAudioPlaying != true) {
       throw StateError('LiveKit did not confirm background music playback.');
