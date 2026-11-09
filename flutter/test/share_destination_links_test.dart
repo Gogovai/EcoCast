@@ -28,7 +28,7 @@ void main() {
       ),
       (
         const ShareContent(type: ShareContentType.audiobook, id: '18', title: 'Audiobook'),
-        'https://ecocast.vercel.app/audiobook/18',
+        'https://ecocast.vercel.app/audiobooks/18',
       ),
     ];
     for (final entry in cases) {
