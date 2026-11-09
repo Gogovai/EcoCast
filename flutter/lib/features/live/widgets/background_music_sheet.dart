@@ -37,6 +37,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   bool _isUploading = false;
 
   String? _customTrackName;
+  String? _pendingTrackUrl;
 
   /// Background music is a loop, not a podcast episode — keep uploads small
   /// enough to finish while the host is on air.
@@ -87,6 +88,14 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
             fileOptions: FileOptions(contentType: _contentTypeFor(extension)),
           );
       final url = client.storage.from('audio').getPublicUrl(path);
+      // The object is already uploaded; preserve its URL before asking the
+      // independent LiveKit worker to start broadcasting the audio.
+      if (mounted) {
+        setState(() {
+          _pendingTrackUrl = url;
+          _customTrackName = file.name;
+        });
+      }
       final host = ref.read(liveHostProvider).host;
       await _setRoomAudio(
         url: url,
@@ -95,11 +104,32 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
       );
 
       if (!mounted) return;
-      setState(() {
-        _customTrackName = file.name;
-      });
+      setState(() => _pendingTrackUrl = null);
     } catch (error) {
       debugPrint('[bg_music] upload failed: $error');
+      if (mounted) _toast(_friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _isUploading = false);
+    }
+  }
+
+  Future<void> _retryPendingTrack() async {
+    final url = _pendingTrackUrl;
+    if (_isUploading || url == null) return;
+    setState(() => _isUploading = true);
+    try {
+      final host = ref.read(liveHostProvider).host;
+      await _setRoomAudio(
+        url: url,
+        volume: host?.backgroundAudioVolume ?? _volume ?? 0.35,
+        isPlaying: true,
+      );
+      if (mounted) {
+        setState(() => _pendingTrackUrl = null);
+        _toast('Music playback started for the room.');
+      }
+    } catch (error) {
+      debugPrint('[bg_music] retry playback failed: $error');
       if (mounted) _toast(_friendlyError(error));
     } finally {
       if (mounted) setState(() => _isUploading = false);
@@ -443,6 +473,46 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                     ),
                   ),
                 ),
+                if (_pendingTrackUrl != null) ...[
+                  const SizedBox(height: AppSpacing.m),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.m),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(AppRadius.m),
+                      border: Border.all(
+                        color: CR.primary.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Track uploaded — playback not confirmed',
+                          style: TextStyle(
+                            color: AppColors.onImage,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        const Text(
+                          'The file is saved, but the LiveKit audio publisher '
+                          'has not confirmed playback. Retry the same track '
+                          'after the audio worker is available.',
+                          style: TextStyle(
+                            color: AppColors.onImageSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.s),
+                        TextButton.icon(
+                          onPressed: _isUploading ? null : _retryPendingTrack,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Retry playback'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.l),
               ],
             ),
