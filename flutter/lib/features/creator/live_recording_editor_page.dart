@@ -10,6 +10,7 @@ import '../../core/theme/app_radius.dart';
 import '../../core/widgets/skeleton.dart';
 import '../discover/discover_provider.dart';
 import '../home/home_provider.dart';
+import 'recording_destination.dart';
 
 class LiveRecordingEditorPage extends ConsumerStatefulWidget {
   const LiveRecordingEditorPage({super.key, required this.episodeId});
@@ -29,6 +30,13 @@ class _LiveRecordingEditorPageState
   bool _saving = false;
   bool _published = false;
   String? _error;
+  String? _podcastsError;
+  RecordingDestination _destination = RecordingDestination.standalone;
+  List<OwnedRecordingPodcast> _availablePodcasts = const [];
+  String? _selectedPodcastId;
+  String? _createdPodcastId;
+  final _newPodcastTitleController = TextEditingController();
+  final _newPodcastDescriptionController = TextEditingController();
 
   SupabaseClient? get _client => SupabaseConfig.tryResolveClient();
 
@@ -43,6 +51,8 @@ class _LiveRecordingEditorPageState
     _titleController.dispose();
     _descriptionController.dispose();
     _tagsController.dispose();
+    _newPodcastTitleController.dispose();
+    _newPodcastDescriptionController.dispose();
     super.dispose();
   }
 
@@ -60,7 +70,7 @@ class _LiveRecordingEditorPageState
       if (userId == null) throw StateError('Sign in to edit your recordings.');
       final row = await client
           .from('episodes')
-          .select('"PublicId","Title","Description","Tags","Status","IsPublished","AudioUrl"')
+          .select('"PublicId","Title","Description","Tags","Status","IsPublished","AudioUrl","PodcastId"')
           .eq('PublicId', widget.episodeId)
           .eq('CreatorId', userId)
           .maybeSingle();
@@ -76,12 +86,44 @@ class _LiveRecordingEditorPageState
           ? tags.whereType<String>().join(', ')
           : '';
       _published = row['IsPublished'] == true || row['Status'] == 'published';
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = null;
-        });
+
+      // Only podcasts owned by the signed-in creator are valid destinations.
+      // A missing podcast list must not block editing a standalone episode.
+      List<OwnedRecordingPodcast> owned = const [];
+      String? podcastError;
+      try {
+        final rows = await client
+            .from('podcasts')
+            .select('"Id","Title","IsPublic","Status"')
+            .eq('CreatorId', userId)
+            .order('CreatedAt', ascending: false);
+        owned = [
+          for (final p in rows)
+            OwnedRecordingPodcast(
+              id: p['Id'] as String,
+              title: p['Title'] as String? ?? 'Untitled podcast',
+              isPublic: p['IsPublic'] == true,
+              status: p['Status'] as String? ?? 'draft',
+            ),
+        ];
+      } catch (error) {
+        podcastError = 'Could not load your podcasts. Retry this page.';
       }
+      if (!mounted) return;
+      final existingId = row['PodcastId'] as String?;
+      final ownedId = owned.any((p) => p.id == existingId)
+          ? existingId
+          : null;
+      setState(() {
+        _availablePodcasts = owned;
+        _podcastsError = podcastError;
+        _selectedPodcastId = ownedId;
+        _destination = ownedId == null
+            ? RecordingDestination.standalone
+            : RecordingDestination.existingPodcast;
+        _loading = false;
+        _error = null;
+      });
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -90,6 +132,91 @@ class _LiveRecordingEditorPageState
         });
       }
     }
+  }
+
+  /// Creates only a podcast owned by the current user. If the subsequent
+  /// episode update fails, retain its UUID locally so retry does not create
+  /// duplicate podcasts. A new show is public immediately; the editor
+  /// describes this explicitly even when saving the episode as a draft.
+  Future<String> _createRecordingPodcast(
+    SupabaseClient client,
+    String userId,
+  ) async {
+    if (_createdPodcastId != null) return _createdPodcastId!;
+    final title = _newPodcastTitleController.text.trim();
+    final description = _newPodcastDescriptionController.text.trim();
+    if (title.length < 3 || title.length > 150) {
+      throw StateError('Enter a new podcast title between 3 and 150 characters.');
+    }
+    final now = DateTime.now().toUtc().toIso8601String();
+    final created = await client
+        .from('podcasts')
+        .insert({
+          'CreatorId': userId,
+          'Title': title,
+          'Description': description,
+          'Category': 'Other',
+          'Language': 'en',
+          'IsPublic': true,
+          'IsVerified': false,
+          'FollowersCount': 0,
+          'EpisodeCount': 0,
+          'TotalPlays': 0,
+          'Status': 'published',
+          'PublishedAt': now,
+          'CreatedAt': now,
+          'UpdatedAt': now,
+        })
+        .select('"Id"')
+        .single();
+    final id = created['Id'] as String?;
+    if (id == null || id.isEmpty) {
+      throw StateError('Podcast creation was not confirmed.');
+    }
+    _createdPodcastId = id;
+    return id;
+  }
+
+  Future<String?> _resolveDestinationPodcast(
+    SupabaseClient client,
+    String userId, {
+    required bool publish,
+  }) async {
+    if (_destination == RecordingDestination.standalone) {
+      return null;
+    }
+
+    if (_destination == RecordingDestination.newPodcast) {
+      final created = await _createRecordingPodcast(client, userId);
+      return resolveRecordingPodcastId(
+        _destination,
+        newlyCreatedPodcastId: created,
+      );
+    }
+
+    final podcastId = resolveRecordingPodcastId(
+      _destination,
+      existingPodcastId: _selectedPodcastId,
+    );
+    // Never trust a dropdown selection as authorization. Verify the
+    // selected podcast still belongs to this creator at save time.
+    final owned = await client
+        .from('podcasts')
+        .select('"Id","IsPublic","Status"')
+        .eq('Id', podcastId!)
+        .eq('CreatorId', userId)
+        .maybeSingle();
+    if (owned == null) {
+      throw StateError('The chosen podcast is no longer yours.');
+    }
+    if (publish &&
+        (owned['IsPublic'] != true || owned['Status'] != 'published')) {
+      throw StateError(
+        'Publish this podcast in Creator Studio before adding a '
+        'public episode, or choose a public podcast.',
+      );
+    }
+    return podcastId;
   }
 
   Future<void> _save({required bool publish}) async {
