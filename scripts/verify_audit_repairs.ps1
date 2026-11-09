@@ -1,8 +1,9 @@
-# EcoCast audit repair validation. Read-only to GitHub/master and backend.
+# EcoCast web-first audit validation. Read-only to GitHub/master and backend.
+# Android only runs if explicitly requested with -IncludeAndroid.
 # Creates an independent worktree; original local modifications remain intact.
 param(
   [string]$RepoPath = "D:\Projects\EcoCast",
-  [switch]$SkipAndroid,
+  [switch]$IncludeAndroid,
   [switch]$SkipWorker
 )
 $ErrorActionPreference = "Stop"
@@ -24,6 +25,8 @@ if ($one.Hash -ne $two.Hash) { throw "Two recording-finalizer sources differ." }
 Write-Host "Canonical and mirrored recording finalizers match." -ForegroundColor Green
 node --check flutter/tool/generate_web_associations.mjs
 Check-Exit "Mobile link generator syntax"
+node --check flutter/web/firebase-messaging-sw.js
+Check-Exit "Web push worker syntax"
 Set-Location (Join-Path $root "flutter")
 flutter pub get
 Check-Exit "Flutter pub get"
@@ -33,7 +36,7 @@ flutter test
 Check-Exit "Complete Flutter test suite"
 flutter build web --release --no-tree-shake-icons --dart-define=APP_ENV=production
 Check-Exit "Flutter web release build"
-if (-not $SkipAndroid) {
+if ($IncludeAndroid) {
   flutter build apk --debug
   Check-Exit "Flutter Android debug APK build"
 }
