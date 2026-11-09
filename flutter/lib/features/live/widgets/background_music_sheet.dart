@@ -193,7 +193,8 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
         .read(liveHostProvider.notifier)
         .setBackgroundAudio(url: url, volume: volume, isPlaying: isPlaying);
     final latest = ref.read(liveHostProvider);
-    if (latest.error != null) throw StateError(latest.error);
+    final error = latest.error;
+    if (error != null) throw StateError(error);
     if (latest.host?.backgroundAudioUrl != url ||
         latest.host?.backgroundAudioPlaying != isPlaying) {
       throw StateError(
