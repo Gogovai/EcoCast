@@ -168,6 +168,23 @@ class ProductionShareService implements ShareService {
         }
       }
 
+      // Telegram documents tg://msg_url for its native chat picker. Use the
+      // official HTTPS share link if that app scheme is unavailable.
+      if (platform == SharePlatform.telegram &&
+          !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) {
+        final appUrl = Uri.parse(
+          'tg://msg_url?url=' +
+              Uri.encodeComponent(canonicalUrl) +
+              '&text=' +
+              Uri.encodeComponent(content.title),
+        );
+        if (await _tryOpen(appUrl)) {
+          return ShareResult.success(platform);
+        }
+      }
+
       final destination = Uri.parse(platform.buildUrl(content, canonicalUrl));
       if (await _tryOpen(destination)) {
         // The destination was opened; this does not prove the message was sent.
