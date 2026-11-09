@@ -159,9 +159,9 @@ class ProductionShareService implements ShareService {
           !kIsWeb &&
           (defaultTargetPlatform == TargetPlatform.android ||
               defaultTargetPlatform == TargetPlatform.iOS)) {
-        final message = content.title + '\n' + canonicalUrl;
+        final message = '${content.title}\n$canonicalUrl';
         final appUrl = Uri.parse(
-          'whatsapp://send?text=' + Uri.encodeComponent(message),
+          'whatsapp://send?text=${Uri.encodeComponent(message)}',
         );
         if (await _tryOpen(appUrl)) {
           return ShareResult.success(platform);
@@ -175,10 +175,8 @@ class ProductionShareService implements ShareService {
           (defaultTargetPlatform == TargetPlatform.android ||
               defaultTargetPlatform == TargetPlatform.iOS)) {
         final appUrl = Uri.parse(
-          'tg://msg_url?url=' +
-              Uri.encodeComponent(canonicalUrl) +
-              '&text=' +
-              Uri.encodeComponent(content.title),
+          'tg://msg_url?url=${Uri.encodeComponent(canonicalUrl)}'
+          '&text=${Uri.encodeComponent(content.title)}',
         );
         if (await _tryOpen(appUrl)) {
           return ShareResult.success(platform);
