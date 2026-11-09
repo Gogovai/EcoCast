@@ -136,13 +136,20 @@ class _LiveRecordingEditorPageState
 
   /// Creates only a podcast owned by the current user. If the subsequent
   /// episode update fails, retain its UUID locally so retry does not create
-  /// duplicate podcasts. A new show is public immediately; the editor
-  /// describes this explicitly even when saving the episode as a draft.
+  /// duplicate podcasts. Saving an episode draft also creates the show
+  /// privately; public release happens only after explicit Publish.
   Future<String> _createRecordingPodcast(
     SupabaseClient client,
-    String userId,
-  ) async {
-    if (_createdPodcastId != null) return _createdPodcastId!;
+    String userId, {
+    required bool publish,
+  }) async {
+    if (_createdPodcastId != null) {
+      final existing = _createdPodcastId!;
+      if (publish) {
+        await _publishOwnedPodcast(client, userId, existing);
+      }
+      return existing;
+    }
     final title = _newPodcastTitleController.text.trim();
     final description = _newPodcastDescriptionController.text.trim();
     if (title.length < 3 || title.length > 120) {
@@ -157,13 +164,13 @@ class _LiveRecordingEditorPageState
           'Description': description,
           'Category': 'Other',
           'Language': 'en',
-          'IsPublic': true,
+          'IsPublic': publish,
           'IsVerified': false,
           'FollowersCount': 0,
           'EpisodeCount': 0,
           'TotalPlays': 0,
-          'Status': 'published',
-          'PublishedAt': now,
+          'Status': publish ? 'published' : 'draft',
+          'PublishedAt': publish ? now : null,
           'CreatedAt': now,
           'UpdatedAt': now,
         })
@@ -177,6 +184,52 @@ class _LiveRecordingEditorPageState
     return id;
   }
 
+  Future<void> _publishOwnedPodcast(
+    SupabaseClient client,
+    String userId,
+    String podcastId,
+  ) async {
+    final saved = await client
+        .from('podcasts')
+        .update({
+          'IsPublic': true,
+          'Status': 'published',
+          'PublishedAt': DateTime.now().toUtc().toIso8601String(),
+          'UpdatedAt': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('Id', podcastId)
+        .eq('CreatorId', userId)
+        .select('"Id"')
+        .maybeSingle();
+    if (saved == null) {
+      throw StateError('Could not confirm publication of your podcast.');
+    }
+  }
+
+  Future<bool> _confirmPublishDraftPodcast() async {
+    if (!mounted) return false;
+    return await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Publish podcast and recording?'),
+        content: const Text(
+          'This podcast is currently private or a draft. '
+          'Publishing the recording will also make the podcast public.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Publish both'),
+          ),
+        ],
+      ),
+    ) ?? false;
+  }
+
   Future<String?> _resolveDestinationPodcast(
     SupabaseClient client,
     String userId, {
@@ -187,7 +240,11 @@ class _LiveRecordingEditorPageState
     }
 
     if (_destination == RecordingDestination.newPodcast) {
-      final created = await _createRecordingPodcast(client, userId);
+      final created = await _createRecordingPodcast(
+        client,
+        userId,
+        publish: publish,
+      );
       return resolveRecordingPodcastId(
         _destination,
         newlyCreatedPodcastId: created,
@@ -211,10 +268,11 @@ class _LiveRecordingEditorPageState
     }
     if (publish &&
         (owned['IsPublic'] != true || owned['Status'] != 'published')) {
-      throw StateError(
-        'Publish this podcast in Creator Studio before adding a '
-        'public episode, or choose a public podcast.',
-      );
+      final approved = await _confirmPublishDraftPodcast();
+      if (!approved) {
+        throw StateError('Podcast publication was cancelled.');
+      }
+      await _publishOwnedPodcast(client, userId, podcastId);
     }
     return podcastId;
   }
@@ -417,8 +475,9 @@ class _LiveRecordingEditorPageState
             ),
           const SizedBox(height: 6),
           const Text(
-            'Only public, published podcasts can host a public episode. '
-            'You can also save an unpublished episode draft.',
+            'Draft podcasts remain private when saving a draft. '
+            'Publishing under a draft podcast asks for your approval '
+            'to publish the show and episode together.',
           ),
         ],
         if (_destination == RecordingDestination.newPodcast) ...[
@@ -444,9 +503,9 @@ class _LiveRecordingEditorPageState
             ),
           ),
           const Text(
-            'This creates a new public podcast with category Other and '
-            'language English when you save. You can change its artwork, '
-            'category and other details in Creator Studio.',
+            'Saving a draft also keeps the new podcast private. '
+            'Publish publicly to release both. Defaults: category Other, '
+            'language English; customize the show in Creator Studio.',
           ),
         ],
       ],
