@@ -11,6 +11,7 @@ import '../../core/widgets/skeleton.dart';
 import '../discover/discover_provider.dart';
 import '../home/home_provider.dart';
 import 'recording_destination.dart';
+import 'live_recording_storage.dart';
 
 class LiveRecordingEditorPage extends ConsumerStatefulWidget {
   const LiveRecordingEditorPage({super.key, required this.episodeId});
@@ -29,6 +30,7 @@ class _LiveRecordingEditorPageState
   bool _loading = true;
   bool _saving = false;
   bool _published = false;
+  String? _originalAudioUrl;
   String? _error;
   String? _podcastsError;
   RecordingDestination _destination = RecordingDestination.standalone;
@@ -86,6 +88,7 @@ class _LiveRecordingEditorPageState
           ? tags.whereType<String>().join(', ')
           : '';
       _published = row['IsPublished'] == true || row['Status'] == 'published';
+      _originalAudioUrl = audioUrl;
 
       // Only podcasts owned by the signed-in creator are valid destinations.
       // A missing podcast list must not block editing a standalone episode.
@@ -290,6 +293,8 @@ class _LiveRecordingEditorPageState
       _saving = true;
       _error = null;
     });
+    String? newPublicCopyPath;
+    bool databaseConfirmed = false;
     try {
       final tags = _tagsController.text
           .split(',')
@@ -308,12 +313,28 @@ class _LiveRecordingEditorPageState
         userId,
         publish: publish,
       );
+      // Private drafts must never become discoverable until the audio is
+      // copied to the existing public bucket and the database URL updated.
+      final draftPath = publish
+          ? privateRecordingPath(_originalAudioUrl ?? '', userId)
+          : null;
+      String? promotedAudioUrl;
+      if (draftPath != null) {
+        await client.storage.from('recording-drafts').copy(
+          draftPath,
+          draftPath,
+          destinationBucket: 'audio',
+        );
+        newPublicCopyPath = draftPath;
+        promotedAudioUrl = client.storage.from('audio').getPublicUrl(draftPath);
+      }
       final now = DateTime.now().toUtc().toIso8601String();
       final updates = <String, dynamic>{
         'Title': title,
         'Description': description,
         'Tags': tags,
         'PodcastId': destinationPodcastId,
+        if (promotedAudioUrl != null) 'AudioUrl': promotedAudioUrl,
         'Status': publish ? 'published' : 'draft',
         'IsPublished': publish,
         'UpdatedAt': now,
@@ -335,6 +356,7 @@ class _LiveRecordingEditorPageState
       if (saved == null) {
         throw StateError('Recording not found or you do not own it.');
       }
+      databaseConfirmed = true;
       if (saved['PodcastId'] != destinationPodcastId) {
         throw StateError('Server did not confirm the episode destination.');
       }
@@ -345,6 +367,17 @@ class _LiveRecordingEditorPageState
         throw StateError(
           'The server did not confirm a playable public recording.',
         );
+      }
+      if (newPublicCopyPath != null) {
+        _originalAudioUrl = saved['AudioUrl'] as String?;
+        // The private copy is now redundant. Failure to delete it does not
+        // make it publicly visible and must not undo a published episode.
+        try {
+          await client.storage
+              .from('recording-drafts').remove([newPublicCopyPath]);
+        } catch (_) {
+          // Owner can remove an orphaned draft in a future cleanup pass.
+        }
       }
       if (!mounted) return;
       // The Discover tab remains mounted inside an IndexedStack. Invalidate
@@ -373,6 +406,15 @@ class _LiveRecordingEditorPageState
         context.go(AppRoutes.home);
       }
     } catch (e) {
+      // If publication failed before a confirmed database update, remove
+      // the temporary public copy; never expose an unpublished draft.
+      if (newPublicCopyPath != null && !databaseConfirmed) {
+        try {
+          await client.storage.from('audio').remove([newPublicCopyPath]);
+        } catch (_) {
+          // Display the underlying save error; cleanup is best effort.
+        }
+      }
       if (mounted) {
         setState(() {
           _saving = false;
