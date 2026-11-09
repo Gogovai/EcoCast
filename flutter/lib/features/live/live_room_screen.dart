@@ -18,6 +18,7 @@ import 'live_host_data.dart';
 import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
 import 'live_recorder.dart';
+import 'live_recording_result.dart';
 import 'live_room_telemetry_provider.dart';
 import 'live_stage_provider.dart';
 import 'live_voice_service.dart';
@@ -557,9 +558,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   /// Stops server-side Egress and finalizes its mixed audio before the room is
   /// ended. A 409 means no server recording exists, so local fallback handling
   /// can continue normally.
-  Future<bool> _finalizeServerRecordingBeforeEnd(int roomId) async {
+  Future<int?> _finalizeServerRecordingBeforeEnd(int roomId) async {
     final client = SupabaseConfig.tryResolveClient();
-    if (client == null) return false;
+    if (client == null) return null;
 
     dynamic response;
     Object? stopError;
@@ -588,7 +589,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         stopped = true;
         break;
       } on FunctionException catch (error) {
-        if (error.status == 409) return false;
+        if (error.status == 409) return null;
         stopError = error;
       } catch (error) {
         stopError = error;
@@ -638,14 +639,13 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                 : 'The recording service did not confirm finalization.',
           );
         }
-        final rawEpisodeId = resultData['episode_public_id'];
-        final episodeId = rawEpisodeId is num
-            ? rawEpisodeId.toInt()
-            : int.tryParse(rawEpisodeId?.toString() ?? '');
-        if (episodeId == null || episodeId <= 0) {
-          throw StateError('The recording service did not return a valid episode ID.');
+        final episodeId = finalizedRecordingEpisodeId(resultData);
+        if (episodeId == null) {
+          throw StateError(
+            'The recording service did not return a valid episode ID.',
+          );
         }
-        return true;
+        return episodeId;
       } catch (error) {
         finalizationError = error;
         if (attempt < 2) {
@@ -705,12 +705,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     final roomId = _room?.id ?? widget.roomId;
     if (roomId == null || _roomEnded) return;
 
-    var serverRecordingFinalized = false;
+    int? reviewEpisodeId;
     var serverRecordingRecoveryNeeded = false;
     try {
-      serverRecordingFinalized = await _finalizeServerRecordingBeforeEnd(
-        roomId,
-      );
+      reviewEpisodeId = await _finalizeServerRecordingBeforeEnd(roomId);
     } catch (error) {
       debugPrint(
         '[live_room] server recording finalization before room end failed: $error',
@@ -734,13 +732,13 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
     // Server Egress is the mixed room recording. Do not also publish the
     // local host-microphone capture as a second, incomplete episode.
-    if (!serverRecordingFinalized &&
+    if (reviewEpisodeId == null &&
         !serverRecordingRecoveryNeeded &&
         LiveRecorder.instance.isRecording) {
       try {
         final recording = await LiveRecorder.instance.stop();
         if (recording != null) {
-          await _uploadRecording(
+          reviewEpisodeId = await _uploadRecording(
             recording.bytes,
             recording.durationSeconds,
             recording.mimeType,
@@ -803,7 +801,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       // The room has now ended and LiveKit shutdown has been attempted. Retry
       // the retained Egress path while the host session is still available.
       try {
-        await _finalizeServerRecordingBeforeEnd(roomId);
+        reviewEpisodeId = await _finalizeServerRecordingBeforeEnd(roomId);
       } catch (error) {
         debugPrint('[live_room] post-end recording recovery failed: $error');
         _toast(
@@ -811,10 +809,18 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         );
       }
     }
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    final reviewPath = recordingReviewPath(reviewEpisodeId);
+    if (reviewPath != null) {
+      // Replace the ended room with the editor. Popping the room after
+      // opening the editor previously dismissed the editor itself.
+      context.pushReplacement(reviewPath);
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
-  Future<void> _uploadRecording(
+  Future<int> _uploadRecording(
     List<int> bytes,
     int duration,
     String mimeType,
@@ -863,34 +869,19 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         },
       );
       debugPrint('[live_room] recording finalization: ${result.data}');
-      if (!mounted) return;
-      dynamic idValue;
-      final data = result.data;
-      if (data is Map) {
-        idValue =
-            data['episode_public_id'] ??
-            data['episode_id'] ??
-            data['episodeId'] ??
-            data['public_id'] ??
-            data['publicId'];
-        final nested = data['episode'];
-        if (idValue == null && nested is Map)
-          idValue = nested['PublicId'] ?? nested['publicId'];
+      final episodeId = finalizedRecordingEpisodeId(result.data);
+      if (episodeId == null) {
+        throw StateError('The saved recording has no valid episode ID.');
       }
-      final episodeId = idValue is num
-          ? idValue.toInt()
-          : int.tryParse(idValue?.toString() ?? '');
-      if (episodeId != null && episodeId > 0) {
-        await context.push('/live-recording/$episodeId');
-      } else {
-        _toast('Recording saved. Open Creator Studio to finish its metadata.');
-      }
+      return episodeId;
     } catch (error) {
       debugPrint('[live_room] recording finalization failed: $error');
-      if (mounted)
+      if (mounted) {
         _toast(
           'Recording could not be finalized. Please try again from Creator Studio.',
         );
+      }
+      rethrow;
     }
   }
 
