@@ -658,6 +658,44 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     );
   }
 
+  /// A host may have already stopped and finalized a recording before
+  /// choosing End Live. In that case StopEgress can return 409 although a
+  /// valid draft already exists. Recover only an owner-visible draft linked
+  /// to this room; never navigate using unverified metadata alone.
+  Future<int?> _existingRoomDraftForReview(int roomId) async {
+    final client = SupabaseConfig.tryResolveClient();
+    final userId = client?.auth.currentUser?.id;
+    if (client == null || userId == null) return null;
+    try {
+      final room = await client
+          .from('live_audio_rooms')
+          .select('"RecordingMetadata"')
+          .eq('PublicId', roomId)
+          .maybeSingle();
+      final metadata = room?['RecordingMetadata'];
+      if (metadata is! Map) return null;
+      final rawId = metadata['episode_public_id'];
+      final id = rawId is num
+          ? rawId.toInt()
+          : int.tryParse(rawId?.toString() ?? '');
+      if (id == null || id <= 0) return null;
+
+      final episode = await client
+          .from('episodes')
+          .select('"PublicId"')
+          .eq('PublicId', id)
+          .eq('CreatorId', userId)
+          .eq('Status', 'draft')
+          .eq('IsPublished', false)
+          .not('AudioUrl', 'is', null)
+          .maybeSingle();
+      return episode == null ? null : id;
+    } catch (error) {
+      debugPrint('[live_room] saved draft lookup failed: $error');
+      return null;
+    }
+  }
+
   Future<void> _stopBackgroundAudioBeforeEnd(int roomId) async {
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) return;
@@ -808,6 +846,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           'The room ended, but its recording still needs recovery from Creator Studio.',
         );
       }
+    }
+    // A previously finalized draft also needs an editor destination when
+    // the host ends the room later, after tapping Stop Recording.
+    if (!serverRecordingRecoveryNeeded && reviewEpisodeId == null) {
+      reviewEpisodeId = await _existingRoomDraftForReview(roomId);
     }
     if (!mounted) return;
     final reviewPath = recordingReviewPath(reviewEpisodeId);
