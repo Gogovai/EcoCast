@@ -27,6 +27,25 @@
 - Audiobook listings are sample previews without licensed audio. The UI no longer claims that pressing Play adds playable audio to a queue. **Real audiobooks cannot be implemented without a licensed audio catalog.**
 - Added/extended regression tests, refreshed SQL authorization tests, and a web-first Windows QA script.
 
+## Existing exposed draft — attempted one-time remediation (not applied)
+
+A read-only preflight confirmed exactly one unpublished episode with a public
+audio object, no published episodes using that object, and a valid creator-owned
+path. A restricted one-time maintenance function was deployed and its
+non-destructive check returned HTTP 200. **The actual repair request was blocked
+before execution.** The temporary function was then replaced by an inert HTTP
+410 handler with JWT verification enabled (function version 2).
+
+A follow-up SQL read confirmed **one public draft object remains** and the
+private draft bucket remains empty. This is a **remaining production privacy
+issue**; no migration or deletion can be claimed.
+
+After the paired frontend/finalizer release, a signed-in creator can open the
+recording editor, which performs the owner-only migration. Verify the episode
+locator, destination object, old source deletion, and public URL revocation.
+Do not attempt direct SQL updates of storage.objects, and do not infer that
+a draft is private just because the episode row is unpublished.
+
 ## Still blocking release
 
 1. **New branch needs Flutter analyzer, full test suite, and release web build**; the user's earlier 230 passing tests were on an older commit. Use `scripts/verify_audit_repairs.ps1`, now web-first (Android opt-in).
