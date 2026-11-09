@@ -1,6 +1,26 @@
 // Firebase Cloud Messaging service worker for EcoCast web push notifications.
 // See: https://firebase.google.com/docs/cloud-messaging/js/receive
 
+// Register the click listener BEFORE Firebase imports so it is not replaced.
+function safeNotificationPath(candidate) {
+  try {
+    const url = new URL(String(candidate || '/notifications'), self.location.origin);
+    if (url.origin !== self.location.origin || !url.pathname.startsWith('/')) {
+      return '/notifications';
+    }
+    return url.pathname + url.search;
+  } catch (_) {
+    return '/notifications';
+  }
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const provided = event.notification.data?.url ||
+      event.notification.data?.FCM_MSG?.fcmOptions?.link;
+  event.waitUntil(clients.openWindow(safeNotificationPath(provided)));
+});
+
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 
@@ -18,7 +38,7 @@ const messaging = firebase.messaging();
 
 // Keep notification destinations aligned with the Flutter router.
 function notificationUrl(data = {}) {
-  if (data.url) return data.url;
+  if (data.url) return safeNotificationPath(data.url);
 
   const type = String(data.type || '').toLowerCase();
   if (type === 'live' || type === 'live_started') {
@@ -36,7 +56,10 @@ function notificationUrl(data = {}) {
 
 // Handle background messages.
 messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title || 'EcoCast';
+  // FCM itself displays notification payloads in background. Displaying
+  // another would double-notify Chrome users; handle data-only messages here.
+  if (payload.notification) return;
+  const title = payload.data?.title || 'EcoCast';
   const body = payload.notification?.body || '';
   const url = notificationUrl(payload.data || {});
 
@@ -48,9 +71,3 @@ messaging.onBackgroundMessage((payload) => {
   });
 });
 
-// Open the app when a notification is clicked.
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const url = event.notification.data?.url || '/';
-  event.waitUntil(clients.openWindow(url));
-});
