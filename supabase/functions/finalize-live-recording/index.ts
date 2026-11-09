@@ -257,50 +257,11 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Find the creator's podcast (use most recent, or create one).
-    let podcastId: string | null = null;
-
-    const { data: existingPodcast } = await serviceClient
-      .from("podcasts")
-      .select('"Id"')
-      .eq('CreatorId', user.id)
-      .order('CreatedAt', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (existingPodcast) {
-      podcastId = existingPodcast["Id"];
-    } else {
-      // Auto-create a podcast for this creator.
-      const { data: newPodcast, error: podcastError } = await serviceClient
-        .from("podcasts")
-        .insert({
-          CreatorId: user.id,
-          Title: room["Title"] || "Live Recordings",
-          Description: "Recordings from live sessions",
-          Category: room["Category"] || "Other",
-          Language: "en",
-          CoverImageUrl: room["CoverImageUrl"],
-          IsPublic: true,
-          IsVerified: false,
-          FollowersCount: 0,
-          EpisodeCount: 0,
-          TotalPlays: 0,
-          CreatedAt: new Date().toISOString(),
-          Status: "published",
-        })
-        .select('"Id"')
-        .single();
-
-      if (podcastError || !newPodcast) {
-        console.error("[finalize-live] Podcast creation failed:", podcastError);
-        return new Response(
-          JSON.stringify({ ok: false, error: "Failed to create podcast" }),
-          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-      podcastId = newPodcast["Id"];
-    }
+    // Finalization saves a private-in-the-database draft that can later be
+    // published standalone, under an owned existing podcast, or with a new
+    // podcast created from the editor. Never arbitrarily attach it to the
+    // creator's most recent podcast or create a public show without consent.
+    const podcastId: string | null = null;
 
     // Create episode from the live recording.
     const now = Date.now();
