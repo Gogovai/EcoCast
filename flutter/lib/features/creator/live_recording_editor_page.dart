@@ -59,6 +59,62 @@ class _LiveRecordingEditorPageState
     super.dispose();
   }
 
+  /// Secure legacy drafts created by the old public-audio finalizer.
+  /// Keep owner authorization on every database/storage action; never
+  /// delete a public object used by a published episode.
+  Future<String> _secureLegacyDraft(
+    SupabaseClient client,
+    String userId,
+    String audioUrl,
+  ) async {
+    final path = legacyPublicRecordingPath(audioUrl, userId);
+    if (path == null) return audioUrl;
+
+    final otherPublicEpisodes = await client
+        .from('episodes')
+        .select('"PublicId"')
+        .eq('AudioUrl', audioUrl)
+        .eq('IsPublished', true)
+        .limit(1);
+    if (otherPublicEpisodes.isNotEmpty) {
+      throw StateError(
+        'This draft audio is also in use by a published episode. '
+        'Contact support before moving the file.',
+      );
+    }
+
+    final privateBucket = client.storage.from('recording-drafts');
+    if (!await privateBucket.exists(path)) {
+      // If metadata update failed on a previous attempt, the private copy
+      // may already exist. Never replace that copy with unknown bytes.
+      await client.storage.from('audio').move(
+        path,
+        path,
+        destinationBucket: 'recording-drafts',
+      );
+    } else if (await client.storage.from('audio').exists(path)) {
+      await client.storage.from('audio').remove([path]);
+    }
+
+    final privateLocator = 'recording-drafts/$path';
+    final updated = await client
+        .from('episodes')
+        .update({'AudioUrl': privateLocator})
+        .eq('PublicId', widget.episodeId)
+        .eq('CreatorId', userId)
+        .eq('AudioUrl', audioUrl)
+        .eq('IsPublished', false)
+        .select('"AudioUrl"')
+        .maybeSingle();
+    if (updated == null || updated['AudioUrl'] != privateLocator) {
+      throw StateError(
+        'Recording moved to private Storage but the episode needs '
+        'reconciliation. Reload to try again.',
+      );
+    }
+    return privateLocator;
+  }
+
   Future<void> _loadEpisode() async {
     final client = _client;
     if (client == null) {
@@ -89,7 +145,9 @@ class _LiveRecordingEditorPageState
           ? tags.whereType<String>().join(', ')
           : '';
       _published = row['IsPublished'] == true || row['Status'] == 'published';
-      _originalAudioUrl = audioUrl;
+      _originalAudioUrl = _published
+          ? audioUrl
+          : await _secureLegacyDraft(client, userId, audioUrl);
 
       // Only podcasts owned by the signed-in creator are valid destinations.
       // A missing podcast list must not block editing a standalone episode.
