@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -21,6 +22,10 @@ import 'repositories/offline_cache_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Public HTTPS share links and GoRouter must use the same clean paths.
+  // Hosting rewrites unknown paths to index.html for direct links/refresh.
+  if (kIsWeb) usePathUrlStrategy();
 
   // Keep the normal Flutter Web pointer-event path during debugging.
   // Forcing semantics on for every Chrome debug session can interfere with
