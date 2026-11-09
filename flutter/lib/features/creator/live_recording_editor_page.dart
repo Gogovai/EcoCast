@@ -241,38 +241,21 @@ class _LiveRecordingEditorPageState
           .toList(growable: false);
       final userId = client.auth.currentUser?.id;
       if (userId == null) throw StateError('Sign in to edit your recordings.');
-      if (publish) {
-        final current = await client
-            .from('episodes')
-            .select('"PodcastId"')
-            .eq('PublicId', widget.episodeId)
-            .eq('CreatorId', userId)
-            .maybeSingle();
-        if (current == null) {
-          throw StateError('Recording not found or you do not own it.');
-        }
-        final podcastId = current['PodcastId'] as String?;
-        if (podcastId != null) {
-          final podcast = await client
-              .from('podcasts')
-              .select('"IsPublic","Status"')
-              .eq('Id', podcastId)
-              .maybeSingle();
-          if (podcast == null ||
-              podcast['IsPublic'] != true ||
-              podcast['Status'] != 'published') {
-            throw StateError(
-              'The recording belongs to an unpublished or private podcast. '
-              'Publish that podcast before making this episode discoverable.',
-            );
-          }
-        }
-      }
+      // The creator explicitly decides whether this is a standalone
+      // episode, belongs to a verified owned show, or creates a new show.
+      // Never infer the destination from the podcast implicitly created by
+      // old finalize-live-recording versions.
+      final destinationPodcastId = await _resolveDestinationPodcast(
+        client,
+        userId,
+        publish: publish,
+      );
       final now = DateTime.now().toUtc().toIso8601String();
       final updates = <String, dynamic>{
         'Title': title,
         'Description': description,
         'Tags': tags,
+        'PodcastId': destinationPodcastId,
         'Status': publish ? 'published' : 'draft',
         'IsPublished': publish,
         'UpdatedAt': now,
@@ -289,10 +272,13 @@ class _LiveRecordingEditorPageState
           .update(updates)
           .eq('PublicId', widget.episodeId)
           .eq('CreatorId', userId)
-          .select('"PublicId","Status","IsPublished","AudioUrl"')
+          .select('"PublicId","Status","IsPublished","AudioUrl","PodcastId"')
           .maybeSingle();
       if (saved == null) {
         throw StateError('Recording not found or you do not own it.');
+      }
+      if (saved['PodcastId'] != destinationPodcastId) {
+        throw StateError('Server did not confirm the episode destination.');
       }
       if (publish &&
           (saved['IsPublished'] != true ||
