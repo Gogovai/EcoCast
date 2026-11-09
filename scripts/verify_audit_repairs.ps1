@@ -20,14 +20,22 @@ Check-Exit "Git fetch"
 git worktree add --detach $root "origin/$branch"
 Check-Exit "Create independent QA worktree"
 Set-Location $root
-$one = Get-FileHash "supabase\functions\finalize-live-recording\index.ts" -Algorithm SHA256
-$two = Get-FileHash "flutter\supabase\functions\finalize-live-recording\index.ts" -Algorithm SHA256
-if ($one.Hash -ne $two.Hash) { throw "Two recording-finalizer sources differ." }
+foreach ($source in @("index.ts", "recording_recovery.ts")) {
+  $one = Get-FileHash "supabase\functions\finalize-live-recording\$source" -Algorithm SHA256
+  $two = Get-FileHash "flutter\supabase\functions\finalize-live-recording\$source" -Algorithm SHA256
+  if ($one.Hash -ne $two.Hash) { throw "Two recording-finalizer $source sources differ." }
+}
 Write-Host "Canonical and mirrored recording finalizers match." -ForegroundColor Green
+npm exec --yes --package=deno@2.9.6 -- deno check --no-lock supabase/functions/finalize-live-recording/index.ts flutter/supabase/functions/finalize-live-recording/index.ts
+Check-Exit "Recording finalizer TypeScript checks"
+npm exec --yes --package=deno@2.9.6 -- deno test --node-modules-dir=none --no-lock supabase/functions/finalize-live-recording/recording_recovery_test.ts
+Check-Exit "Recording recovery behavior"
 node --check flutter/tool/generate_web_associations.mjs
 Check-Exit "Mobile link generator syntax"
 node --check flutter/web/firebase-messaging-sw.js
 Check-Exit "Web push worker syntax"
+node --test scripts/test_firebase_messaging_worker.cjs
+Check-Exit "Web push notification behavior"
 Set-Location (Join-Path $root "flutter")
 flutter pub get
 Check-Exit "Flutter pub get"

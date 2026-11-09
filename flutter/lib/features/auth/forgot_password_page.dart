@@ -29,6 +29,14 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   bool _emailSent = false;
   String? _errorMessage;
 
+  void _returnToLogin() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.login);
+    }
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -72,13 +80,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                 ? AppColors.darkTextPrimary
                 : AppColors.lightTextPrimary,
           ),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go(AppRoutes.login);
-            }
-          },
+          onPressed: _returnToLogin,
         ),
       ),
       body: Container(
@@ -252,7 +254,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           // Back to sign in
           Center(
             child: GestureDetector(
-              onTap: () => context.pop(),
+              onTap: _returnToLogin,
               child: Text(
                 'Remember your password? Log In',
                 style: TextStyle(
@@ -326,7 +328,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           width: double.infinity,
           height: AppSpacing.authButtonHeight,
           child: FilledButton(
-            onPressed: () => context.pop(),
+            onPressed: _returnToLogin,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.amber,
               foregroundColor: AppColors.onAccent,

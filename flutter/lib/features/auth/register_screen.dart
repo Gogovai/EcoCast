@@ -86,7 +86,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: GestureDetector(
-                  onTap: () => context.pop(),
+                  onTap: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go(AppRoutes.welcome);
+                    }
+                  },
                   child: Container(
                     width: 44,
                     height: 44,

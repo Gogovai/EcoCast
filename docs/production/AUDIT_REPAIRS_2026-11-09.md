@@ -1,5 +1,7 @@
 # EcoCast audit repairs — 9 November 2026
 
+This is the initial repair record. The [current release status](WEB_FIRST_REPAIR_STATUS_2026-11-09.md) and [cloud web QA report](CLOUD_WEB_QA_2026-11-09.md) supersede its earlier Flutter-validation and client-cleanup notes.
+
 **Branch:** `fix/general-audit-security-release-20261109` | **Target:** `master` | **Status:** needs Flutter integration tests and coordinated release.
 
 ## Verified live Supabase repairs

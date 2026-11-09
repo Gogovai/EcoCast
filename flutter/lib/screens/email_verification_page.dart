@@ -187,7 +187,13 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage>
                   IconButton(
                     icon: const Icon(Icons.chevron_left, size: 22),
                     color: AppColors.textSecondary,
-                    onPressed: () => context.pop(),
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(AppRoutes.register);
+                      }
+                    },
                   ),
                   const Spacer(),
                 ],

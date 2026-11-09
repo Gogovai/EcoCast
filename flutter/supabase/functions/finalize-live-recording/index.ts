@@ -7,6 +7,7 @@
 // Returns { ok: boolean, episode_public_id?: number, error?: string }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { findOwnedRecording, recordingGuidCandidates } from "./recording_recovery.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -160,11 +161,9 @@ Deno.serve(async (req: Request) => {
     const existingMeta = (room["RecordingMetadata"] ?? {}) as Record<string, unknown>;
     const existingEpisodeId = existingMeta["episode_public_id"];
     if (existingEpisodeId != null && existingMeta["storage_path"] === storage_path) {
-      const { data: existingEpisode } = await serviceClient
-        .from("episodes")
-        .select('"PublicId", "AudioUrl"')
-        .eq('PublicId', Number(existingEpisodeId))
-        .maybeSingle();
+      const existingEpisode = await findOwnedRecording(serviceClient, user.id, {
+        episodePublicId: Number(existingEpisodeId),
+      });
       if (existingEpisode) {
         return new Response(
           JSON.stringify({
@@ -182,11 +181,11 @@ Deno.serve(async (req: Request) => {
     // Recovery guard: metadata can fail to persist after the episode insert.
     // The storage URL is deterministic, so find an already-created episode
     // before attempting another insert for the same recording.
-    const { data: episodeByAudioUrl } = await serviceClient
-      .from("episodes")
-      .select('"PublicId", "AudioUrl"')
-      .eq('Guid', `recording-drafts/${normalizedStoragePath}`)
-      .maybeSingle();
+    const legacyPublicUrl = serviceClient.storage.from("audio")
+      .getPublicUrl(normalizedStoragePath).data.publicUrl;
+    const episodeByAudioUrl = await findOwnedRecording(serviceClient, user.id, {
+      guidCandidates: recordingGuidCandidates(normalizedStoragePath, legacyPublicUrl),
+    });
     if (episodeByAudioUrl) {
       await serviceClient
         .from("live_audio_rooms")
@@ -343,12 +342,10 @@ Deno.serve(async (req: Request) => {
       // A parallel retry may have inserted the same stable recording GUID
       // after the earlier lookup. Recover that winner instead of reporting a
       // duplicate-finalization failure to the creator.
-      const { data: concurrentEpisode, error: concurrentLookupError } = await serviceClient
-        .from("episodes")
-        .select('"PublicId", "AudioUrl"')
-        .eq('Guid', audioUrl)
-        .maybeSingle();
-      if (!concurrentLookupError && concurrentEpisode) {
+      const concurrentEpisode = await findOwnedRecording(serviceClient, user.id, {
+        guidCandidates: [audioUrl],
+      });
+      if (concurrentEpisode) {
         const { error: recoveryMetadataError } = await serviceClient
           .from("live_audio_rooms")
           .update({

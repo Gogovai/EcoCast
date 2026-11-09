@@ -81,7 +81,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     initialLocation: AppRoutes.splash,
-    errorBuilder: (_, __) => const _InvalidLinkPage(),
+    errorBuilder: (_, _) => const _InvalidLinkPage(),
     refreshListenable: Listenable.merge([authRefresh, recoveryRefresh]),
     redirect: (context, state) {
       final location = state.matchedLocation;

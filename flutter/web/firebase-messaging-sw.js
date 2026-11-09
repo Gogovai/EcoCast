@@ -15,10 +15,20 @@ function safeNotificationPath(candidate) {
 }
 
 self.addEventListener('notificationclick', (event) => {
+  // Firebase also installs a click listener. Owning this event prevents a
+  // second tab/focus action and keeps every destination behind our URL check.
+  event.stopImmediatePropagation();
   event.notification.close();
-  const provided = event.notification.data?.url ||
-      event.notification.data?.FCM_MSG?.fcmOptions?.link;
-  event.waitUntil(clients.openWindow(safeNotificationPath(provided)));
+  const data = event.notification.data || {};
+  // Automatically displayed FCM notifications retain the original message
+  // under FCM_MSG; data-only notifications use our plain { url } payload.
+  const message = data.FCM_MSG;
+  const provided = data.url || message?.fcmOptions?.link ||
+      message?.notification?.click_action;
+  const path = provided
+      ? safeNotificationPath(provided)
+      : notificationUrl(message?.data || data);
+  event.waitUntil(clients.openWindow(path));
 });
 
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
@@ -41,15 +51,20 @@ function notificationUrl(data = {}) {
   if (data.url) return safeNotificationPath(data.url);
 
   const type = String(data.type || '').toLowerCase();
-  if (type === 'live' || type === 'live_started') {
-    const roomId = data.room_id || data.roomId;
+  if (type === 'live' || type === 'live_started' || type === 'livestarted') {
+    const roomId = data.room_id || data.roomId || data.id;
     if (roomId) return `/live-room/${encodeURIComponent(roomId)}`;
   }
 
-  if (type === 'newepisode' || type === 'new_episode') {
-    const podcastId = data.podcast_id || data.podcastId;
+  if (type === 'newepisode' || type === 'new_episode' ||
+      type === 'episode_comment' || type === 'episodecomment') {
+    const podcastId = data.podcast_id || data.podcastId || data.id;
     if (podcastId) return `/podcast/${encodeURIComponent(podcastId)}`;
   }
+
+  if (type === 'gift_received' || type === 'giftreceived') return '/wallet';
+  if (type === 'follow') return '/profile';
+  if (type === 'moderation') return '/admin/moderation';
 
   return '/notifications';
 }
@@ -63,7 +78,7 @@ messaging.onBackgroundMessage((payload) => {
   const body = payload.data?.body || '';
   const url = notificationUrl(payload.data || {});
 
-  self.registration.showNotification(title, {
+  return self.registration.showNotification(title, {
     body,
     icon: '/icons/Icon-192.png',
     badge: '/favicon.png',
