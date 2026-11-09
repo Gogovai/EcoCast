@@ -144,9 +144,8 @@ class _LiveRecordingEditorPageState
   /// making the show public is the final step after episode publication.
   Future<String> _createRecordingPodcast(
     SupabaseClient client,
-    String userId, {
-    required bool publish,
-  }) async {
+    String userId,
+  ) async {
     if (_createdPodcastId != null) return _createdPodcastId!;
     final title = _newPodcastTitleController.text.trim();
     final description = _newPodcastDescriptionController.text.trim();
@@ -240,11 +239,7 @@ class _LiveRecordingEditorPageState
 
     if (_destination == RecordingDestination.newPodcast) {
       _publishPodcastAfterEpisode = publish;
-      final created = await _createRecordingPodcast(
-        client,
-        userId,
-        publish: publish,
-      );
+      final created = await _createRecordingPodcast(client, userId);
       return resolveRecordingPodcastId(
         _destination,
         newlyCreatedPodcastId: created,
