@@ -101,7 +101,7 @@ class AuthService {
       await _client!.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: kIsWeb
-            ? '${Uri.base.origin}/#/auth/callback'
+            ? '${Uri.base.origin}/auth/callback'
             : 'io.ecocast.app://login-callback/',
         scopes: 'email profile',
       );
@@ -176,7 +176,7 @@ class AuthService {
       await _client!.auth.resetPasswordForEmail(
         email,
         redirectTo: kIsWeb
-            ? '${Uri.base.origin}/#/auth/reset-password'
+            ? '${Uri.base.origin}/reset-password'
             : 'io.ecocast.app://login-callback/',
       );
     } on AuthException {
