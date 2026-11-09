@@ -9,6 +9,7 @@
 library;
 
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart' hide ShareResult;
@@ -54,7 +55,30 @@ abstract class ShareService {
 
 /// Production share service implementation.
 class ProductionShareService implements ShareService {
-  ProductionShareService();
+  /// [openExternalUrl] can be injected for regression tests.
+  ProductionShareService({Future<bool> Function(Uri)? openExternalUrl})
+      : _openExternalUrl = openExternalUrl ?? _launchExternalUrl;
+
+  final Future<bool> Function(Uri) _openExternalUrl;
+
+  static Future<bool> _launchExternalUrl(Uri uri) =>
+      launchUrl(uri, mode: LaunchMode.externalApplication);
+
+  Future<bool> _tryOpen(Uri uri) async {
+    try {
+      return await _openExternalUrl(uri);
+    } catch (_) {
+      // An unavailable app must not prevent the web/fallback route.
+      return false;
+    }
+  }
+
+  static String _shareText(ShareContent content, String link) => [
+        if (content.title.trim().isNotEmpty) content.title.trim(),
+        if (content.description?.trim().isNotEmpty ?? false)
+          content.description!.trim(),
+        link,
+      ].join('\\n');
 
   @override
   String generateShareUrl(ShareContent content) =>
@@ -100,33 +124,55 @@ class ProductionShareService implements ShareService {
         return ShareResult.success(platform);
       }
       if (platform.requiresNativeSheet) {
-        final outcome = await SharePlus.instance.share(
-          ShareParams(
-            text: '${content.title}\n${content.description ?? ''}\n$canonicalUrl',
-            subject: content.title,
-          ),
-        );
-        if (outcome.status == ShareResultStatus.dismissed) {
-          return ShareResult.failure('Share cancelled');
+        // There is no reliable public WhatsApp Business text-share URL.
+        // Let the user select an installed target (including Business).
+        try {
+          final outcome = await SharePlus.instance.share(
+            ShareParams(
+              text: _shareText(content, canonicalUrl),
+              subject: content.title,
+            ),
+          );
+          if (outcome.status == ShareResultStatus.dismissed) {
+            return ShareResult.failure('Share cancelled');
+          }
+          if (outcome.status == ShareResultStatus.success) {
+            return ShareResult.success(platform);
+          }
+        } catch (_) {
+          // Native share may be unsupported by some browsers/devices.
         }
-        // Some platforms report unavailable even after opening a chooser.
-        if (outcome.status == ShareResultStatus.unavailable) {
-          return ShareResult.failure('Share result unavailable');
-        }
-        return ShareResult.success(platform);
+        await Clipboard.setData(ClipboardData(text: canonicalUrl));
+        return ShareResult.copied();
       }
       if (!platform.supportsDirectUrl) {
-        // Instagram has no general-purpose URL sharing endpoint.
+        // Instagram has no generic text/link intent. Copy for pasting.
         await Clipboard.setData(ClipboardData(text: canonicalUrl));
         return ShareResult.copied();
       }
 
-      final uri = Uri.parse(platform.buildUrl(content, canonicalUrl));
-      if (await canLaunchUrl(uri) &&
-          await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      // Open WhatsApp's own composer on Android/iOS. The official wa.me
+      // HTTPS URL below is the fallback if the app is not installed.
+      // On web, immediately launch the HTTPS URL, without an async
+      // canLaunchUrl() check that may lose browser user activation.
+      if (platform == SharePlatform.whatsApp &&
+          !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) {
+        final message = content.title + '\\n' + canonicalUrl;
+        final appUrl = Uri.parse(
+          'whatsapp://send?text=' + Uri.encodeComponent(message),
+        );
+        if (await _tryOpen(appUrl)) {
+          return ShareResult.success(platform);
+        }
+      }
+
+      final destination = Uri.parse(platform.buildUrl(content, canonicalUrl));
+      if (await _tryOpen(destination)) {
+        // The destination was opened; this does not prove the message was sent.
         return ShareResult.success(platform);
       }
-      // Preserve a useful action if the destination app is unavailable.
       await Clipboard.setData(ClipboardData(text: canonicalUrl));
       return ShareResult.copied();
     } catch (e) {
