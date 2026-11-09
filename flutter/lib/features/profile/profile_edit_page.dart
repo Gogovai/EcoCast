@@ -54,6 +54,11 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   late CreatorProfileSettings _original;
 
   /// Whether any field has changed since the page opened.
+  bool get _socialLinksChanged =>
+      _facebookController.text.trim() != _findSocialUrl(_original, 'Facebook') ||
+      _twitterController.text.trim() != _findSocialUrl(_original, 'X (Twitter)') ||
+      _instagramController.text.trim() != _findSocialUrl(_original, 'Instagram');
+
   bool get _hasChanges {
     final nameChanged = _nameController.text.trim() != _original.displayName;
     final usernameChanged =
@@ -68,7 +73,8 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         usernameChanged ||
         bioChanged ||
         websiteChanged ||
-        _avatarChanged;
+        _avatarChanged ||
+        _socialLinksChanged;
   }
 
   @override
@@ -270,49 +276,53 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         await repo.updateWebsite(website.isEmpty ? null : website);
       }
 
-      // 3. Social links.
-      final platforms = await repo.getSocialPlatforms();
-      final links = <SocialLink>[];
-      if (_facebookController.text.trim().isNotEmpty) {
-        final fb = platforms.firstWhere(
-          (p) => p.name == 'Facebook',
-          orElse: () => platforms.first,
-        );
-        links.add(
-          SocialLink(
-            platform: fb,
-            handle: _facebookController.text.trim(),
-            url: _facebookController.text.trim(),
-          ),
-        );
+      // 3. Update social links only if the user actually changed them.
+      // Avatar-only edits must not create or overwrite creator profile data.
+      if (_socialLinksChanged) {
+        final platforms = await repo.getSocialPlatforms();
+        final links = <SocialLink>[];
+        if (_facebookController.text.trim().isNotEmpty) {
+          final fb = platforms.firstWhere(
+            (p) => p.name == 'Facebook',
+            orElse: () => platforms.first,
+          );
+          links.add(
+            SocialLink(
+              platform: fb,
+              handle: _facebookController.text.trim(),
+              url: _facebookController.text.trim(),
+            ),
+          );
+        }
+        if (_twitterController.text.trim().isNotEmpty) {
+          final tw = platforms.firstWhere(
+            (p) => p.name == 'X (Twitter)',
+            orElse: () => platforms.first,
+          );
+          links.add(
+            SocialLink(
+              platform: tw,
+              handle: _twitterController.text.trim(),
+              url: _twitterController.text.trim(),
+            ),
+          );
+        }
+        if (_instagramController.text.trim().isNotEmpty) {
+          final ig = platforms.firstWhere(
+            (p) => p.name == 'Instagram',
+            orElse: () => platforms.first,
+          );
+          links.add(
+            SocialLink(
+              platform: ig,
+              handle: _instagramController.text.trim(),
+              url: _instagramController.text.trim(),
+            ),
+          );
+        }
+        await repo.updateSocialLinks(links);
+
       }
-      if (_twitterController.text.trim().isNotEmpty) {
-        final tw = platforms.firstWhere(
-          (p) => p.name == 'X (Twitter)',
-          orElse: () => platforms.first,
-        );
-        links.add(
-          SocialLink(
-            platform: tw,
-            handle: _twitterController.text.trim(),
-            url: _twitterController.text.trim(),
-          ),
-        );
-      }
-      if (_instagramController.text.trim().isNotEmpty) {
-        final ig = platforms.firstWhere(
-          (p) => p.name == 'Instagram',
-          orElse: () => platforms.first,
-        );
-        links.add(
-          SocialLink(
-            platform: ig,
-            handle: _instagramController.text.trim(),
-            url: _instagramController.text.trim(),
-          ),
-        );
-      }
-      await repo.updateSocialLinks(links);
 
       // 4. Upload only the approved square crop, never the uncropped
       // gallery image. Keep it locally until the user presses Save.
@@ -342,7 +352,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
 
       if (mounted) {
         _toast(context, 'Profile updated');
-        context.pop();
+        Navigator.of(context).pop(true);
       }
     } catch (error) {
       if (mounted) {
