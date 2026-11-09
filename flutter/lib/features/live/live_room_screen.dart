@@ -885,8 +885,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       if (userId == null) throw StateError('User not authenticated');
       final storagePath =
           '$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      // Record locally into the owner-only bucket from the beginning.
+      // No public audio URL exists until the creator chooses Publish.
       await client.storage
-          .from('audio')
+          .from('recording-drafts')
           .uploadBinary(
             storagePath,
             Uint8List.fromList(bytes),
