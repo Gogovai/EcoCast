@@ -178,12 +178,28 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     required double volume,
     required bool isPlaying,
   }) async {
-    // Update the database for persistence and cross-device sync
+    // Other live controls use a single-flight guard. If we call while busy
+    // it silently does nothing; that used to look like a successful upload.
+    for (var retry = 0; retry < 100; retry++) {
+      if (!ref.read(liveHostProvider).busy) break;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (ref.read(liveHostProvider).busy) {
+      throw StateError(
+        'Another live-room action is still running. Retry the music control.',
+      );
+    }
     await ref
         .read(liveHostProvider.notifier)
         .setBackgroundAudio(url: url, volume: volume, isPlaying: isPlaying);
-    final error = ref.read(liveHostProvider).error;
-    if (error != null) throw StateError(error);
+    final latest = ref.read(liveHostProvider);
+    if (latest.error != null) throw StateError(latest.error);
+    if (latest.host?.backgroundAudioUrl != url ||
+        latest.host?.backgroundAudioPlaying != isPlaying) {
+      throw StateError(
+        'LiveKit did not confirm the room music state. Retry playback.',
+      );
+    }
   }
 
   Future<void> _togglePlayback() async {
