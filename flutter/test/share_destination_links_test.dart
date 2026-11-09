@@ -30,6 +30,14 @@ void main() {
         const ShareContent(type: ShareContentType.audiobook, id: '18', title: 'Audiobook'),
         'https://ecocast.vercel.app/audiobooks/18',
       ),
+      (
+        const ShareContent(
+          type: ShareContentType.communityPost,
+          id: 'post_23',
+          title: 'Community post',
+        ),
+        'https://ecocast.vercel.app/post/post_23',
+      ),
     ];
     for (final entry in cases) {
       final url = generateShareUrl(entry.$1);
