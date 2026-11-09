@@ -52,6 +52,7 @@ class _LiveRoomSettingsScreenState
   // Background music state
   bool _musicUploading = false;
   String? _musicName;
+  String? _pendingUploadedMusicUrl;
 
   static const XTypeGroup _audioTypes = XTypeGroup(
     label: 'Background music',
@@ -178,17 +179,17 @@ class _LiveRoomSettingsScreenState
             fileOptions: FileOptions(contentType: contentType),
           );
       final url = client.storage.from('audio').getPublicUrl(path);
-      await ref
-          .read(liveHostProvider.notifier)
-          .setBackgroundAudio(url: url, volume: _bgVolume, isPlaying: true);
-      final error = ref.read(liveHostProvider).error;
-      if (error != null) throw StateError(error);
-
+      // A successful upload must not be discarded if the independent
+      // LiveKit worker cannot acknowledge room playback.
+      if (mounted) {
+        setState(() {
+          _pendingUploadedMusicUrl = url;
+          _musicName = file.name;
+        });
+      }
+      await _startUploadedMusic(url);
       if (!mounted) return;
-      setState(() {
-        _musicName = file.name;
-        _musicUploading = false;
-      });
+      setState(() => _pendingUploadedMusicUrl = null);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -199,9 +200,53 @@ class _LiveRoomSettingsScreenState
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not upload music: $e')));
+        final message = e.toString().replaceFirst('Bad state: ', '');
+        _showMessage(_pendingUploadedMusicUrl != null
+            ? 'Music uploaded, but room playback was not confirmed: '
+                '$message. Use Retry playback without uploading again.'
+            : 'Could not upload music: $message');
+      }
+    } finally {
+      if (mounted) setState(() => _musicUploading = false);
+    }
+  }
+
+  Future<void> _startUploadedMusic(String url) async {
+    // Host controls use a single-flight guard; a busy request can otherwise
+    // be skipped silently and mistaken for successful room playback.
+    for (var i = 0; i < 100; i++) {
+      if (!ref.read(liveHostProvider).busy) break;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (ref.read(liveHostProvider).busy) {
+      throw StateError('A room control is busy. Retry playback shortly.');
+    }
+    await ref
+        .read(liveHostProvider.notifier)
+        .setBackgroundAudio(url: url, volume: _bgVolume, isPlaying: true);
+    final latest = ref.read(liveHostProvider);
+    if (latest.error != null) throw StateError(latest.error);
+    if (latest.host?.backgroundAudioUrl != url ||
+        latest.host?.backgroundAudioPlaying != true) {
+      throw StateError('LiveKit did not confirm background music playback.');
+    }
+  }
+
+  Future<void> _retryUploadedMusic() async {
+    final url = _pendingUploadedMusicUrl;
+    if (_musicUploading || url == null) return;
+    setState(() => _musicUploading = true);
+    try {
+      await _startUploadedMusic(url);
+      if (!mounted) return;
+      setState(() => _pendingUploadedMusicUrl = null);
+      _showMessage('Background audio is live for room listeners');
+    } catch (error) {
+      if (mounted) {
+        _showMessage(
+          'Playback is still unavailable: '
+          '${error.toString().replaceFirst('Bad state: ', '')}',
+        );
       }
     } finally {
       if (mounted) setState(() => _musicUploading = false);
@@ -1037,6 +1082,39 @@ class _LiveRoomSettingsScreenState
                                       ),
                                     ],
                                   ),
+                                  if (_pendingUploadedMusicUrl != null) ...[
+                                    const SizedBox(height: CR.sp2),
+                                    Container(
+                                      padding: const EdgeInsets.all(CR.sp3),
+                                      decoration: _settingsCardDec(),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Track uploaded — playback not confirmed',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(height: CR.sp2),
+                                          const Text(
+                                            'LiveKit has not confirmed that listeners can hear this track. '
+                                            'Retry without uploading it again.',
+                                            style: TextStyle(color: Color(0xFFB8B8BC)),
+                                          ),
+                                          const SizedBox(height: CR.sp2),
+                                          TextButton.icon(
+                                            onPressed: _musicUploading
+                                                ? null
+                                                : _retryUploadedMusic,
+                                            icon: const Icon(Icons.refresh_rounded),
+                                            label: const Text('Retry playback'),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                   const SizedBox(height: CR.sp2),
                                   Container(
                                     padding: const EdgeInsets.only(top: CR.sp2),
