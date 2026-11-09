@@ -193,9 +193,14 @@ class _LiveRecordingEditorPageState
           ),
         ),
       );
-      // The room may have been replaced by this editor; always return to a
-      // valid destination rather than trying to pop a root-level route.
-      context.go(AppRoutes.home);
+      // When a host stops a recording but keeps the room live, return to
+      // the room. After End Live, the room route was replaced, so popping
+      // returns to the previous screen. On a direct editor link, use Home.
+      if (context.canPop()) {
+        context.pop(true);
+      } else {
+        context.go(AppRoutes.home);
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
