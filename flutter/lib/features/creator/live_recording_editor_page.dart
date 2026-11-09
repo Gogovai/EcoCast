@@ -37,6 +37,7 @@ class _LiveRecordingEditorPageState
   List<OwnedRecordingPodcast> _availablePodcasts = const [];
   String? _selectedPodcastId;
   String? _createdPodcastId;
+  bool _publishPodcastAfterEpisode = false;
   final _newPodcastTitleController = TextEditingController();
   final _newPodcastDescriptionController = TextEditingController();
 
@@ -139,20 +140,14 @@ class _LiveRecordingEditorPageState
 
   /// Creates only a podcast owned by the current user. If the subsequent
   /// episode update fails, retain its UUID locally so retry does not create
-  /// duplicate podcasts. Saving an episode draft also creates the show
-  /// privately; public release happens only after explicit Publish.
+  /// duplicate podcasts. The podcast starts private even when publishing;
+  /// making the show public is the final step after episode publication.
   Future<String> _createRecordingPodcast(
     SupabaseClient client,
     String userId, {
     required bool publish,
   }) async {
-    if (_createdPodcastId != null) {
-      final existing = _createdPodcastId!;
-      if (publish) {
-        await _publishOwnedPodcast(client, userId, existing);
-      }
-      return existing;
-    }
+    if (_createdPodcastId != null) return _createdPodcastId!;
     final title = _newPodcastTitleController.text.trim();
     final description = _newPodcastDescriptionController.text.trim();
     if (title.length < 3 || title.length > 120) {
@@ -167,13 +162,13 @@ class _LiveRecordingEditorPageState
           'Description': description,
           'Category': 'Other',
           'Language': 'en',
-          'IsPublic': publish,
+          'IsPublic': false,
           'IsVerified': false,
           'FollowersCount': 0,
           'EpisodeCount': 0,
           'TotalPlays': 0,
-          'Status': publish ? 'published' : 'draft',
-          'PublishedAt': publish ? now : null,
+          'Status': 'draft',
+          'PublishedAt': null,
           'CreatedAt': now,
           'UpdatedAt': now,
         })
@@ -238,11 +233,13 @@ class _LiveRecordingEditorPageState
     String userId, {
     required bool publish,
   }) async {
+    _publishPodcastAfterEpisode = false;
     if (_destination == RecordingDestination.standalone) {
       return null;
     }
 
     if (_destination == RecordingDestination.newPodcast) {
+      _publishPodcastAfterEpisode = publish;
       final created = await _createRecordingPodcast(
         client,
         userId,
@@ -275,7 +272,7 @@ class _LiveRecordingEditorPageState
       if (!approved) {
         throw StateError('Podcast publication was cancelled.');
       }
-      await _publishOwnedPodcast(client, userId, podcastId);
+      _publishPodcastAfterEpisode = true;
     }
     return podcastId;
   }
@@ -367,6 +364,14 @@ class _LiveRecordingEditorPageState
         throw StateError(
           'The server did not confirm a playable public recording.',
         );
+      }
+      // Release the show only after the episode's published state and
+      // public audio URL have been persisted. A partial failure leaves
+      // a private show and can be retried without exposing a draft.
+      if (publish &&
+          _publishPodcastAfterEpisode &&
+          destinationPodcastId != null) {
+        await _publishOwnedPodcast(client, userId, destinationPodcastId);
       }
       if (newPublicCopyPath != null) {
         _originalAudioUrl = saved['AudioUrl'] as String?;
