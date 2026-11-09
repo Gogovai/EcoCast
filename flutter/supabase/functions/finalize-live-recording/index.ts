@@ -218,7 +218,6 @@ Deno.serve(async (req: Request) => {
     // move must work even when the public source has already disappeared.
     const folder = normalizedStoragePath.split("/")[0];
     const filename = normalizedStoragePath.split("/")[1];
-    const drafts = serviceClient.storage.from("recording-drafts");
     const findStored = async (bucket: "audio" | "recording-drafts") => {
       const { data, error } = await serviceClient.storage
         .from(bucket)
