@@ -7,6 +7,7 @@ import '../core/services/app_user.dart';
 import '../core/widgets/avatar.dart';
 import '../data/ecocast.dart';
 import '../features/library/playlist_data.dart' show Playlist;
+import '../features/library/library_playback.dart';
 import '../features/profile/profile_data.dart';
 import '../features/profile/profile_edit_page.dart';
 import '../repositories/authentication_repository.dart';
@@ -804,9 +805,12 @@ class _RecentActivity extends ConsumerWidget {
             _ActivityRow(
               entry: entry,
               onTap: () async {
-                final podcast = entry.podcast;
-                if (podcast == null) return;
-                await playEpisode(context, ref, podcast, entry.episode);
+                await playEpisode(
+                  context,
+                  ref,
+                  podcastForLibraryEntry(entry),
+                  entry.episode,
+                );
               },
             ),
             const SizedBox(height: 16),
