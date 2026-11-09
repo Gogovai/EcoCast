@@ -43,5 +43,17 @@ BEGIN
   IF (public.get_discover_shelves()::text LIKE '%OwnerEmail%') THEN
     RAISE EXCEPTION 'Discover RPC still returns OwnerEmail';
   END IF;
+  IF has_function_privilege(
+       'anon',
+       'public.save_live_recording_review(bigint,text,text,text[],uuid,text,boolean,boolean)',
+       'EXECUTE'
+     )
+     OR NOT has_function_privilege(
+       'authenticated',
+       'public.save_live_recording_review(bigint,text,text,text[],uuid,text,boolean,boolean)',
+       'EXECUTE'
+     ) THEN
+    RAISE EXCEPTION 'Live recording publication RPC grants are unsafe';
+  END IF;
 END
 $verify$;
