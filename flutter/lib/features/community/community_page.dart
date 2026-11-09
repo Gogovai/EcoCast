@@ -42,9 +42,13 @@ class _CommunityPageState extends ConsumerState<CommunityPage> {
     });
     try {
       final postId = widget.initialPostId;
-      final posts = postId == null
-          ? await _repo.feed()
-          : <CommunityPost>[if (await _repo.findById(postId) case final post?) post];
+      final List<CommunityPost> posts;
+      if (postId == null) {
+        posts = await _repo.feed();
+      } else {
+        final post = await _repo.findById(postId);
+        posts = post == null ? <CommunityPost>[] : <CommunityPost>[post];
+      }
       if (!mounted) return;
       setState(() => _posts = posts);
     } catch (e) {
