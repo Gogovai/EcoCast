@@ -8,6 +8,7 @@ import '../core/theme/app_typography.dart';
 import '../data/ecocast.dart';
 import '../features/home/home_data.dart';
 import '../features/library/playlist_data.dart';
+import '../features/library/library_playback.dart';
 import '../repositories/playlist_repository.dart';
 import '../repositories/podcast_repository.dart';
 import '../responsive/responsive.dart';
@@ -43,6 +44,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   void _setTab(_LibraryTab tab) => setState(() => _tab = tab);
 
+  Future<void> _refreshLibrary() async {
+    // Refresh the persisted sections, including saved shows, whenever the
+    // listener pulls down. Each section has its own error/retry handling.
+    final loads = <Future<void>>[
+      ref.refresh(_historyProvider.future).then((_) {}),
+      ref.refresh(_libraryPlaylistsProvider.future).then((_) {}),
+      ref.refresh(_downloadsProvider.future).then((_) {}),
+      ref.refresh(_savedPodcastsProvider.future).then((_) {}),
+    ];
+    await Future.wait([
+      for (final load in loads) load.catchError((Object _) {}),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final history = ref.watch(_historyProvider);
@@ -74,8 +89,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 onSearch: () => context.push(AppRoutes.search),
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 150),
+                child: RefreshIndicator(
+                  onRefresh: _refreshLibrary,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: 150),
                   children: [
                     if (showHistory)
                       history.when(
@@ -95,12 +113,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             ),
                           ),
                           onEpisodeTap: (entry) async {
-                            final podcast = entry.podcast;
-                            if (podcast == null) return;
                             await playEpisode(
                               context,
                               ref,
-                              podcast,
+                              podcastForLibraryEntry(entry),
                               entry.episode,
                             );
                           },
@@ -146,6 +162,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         ),
                       ),
                   ],
+                  ),
                 ),
               ),
             ],
@@ -338,9 +355,14 @@ class _RecentActivity extends StatelessWidget {
 
   Widget _entryRow(BuildContext context, LibraryHistoryEntry entry) {
     final podcast = entry.podcast;
-    final cover = artworkUrl(podcast?.cover ?? '', width: 200);
+    final cover = artworkUrl(
+      podcast?.cover ?? entry.episode.artworkUrl ?? '',
+      width: 200,
+    );
     return GestureDetector(
-      onTap: podcast == null ? null : () => onPodcastTap(podcast),
+      onTap: podcast == null
+          ? () => onEpisodeTap(entry)
+          : () => onPodcastTap(podcast),
       child: GlassPanel(
         radius: 16,
         padding: const EdgeInsets.all(12),
@@ -353,7 +375,7 @@ class _RecentActivity extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    podcast?.title ?? 'Unknown podcast',
+                    podcast?.title ?? 'Standalone episode',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -667,9 +689,25 @@ class _RecentlyDownloaded extends StatelessWidget {
 
 final _savedPodcastsProvider = FutureProvider<List<Podcast>>((ref) async {
   final repo = ref.watch(podcastRepositoryProvider);
-  final bookmarked = await repo.getBookmarkedPodcasts();
-  final following = await repo.getFollowingPodcasts();
-  // Merge, keeping unique podcasts (bookmark takes precedence in order).
+  // Bookmark and following endpoints are separate. If either source
+  // temporarily fails, keep the successful source visible in Library.
+  List<Podcast> bookmarked = const [];
+  List<Podcast> following = const [];
+  Object? firstError;
+  var completed = false;
+  try {
+    bookmarked = await repo.getBookmarkedPodcasts();
+    completed = true;
+  } catch (error) {
+    firstError = error;
+  }
+  try {
+    following = await repo.getFollowingPodcasts();
+    completed = true;
+  } catch (error) {
+    firstError ??= error;
+  }
+  if (!completed) throw StateError('Could not load saved shows: $firstError');
   final seen = <int>{};
   return [...bookmarked, ...following].where((p) => seen.add(p.id)).toList();
 });

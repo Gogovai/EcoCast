@@ -522,7 +522,17 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
       // unavailable in a local/test environment.
       debugPrint('Profile provisioning check skipped: $error');
     }
-    await _client.from('profiles').update(patch).eq('id', _userId);
+    // UPDATE can silently affect zero rows under RLS unless checked.
+    // Never show "Profile updated" when the canonical profile was unchanged.
+    final saved = await _client
+        .from('profiles')
+        .update(patch)
+        .eq('id', _userId)
+        .select('id')
+        .maybeSingle();
+    if (saved == null) {
+      throw StateError('Profile update was not confirmed. Check account permissions.');
+    }
     return getSettings();
   }
 

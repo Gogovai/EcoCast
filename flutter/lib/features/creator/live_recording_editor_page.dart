@@ -10,6 +10,7 @@ import '../../core/theme/app_radius.dart';
 import '../../core/widgets/skeleton.dart';
 import '../discover/discover_provider.dart';
 import '../home/home_provider.dart';
+import 'recording_destination.dart';
 
 class LiveRecordingEditorPage extends ConsumerStatefulWidget {
   const LiveRecordingEditorPage({super.key, required this.episodeId});
@@ -29,6 +30,13 @@ class _LiveRecordingEditorPageState
   bool _saving = false;
   bool _published = false;
   String? _error;
+  String? _podcastsError;
+  RecordingDestination _destination = RecordingDestination.standalone;
+  List<OwnedRecordingPodcast> _availablePodcasts = const [];
+  String? _selectedPodcastId;
+  String? _createdPodcastId;
+  final _newPodcastTitleController = TextEditingController();
+  final _newPodcastDescriptionController = TextEditingController();
 
   SupabaseClient? get _client => SupabaseConfig.tryResolveClient();
 
@@ -43,6 +51,8 @@ class _LiveRecordingEditorPageState
     _titleController.dispose();
     _descriptionController.dispose();
     _tagsController.dispose();
+    _newPodcastTitleController.dispose();
+    _newPodcastDescriptionController.dispose();
     super.dispose();
   }
 
@@ -60,7 +70,7 @@ class _LiveRecordingEditorPageState
       if (userId == null) throw StateError('Sign in to edit your recordings.');
       final row = await client
           .from('episodes')
-          .select('"PublicId","Title","Description","Tags","Status","IsPublished","AudioUrl"')
+          .select('"PublicId","Title","Description","Tags","Status","IsPublished","AudioUrl","PodcastId"')
           .eq('PublicId', widget.episodeId)
           .eq('CreatorId', userId)
           .maybeSingle();
@@ -76,12 +86,44 @@ class _LiveRecordingEditorPageState
           ? tags.whereType<String>().join(', ')
           : '';
       _published = row['IsPublished'] == true || row['Status'] == 'published';
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = null;
-        });
+
+      // Only podcasts owned by the signed-in creator are valid destinations.
+      // A missing podcast list must not block editing a standalone episode.
+      List<OwnedRecordingPodcast> owned = const [];
+      String? podcastError;
+      try {
+        final rows = await client
+            .from('podcasts')
+            .select('"Id","Title","IsPublic","Status"')
+            .eq('CreatorId', userId)
+            .order('CreatedAt', ascending: false);
+        owned = [
+          for (final p in rows)
+            OwnedRecordingPodcast(
+              id: p['Id'] as String,
+              title: p['Title'] as String? ?? 'Untitled podcast',
+              isPublic: p['IsPublic'] == true,
+              status: p['Status'] as String? ?? 'draft',
+            ),
+        ];
+      } catch (error) {
+        podcastError = 'Could not load your podcasts. Retry this page.';
       }
+      if (!mounted) return;
+      final existingId = row['PodcastId'] as String?;
+      final ownedId = owned.any((p) => p.id == existingId)
+          ? existingId
+          : null;
+      setState(() {
+        _availablePodcasts = owned;
+        _podcastsError = podcastError;
+        _selectedPodcastId = ownedId;
+        _destination = ownedId == null
+            ? RecordingDestination.standalone
+            : RecordingDestination.existingPodcast;
+        _loading = false;
+        _error = null;
+      });
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -90,6 +132,91 @@ class _LiveRecordingEditorPageState
         });
       }
     }
+  }
+
+  /// Creates only a podcast owned by the current user. If the subsequent
+  /// episode update fails, retain its UUID locally so retry does not create
+  /// duplicate podcasts. A new show is public immediately; the editor
+  /// describes this explicitly even when saving the episode as a draft.
+  Future<String> _createRecordingPodcast(
+    SupabaseClient client,
+    String userId,
+  ) async {
+    if (_createdPodcastId != null) return _createdPodcastId!;
+    final title = _newPodcastTitleController.text.trim();
+    final description = _newPodcastDescriptionController.text.trim();
+    if (title.length < 3 || title.length > 120) {
+      throw StateError('Enter a new podcast title between 3 and 120 characters.');
+    }
+    final now = DateTime.now().toUtc().toIso8601String();
+    final created = await client
+        .from('podcasts')
+        .insert({
+          'CreatorId': userId,
+          'Title': title,
+          'Description': description,
+          'Category': 'Other',
+          'Language': 'en',
+          'IsPublic': true,
+          'IsVerified': false,
+          'FollowersCount': 0,
+          'EpisodeCount': 0,
+          'TotalPlays': 0,
+          'Status': 'published',
+          'PublishedAt': now,
+          'CreatedAt': now,
+          'UpdatedAt': now,
+        })
+        .select('"Id"')
+        .single();
+    final id = created['Id'] as String?;
+    if (id == null || id.isEmpty) {
+      throw StateError('Podcast creation was not confirmed.');
+    }
+    _createdPodcastId = id;
+    return id;
+  }
+
+  Future<String?> _resolveDestinationPodcast(
+    SupabaseClient client,
+    String userId, {
+    required bool publish,
+  }) async {
+    if (_destination == RecordingDestination.standalone) {
+      return null;
+    }
+
+    if (_destination == RecordingDestination.newPodcast) {
+      final created = await _createRecordingPodcast(client, userId);
+      return resolveRecordingPodcastId(
+        _destination,
+        newlyCreatedPodcastId: created,
+      );
+    }
+
+    final podcastId = resolveRecordingPodcastId(
+      _destination,
+      existingPodcastId: _selectedPodcastId,
+    );
+    // Never trust a dropdown selection as authorization. Verify the
+    // selected podcast still belongs to this creator at save time.
+    final owned = await client
+        .from('podcasts')
+        .select('"Id","IsPublic","Status"')
+        .eq('Id', podcastId!)
+        .eq('CreatorId', userId)
+        .maybeSingle();
+    if (owned == null) {
+      throw StateError('The chosen podcast is no longer yours.');
+    }
+    if (publish &&
+        (owned['IsPublic'] != true || owned['Status'] != 'published')) {
+      throw StateError(
+        'Publish this podcast in Creator Studio before adding a '
+        'public episode, or choose a public podcast.',
+      );
+    }
+    return podcastId;
   }
 
   Future<void> _save({required bool publish}) async {
@@ -114,38 +241,21 @@ class _LiveRecordingEditorPageState
           .toList(growable: false);
       final userId = client.auth.currentUser?.id;
       if (userId == null) throw StateError('Sign in to edit your recordings.');
-      if (publish) {
-        final current = await client
-            .from('episodes')
-            .select('"PodcastId"')
-            .eq('PublicId', widget.episodeId)
-            .eq('CreatorId', userId)
-            .maybeSingle();
-        if (current == null) {
-          throw StateError('Recording not found or you do not own it.');
-        }
-        final podcastId = current['PodcastId'] as String?;
-        if (podcastId != null) {
-          final podcast = await client
-              .from('podcasts')
-              .select('"IsPublic","Status"')
-              .eq('Id', podcastId)
-              .maybeSingle();
-          if (podcast == null ||
-              podcast['IsPublic'] != true ||
-              podcast['Status'] != 'published') {
-            throw StateError(
-              'The recording belongs to an unpublished or private podcast. '
-              'Publish that podcast before making this episode discoverable.',
-            );
-          }
-        }
-      }
+      // The creator explicitly decides whether this is a standalone
+      // episode, belongs to a verified owned show, or creates a new show.
+      // Never infer the destination from the podcast implicitly created by
+      // old finalize-live-recording versions.
+      final destinationPodcastId = await _resolveDestinationPodcast(
+        client,
+        userId,
+        publish: publish,
+      );
       final now = DateTime.now().toUtc().toIso8601String();
       final updates = <String, dynamic>{
         'Title': title,
         'Description': description,
         'Tags': tags,
+        'PodcastId': destinationPodcastId,
         'Status': publish ? 'published' : 'draft',
         'IsPublished': publish,
         'UpdatedAt': now,
@@ -162,10 +272,13 @@ class _LiveRecordingEditorPageState
           .update(updates)
           .eq('PublicId', widget.episodeId)
           .eq('CreatorId', userId)
-          .select('"PublicId","Status","IsPublished","AudioUrl"')
+          .select('"PublicId","Status","IsPublished","AudioUrl","PodcastId"')
           .maybeSingle();
       if (saved == null) {
         throw StateError('Recording not found or you do not own it.');
+      }
+      if (saved['PodcastId'] != destinationPodcastId) {
+        throw StateError('Server did not confirm the episode destination.');
       }
       if (publish &&
           (saved['IsPublished'] != true ||
@@ -209,6 +322,135 @@ class _LiveRecordingEditorPageState
         });
       }
     }
+  }
+
+  Widget _destinationPicker() {
+    Widget choice(RecordingDestination value, String label, IconData icon) {
+      return ChoiceChip(
+        key: Key('recording_destination_${value.name}'),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16),
+            const SizedBox(width: 6),
+            Text(label),
+          ],
+        ),
+        selected: _destination == value,
+        onSelected: _saving
+            ? null
+            : (_) => setState(() => _destination = value),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Where should this episode appear?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Choose a destination before saving or publishing your recording.',
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            choice(
+              RecordingDestination.standalone,
+              'Standalone',
+              Icons.audiotrack_rounded,
+            ),
+            choice(
+              RecordingDestination.existingPodcast,
+              'My podcast',
+              Icons.podcasts_rounded,
+            ),
+            choice(
+              RecordingDestination.newPodcast,
+              'New podcast',
+              Icons.add_circle_outline,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (_destination == RecordingDestination.standalone)
+          const Text(
+            'Publish as a standalone episode on Discover, without linking '
+            'it to a podcast.',
+          ),
+        if (_destination == RecordingDestination.existingPodcast) ...[
+          if (_podcastsError != null)
+            Text(_podcastsError!, style: const TextStyle(color: Colors.red)),
+          if (_availablePodcasts.isEmpty)
+            const Text(
+              'You have no podcasts yet. Choose New podcast to create one.',
+            )
+          else
+            DropdownButtonFormField<String>(
+              key: const Key('recording_existing_podcast_picker'),
+              initialValue: _availablePodcasts
+                      .any((p) => p.id == _selectedPodcastId)
+                  ? _selectedPodcastId
+                  : null,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Select your podcast',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final p in _availablePodcasts)
+                  DropdownMenuItem<String>(
+                    value: p.id,
+                    child: Text(
+                      p.discoverable ? p.title : '${p.title} (not public)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _selectedPodcastId = value),
+            ),
+          const SizedBox(height: 6),
+          const Text(
+            'Only public, published podcasts can host a public episode. '
+            'You can also save an unpublished episode draft.',
+          ),
+        ],
+        if (_destination == RecordingDestination.newPodcast) ...[
+          TextField(
+            key: const Key('recording_new_podcast_title'),
+            controller: _newPodcastTitleController,
+            enabled: !_saving && _createdPodcastId == null,
+            maxLength: 120,
+            decoration: const InputDecoration(
+              labelText: 'New podcast title',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _newPodcastDescriptionController,
+            enabled: !_saving && _createdPodcastId == null,
+            maxLines: 3,
+            maxLength: 1000,
+            decoration: const InputDecoration(
+              labelText: 'Podcast description (optional)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const Text(
+            'This creates a new public podcast with category Other and '
+            'language English when you save. You can change its artwork, '
+            'category and other details in Creator Studio.',
+          ),
+        ],
+      ],
+    );
   }
 
   @override
@@ -318,6 +560,8 @@ class _LiveRecordingEditorPageState
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 18),
+                _destinationPicker(),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: const TextStyle(color: Colors.red)),

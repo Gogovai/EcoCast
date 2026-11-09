@@ -9,6 +9,7 @@ import '../core/router/app_routes.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
+import '../features/profile/avatar_crop_dialog.dart';
 import '../repositories/authentication_repository.dart';
 import '../widgets/brand_logo.dart';
 
@@ -54,39 +55,32 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   }
 
   Future<void> _pickAvatar() async {
+    if (_busy) return;
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
+      final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        maxWidth: 512,
-        maxHeight: 512,
+        maxWidth: 2048,
+        maxHeight: 2048,
+        imageQuality: 92,
       );
       if (picked == null || !mounted) return;
-      final name = picked.name.toLowerCase().trim();
-      final ext = name.endsWith('.png')
-          ? 'png'
-          : name.endsWith('.webp')
-          ? 'webp'
-          : name.endsWith('.jpeg') || name.endsWith('.jpg')
-          ? 'jpg'
-          : '';
-      if (ext.isEmpty) {
-        throw StateError('Choose a JPG, PNG or WebP profile image.');
-      }
       final bytes = await picked.readAsBytes();
-      // Live avatars bucket enforces 5 MiB and JPEG/PNG/WebP MIME only.
-      if (bytes.isEmpty || bytes.lengthInBytes > 5 * 1024 * 1024) {
-        throw StateError('Profile image must be non-empty and under 5 MB.');
+      if (bytes.isEmpty) {
+        throw StateError('Choose a non-empty profile picture.');
       }
       if (!mounted) return;
+      final cropped = await showAvatarCropDialog(context, bytes);
+      if (!mounted || cropped == null) return;
+      // Crop and encode as a 512px JPEG before passing to the existing
+      // onboarding profile uploader. The user may cancel without changes.
       setState(() {
-        _avatarBytes = bytes;
-        _avatarExt = ext;
+        _avatarBytes = cropped;
+        _avatarExt = 'jpg';
       });
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not select profile image: $error')),
+        SnackBar(content: Text('Could not adjust profile image: $error')),
       );
     }
   }

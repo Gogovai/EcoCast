@@ -70,6 +70,10 @@ dependencies:
   qr_flutter: ^4.1.0
   file_selector: ^1.1.0
   image_picker: ^1.1.2
+  # On-device/web avatar adjustment with drag, zoom and square crop.
+  crop_your_image: ^2.0.1
+  # Compress approved square crops to a small, uniform avatar image.
+  image: ^4.12.0
   record: ^6.1.2
   path_provider: ^2.1.5
   just_audio: ^0.10.6

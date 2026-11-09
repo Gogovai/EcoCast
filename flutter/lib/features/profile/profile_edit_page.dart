@@ -1,8 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_inputs.dart';
@@ -11,6 +11,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/skeleton.dart';
 import '../creator/creator_profile_data.dart';
+import 'avatar_crop_dialog.dart';
 import '../home/home_provider.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/creator_profile_repository.dart';
@@ -28,17 +29,18 @@ class ProfileEditPage extends ConsumerStatefulWidget {
 
 class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   // ── Controllers ─────────────────────────────────────────────────
-  late final TextEditingController _nameController;
-  late final TextEditingController _usernameController;
-  late final TextEditingController _bioController;
-  late final TextEditingController _websiteController;
-  late final TextEditingController _facebookController;
-  late final TextEditingController _twitterController;
-  late final TextEditingController _instagramController;
+  final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
+  final _bioController = TextEditingController();
+  final _websiteController = TextEditingController();
+  final _facebookController = TextEditingController();
+  final _twitterController = TextEditingController();
+  final _instagramController = TextEditingController();
 
   // ── State ───────────────────────────────────────────────────────
   String _avatarPreview = '';
   bool _avatarChanged = false;
+  Uint8List? _avatarCropBytes;
   bool _loading = true;
   bool _saving = false;
   bool _avatarUploading = false;
@@ -47,9 +49,20 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   String? _usernameError;
 
   /// Snapshot of the settings when the page opened, used for dirty checking.
-  late CreatorProfileSettings _original;
+  CreatorProfileSettings _original = const CreatorProfileSettings(
+    displayName: '',
+    username: '',
+    bio: '',
+    country: '',
+  );
+  String? _loadError;
 
   /// Whether any field has changed since the page opened.
+  bool get _socialLinksChanged =>
+      _facebookController.text.trim() != _findSocialUrl(_original, 'Facebook') ||
+      _twitterController.text.trim() != _findSocialUrl(_original, 'X (Twitter)') ||
+      _instagramController.text.trim() != _findSocialUrl(_original, 'Instagram');
+
   bool get _hasChanges {
     final nameChanged = _nameController.text.trim() != _original.displayName;
     final usernameChanged =
@@ -64,7 +77,8 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         usernameChanged ||
         bioChanged ||
         websiteChanged ||
-        _avatarChanged;
+        _avatarChanged ||
+        _socialLinksChanged;
   }
 
   @override
@@ -99,22 +113,23 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
 
       setState(() {
         _original = settings;
-        _nameController = TextEditingController(text: settings.displayName);
-        _usernameController = TextEditingController(text: settings.username);
-        _bioController = TextEditingController(text: settings.bio);
-        _websiteController = TextEditingController(
-          text: settings.website ?? '',
-        );
-        _facebookController = TextEditingController(text: facebook);
-        _twitterController = TextEditingController(text: twitter);
-        _instagramController = TextEditingController(text: instagram);
+        _nameController.text = settings.displayName;
+        _usernameController.text = settings.username;
+        _bioController.text = settings.bio;
+        _websiteController.text = settings.website ?? '';
+        _facebookController.text = facebook;
+        _twitterController.text = twitter;
+        _instagramController.text = instagram;
+        _loadError = null;
         _avatarPreview = settings.avatarUrl ?? '';
         _loading = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
-      _toast(context, 'Could not load profile.');
+      setState(() {
+        _loading = false;
+        _loadError = 'Could not load profile. Check your connection and retry.';
+      });
     }
   }
 
@@ -168,61 +183,35 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   // ── Avatar picker ─────────────────────────────────────────────
 
   Future<void> _onAvatarTap() async {
+    if (_avatarUploading || _saving) return;
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
+      final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
+        maxWidth: 2048,
+        maxHeight: 2048,
+        imageQuality: 92,
       );
-      if (picked == null) return;
-
+      if (picked == null || !mounted) return;
+      final imageBytes = await picked.readAsBytes();
+      if (imageBytes.isEmpty) {
+        throw StateError('The selected image is empty.');
+      }
       if (!mounted) return;
-      setState(() => _avatarUploading = true);
-
-      final bytes = await picked.readAsBytes();
-      final pathExtension = picked.path.split('.').last.toLowerCase();
-      final ext = switch (pathExtension) {
-        'png' => 'png',
-        'webp' => 'webp',
-        _ => 'jpg',
-      };
-
-      final client = Supabase.instance.client;
-      final userId = client.auth.currentUser?.id;
-      if (userId == null) throw StateError('No signed-in user');
-
-      final path =
-          '$userId/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await client.storage
-          .from('avatars')
-          .uploadBinary(
-            path,
-            bytes,
-            fileOptions: FileOptions(
-              contentType: switch (ext) {
-                'png' => 'image/png',
-                'webp' => 'image/webp',
-                _ => 'image/jpeg',
-              },
-              upsert: true,
-            ),
-          );
-      final downloadUrl = client.storage.from('avatars').getPublicUrl(path);
-
-      if (!mounted) return;
+      // Do not upload immediately: the user first drags and zooms to frame
+      // their face. Cancel leaves their existing profile picture unchanged.
+      final cropped = await showAvatarCropDialog(context, imageBytes);
+      if (!mounted || cropped == null) return;
       setState(() {
-        _avatarPreview = downloadUrl;
+        _avatarCropBytes = cropped;
         _avatarChanged = true;
-        _avatarUploading = false;
       });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _avatarUploading = false);
-      _toast(context, 'Could not upload avatar. Please try again.');
+    } catch (error) {
+      if (mounted) {
+        _toast(context, 'Could not open image editor: $error');
+      }
     }
   }
+
 
   // ── Save ────────────────────────────────────────────────────────
 
@@ -273,53 +262,68 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         await repo.updateWebsite(website.isEmpty ? null : website);
       }
 
-      // 3. Social links.
-      final platforms = await repo.getSocialPlatforms();
-      final links = <SocialLink>[];
-      if (_facebookController.text.trim().isNotEmpty) {
-        final fb = platforms.firstWhere(
-          (p) => p.name == 'Facebook',
-          orElse: () => platforms.first,
-        );
-        links.add(
-          SocialLink(
-            platform: fb,
-            handle: _facebookController.text.trim(),
-            url: _facebookController.text.trim(),
-          ),
-        );
-      }
-      if (_twitterController.text.trim().isNotEmpty) {
-        final tw = platforms.firstWhere(
-          (p) => p.name == 'X (Twitter)',
-          orElse: () => platforms.first,
-        );
-        links.add(
-          SocialLink(
-            platform: tw,
-            handle: _twitterController.text.trim(),
-            url: _twitterController.text.trim(),
-          ),
-        );
-      }
-      if (_instagramController.text.trim().isNotEmpty) {
-        final ig = platforms.firstWhere(
-          (p) => p.name == 'Instagram',
-          orElse: () => platforms.first,
-        );
-        links.add(
-          SocialLink(
-            platform: ig,
-            handle: _instagramController.text.trim(),
-            url: _instagramController.text.trim(),
-          ),
-        );
-      }
-      await repo.updateSocialLinks(links);
+      // 3. Update social links only if the user actually changed them.
+      // Avatar-only edits must not create or overwrite creator profile data.
+      if (_socialLinksChanged) {
+        final platforms = await repo.getSocialPlatforms();
+        final links = <SocialLink>[];
+        if (_facebookController.text.trim().isNotEmpty) {
+          final fb = platforms.firstWhere(
+            (p) => p.name == 'Facebook',
+            orElse: () => platforms.first,
+          );
+          links.add(
+            SocialLink(
+              platform: fb,
+              handle: _facebookController.text.trim(),
+              url: _facebookController.text.trim(),
+            ),
+          );
+        }
+        if (_twitterController.text.trim().isNotEmpty) {
+          final tw = platforms.firstWhere(
+            (p) => p.name == 'X (Twitter)',
+            orElse: () => platforms.first,
+          );
+          links.add(
+            SocialLink(
+              platform: tw,
+              handle: _twitterController.text.trim(),
+              url: _twitterController.text.trim(),
+            ),
+          );
+        }
+        if (_instagramController.text.trim().isNotEmpty) {
+          final ig = platforms.firstWhere(
+            (p) => p.name == 'Instagram',
+            orElse: () => platforms.first,
+          );
+          links.add(
+            SocialLink(
+              platform: ig,
+              handle: _instagramController.text.trim(),
+              url: _instagramController.text.trim(),
+            ),
+          );
+        }
+        await repo.updateSocialLinks(links);
 
-      // 4. Avatar (if changed).
-      if (_avatarChanged) {
-        await repo.changeAvatar(_avatarPreview);
+      }
+
+      // 4. Upload only the approved square crop, never the uncropped
+      // gallery image. Keep it locally until the user presses Save.
+      if (_avatarChanged && _avatarCropBytes != null) {
+        final crop = _avatarCropBytes!;
+        if (mounted) setState(() => _avatarUploading = true);
+        final imageUrl = await repo.uploadAvatarImage(
+          crop,
+          'jpg',
+        );
+        await repo.changeAvatar(imageUrl);
+        _avatarPreview = imageUrl;
+        _avatarCropBytes = null;
+        _avatarChanged = false;
+        if (mounted) setState(() => _avatarUploading = false);
       }
 
       // Refresh the canonical signed-in identity and discovery header after
@@ -328,15 +332,25 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       // display name when the editor closes.
       await ref.read(authUserProvider.notifier).refreshCurrentUser();
       ref.invalidate(homeUserProvider);
+      // The cached Home identity may otherwise repopulate the old picture
+      // while individual screens are rebuilding after the profile update.
+      ref.invalidate(homeCacheProvider);
 
       if (mounted) {
         _toast(context, 'Profile updated');
-        context.pop();
+        Navigator.of(context).pop(true);
       }
-    } catch (_) {
-      if (mounted) _toast(context, 'Could not save changes. Please try again.');
+    } catch (error) {
+      if (mounted) {
+        _toast(context, 'Could not save changes: $error');
+      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _avatarUploading = false;
+        });
+      }
     }
   }
 
@@ -373,6 +387,25 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       );
     }
 
+    if (_loadError != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Edit Profile')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_loadError!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _loadProfile,
+                child: const Text('Retry loading profile'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -384,7 +417,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
             Icons.arrow_back_rounded,
             color: AppColors.textPrimary,
           ),
-          onPressed: () => context.pop(),
+          onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
           'Edit Profile',
@@ -495,14 +528,19 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: AppColors.surfaceSubtle,
-                image: _avatarPreview.isNotEmpty
+                image: _avatarCropBytes != null
                     ? DecorationImage(
-                        image: NetworkImage(_avatarPreview),
+                        image: MemoryImage(_avatarCropBytes!),
                         fit: BoxFit.cover,
                       )
-                    : null,
+                    : _avatarPreview.isNotEmpty
+                        ? DecorationImage(
+                            image: NetworkImage(_avatarPreview),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
               ),
-              child: _avatarPreview.isEmpty
+              child: _avatarCropBytes == null && _avatarPreview.isEmpty
                   ? const Icon(
                       Icons.person_rounded,
                       size: 48,
