@@ -35,4 +35,25 @@ void main() {
       expect(() => privateRecordingPath(path, owner), throwsStateError);
     }
   });
+  test('Legacy draft URLs are migratable only from the owner public folder', () {
+    const url =
+        'https://rxhtbajuimtfnjbqhfji.supabase.co/storage/v1/object/public/audio/$owner/live.mp3';
+    expect(legacyPublicRecordingPath(url, owner), '$owner/live.mp3');
+    expect(
+      legacyPublicRecordingPath(
+        'https://evil.example/storage/v1/object/public/audio/$owner/live.mp3',
+        owner,
+      ),
+      isNull,
+    );
+    expect(
+      legacyPublicRecordingPath('$url?token=secret', owner),
+      isNull,
+    );
+    expect(
+      () => legacyPublicRecordingPath(url, 'another-owner'),
+      throwsStateError,
+    );
+  });
+
 }
