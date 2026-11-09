@@ -19,6 +19,7 @@ import '../live_data.dart';
 import '../live_host_provider.dart';
 import '../live_reaction_provider.dart';
 import '../live_recorder.dart';
+import '../live_recording_result.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_voice_service.dart';
 import '../widgets/gift_room_event_layer.dart';
@@ -383,11 +384,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           return;
         }
         _serverRecordingActive = false;
-        ref.read(liveHostProvider.notifier).setRecording(false);
+        await ref.read(liveHostProvider.notifier).setRecording(false);
         setState(() => _recordingStartedAt = null);
       } else {
         final result = await LiveRecorder.instance.stop();
-        ref.read(liveHostProvider.notifier).setRecording(false);
+        await ref.read(liveHostProvider.notifier).setRecording(false);
         setState(() => _recordingStartedAt = null);
         if (result != null && mounted) {
           await _handleRecordingSaved(
@@ -547,44 +548,27 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             .toList(growable: false),
       },
     );
-    int? episodeId;
-    final data = result.data;
-    if (data is Map) {
-      if (data['ok'] != true) {
-        throw StateError(data['error'] is String
-            ? data['error'] as String
-            : 'Recording was not finalized by the server.');
+    final episodeId = finalizedRecordingEpisodeId(result.data);
+    if (episodeId == null) {
+      final data = result.data;
+      if (data is Map && data['error'] is String) {
+        throw StateError(data['error'] as String);
       }
-      final rawEpisodeId = data['episode_public_id'] ??
-          data['episode_id'] ??
-          data['episodeId'] ??
-          data['public_id'] ??
-          data['PublicId'];
-      episodeId = rawEpisodeId is num
-          ? rawEpisodeId.toInt()
-          : int.tryParse(rawEpisodeId?.toString() ?? '');
-      final nested = data['episode'];
-      if (episodeId == null && nested is Map) {
-        final rawNestedId = nested['PublicId'] ?? nested['public_id'];
-        episodeId = rawNestedId is num
-            ? rawNestedId.toInt()
-            : int.tryParse(rawNestedId?.toString() ?? '');
-      }
-    }
-    if (episodeId == null || episodeId <= 0) {
-      throw StateError('The recording server did not return a valid episode ID.');
+      throw StateError(
+        'The recording server did not return a valid episode ID.',
+      );
     }
     if (!mounted) return;
     final mins = duration ~/ 60;
     final secs = duration % 60;
     _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Recording saved (${mins}m ${secs}s) — edit and publish',
-          ),
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Recording saved (${mins}m ${secs}s) — edit and publish',
         ),
-      );
+      ),
+    );
   }
 
   void _prevVerse() {
