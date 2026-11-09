@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/router/app_routes.dart';
-import '../../../core/theme/app_spacing.dart';
-import '../../../repositories/authentication_repository.dart';
-import '../../../core/utils/auth_errors.dart';
+import '../../core/router/app_routes.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_radius.dart';
+import '../../repositories/authentication_repository.dart';
+import '../../core/utils/auth_errors.dart';
 import 'auth_design_tokens.dart';
 
 /// Create Account screen — UXMagic layout with EcoCast theme.
@@ -141,19 +142,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
               const SizedBox(height: 28),
               // Create account button
-              GestureDetector(
-                onTap: _register,
-                child: Container(
-                  height: 48,
-                  decoration: AuthT.primaryBtnDec(),
-                  child: Center(
-                    child: _loading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AuthT.bg),
-                          )
-                        : Text('Create account', style: AuthT.bodyBold.copyWith(color: AuthT.bg)),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: _loading ? null : _register,
+                  borderRadius: BorderRadius.circular(AppRadius.l),
+                  child: Ink(
+                    height: 48,
+                    decoration: AuthT.primaryBtnDec(),
+                    child: Center(
+                      child: _loading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AuthT.bg,
+                              ),
+                            )
+                          : Text(
+                              'Create account',
+                              style: AuthT.bodyBold.copyWith(color: AuthT.bg),
+                            ),
+                    ),
                   ),
                 ),
               ),
