@@ -195,22 +195,26 @@ class ProductionShareService implements ShareService {
   Future<ShareResult> openNativeShareSheet(ShareContent content) async {
     try {
       final url = generateShareUrl(content);
-      final title = content.title;
-      final text = content.description ?? '';
-      
-      // Use share_plus for native sharing
-      final outcome = await SharePlus.instance.share(
-        ShareParams(text: '$title\n$text\n$url', subject: title),
-      );
-      if (outcome.status == ShareResultStatus.dismissed) {
-        return ShareResult.failure('Share cancelled');
+      try {
+        final outcome = await SharePlus.instance.share(
+          ShareParams(
+            text: _shareText(content, url),
+            subject: content.title,
+          ),
+        );
+        if (outcome.status == ShareResultStatus.dismissed) {
+          return ShareResult.failure('Share cancelled');
+        }
+        if (outcome.status == ShareResultStatus.success) {
+          return ShareResult.success(SharePlatform.nativeShare);
+        }
+      } catch (_) {
+        // Some web contexts cannot show the system sharing surface.
       }
-      if (outcome.status == ShareResultStatus.unavailable) {
-        return ShareResult.failure('Share result unavailable');
-      }
-      return ShareResult.success(SharePlatform.nativeShare);
+      await Clipboard.setData(ClipboardData(text: url));
+      return ShareResult.copied();
     } catch (e) {
-      return ShareResult.failure('Native share not available: ${e.toString()}');
+      return ShareResult.failure('Unable to share: ${e.toString()}');
     }
   }
 
