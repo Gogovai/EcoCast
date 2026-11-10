@@ -130,7 +130,7 @@ class AudiobookDetailPage extends ConsumerWidget {
                         size: 20,
                       ),
                       label: Text(
-                        locked ? 'Unlock with Premium+' : 'Play',
+                        'Audio coming soon',
                         style: const TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.button,
@@ -256,8 +256,8 @@ class AudiobookDetailPage extends ConsumerWidget {
         SnackBar(
           content: Text(
             locked
-                ? 'Premium+ unlocks the full audiobook.'
-                : 'Added to your audiobook queue.',
+                ? 'This is a catalog preview. Licensed audio is not available yet.'
+                : 'This is a catalog preview. Nothing was added to your queue.',
           ),
           behavior: SnackBarBehavior.floating,
         ),

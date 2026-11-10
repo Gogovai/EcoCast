@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
+import 'package:livekit_client/livekit_client.dart' show Room;
 
 import '../../../core/config/supabase_config.dart';
 import '../../../core/widgets/app_network_image.dart';
@@ -38,12 +39,15 @@ class CreatorLiveRoomLayout extends ConsumerStatefulWidget {
     required this.room,
     required this.onExitRequest,
     required this.onEndRequest,
+    this.isEnding = false,
   });
 
   final LiveRoom room;
   final VoidCallback onExitRequest;
+
   /// The parent owns the full Egress-finalize → room-end → LiveKit-close flow.
   final Future<void> Function() onEndRequest;
+  final bool isEnding;
 
   @override
   ConsumerState<CreatorLiveRoomLayout> createState() =>
@@ -59,10 +63,39 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   DateTime? _recordingStartedAt;
   bool _serverRecordingActive = false;
   bool _recordOperationPending = false;
+  Room? _localRecordingRoom;
+
+  bool get _ownsLocalRecording =>
+      _localRecordingRoom != null &&
+      identical(LiveRecorder.instance.recordingRoom, _localRecordingRoom);
+
+  void _releaseLocalRecording() {
+    final room = _localRecordingRoom;
+    _localRecordingRoom = null;
+    if (room != null) unawaited(LiveRecorder.instance.stop(expectedRoom: room));
+  }
+
+  bool _sameRecordingContext(String? ownerId, int roomId) =>
+      mounted &&
+      ownerId != null &&
+      ref.read(currentUserProvider)?.id == ownerId &&
+      widget.room.id == roomId;
 
   @override
   void initState() {
     super.initState();
+    ref.listenManual(currentUserProvider.select((user) => user?.id), (
+      previous,
+      next,
+    ) {
+      if (previous == next) return;
+      _releaseLocalRecording();
+      setState(() {
+        _recordingStartedAt = null;
+        _serverRecordingActive = false;
+        _replyTo = null;
+      });
+    });
     _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         final startedAt = ref.read(liveRoomTelemetryProvider).stats?.startedAt;
@@ -75,16 +108,22 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         }
       }
     });
-    // Subscribe to scripture broadcasts so the creator can send AND receive.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted)
-        ref.read(scriptureBroadcastProvider.notifier).subscribe(widget.room.id);
-    });
+  }
+
+  @override
+  void didUpdateWidget(covariant CreatorLiveRoomLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.room.id == widget.room.id) return;
+    _releaseLocalRecording();
+    _recordingStartedAt = null;
+    _serverRecordingActive = false;
+    _replyTo = null;
   }
 
   @override
   void dispose() {
     _elapsedTimer?.cancel();
+    _releaseLocalRecording();
     super.dispose();
   }
 
@@ -138,76 +177,95 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                 constraints: const BoxConstraints(maxWidth: 900),
                 child: Column(
                   children: [
-                    // Header
-                    _HostHeader(
-                      room: displayedRoom,
-                      hostName: room.host.name,
-                      hostAvatar: room.host.avatar,
-                      requestsCount: requests.length,
-                      hearts: hearts,
-                      onInboxTap: () =>
-                          _navigate(context, const CallInRequestsScreen()),
-                      onShareTap: () => _shareRoom(context),
-                      onSettingsTap: () => _openSettings(context),
-                    ),
-                    // Live status row
-                    _LiveStatusRow(
-                      listeners: listeners,
-                      elapsed: _formatDuration(_elapsed),
-                      onListenersTap: () =>
-                          _navigate(context, ListenerCountScreen(room: room)),
-                      onTopFansTap: () => _openTopFans(context),
-                    ),
-                    // Static stage section (not scrollable)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        CR.sp3,
-                        CR.sp3,
-                        CR.sp3,
-                        0,
-                      ),
-                      child: _StageGridCard(
-                        hostName: room.host.name.split(' ').first,
-                        hostAvatar: room.host.avatar,
-                        speakers: stageSpeakers,
-                        onCallInTap: () =>
-                            _navigate(context, const CallInRequestsScreen()),
-                      ),
-                    ),
-                    // Static Bible verse card (only when scripture is displayed)
-                    if (scripture != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          CR.sp3,
-                          CR.sp2,
-                          CR.sp3,
-                          0,
-                        ),
-                        child: _BibleVerseCard(
-                          passage: scripture,
-                          onPrevious: () => _prevVerse(),
-                          onNext: () => _nextVerse(),
-                          onClose: () => ref
-                              .read(scriptureBroadcastProvider.notifier)
-                              .clear(),
-                        ),
-                      ),
-                    // Scrollable chat section only
                     Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          CR.sp3,
-                          CR.sp2,
-                          CR.sp3,
-                          0,
-                        ),
-                        child: _ChatSection(
-                          roomId: room.id,
-                          isHost: true,
-                          onReply: (comment) => setState(() {
-                            _replyTo = comment;
-                            _commentExpanded = true;
-                          }),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          child: Column(
+                            children: [
+                              // Header
+                              _HostHeader(
+                                room: displayedRoom,
+                                hostName: room.host.name,
+                                hostAvatar: room.host.avatar,
+                                requestsCount: requests.length,
+                                hearts: hearts,
+                                onInboxTap: () => _navigate(
+                                  context,
+                                  const CallInRequestsScreen(),
+                                ),
+                                onShareTap: () => _shareRoom(context),
+                                onSettingsTap: () => _openSettings(context),
+                              ),
+                              // Live status row
+                              _LiveStatusRow(
+                                listeners: listeners,
+                                elapsed: _formatDuration(_elapsed),
+                                onListenersTap: () => _navigate(
+                                  context,
+                                  ListenerCountScreen(room: room),
+                                ),
+                                onTopFansTap: () => _openTopFans(context),
+                              ),
+                              // Stage scrolls with the room in short windows.
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  CR.sp3,
+                                  CR.sp3,
+                                  CR.sp3,
+                                  0,
+                                ),
+                                child: _StageGridCard(
+                                  hostName: room.host.name.split(' ').first,
+                                  hostAvatar: room.host.avatar,
+                                  speakers: stageSpeakers,
+                                  onCallInTap: () => _navigate(
+                                    context,
+                                    const CallInRequestsScreen(),
+                                  ),
+                                ),
+                              ),
+                              // Scripture card (only when a passage is displayed).
+                              if (scripture != null)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    CR.sp3,
+                                    CR.sp2,
+                                    CR.sp3,
+                                    0,
+                                  ),
+                                  child: _BibleVerseCard(
+                                    passage: scripture,
+                                    onPrevious: () => _prevVerse(),
+                                    onNext: () => _nextVerse(),
+                                    onClose: _clearScripture,
+                                  ),
+                                ),
+                              // Chat keeps its own bounded message viewport inside the
+                              // room scroller, so short/keyboard windows retain access.
+                              SizedBox(
+                                height: constraints.maxHeight.clamp(
+                                  240.0,
+                                  480.0,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    CR.sp3,
+                                    CR.sp2,
+                                    CR.sp3,
+                                    0,
+                                  ),
+                                  child: _ChatSection(
+                                    roomId: room.id,
+                                    isHost: true,
+                                    onReply: (comment) => setState(() {
+                                      _replyTo = comment;
+                                      _commentExpanded = true;
+                                    }),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -234,13 +292,16 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                     else
                       _FooterDock(
                         isMicEnabled: isMicEnabled,
+                        isEnding: widget.isEnding,
+                        isRecordBusy: _recordOperationPending,
                         // Keep the control in sync with the actual local Egress
-                // lifecycle even if the host-state provider is busy or its
-                // IsRecording update is temporarily rejected.
-                isRecording: (host?.isRecording ?? false) ||
-                    _recordingStartedAt != null ||
-                    _serverRecordingActive ||
-                    LiveRecorder.instance.isRecording,
+                        // lifecycle even if the host-state provider is busy or its
+                        // IsRecording update is temporarily rejected.
+                        isRecording:
+                            (host?.isRecording ?? false) ||
+                            _recordingStartedAt != null ||
+                            _serverRecordingActive ||
+                            _ownsLocalRecording,
                         recordingStartedAt: _recordingStartedAt,
                         onCommentTap: () =>
                             setState(() => _commentExpanded = true),
@@ -278,8 +339,8 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     // Ignore rapid repeat taps while Egress is starting/stopping or a saved
     // recording is being finalized. Duplicate start calls can orphan Egress
     // jobs and make the UI's recording state diverge from the server.
-    if (_recordOperationPending) return;
-    _recordOperationPending = true;
+    if (_recordOperationPending || widget.isEnding) return;
+    setState(() => _recordOperationPending = true);
     try {
       await _toggleRecordImpl();
     } finally {
@@ -289,11 +350,15 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   }
 
   Future<void> _toggleRecordImpl() async {
+    final ownerId = ref.read(currentUserProvider)?.id;
+    final roomId = widget.room.id;
+    if (!_sameRecordingContext(ownerId, roomId)) return;
     final host = ref.read(liveHostProvider).host;
-    final wasRecording = (host?.isRecording ?? false) ||
+    final wasRecording =
+        (host?.isRecording ?? false) ||
         _recordingStartedAt != null ||
         _serverRecordingActive ||
-        LiveRecorder.instance.isRecording;
+        _ownsLocalRecording;
     final client = SupabaseConfig.tryResolveClient();
 
     if (wasRecording) {
@@ -303,8 +368,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       // After a page reload the local Egress flag resets, but the room's
       // persisted IsRecording state can still represent an active Egress job.
       if (_serverRecordingActive ||
-          ((host?.isRecording ?? false) &&
-              !LiveRecorder.instance.isRecording)) {
+          ((host?.isRecording ?? false) && !_ownsLocalRecording)) {
         late final String storagePath;
         late final String mimeType;
         var recordingDurationSeconds = elapsed;
@@ -312,25 +376,32 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           if (client == null) throw StateError('Supabase unavailable');
           final response = await client.functions.invoke(
             'livekit-room-recording',
-            body: {'action': 'stop', 'room_id': widget.room.id},
+            body: {'action': 'stop', 'room_id': roomId},
           );
+          if (!_sameRecordingContext(ownerId, roomId)) return;
           final data = response.data;
           // A 202 response includes a reserved path, not yet a playable file.
           // Keep recording controls active until Storage upload completes.
           if (data is Map && data['pending'] == true) {
-            if (mounted) {
+            if (mounted &&
+                context.mounted &&
+                _sameRecordingContext(ownerId, roomId)) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text(
-                  'Recording is still uploading. Tap Stop Recording again to finish saving.',
-                )),
+                const SnackBar(
+                  content: Text(
+                    'Recording is still uploading. Tap Stop Recording again to finish saving.',
+                  ),
+                ),
               );
             }
             return;
           }
           if (data is! Map || data['ok'] != true) {
-            throw StateError(data is Map && data['error'] is String
-                ? data['error'] as String
-                : 'LiveKit Egress did not confirm a completed recording.');
+            throw StateError(
+              data is Map && data['error'] is String
+                  ? data['error'] as String
+                  : 'LiveKit Egress did not confirm a completed recording.',
+            );
           }
           storagePath = data['storage_path'] as String? ?? '';
           mimeType = data['mime_type'] is String
@@ -349,7 +420,9 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           }
         } catch (e) {
           debugPrint('[creator_live] server recording stop failed: $e');
-          if (mounted) {
+          if (mounted &&
+              context.mounted &&
+              _sameRecordingContext(ownerId, roomId)) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
@@ -372,7 +445,9 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           debugPrint(
             '[creator_live] mixed recording episode finalization failed: $e',
           );
-          if (mounted) {
+          if (mounted &&
+              context.mounted &&
+              _sameRecordingContext(ownerId, roomId)) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
@@ -383,14 +458,23 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           }
           return;
         }
+        if (!_sameRecordingContext(ownerId, roomId)) return;
         _serverRecordingActive = false;
         await ref.read(liveHostProvider.notifier).setRecording(false);
+        if (!_sameRecordingContext(ownerId, roomId)) return;
         setState(() => _recordingStartedAt = null);
       } else {
-        final result = await LiveRecorder.instance.stop();
+        final recordingRoom = _localRecordingRoom;
+        if (recordingRoom == null) return;
+        final result = await LiveRecorder.instance.stop(
+          expectedRoom: recordingRoom,
+        );
+        _localRecordingRoom = null;
+        if (!_sameRecordingContext(ownerId, roomId)) return;
         await ref.read(liveHostProvider.notifier).setRecording(false);
+        if (!_sameRecordingContext(ownerId, roomId)) return;
         setState(() => _recordingStartedAt = null);
-        if (result != null && mounted) {
+        if (result != null && _sameRecordingContext(ownerId, roomId)) {
           await _handleRecordingSaved(
             result.bytes,
             result.durationSeconds,
@@ -409,7 +493,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       try {
         final response = await client.functions.invoke(
           'livekit-room-recording',
-          body: {'action': 'start', 'room_id': widget.room.id},
+          body: {'action': 'start', 'room_id': roomId},
         );
         final data = response.data;
         serverStarted = data is Map && data['ok'] == true;
@@ -422,10 +506,25 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       }
     }
 
+    if (!_sameRecordingContext(ownerId, roomId)) {
+      if (serverStarted && client?.auth.currentUser?.id == ownerId) {
+        try {
+          await client!.functions.invoke(
+            'livekit-room-recording',
+            body: {'action': 'stop', 'room_id': roomId},
+          );
+        } catch (error) {
+          debugPrint('[creator_live] late recording cleanup failed: $error');
+        }
+      }
+      return;
+    }
     if (!serverStarted && kReleaseMode) {
       // Production recordings must include the whole room mix (host, guests,
       // and published music). Never silently save a microphone-only substitute.
-      if (mounted) {
+      if (mounted &&
+          context.mounted &&
+          _sameRecordingContext(ownerId, roomId)) {
         final detail = serverStartError?.toString();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -446,9 +545,17 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       // remote speakers or the server-published background music track.
       final liveKitRoom = ref.read(liveVoiceProvider.notifier).room;
       if (liveKitRoom != null) {
+        _localRecordingRoom = liveKitRoom;
         final started = await LiveRecorder.instance.start(liveKitRoom);
+        if (!_sameRecordingContext(ownerId, roomId)) {
+          await LiveRecorder.instance.stop(expectedRoom: liveKitRoom);
+          return;
+        }
         if (!started) {
-          if (mounted) {
+          _localRecordingRoom = null;
+          if (mounted &&
+              context.mounted &&
+              _sameRecordingContext(ownerId, roomId)) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Could not start local recording.')),
             );
@@ -456,7 +563,9 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           return;
         }
       } else {
-        if (mounted) {
+        if (mounted &&
+            context.mounted &&
+            _sameRecordingContext(ownerId, roomId)) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
@@ -468,10 +577,12 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         return;
       }
     }
+    if (!_sameRecordingContext(ownerId, roomId)) return;
     _serverRecordingActive = serverStarted;
-    ref.read(liveHostProvider.notifier).setRecording(true);
+    await ref.read(liveHostProvider.notifier).setRecording(true);
+    if (!_sameRecordingContext(ownerId, roomId)) return;
     setState(() => _recordingStartedAt = DateTime.now());
-    if (mounted) {
+    if (mounted && context.mounted && _sameRecordingContext(ownerId, roomId)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -482,16 +593,17 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     }
   }
 
-  /// Uploads the local fallback recording, then publishes it as an episode.
+  /// Uploads local fallback audio into private storage and creates a draft.
   Future<void> _handleRecordingSaved(
     List<int> bytes,
     int duration,
     String mimeType,
   ) async {
+    final ownerId = ref.read(currentUserProvider)?.id;
+    final roomId = widget.room.id;
     try {
       final client = SupabaseConfig.tryResolveClient();
       if (client == null) throw StateError('Supabase unavailable');
-      final roomId = widget.room.id;
       final normalizedMime = mimeType.split(';').first.trim().toLowerCase();
       final ext = switch (normalizedMime) {
         'audio/webm' => 'webm',
@@ -503,11 +615,15 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         _ => throw StateError('Unsupported recording format: $normalizedMime'),
       };
       final userId = client.auth.currentUser?.id;
-      if (userId == null) throw StateError('User not authenticated');
+      if (userId == null ||
+          userId != ownerId ||
+          !_sameRecordingContext(ownerId, roomId)) {
+        throw StateError('The recording account changed.');
+      }
       final storagePath =
           '$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
       await client.storage
-          .from('audio')
+          .from('recording-drafts')
           .uploadBinary(
             storagePath,
             Uint8List.fromList(bytes),
@@ -516,10 +632,15 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
               contentType: normalizedMime,
             ),
           );
+      if (!_sameRecordingContext(ownerId, roomId) ||
+          client.auth.currentUser?.id != ownerId)
+        return;
       await _finalizeRecordingPath(storagePath, duration, mimeType);
     } catch (e) {
       debugPrint('[creator_live] recording upload failed: $e');
-      if (mounted) {
+      if (mounted &&
+          context.mounted &&
+          _sameRecordingContext(ownerId, roomId)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Recording could not be saved. Please try again.'),
@@ -534,12 +655,18 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     int duration,
     String mimeType,
   ) async {
+    final ownerId = ref.read(currentUserProvider)?.id;
+    final roomId = widget.room.id;
     final client = SupabaseConfig.tryResolveClient();
-    if (client == null) throw StateError('Supabase unavailable');
+    if (client == null ||
+        !_sameRecordingContext(ownerId, roomId) ||
+        client.auth.currentUser?.id != ownerId) {
+      throw StateError('The recording account changed.');
+    }
     final result = await client.functions.invoke(
       'finalize-live-recording',
       body: {
-        'room_id': widget.room.id,
+        'room_id': roomId,
         'storage_path': storagePath,
         'duration': duration,
         'mime_type': mimeType,
@@ -558,20 +685,20 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         'The recording server did not return a valid episode ID.',
       );
     }
-    if (!mounted) return;
+    if (!mounted || !_sameRecordingContext(ownerId, roomId)) return;
     final mins = duration ~/ 60;
     final secs = duration % 60;
     _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          'Recording saved (${mins}m ${secs}s) — edit and publish',
-        ),
+        content: Text('Recording saved (${mins}m ${secs}s) — edit and publish'),
       ),
     );
   }
 
   void _prevVerse() {
+    final ownerId = ref.read(currentUserProvider)?.id;
+    final roomId = widget.room.id;
     final current = ref.read(scriptureBroadcastProvider);
     if (current == null) return;
     final repo = ref.read(bibleRepositoryProvider);
@@ -582,8 +709,10 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           chapter: current.chapter,
           verse: current.verseStart,
         )
-        .then((v) {
-          if (v != null) {
+        .then((v) async {
+          if (v != null &&
+              _sameRecordingContext(ownerId, roomId) &&
+              identical(ref.read(scriptureBroadcastProvider), current)) {
             final passage = ScripturePassage(
               version: current.version,
               book: current.book,
@@ -592,12 +721,17 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
               verseEnd: v.verse,
               verses: [v],
             );
-            ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+            await _broadcastScripture(passage);
           }
+        })
+        .catchError((Object error) {
+          debugPrint('[creator_live] previous verse failed: $error');
         });
   }
 
   void _nextVerse() {
+    final ownerId = ref.read(currentUserProvider)?.id;
+    final roomId = widget.room.id;
     final current = ref.read(scriptureBroadcastProvider);
     if (current == null) return;
     final repo = ref.read(bibleRepositoryProvider);
@@ -608,8 +742,10 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           chapter: current.chapter,
           verse: current.verseStart,
         )
-        .then((v) {
-          if (v != null) {
+        .then((v) async {
+          if (v != null &&
+              _sameRecordingContext(ownerId, roomId) &&
+              identical(ref.read(scriptureBroadcastProvider), current)) {
             final passage = ScripturePassage(
               version: current.version,
               book: current.book,
@@ -618,12 +754,46 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
               verseEnd: v.verse,
               verses: [v],
             );
-            ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+            await _broadcastScripture(passage);
           }
+        })
+        .catchError((Object error) {
+          debugPrint('[creator_live] next verse failed: $error');
         });
   }
 
+  Future<void> _broadcastScripture(ScripturePassage passage) async {
+    final broadcaster = ref.read(scriptureBroadcastProvider.notifier);
+    final session = broadcaster.roomSession;
+    final submitted = await broadcaster.broadcast(passage);
+    if (!mounted || session != broadcaster.roomSession || submitted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Could not broadcast scripture. Check your connection and retry.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _clearScripture() async {
+    final broadcaster = ref.read(scriptureBroadcastProvider.notifier);
+    final session = broadcaster.roomSession;
+    final submitted = await broadcaster.clear();
+    if (!mounted || session != broadcaster.roomSession || submitted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Could not clear the shared scripture. Check your connection and retry.',
+        ),
+      ),
+    );
+  }
+
   void _endRoom(BuildContext context) {
+    if (widget.isEnding || _recordOperationPending) return;
+    final ownerId = ref.read(currentUserProvider)?.id;
+    final roomId = widget.room.id;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -643,7 +813,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
               Navigator.pop(ctx);
               // Never end the database room directly here. The parent must
               // save any active mixed recording and close LiveKit first.
-              await widget.onEndRequest();
+              if (_sameRecordingContext(ownerId, roomId) &&
+                  !widget.isEnding &&
+                  !_recordOperationPending) {
+                await widget.onEndRequest();
+              }
             },
             child: const Text(
               'End',
@@ -736,52 +910,55 @@ class _HostHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Host pill
-          Container(
-            height: 56,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            decoration: BoxDecoration(
-              color: CR.card,
-              borderRadius: BorderRadius.circular(CR.radiusPill),
-              border: Border.all(color: CR.border),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x1A000000),
-                  blurRadius: 4,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: CR.primary, width: 1.5),
+          Expanded(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: CR.card,
+                borderRadius: BorderRadius.circular(CR.radiusPill),
+                border: Border.all(color: CR.border),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x1A000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 2),
                   ),
-                  child: ClipOval(child: Avatar(photoId: hostAvatar, size: 40)),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 90,
-                  child: Text(
-                    room.title,
-                    style: const TextStyle(
-                      fontFamily: CR.font,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: CR.cardForeground,
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: CR.primary, width: 1.5),
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    child: ClipOval(
+                      child: Avatar(photoId: hostAvatar, size: 40),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      room.title,
+                      style: const TextStyle(
+                        fontFamily: CR.font,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: CR.cardForeground,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: CR.sp2),
           // Right column
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -847,7 +1024,11 @@ class _LiveStatusRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp2, CR.sp3, 0),
-      child: Row(
+      child: Wrap(
+        spacing: CR.sp1,
+        runSpacing: CR.sp1,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           // Top Fans pill
           _PillButton(
@@ -895,7 +1076,6 @@ class _LiveStatusRow extends StatelessWidget {
               ],
             ),
           ),
-          const Spacer(),
           // Timer
           Row(
             children: [
@@ -999,11 +1179,12 @@ class _StageGridCard extends StatelessWidget {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 5,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: MediaQuery.sizeOf(context).width < 360 ? 4 : 5,
               crossAxisSpacing: 4,
               mainAxisSpacing: 6,
-              childAspectRatio: 0.7,
+              mainAxisExtent:
+                  42 + 18 * MediaQuery.textScalerOf(context).scale(1),
             ),
             itemCount: cells.length,
             itemBuilder: (_, i) => cells[i],
@@ -1261,7 +1442,14 @@ class _ChatSection extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Live chat', style: CR.h2),
+            const Expanded(
+              child: Text(
+                'Live chat',
+                style: CR.h2,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             TextButton(
               onPressed: () => showDialog<void>(
                 context: context,
@@ -1330,17 +1518,13 @@ class _CommentBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0 ||
+    final keyboardVisible =
+        MediaQuery.viewInsetsOf(context).bottom > 0 ||
         View.of(context).viewInsets.bottom > 0;
     return Container(
       // Bottom safe-area: owned by CommentInputWidget (which drops it while
       // the keyboard is open) — do not add MediaQuery's bottom inset again.
-      padding: const EdgeInsets.fromLTRB(
-        CR.sp2,
-        CR.sp1,
-        CR.sp2,
-        CR.sp1,
-      ),
+      padding: const EdgeInsets.fromLTRB(CR.sp2, CR.sp1, CR.sp2, CR.sp1),
       decoration: const BoxDecoration(
         color: CR.background,
         border: Border(top: BorderSide(color: CR.border)),
@@ -1395,6 +1579,8 @@ class _FooterDock extends StatelessWidget {
   const _FooterDock({
     required this.isMicEnabled,
     required this.isRecording,
+    this.isEnding = false,
+    this.isRecordBusy = false,
     this.recordingStartedAt,
     required this.onCommentTap,
     required this.onMicTap,
@@ -1405,6 +1591,8 @@ class _FooterDock extends StatelessWidget {
 
   final bool isMicEnabled;
   final bool isRecording;
+  final bool isEnding;
+  final bool isRecordBusy;
   final DateTime? recordingStartedAt;
   final VoidCallback onCommentTap;
   final VoidCallback onMicTap;
@@ -1460,18 +1648,18 @@ class _FooterDock extends StatelessWidget {
           Expanded(
             child: _DockButton(
               icon: Icons.circle,
-              label: _recordingLabel(),
+              label: isRecordBusy ? 'Saving…' : _recordingLabel(),
               iconColor: isRecording ? Colors.red : CR.primary,
               isActive: isRecording,
-              onTap: onRecordTap,
+              onTap: isEnding || isRecordBusy ? null : onRecordTap,
             ),
           ),
           Expanded(
             child: _DockButton(
               icon: Icons.power_settings_new,
-              label: 'End',
+              label: isEnding ? 'Ending…' : 'End',
               isDestructive: true,
-              onTap: onEndTap,
+              onTap: isEnding || isRecordBusy ? null : onEndTap,
             ),
           ),
         ],
@@ -1500,8 +1688,8 @@ class _CircleIconButton extends StatelessWidget {
     // Keeps the compact 32pt visual while the tap target is padded out to the
     // 44pt minimum — small icon buttons are the classic mis-tap.
     return SizedBox(
-      width: 36,
-      height: 36,
+      width: 44,
+      height: 44,
       child: Center(
         child: CRCircleButton(
           icon: icon,
@@ -1621,7 +1809,7 @@ class _DockButton extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool isActive;
   final bool isDestructive;
   final Color? iconColor;
@@ -1653,6 +1841,8 @@ class _DockButton extends StatelessWidget {
             const SizedBox(height: 1),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: CR.font,
                 fontSize: 9,

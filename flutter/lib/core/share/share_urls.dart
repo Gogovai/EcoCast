@@ -22,7 +22,9 @@ Uri get _origin {
       uri.path.isNotEmpty && uri.path != '/' ||
       uri.hasQuery ||
       uri.hasFragment) {
-    throw StateError('Invalid ECOCAST_BASE_URL; expected the trusted HTTPS origin.');
+    throw StateError(
+      'Invalid ECOCAST_BASE_URL; expected the trusted HTTPS origin.',
+    );
   }
   return uri;
 }
@@ -41,36 +43,55 @@ bool _validId(String id) =>
 
 Uri _contentUri(ShareContent content) {
   if (!content.isPublic) {
-    throw StateError('Private content cannot be shared with a public deep link.');
+    throw StateError(
+      'Private content cannot be shared with a public deep link.',
+    );
   }
   if (!_validId(content.id)) {
-    throw ArgumentError.value(content.id, 'content.id', 'Invalid public content ID');
+    throw ArgumentError.value(
+      content.id,
+      'content.id',
+      'Invalid public content ID',
+    );
   }
-  return _origin.replace(
-    pathSegments: [content.type.pathSegment, content.id],
-  );
+  return _origin.replace(pathSegments: [content.type.pathSegment, content.id]);
 }
 
 /// Safe HTTPS links work as browser fallbacks and verified app links.
-String generateShareUrl(ShareContent content) => _contentUri(content).toString();
+String generateShareUrl(ShareContent content) =>
+    _contentUri(content).toString();
 
 /// Do not emit a spoofable custom-scheme URL; use the same verified HTTPS link.
 String generateDeepLinkUrl(ShareContent content) => generateShareUrl(content);
 
 String generateTimestampShareUrl(ShareContent content, int positionSeconds) {
-  final uri = _contentUri(content);
-  if (content.type != ShareContentType.episode || positionSeconds <= 0) {
-    return uri.toString();
-  }
-  return uri.replace(queryParameters: {'t': positionSeconds.toString()}).toString();
+  return generateContextualShareUrl(content, positionSeconds: positionSeconds);
 }
 
 String generateReferralShareUrl(ShareContent content, String referrerId) {
+  return generateContextualShareUrl(content, referrerId: referrerId);
+}
+
+/// Display, copy and destination intents use the same validated context.
+String generateContextualShareUrl(
+  ShareContent content, {
+  int? positionSeconds,
+  String? referrerId,
+}) {
   final uri = _contentUri(content);
-  if (!_validId(referrerId)) {
+  if (referrerId != null && !_validId(referrerId)) {
     throw ArgumentError.value(referrerId, 'referrerId', 'Invalid referral ID');
   }
-  return uri.replace(queryParameters: {'ref': referrerId}).toString();
+  final query = <String, String>{
+    if (content.type == ShareContentType.episode &&
+        positionSeconds != null &&
+        positionSeconds > 0)
+      't': positionSeconds.toString(),
+    'ref': ?referrerId,
+  };
+  return query.isEmpty
+      ? uri.toString()
+      : uri.replace(queryParameters: query).toString();
 }
 
 /// Accept only a complete, canonical public URL on the trusted HTTPS origin.
@@ -149,7 +170,5 @@ String buildTrackedShareUrl({
     'utm_campaign': ?campaign,
     'utm_content': ?content,
   };
-  return Uri.parse(baseUrl)
-      .replace(queryParameters: queryParams)
-      .toString();
+  return Uri.parse(baseUrl).replace(queryParameters: queryParams).toString();
 }

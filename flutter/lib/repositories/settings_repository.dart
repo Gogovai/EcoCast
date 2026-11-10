@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
+import 'authentication_repository.dart';
 
 /// User preferences persisted to Supabase (per-user `settings` row).
 /// Every field maps 1:1 to a server column; defaults mirror the DDL.
@@ -134,25 +135,62 @@ class AppSettings {
 
   /// Keys whose JSON patch values are plain booleans (the RPC validates them).
   static const Set<String> boolKeys = {
-    'private_account', 'show_activity', 'show_followers', 'show_following',
-    'allow_messages', 'hide_playlists', 'hide_earnings', 'push_enabled',
-    'email_notifications', 'marketing_emails', 'new_episode_alerts',
-    'new_follower_alerts', 'comment_alerts', 'reply_alerts', 'mention_alerts',
-    'live_alerts', 'creator_upload_alerts', 'transaction_alerts',
-    'withdrawal_alerts', 'verification_alerts', 'weekly_digest',
-    'system_announcements', 'gift_alerts', 'wifi_only', 'auto_download',
-    'delete_finished_downloads', 'autoplay', 'crossfade', 'gapless_playback',
-    'remember_position', 'normalize_volume', 'silence_trimming',
-    'wifi_only_streaming', 'dynamic_colors', 'reduce_motion', 'high_contrast',
-    'compact_mode', 'app_lock_enabled', 'biometric_enabled', 'large_text',
-    'screen_reader_labels', 'color_blind_mode',
+    'private_account',
+    'show_activity',
+    'show_followers',
+    'show_following',
+    'allow_messages',
+    'hide_playlists',
+    'hide_earnings',
+    'push_enabled',
+    'email_notifications',
+    'marketing_emails',
+    'new_episode_alerts',
+    'new_follower_alerts',
+    'comment_alerts',
+    'reply_alerts',
+    'mention_alerts',
+    'live_alerts',
+    'creator_upload_alerts',
+    'transaction_alerts',
+    'withdrawal_alerts',
+    'verification_alerts',
+    'weekly_digest',
+    'system_announcements',
+    'gift_alerts',
+    'wifi_only',
+    'auto_download',
+    'delete_finished_downloads',
+    'autoplay',
+    'crossfade',
+    'gapless_playback',
+    'remember_position',
+    'normalize_volume',
+    'silence_trimming',
+    'wifi_only_streaming',
+    'dynamic_colors',
+    'reduce_motion',
+    'high_contrast',
+    'compact_mode',
+    'app_lock_enabled',
+    'biometric_enabled',
+    'large_text',
+    'screen_reader_labels',
+    'color_blind_mode',
   };
 
   /// Keys whose JSON patch values are strings (enum-like, validated by key).
   static const Set<String> stringKeys = {
-    'download_quality', 'playback_speed', 'skip_forward', 'streaming_quality',
-    'accent_color', 'font_scale', 'button_scaling', 'sleep_timer_default',
-    'storage_location', 'auto_download_limit',
+    'download_quality',
+    'playback_speed',
+    'skip_forward',
+    'streaming_quality',
+    'accent_color',
+    'font_scale',
+    'button_scaling',
+    'sleep_timer_default',
+    'storage_location',
+    'auto_download_limit',
   };
 
   AppSettings copyWith({
@@ -286,11 +324,7 @@ class BlockedUser {
 
 /// Result of a settings mutation (e.g. username change).
 class SettingsActionResult {
-  const SettingsActionResult({
-    required this.success,
-    this.message,
-    this.value,
-  });
+  const SettingsActionResult({required this.success, this.message, this.value});
 
   final bool success;
   final String? message;
@@ -363,8 +397,12 @@ abstract class SettingsRepository {
 /// Supabase-backed implementation persisting settings to the `settings`
 /// table (one row per auth user, keyed by `auth.uid()`).
 class SupabaseSettingsRepository implements SettingsRepository {
-  SupabaseSettingsRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  SupabaseSettingsRepository({SupabaseClient? client, String? ownerId})
+    : _client = client ?? Supabase.instance.client,
+      _ownerId =
+          ownerId ?? (client ?? Supabase.instance.client).auth.currentUser?.id;
+
+  final String? _ownerId;
 
   final SupabaseClient _client;
 
@@ -436,129 +474,130 @@ class SupabaseSettingsRepository implements SettingsRepository {
   static const String _devicePrefsKey = 'ecocast.device_settings.v1';
 
   /// Account-scoped columns only — guaranteed by the migrations.
-  static final List<String> _remoteColumns =
-      _columns.where((c) => !_deviceKeys.contains(c)).toList(growable: false);
+  static final List<String> _remoteColumns = _columns
+      .where((c) => !_deviceKeys.contains(c))
+      .toList(growable: false);
 
   String get _userId {
     final user = _client.auth.currentUser;
-    if (user == null) {
+    if (user == null || user.id != _ownerId) {
       throw StateError('SettingsRepository requires a signed-in user.');
     }
     return user.id;
   }
 
   Map<String, dynamic> _toRow(AppSettings s) => {
-        'user_id': _userId,
-        'private_account': s.privateAccount,
-        'show_activity': s.showActivity,
-        'show_followers': s.showFollowers,
-        'show_following': s.showFollowing,
-        'allow_messages': s.allowMessages,
-        'hide_playlists': s.hidePlaylists,
-        'hide_earnings': s.hideEarnings,
-        'push_enabled': s.pushEnabled,
-        'email_notifications': s.emailNotifications,
-        'marketing_emails': s.marketingEmails,
-        'new_episode_alerts': s.newEpisodeAlerts,
-        'new_follower_alerts': s.newFollowerAlerts,
-        'comment_alerts': s.commentAlerts,
-        'reply_alerts': s.replyAlerts,
-        'mention_alerts': s.mentionAlerts,
-        'live_alerts': s.liveAlerts,
-        'creator_upload_alerts': s.creatorUploadAlerts,
-        'transaction_alerts': s.transactionAlerts,
-        'withdrawal_alerts': s.withdrawalAlerts,
-        'verification_alerts': s.verificationAlerts,
-        'weekly_digest': s.weeklyDigest,
-        'system_announcements': s.systemAnnouncements,
-        'gift_alerts': s.giftAlerts,
-        'wifi_only': s.wifiOnly,
-        'auto_download': s.autoDownload,
-        'auto_download_limit': s.autoDownloadLimit,
-        'delete_finished_downloads': s.deleteFinishedDownloads,
-        'download_quality': s.downloadQuality,
-        'autoplay': s.autoplay,
-        'crossfade': s.crossfade,
-        'gapless_playback': s.gaplessPlayback,
-        'remember_position': s.rememberPosition,
-        'normalize_volume': s.normalizeVolume,
-        'silence_trimming': s.silenceTrimming,
-        'streaming_quality': s.streamingQuality,
-        'wifi_only_streaming': s.wifiOnlyStreaming,
-        'playback_speed': s.playbackSpeed,
-        'skip_forward': s.skipForward,
-        'accent_color': s.accentColor,
-        'dynamic_colors': s.dynamicColors,
-        'font_scale': s.fontScale,
-        'reduce_motion': s.reduceMotion,
-        'high_contrast': s.highContrast,
-        'compact_mode': s.compactMode,
-        'app_lock_enabled': s.appLockEnabled,
-        'biometric_enabled': s.biometricEnabled,
-        'large_text': s.largeText,
-        'screen_reader_labels': s.screenReaderLabels,
-        'color_blind_mode': s.colorBlindMode,
-        'button_scaling': s.buttonScaling,
-        'language': s.language,
-        'sleep_timer_default': s.sleepTimerDefault,
-        'storage_location': s.storageLocation,
-      };
+    'user_id': _userId,
+    'private_account': s.privateAccount,
+    'show_activity': s.showActivity,
+    'show_followers': s.showFollowers,
+    'show_following': s.showFollowing,
+    'allow_messages': s.allowMessages,
+    'hide_playlists': s.hidePlaylists,
+    'hide_earnings': s.hideEarnings,
+    'push_enabled': s.pushEnabled,
+    'email_notifications': s.emailNotifications,
+    'marketing_emails': s.marketingEmails,
+    'new_episode_alerts': s.newEpisodeAlerts,
+    'new_follower_alerts': s.newFollowerAlerts,
+    'comment_alerts': s.commentAlerts,
+    'reply_alerts': s.replyAlerts,
+    'mention_alerts': s.mentionAlerts,
+    'live_alerts': s.liveAlerts,
+    'creator_upload_alerts': s.creatorUploadAlerts,
+    'transaction_alerts': s.transactionAlerts,
+    'withdrawal_alerts': s.withdrawalAlerts,
+    'verification_alerts': s.verificationAlerts,
+    'weekly_digest': s.weeklyDigest,
+    'system_announcements': s.systemAnnouncements,
+    'gift_alerts': s.giftAlerts,
+    'wifi_only': s.wifiOnly,
+    'auto_download': s.autoDownload,
+    'auto_download_limit': s.autoDownloadLimit,
+    'delete_finished_downloads': s.deleteFinishedDownloads,
+    'download_quality': s.downloadQuality,
+    'autoplay': s.autoplay,
+    'crossfade': s.crossfade,
+    'gapless_playback': s.gaplessPlayback,
+    'remember_position': s.rememberPosition,
+    'normalize_volume': s.normalizeVolume,
+    'silence_trimming': s.silenceTrimming,
+    'streaming_quality': s.streamingQuality,
+    'wifi_only_streaming': s.wifiOnlyStreaming,
+    'playback_speed': s.playbackSpeed,
+    'skip_forward': s.skipForward,
+    'accent_color': s.accentColor,
+    'dynamic_colors': s.dynamicColors,
+    'font_scale': s.fontScale,
+    'reduce_motion': s.reduceMotion,
+    'high_contrast': s.highContrast,
+    'compact_mode': s.compactMode,
+    'app_lock_enabled': s.appLockEnabled,
+    'biometric_enabled': s.biometricEnabled,
+    'large_text': s.largeText,
+    'screen_reader_labels': s.screenReaderLabels,
+    'color_blind_mode': s.colorBlindMode,
+    'button_scaling': s.buttonScaling,
+    'language': s.language,
+    'sleep_timer_default': s.sleepTimerDefault,
+    'storage_location': s.storageLocation,
+  };
 
   AppSettings _fromRow(Map<String, dynamic> row) => AppSettings(
-        privateAccount: row['private_account'] as bool? ?? false,
-        showActivity: row['show_activity'] as bool? ?? true,
-        showFollowers: row['show_followers'] as bool? ?? true,
-        showFollowing: row['show_following'] as bool? ?? true,
-        allowMessages: row['allow_messages'] as bool? ?? true,
-        hidePlaylists: row['hide_playlists'] as bool? ?? false,
-        hideEarnings: row['hide_earnings'] as bool? ?? false,
-        pushEnabled: row['push_enabled'] as bool? ?? true,
-        emailNotifications: row['email_notifications'] as bool? ?? true,
-        marketingEmails: row['marketing_emails'] as bool? ?? false,
-        newEpisodeAlerts: row['new_episode_alerts'] as bool? ?? true,
-        newFollowerAlerts: row['new_follower_alerts'] as bool? ?? true,
-        commentAlerts: row['comment_alerts'] as bool? ?? true,
-        replyAlerts: row['reply_alerts'] as bool? ?? true,
-        mentionAlerts: row['mention_alerts'] as bool? ?? true,
-        liveAlerts: row['live_alerts'] as bool? ?? true,
-        creatorUploadAlerts: row['creator_upload_alerts'] as bool? ?? true,
-        transactionAlerts: row['transaction_alerts'] as bool? ?? true,
-        withdrawalAlerts: row['withdrawal_alerts'] as bool? ?? true,
-        verificationAlerts: row['verification_alerts'] as bool? ?? true,
-        weeklyDigest: row['weekly_digest'] as bool? ?? false,
-        systemAnnouncements: row['system_announcements'] as bool? ?? true,
-        giftAlerts: row['gift_alerts'] as bool? ?? false,
-        wifiOnly: row['wifi_only'] as bool? ?? true,
-        autoDownload: row['auto_download'] as bool? ?? false,
-        autoDownloadLimit: row['auto_download_limit'] as String? ?? '5',
-        deleteFinishedDownloads: row['delete_finished_downloads'] as bool? ?? false,
-        downloadQuality: row['download_quality'] as String? ?? 'High',
-        autoplay: row['autoplay'] as bool? ?? true,
-        crossfade: row['crossfade'] as bool? ?? false,
-        gaplessPlayback: row['gapless_playback'] as bool? ?? false,
-        rememberPosition: row['remember_position'] as bool? ?? true,
-        normalizeVolume: row['normalize_volume'] as bool? ?? false,
-        silenceTrimming: row['silence_trimming'] as bool? ?? false,
-        streamingQuality: row['streaming_quality'] as String? ?? 'Auto',
-        wifiOnlyStreaming: row['wifi_only_streaming'] as bool? ?? false,
-        playbackSpeed: row['playback_speed'] as String? ?? '1.0×',
-        skipForward: row['skip_forward'] as String? ?? '15s',
-        accentColor: row['accent_color'] as String? ?? 'eco',
-        dynamicColors: row['dynamic_colors'] as bool? ?? false,
-        fontScale: row['font_scale'] as String? ?? '100%',
-        reduceMotion: row['reduce_motion'] as bool? ?? false,
-        highContrast: row['high_contrast'] as bool? ?? false,
-        compactMode: row['compact_mode'] as bool? ?? false,
-        appLockEnabled: row['app_lock_enabled'] as bool? ?? false,
-        biometricEnabled: row['biometric_enabled'] as bool? ?? false,
-        largeText: row['large_text'] as bool? ?? false,
-        screenReaderLabels: row['screen_reader_labels'] as bool? ?? false,
-        colorBlindMode: row['color_blind_mode'] as bool? ?? false,
-        buttonScaling: row['button_scaling'] as String? ?? '100%',
-        language: row['language'] as String? ?? 'English',
-        sleepTimerDefault: row['sleep_timer_default'] as String? ?? 'Off',
-        storageLocation: row['storage_location'] as String? ?? 'internal',
-      );
+    privateAccount: row['private_account'] as bool? ?? false,
+    showActivity: row['show_activity'] as bool? ?? true,
+    showFollowers: row['show_followers'] as bool? ?? true,
+    showFollowing: row['show_following'] as bool? ?? true,
+    allowMessages: row['allow_messages'] as bool? ?? true,
+    hidePlaylists: row['hide_playlists'] as bool? ?? false,
+    hideEarnings: row['hide_earnings'] as bool? ?? false,
+    pushEnabled: row['push_enabled'] as bool? ?? true,
+    emailNotifications: row['email_notifications'] as bool? ?? true,
+    marketingEmails: row['marketing_emails'] as bool? ?? false,
+    newEpisodeAlerts: row['new_episode_alerts'] as bool? ?? true,
+    newFollowerAlerts: row['new_follower_alerts'] as bool? ?? true,
+    commentAlerts: row['comment_alerts'] as bool? ?? true,
+    replyAlerts: row['reply_alerts'] as bool? ?? true,
+    mentionAlerts: row['mention_alerts'] as bool? ?? true,
+    liveAlerts: row['live_alerts'] as bool? ?? true,
+    creatorUploadAlerts: row['creator_upload_alerts'] as bool? ?? true,
+    transactionAlerts: row['transaction_alerts'] as bool? ?? true,
+    withdrawalAlerts: row['withdrawal_alerts'] as bool? ?? true,
+    verificationAlerts: row['verification_alerts'] as bool? ?? true,
+    weeklyDigest: row['weekly_digest'] as bool? ?? false,
+    systemAnnouncements: row['system_announcements'] as bool? ?? true,
+    giftAlerts: row['gift_alerts'] as bool? ?? false,
+    wifiOnly: row['wifi_only'] as bool? ?? true,
+    autoDownload: row['auto_download'] as bool? ?? false,
+    autoDownloadLimit: row['auto_download_limit'] as String? ?? '5',
+    deleteFinishedDownloads: row['delete_finished_downloads'] as bool? ?? false,
+    downloadQuality: row['download_quality'] as String? ?? 'High',
+    autoplay: row['autoplay'] as bool? ?? true,
+    crossfade: row['crossfade'] as bool? ?? false,
+    gaplessPlayback: row['gapless_playback'] as bool? ?? false,
+    rememberPosition: row['remember_position'] as bool? ?? true,
+    normalizeVolume: row['normalize_volume'] as bool? ?? false,
+    silenceTrimming: row['silence_trimming'] as bool? ?? false,
+    streamingQuality: row['streaming_quality'] as String? ?? 'Auto',
+    wifiOnlyStreaming: row['wifi_only_streaming'] as bool? ?? false,
+    playbackSpeed: row['playback_speed'] as String? ?? '1.0×',
+    skipForward: row['skip_forward'] as String? ?? '15s',
+    accentColor: row['accent_color'] as String? ?? 'eco',
+    dynamicColors: row['dynamic_colors'] as bool? ?? false,
+    fontScale: row['font_scale'] as String? ?? '100%',
+    reduceMotion: row['reduce_motion'] as bool? ?? false,
+    highContrast: row['high_contrast'] as bool? ?? false,
+    compactMode: row['compact_mode'] as bool? ?? false,
+    appLockEnabled: row['app_lock_enabled'] as bool? ?? false,
+    biometricEnabled: row['biometric_enabled'] as bool? ?? false,
+    largeText: row['large_text'] as bool? ?? false,
+    screenReaderLabels: row['screen_reader_labels'] as bool? ?? false,
+    colorBlindMode: row['color_blind_mode'] as bool? ?? false,
+    buttonScaling: row['button_scaling'] as String? ?? '100%',
+    language: row['language'] as String? ?? 'English',
+    sleepTimerDefault: row['sleep_timer_default'] as String? ?? 'Off',
+    storageLocation: row['storage_location'] as String? ?? 'internal',
+  );
 
   @override
   Future<AppSettings> load() async {
@@ -614,10 +653,14 @@ class SupabaseSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> savePricingRegion(String countryCode) async {
+    _userId;
     // Goes through the validated `save_settings` RPC (whitelists the key).
-    final res = await _client.rpc('save_settings', params: {
-      'p_patch': {'pricing_region': countryCode.toUpperCase()},
-    });
+    final res = await _client.rpc(
+      'save_settings',
+      params: {
+        'p_patch': {'pricing_region': countryCode.toUpperCase()},
+      },
+    );
     if (res is Map && res['ok'] == false) {
       throw StateError('Settings update rejected: ${res['reason']}');
     }
@@ -637,6 +680,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> savePatch(Map<String, dynamic> patch) async {
+    _userId;
     final device = <String, dynamic>{};
     final remote = <String, dynamic>{};
     patch.forEach((key, value) {
@@ -644,9 +688,9 @@ class SupabaseSettingsRepository implements SettingsRepository {
     });
     if (device.isNotEmpty) await _writeDevicePrefs(device);
     if (remote.isEmpty) return;
+    _userId; // Re-check after the device preference await.
     // The RPC whitelists every key server-side and rejects unknown columns.
-    final res =
-        await _client.rpc('save_settings', params: {'p_patch': remote});
+    final res = await _client.rpc('save_settings', params: {'p_patch': remote});
     if (res is Map && res['ok'] == false) {
       throw StateError('Settings update rejected: ${res['reason']}');
     }
@@ -667,6 +711,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
 
   @override
   Future<SettingsActionResult> changeUsername(String username) async {
+    _userId;
     final result = await _client.rpc(
       'change_username',
       params: {'p_username': username},
@@ -692,6 +737,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
   @override
   Future<SettingsActionResult> changeEmail(String email) async {
     try {
+      _userId;
       await _client.auth.updateUser(UserAttributes(email: email));
       return SettingsActionResult(success: true, value: email);
     } on AuthException catch (e) {
@@ -707,6 +753,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
   @override
   Future<SettingsActionResult> changePhone(String phone) async {
     try {
+      _userId;
       await _client.auth.updateUser(UserAttributes(phone: phone));
       return SettingsActionResult(success: true, value: phone);
     } on AuthException catch (e) {
@@ -721,13 +768,11 @@ class SupabaseSettingsRepository implements SettingsRepository {
 
   @override
   Future<bool> reauthenticate(String password) async {
+    _userId;
     final email = _client.auth.currentUser?.email;
     if (email == null) return false;
     try {
-      await _client.auth.signInWithPassword(
-        email: email,
-        password: password,
-      );
+      await _client.auth.signInWithPassword(email: email, password: password);
       return true;
     } catch (_) {
       return false;
@@ -746,6 +791,7 @@ class SupabaseSettingsRepository implements SettingsRepository {
       );
     }
     try {
+      _userId;
       await _client.auth.updateUser(UserAttributes(password: newPassword));
       return const SettingsActionResult(success: true);
     } on AuthException catch (e) {
@@ -810,12 +856,14 @@ class SupabaseSettingsRepository implements SettingsRepository {
 
   @override
   Future<Map<String, dynamic>> exportAccountData() async {
+    _userId;
     final result = await _client.rpc('export_account_data');
     return result is Map ? Map<String, dynamic>.from(result) : const {};
   }
 
   @override
   Future<void> clearData(String area) async {
+    _userId;
     await _client.rpc('clear_account_data', params: {'p_area': area});
   }
 
@@ -833,12 +881,15 @@ class SupabaseSettingsRepository implements SettingsRepository {
 // Ã¢â€â‚¬Ã¢â€â‚¬ Riverpod providers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
+  final ownerId = ref.watch(currentUserProvider.select((user) => user?.id));
   final client = SupabaseConfig.tryResolveClient();
   if (client != null) {
-    return SupabaseSettingsRepository(client: client);
+    return SupabaseSettingsRepository(client: client, ownerId: ownerId);
   }
   if (!SupabaseConfig.isConfigured) {
-    throw StateError('Supabase is not configured. Build with production credentials.');
+    throw StateError(
+      'Supabase is not configured. Build with production credentials.',
+    );
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

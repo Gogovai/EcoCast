@@ -206,7 +206,7 @@ class GiftNotifier extends Notifier<GiftSheetState> {
     String? recipientId,
   }) async {
     final gift = state.selectedGift;
-    if (gift == null) return;
+    if (gift == null || state.isSending) return;
 
     state = state.copyWith(isSending: true, error: () => null);
 

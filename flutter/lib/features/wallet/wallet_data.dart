@@ -1,7 +1,6 @@
 library;
 
-///
-/// No backend â€” repository interfaces only. Ready for Supabase integration.
+/// Supabase wallet models: native coin prices and coin-credit earnings.
 
 import 'package:flutter/material.dart';
 
@@ -11,7 +10,7 @@ import '../../core/theme/app_colors.dart';
 // Core models
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-/// The user's full wallet snapshot.
+/// Coin-denominated earning credits. These balances have no assigned cash value.
 class WalletBalance {
   const WalletBalance({
     required this.total,
@@ -20,7 +19,9 @@ class WalletBalance {
     required this.coins,
     required this.diamonds,
     required this.revenue,
-    this.currency = 'USD',
+    this.currency,
+    this.earningsUnit = 'coin_credits',
+    this.payoutPolicyStatus = 'not_configured',
   });
 
   final double total;
@@ -29,12 +30,23 @@ class WalletBalance {
   final int coins;
   final int diamonds;
   final double revenue;
-  final String currency;
 
-  String get totalLabel => '\$${_fmt(total)}';
-  String get availableLabel => '\$${_fmt(available)}';
-  String get pendingLabel => '\$${_fmt(pending)}';
-  String get revenueLabel => '\$${_fmt(revenue)}';
+  /// Reserved for a future, explicitly approved cash-conversion policy.
+  final String? currency;
+  final String earningsUnit;
+  final String payoutPolicyStatus;
+
+  // A provider key or policy row cannot enable the former coin-as-cash flow.
+  // Activation also needs reviewed conversion and historical reconciliation.
+  bool get canWithdraw => false;
+
+  static const payoutNotice =
+      'Cash payouts are unavailable until the payout currency, coin value, and prior balances are confirmed.';
+
+  String get totalLabel => '${_fmt(total)} credits';
+  String get availableLabel => '${_fmt(available)} credits';
+  String get pendingLabel => '${_fmt(pending)} credits';
+  String get revenueLabel => '${_fmt(revenue)} credits';
 
   static String _fmt(double v) =>
       v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
@@ -55,6 +67,8 @@ class WalletBalance {
       diamonds: diamonds ?? this.diamonds,
       revenue: revenue ?? this.revenue,
       currency: currency,
+      earningsUnit: earningsUnit,
+      payoutPolicyStatus: payoutPolicyStatus,
     );
   }
 }
@@ -66,16 +80,16 @@ enum EarningsSource {
   live;
 
   String get label => switch (this) {
-        EarningsSource.gifts => 'Gift Earnings',
-        EarningsSource.podcasts => 'Podcast Earnings',
-        EarningsSource.live => 'Live Earnings',
-      };
+    EarningsSource.gifts => 'Gift Earnings',
+    EarningsSource.podcasts => 'Podcast Earnings',
+    EarningsSource.live => 'Live Earnings',
+  };
 
   IconData get icon => switch (this) {
-        EarningsSource.gifts => Icons.card_giftcard_rounded,
-        EarningsSource.podcasts => Icons.mic_rounded,
-        EarningsSource.live => Icons.sensors_rounded,
-      };
+    EarningsSource.gifts => Icons.card_giftcard_rounded,
+    EarningsSource.podcasts => Icons.mic_rounded,
+    EarningsSource.live => Icons.sensors_rounded,
+  };
 }
 
 /// A single earnings stream with its share of the total.
@@ -89,6 +103,8 @@ class EarningsBreakdown {
   final EarningsSource source;
   final double amount;
   final double monthlyChange; // % vs last month (+/-)
+
+  String get amountLabel => '${amount.toStringAsFixed(2)} credits';
 
   double percentOf(double total) => total > 0 ? amount / total : 0;
 }
@@ -104,14 +120,14 @@ enum WalletTransactionType {
   refund;
 
   IconData get icon => switch (this) {
-        WalletTransactionType.gift => Icons.card_giftcard_rounded,
-        WalletTransactionType.podcast => Icons.mic_rounded,
-        WalletTransactionType.live => Icons.sensors_rounded,
-        WalletTransactionType.withdrawal => Icons.account_balance_wallet_rounded,
-        WalletTransactionType.topUp => Icons.add_card_rounded,
-        WalletTransactionType.referral => Icons.group_add_rounded,
-        WalletTransactionType.refund => Icons.currency_exchange_rounded,
-      };
+    WalletTransactionType.gift => Icons.card_giftcard_rounded,
+    WalletTransactionType.podcast => Icons.mic_rounded,
+    WalletTransactionType.live => Icons.sensors_rounded,
+    WalletTransactionType.withdrawal => Icons.account_balance_wallet_rounded,
+    WalletTransactionType.topUp => Icons.add_card_rounded,
+    WalletTransactionType.referral => Icons.group_add_rounded,
+    WalletTransactionType.refund => Icons.currency_exchange_rounded,
+  };
 }
 
 /// A coin-store package with its price resolved for the user's country.
@@ -133,20 +149,43 @@ class CoinPackage {
   /// ISO 4217 code (USD / GHS / NGN / KES / â€¦).
   final String currency;
 
-  int get amountCents => (price * 100).round();
+  /// Provider API units. Stripe uses whole units for zero-decimal currencies;
+  /// UGX and ISK retain their special two-decimal API representation.
+  int get amountCents {
+    const zeroDecimal = {
+      'BIF',
+      'CLP',
+      'DJF',
+      'GNF',
+      'JPY',
+      'KMF',
+      'KRW',
+      'MGA',
+      'PYG',
+      'RWF',
+      'VND',
+      'VUV',
+      'XAF',
+      'XOF',
+      'XPF',
+    };
+    return (price * (zeroDecimal.contains(currency.toUpperCase()) ? 1 : 100))
+        .round();
+  }
 
-  /// Human-readable price with the right symbol (e.g. `GHâ‚µ145`, `â‚¦13,500`,
+  /// Human-readable price with the right symbol (e.g. `GH₵145`, `₦13,500`,
   /// `KSh 1,250`, `TSh 26,500`, `USh 36,800`, `R161`, `$9.99`).
   String get priceLabel {
     final amount = _formatPrice(price);
     return switch (currency.toUpperCase()) {
-      'GHS' => 'GHâ‚µ$amount',
-      'NGN' => 'â‚¦$amount',
+      'GHS' => 'GH₵$amount',
+      'NGN' => '₦$amount',
       'KES' => 'KSh $amount',
       'TZS' => 'TSh $amount',
       'UGX' => 'USh $amount',
       'ZAR' => 'R$amount',
-      _ => '\$$amount',
+      'USD' => '\$$amount',
+      _ => '${currency.toUpperCase()} $amount',
     };
   }
 
@@ -212,11 +251,7 @@ enum MobileMoneyProvider {
 }
 
 /// Lifecycle of a mobile-money charge while the user confirms the push.
-enum MobileMoneyChargeStatus {
-  pending,
-  success,
-  failed;
-}
+enum MobileMoneyChargeStatus { pending, success, failed }
 
 /// Result of a coin purchase attempt.
 ///
@@ -226,21 +261,21 @@ enum MobileMoneyChargeStatus {
 /// push the user confirms on their phone.
 class CoinPurchaseResult {
   const CoinPurchaseResult.purchased()
-      : purchased = true,
-        checkoutUrl = null,
-        mobileMoneyReference = null,
-        timedOut = false;
+    : purchased = true,
+      checkoutUrl = null,
+      mobileMoneyReference = null,
+      timedOut = false;
 
   const CoinPurchaseResult.checkout(this.checkoutUrl)
-      : purchased = false,
-        mobileMoneyReference = null,
-        timedOut = false;
+    : purchased = false,
+      mobileMoneyReference = null,
+      timedOut = false;
 
   const CoinPurchaseResult.mobileMoney(
     this.mobileMoneyReference, {
     this.timedOut = false,
-  })  : purchased = false,
-        checkoutUrl = null;
+  }) : purchased = false,
+       checkoutUrl = null;
 
   final bool purchased;
   final String? checkoutUrl;
@@ -273,12 +308,13 @@ class WalletTransaction {
   final DateTime date;
   final bool positive;
 
-  /// Replaces the default `$`-formatted label when the raw amount isn't a
-  /// currency value (e.g. coin purchases, which are stored in coins).
+  /// Purchased/refunded coins use their own unit. Creator ledger entries use
+  /// earning credits; neither quantity is a cash amount.
   final String? amountLabelOverride;
 
   String get amountLabel =>
-      amountLabelOverride ?? '${positive ? '+' : '-'}\$${amount.toStringAsFixed(2)}';
+      amountLabelOverride ??
+      '${positive ? '+' : '-'}${amount.toStringAsFixed(2)} credits';
 }
 
 /// Withdrawal destination kinds.
@@ -288,16 +324,16 @@ enum WithdrawalMethodType {
   card;
 
   String get label => switch (this) {
-        WithdrawalMethodType.bank => 'Bank Account',
-        WithdrawalMethodType.mobileMoney => 'Mobile Money',
-        WithdrawalMethodType.card => 'Card',
-      };
+    WithdrawalMethodType.bank => 'Bank Account',
+    WithdrawalMethodType.mobileMoney => 'Mobile Money',
+    WithdrawalMethodType.card => 'Card',
+  };
 
   IconData get icon => switch (this) {
-        WithdrawalMethodType.bank => Icons.account_balance_rounded,
-        WithdrawalMethodType.mobileMoney => Icons.smartphone_rounded,
-        WithdrawalMethodType.card => Icons.credit_card_rounded,
-      };
+    WithdrawalMethodType.bank => Icons.account_balance_rounded,
+    WithdrawalMethodType.mobileMoney => Icons.smartphone_rounded,
+    WithdrawalMethodType.card => Icons.credit_card_rounded,
+  };
 }
 
 /// A saved payout destination.
@@ -325,18 +361,18 @@ enum WithdrawalStatus {
   failed;
 
   String get label => switch (this) {
-        WithdrawalStatus.pending => 'Pending',
-        WithdrawalStatus.processing => 'Processing',
-        WithdrawalStatus.completed => 'Completed',
-        WithdrawalStatus.failed => 'Failed',
-      };
+    WithdrawalStatus.pending => 'Pending',
+    WithdrawalStatus.processing => 'Processing',
+    WithdrawalStatus.completed => 'Completed',
+    WithdrawalStatus.failed => 'Failed',
+  };
 
   Color get color => switch (this) {
-        WithdrawalStatus.pending => AppColors.amber,
-        WithdrawalStatus.processing => AppColors.sky,
-        WithdrawalStatus.completed => AppColors.eco,
-        WithdrawalStatus.failed => AppColors.coral,
-      };
+    WithdrawalStatus.pending => AppColors.amber,
+    WithdrawalStatus.processing => AppColors.sky,
+    WithdrawalStatus.completed => AppColors.eco,
+    WithdrawalStatus.failed => AppColors.coral,
+  };
 }
 
 /// A past withdrawal request.
@@ -357,15 +393,13 @@ class WithdrawalRecord {
   final WithdrawalStatus status;
   final DateTime requestedAt;
 
-  String get amountLabel => '\$${amount.toStringAsFixed(2)}';
+  /// Legacy requests reserve earning credits; their cash value is unreconciled.
+  String get amountLabel => '${amount.toStringAsFixed(2)} credits';
 }
 
 /// A withdrawal request payload.
 class WithdrawalRequest {
-  const WithdrawalRequest({
-    required this.amount,
-    required this.methodId,
-  });
+  const WithdrawalRequest({required this.amount, required this.methodId});
 
   final double amount;
   final String methodId;
@@ -383,5 +417,3 @@ class WithdrawalResult {
   final String message;
   final WithdrawalRecord? record;
 }
-
-

@@ -13,7 +13,10 @@ import '../../repositories/community_repository.dart';
 /// Community feed (Podbean 2025 §37) — lives inside the Live tab. Rendered
 /// body-only by the router inside a [DetailScaffold].
 class CommunityPage extends ConsumerStatefulWidget {
-  const CommunityPage({super.key});
+  const CommunityPage({super.key, this.initialPostId});
+
+  /// When supplied by a shared /post/:id link, load that specific post.
+  final String? initialPostId;
 
   @override
   ConsumerState<CommunityPage> createState() => _CommunityPageState();
@@ -38,7 +41,14 @@ class _CommunityPageState extends ConsumerState<CommunityPage> {
       _error = null;
     });
     try {
-      final posts = await _repo.feed();
+      final postId = widget.initialPostId;
+      final List<CommunityPost> posts;
+      if (postId == null) {
+        posts = await _repo.feed();
+      } else {
+        final post = await _repo.findById(postId);
+        posts = post == null ? <CommunityPost>[] : <CommunityPost>[post];
+      }
       if (!mounted) return;
       setState(() => _posts = posts);
     } catch (e) {
@@ -166,7 +176,12 @@ class _CommunityPageState extends ConsumerState<CommunityPage> {
           ),
           const SizedBox(height: AppSpacing.s),
           if (_posts.isEmpty)
-            const _EmptyFeed()
+            widget.initialPostId == null
+                ? const _EmptyFeed()
+                : const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 36),
+                    child: Center(child: Text('This post is unavailable or has been removed.')),
+                  )
           else
             for (final post in _posts) ...[
               _PostCard(

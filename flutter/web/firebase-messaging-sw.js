@@ -1,6 +1,36 @@
 // Firebase Cloud Messaging service worker for EcoCast web push notifications.
 // See: https://firebase.google.com/docs/cloud-messaging/js/receive
 
+// Register the click listener BEFORE Firebase imports so it is not replaced.
+function safeNotificationPath(candidate) {
+  try {
+    const url = new URL(String(candidate || '/notifications'), self.location.origin);
+    if (url.origin !== self.location.origin || !url.pathname.startsWith('/')) {
+      return '/notifications';
+    }
+    return url.pathname + url.search;
+  } catch (_) {
+    return '/notifications';
+  }
+}
+
+self.addEventListener('notificationclick', (event) => {
+  // Firebase also installs a click listener. Owning this event prevents a
+  // second tab/focus action and keeps every destination behind our URL check.
+  event.stopImmediatePropagation();
+  event.notification.close();
+  const data = event.notification.data || {};
+  // Automatically displayed FCM notifications retain the original message
+  // under FCM_MSG; data-only notifications use our plain { url } payload.
+  const message = data.FCM_MSG;
+  const provided = data.url || message?.fcmOptions?.link ||
+      message?.notification?.click_action;
+  const path = provided
+      ? safeNotificationPath(provided)
+      : notificationUrl(message?.data || data);
+  event.waitUntil(clients.openWindow(path));
+});
+
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 
@@ -18,29 +48,37 @@ const messaging = firebase.messaging();
 
 // Keep notification destinations aligned with the Flutter router.
 function notificationUrl(data = {}) {
-  if (data.url) return data.url;
+  if (data.url) return safeNotificationPath(data.url);
 
   const type = String(data.type || '').toLowerCase();
-  if (type === 'live' || type === 'live_started') {
-    const roomId = data.room_id || data.roomId;
+  if (type === 'live' || type === 'live_started' || type === 'livestarted') {
+    const roomId = data.room_id || data.roomId || data.id;
     if (roomId) return `/live-room/${encodeURIComponent(roomId)}`;
   }
 
-  if (type === 'newepisode' || type === 'new_episode') {
-    const podcastId = data.podcast_id || data.podcastId;
+  if (type === 'newepisode' || type === 'new_episode' ||
+      type === 'episode_comment' || type === 'episodecomment') {
+    const podcastId = data.podcast_id || data.podcastId || data.id;
     if (podcastId) return `/podcast/${encodeURIComponent(podcastId)}`;
   }
+
+  if (type === 'gift_received' || type === 'giftreceived') return '/wallet';
+  if (type === 'follow') return '/profile';
+  if (type === 'moderation') return '/admin/moderation';
 
   return '/notifications';
 }
 
 // Handle background messages.
 messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title || 'EcoCast';
-  const body = payload.notification?.body || '';
+  // FCM itself displays notification payloads in background. Displaying
+  // another would double-notify Chrome users; handle data-only messages here.
+  if (payload.notification) return;
+  const title = payload.data?.title || 'EcoCast';
+  const body = payload.data?.body || '';
   const url = notificationUrl(payload.data || {});
 
-  self.registration.showNotification(title, {
+  return self.registration.showNotification(title, {
     body,
     icon: '/icons/Icon-192.png',
     badge: '/favicon.png',
@@ -48,9 +86,3 @@ messaging.onBackgroundMessage((payload) => {
   });
 });
 
-// Open the app when a notification is clicked.
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const url = event.notification.data?.url || '/';
-  event.waitUntil(clients.openWindow(url));
-});

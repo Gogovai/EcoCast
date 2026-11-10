@@ -6,6 +6,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('late role refresh cannot restore a signed-out user', () async {
+    final repository = _AuthenticationRepositoryFake();
+    final container = ProviderContainer(
+      overrides: [
+        authenticationRepositoryProvider.overrideWithValue(repository),
+      ],
+    );
+    final subscription = container.listen(authUserProvider, (_, _) {});
+    addTearDown(() async {
+      subscription.close();
+      container.dispose();
+      await repository.dispose();
+    });
+    final notifier = container.read(authUserProvider.notifier);
+    await notifier.signInWithEmail(
+      email: 'listener@example.com',
+      password: 'password',
+    );
+    repository.refreshResult = Completer<AppUser?>();
+    final refresh = notifier.refreshCurrentUser();
+    await notifier.signOut();
+    repository.refreshResult!.complete(repository._user);
+    await refresh;
+    expect(container.read(authUserProvider).value, isNull);
+  });
+
   for (final method in ['email', 'Google']) {
     test(
       'successful $method sign-in updates auth state before stream emission',
@@ -40,6 +66,7 @@ void main() {
 }
 
 class _AuthenticationRepositoryFake implements AuthenticationRepository {
+  Completer<AppUser?>? refreshResult;
   final _authChanges = StreamController<AppUser?>.broadcast();
   bool _signedIn = false;
   final _user = const AppUser(
@@ -57,7 +84,7 @@ class _AuthenticationRepositoryFake implements AuthenticationRepository {
   AppUser? get currentUser => _signedIn ? _user : null;
 
   @override
-  Future<AppUser?> refreshUserRole() async => _user;
+  Future<AppUser?> refreshUserRole() async => refreshResult?.future ?? _user;
 
   @override
   bool get isAuthenticated => _signedIn;
@@ -103,7 +130,9 @@ class _AuthenticationRepositoryFake implements AuthenticationRepository {
   List<String> get connectedProviders => const [];
 
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut() async {
+    _signedIn = false;
+  }
 
   @override
   Future<void> deleteAccount() async {}

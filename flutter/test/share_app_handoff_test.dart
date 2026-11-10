@@ -13,6 +13,47 @@ void main() {
     title: 'Live & Loud',
   );
 
+  test(
+    'sharing preserves timestamp and referral in one destination link',
+    () async {
+      final opened = <Uri>[];
+      final service = ProductionShareService(
+        openExternalUrl: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+      );
+      final result = await service.shareToPlatform(
+        SharePlatform.telegram,
+        episode,
+        positionSeconds: 93,
+        referrerId: 'creator-7',
+      );
+      expect(result.success, isTrue);
+      final link = Uri.parse(opened.single.queryParameters['url']!);
+      expect(link.path, '/episode/49');
+      expect(link.queryParameters, {'t': '93', 'ref': 'creator-7'});
+    },
+  );
+
+  test('a timestamp does not bypass invalid referral validation', () async {
+    final opened = <Uri>[];
+    final service = ProductionShareService(
+      openExternalUrl: (uri) async {
+        opened.add(uri);
+        return true;
+      },
+    );
+    final result = await service.shareToPlatform(
+      SharePlatform.telegram,
+      episode,
+      positionSeconds: 93,
+      referrerId: '../private',
+    );
+    expect(result.success, isFalse);
+    expect(opened, isEmpty);
+  });
+
   test('WhatsApp opens native composer first on Android', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -117,36 +158,43 @@ void main() {
     expect(opened, hasLength(1));
     expect(opened.single.scheme, 'tg');
     expect(opened.single.host, 'msg_url');
-    expect(opened.single.queryParameters['url'],
-        'https://ecocast.vercel.app/episode/49');
+    expect(
+      opened.single.queryParameters['url'],
+      'https://ecocast.vercel.app/episode/49',
+    );
     expect(opened.single.queryParameters['text'], 'Live & Loud');
   });
 
-  test('Telegram falls back to HTTPS when the native app is unavailable', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+  test(
+    'Telegram falls back to HTTPS when the native app is unavailable',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
-    final opened = <Uri>[];
-    final service = ProductionShareService(
-      openExternalUrl: (uri) async {
-        opened.add(uri);
-        return uri.scheme == 'https';
-      },
-    );
+      final opened = <Uri>[];
+      final service = ProductionShareService(
+        openExternalUrl: (uri) async {
+          opened.add(uri);
+          return uri.scheme == 'https';
+        },
+      );
 
-    final result = await service.shareToPlatform(
-      SharePlatform.telegram,
-      episode,
-    );
+      final result = await service.shareToPlatform(
+        SharePlatform.telegram,
+        episode,
+      );
 
-    expect(result.success, isTrue);
-    expect(opened, hasLength(2));
-    expect(opened[0].scheme, 'tg');
-    expect(opened[1].scheme, 'https');
-    expect(opened[1].host, 't.me');
-    expect(opened[1].queryParameters['url'],
-        'https://ecocast.vercel.app/episode/49');
-  });
+      expect(result.success, isTrue);
+      expect(opened, hasLength(2));
+      expect(opened[0].scheme, 'tg');
+      expect(opened[1].scheme, 'https');
+      expect(opened[1].host, 't.me');
+      expect(
+        opened[1].queryParameters['url'],
+        'https://ecocast.vercel.app/episode/49',
+      );
+    },
+  );
 
   test('unavailable destination copies the safe link instead', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;

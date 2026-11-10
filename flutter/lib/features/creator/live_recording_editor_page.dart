@@ -11,6 +11,7 @@ import '../../core/widgets/skeleton.dart';
 import '../discover/discover_provider.dart';
 import '../home/home_provider.dart';
 import 'recording_destination.dart';
+import 'live_recording_storage.dart';
 
 class LiveRecordingEditorPage extends ConsumerStatefulWidget {
   const LiveRecordingEditorPage({super.key, required this.episodeId});
@@ -27,14 +28,18 @@ class _LiveRecordingEditorPageState
   final _descriptionController = TextEditingController();
   final _tagsController = TextEditingController();
   bool _loading = true;
+  bool _loadFailed = false;
   bool _saving = false;
   bool _published = false;
+  bool _legacyPublicCleanupPending = false;
+  String? _originalAudioUrl;
   String? _error;
   String? _podcastsError;
   RecordingDestination _destination = RecordingDestination.standalone;
   List<OwnedRecordingPodcast> _availablePodcasts = const [];
   String? _selectedPodcastId;
   String? _createdPodcastId;
+  bool _publishPodcastAfterEpisode = false;
   final _newPodcastTitleController = TextEditingController();
   final _newPodcastDescriptionController = TextEditingController();
 
@@ -57,10 +62,15 @@ class _LiveRecordingEditorPageState
   }
 
   Future<void> _loadEpisode() async {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
     final client = _client;
     if (client == null) {
       setState(() {
         _loading = false;
+        _loadFailed = true;
         _error = 'Supabase is not available.';
       });
       return;
@@ -70,7 +80,9 @@ class _LiveRecordingEditorPageState
       if (userId == null) throw StateError('Sign in to edit your recordings.');
       final row = await client
           .from('episodes')
-          .select('"PublicId","Title","Description","Tags","Status","IsPublished","AudioUrl","PodcastId"')
+          .select(
+            '"PublicId","Title","Description","Tags","Status","IsPublished","AudioUrl","PodcastId"',
+          )
           .eq('PublicId', widget.episodeId)
           .eq('CreatorId', userId)
           .maybeSingle();
@@ -86,6 +98,15 @@ class _LiveRecordingEditorPageState
           ? tags.whereType<String>().join(', ')
           : '';
       _published = row['IsPublished'] == true || row['Status'] == 'published';
+      _legacyPublicCleanupPending =
+          !_published && legacyRecordingCleanupMayBePending(audioUrl, userId);
+      _originalAudioUrl = _published
+          ? audioUrl
+          : await LiveRecordingStorage(client).prepareLegacyDraft(
+              episodeId: widget.episodeId,
+              ownerId: userId,
+              audioUrl: audioUrl,
+            );
 
       // Only podcasts owned by the signed-in creator are valid destinations.
       // A missing podcast list must not block editing a standalone episode.
@@ -111,9 +132,7 @@ class _LiveRecordingEditorPageState
       }
       if (!mounted) return;
       final existingId = row['PodcastId'] as String?;
-      final ownedId = owned.any((p) => p.id == existingId)
-          ? existingId
-          : null;
+      final ownedId = owned.any((p) => p.id == existingId) ? existingId : null;
       setState(() {
         _availablePodcasts = owned;
         _podcastsError = podcastError;
@@ -128,6 +147,7 @@ class _LiveRecordingEditorPageState
       if (mounted) {
         setState(() {
           _loading = false;
+          _loadFailed = true;
           _error = e.toString().replaceFirst('Bad state: ', '');
         });
       }
@@ -136,8 +156,8 @@ class _LiveRecordingEditorPageState
 
   /// Creates only a podcast owned by the current user. If the subsequent
   /// episode update fails, retain its UUID locally so retry does not create
-  /// duplicate podcasts. A new show is public immediately; the editor
-  /// describes this explicitly even when saving the episode as a draft.
+  /// duplicate podcasts. The podcast starts private even when publishing;
+  /// making the show public is the final step after episode publication.
   Future<String> _createRecordingPodcast(
     SupabaseClient client,
     String userId,
@@ -146,7 +166,9 @@ class _LiveRecordingEditorPageState
     final title = _newPodcastTitleController.text.trim();
     final description = _newPodcastDescriptionController.text.trim();
     if (title.length < 3 || title.length > 120) {
-      throw StateError('Enter a new podcast title between 3 and 120 characters.');
+      throw StateError(
+        'Enter a new podcast title between 3 and 120 characters.',
+      );
     }
     final now = DateTime.now().toUtc().toIso8601String();
     final created = await client
@@ -157,13 +179,13 @@ class _LiveRecordingEditorPageState
           'Description': description,
           'Category': 'Other',
           'Language': 'en',
-          'IsPublic': true,
+          'IsPublic': false,
           'IsVerified': false,
           'FollowersCount': 0,
           'EpisodeCount': 0,
           'TotalPlays': 0,
-          'Status': 'published',
-          'PublishedAt': now,
+          'Status': 'draft',
+          'PublishedAt': null,
           'CreatedAt': now,
           'UpdatedAt': now,
         })
@@ -177,16 +199,43 @@ class _LiveRecordingEditorPageState
     return id;
   }
 
+  Future<bool> _confirmPublishDraftPodcast() async {
+    if (!mounted) return false;
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Publish podcast and recording?'),
+            content: const Text(
+              'This podcast is currently private or a draft. '
+              'Publishing the recording will also make the podcast public.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Publish both'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   Future<String?> _resolveDestinationPodcast(
     SupabaseClient client,
     String userId, {
     required bool publish,
   }) async {
+    _publishPodcastAfterEpisode = false;
     if (_destination == RecordingDestination.standalone) {
       return null;
     }
 
     if (_destination == RecordingDestination.newPodcast) {
+      _publishPodcastAfterEpisode = publish;
       final created = await _createRecordingPodcast(client, userId);
       return resolveRecordingPodcastId(
         _destination,
@@ -211,10 +260,11 @@ class _LiveRecordingEditorPageState
     }
     if (publish &&
         (owned['IsPublic'] != true || owned['Status'] != 'published')) {
-      throw StateError(
-        'Publish this podcast in Creator Studio before adding a '
-        'public episode, or choose a public podcast.',
-      );
+      final approved = await _confirmPublishDraftPodcast();
+      if (!approved) {
+        throw StateError('Podcast publication was cancelled.');
+      }
+      _publishPodcastAfterEpisode = true;
     }
     return podcastId;
   }
@@ -250,33 +300,37 @@ class _LiveRecordingEditorPageState
         userId,
         publish: publish,
       );
-      final now = DateTime.now().toUtc().toIso8601String();
-      final updates = <String, dynamic>{
-        'Title': title,
-        'Description': description,
-        'Tags': tags,
-        'PodcastId': destinationPodcastId,
-        'Status': publish ? 'published' : 'draft',
-        'IsPublished': publish,
-        'UpdatedAt': now,
-      };
-      // Preserve the original publish timestamp when editing an already
-      // public recording. A draft has no public publish timestamp.
-      if (!publish) {
-        updates['PublishedAt'] = null;
-      } else if (!_published) {
-        updates['PublishedAt'] = now;
+      // Private drafts must never become discoverable until the audio is
+      // copied to the existing public bucket and the database URL updated.
+      final draftPath = publish
+          ? privateRecordingPath(_originalAudioUrl ?? '', userId)
+          : null;
+      String? promotedAudioUrl;
+      if (draftPath != null) {
+        promotedAudioUrl = await LiveRecordingStorage(
+          client,
+        ).copyForPublication(draftLocator: _originalAudioUrl!, ownerId: userId);
       }
-      final saved = await client
-          .from('episodes')
-          .update(updates)
-          .eq('PublicId', widget.episodeId)
-          .eq('CreatorId', userId)
-          .select('"PublicId","Status","IsPublished","AudioUrl","PodcastId"')
-          .maybeSingle();
-      if (saved == null) {
-        throw StateError('Recording not found or you do not own it.');
+      // One server-side transaction publishes the episode and, when
+      // explicitly approved, its parent podcast. The RPC re-verifies
+      // ownership and locks both rows before updating them.
+      final response = await client.rpc(
+        'save_live_recording_review',
+        params: {
+          'p_episode_id': widget.episodeId,
+          'p_title': title,
+          'p_description': description,
+          'p_tags': tags,
+          'p_podcast_id': destinationPodcastId,
+          'p_audio_url': promotedAudioUrl,
+          'p_publish': publish,
+          'p_publish_podcast': _publishPodcastAfterEpisode,
+        },
+      );
+      if (response is! Map) {
+        throw StateError('Server did not confirm recording save.');
       }
+      final saved = Map<String, dynamic>.from(response);
       if (saved['PodcastId'] != destinationPodcastId) {
         throw StateError('Server did not confirm the episode destination.');
       }
@@ -288,6 +342,9 @@ class _LiveRecordingEditorPageState
           'The server did not confirm a playable public recording.',
         );
       }
+      _originalAudioUrl = saved['AudioUrl'] as String?;
+      // Preserve both copies until server-coordinated cleanup can prove no
+      // concurrent save or another episode still references either object.
       if (!mounted) return;
       // The Discover tab remains mounted inside an IndexedStack. Invalidate
       // its cached feeds so a just-published recording can be discovered.
@@ -302,7 +359,9 @@ class _LiveRecordingEditorPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            publish ? 'Recording published publicly.' : 'Recording saved as draft.',
+            publish
+                ? 'Recording published publicly.'
+                : 'Recording saved as draft.',
           ),
         ),
       );
@@ -315,6 +374,8 @@ class _LiveRecordingEditorPageState
         context.go(AppRoutes.home);
       }
     } catch (e) {
+      // A timeout does not prove the RPC rolled back. Do not compensate by
+      // deleting audio: the in-flight transaction may still publish it.
       if (mounted) {
         setState(() {
           _saving = false;
@@ -392,8 +453,8 @@ class _LiveRecordingEditorPageState
           else
             DropdownButtonFormField<String>(
               key: const Key('recording_existing_podcast_picker'),
-              initialValue: _availablePodcasts
-                      .any((p) => p.id == _selectedPodcastId)
+              initialValue:
+                  _availablePodcasts.any((p) => p.id == _selectedPodcastId)
                   ? _selectedPodcastId
                   : null,
               isExpanded: true,
@@ -417,8 +478,9 @@ class _LiveRecordingEditorPageState
             ),
           const SizedBox(height: 6),
           const Text(
-            'Only public, published podcasts can host a public episode. '
-            'You can also save an unpublished episode draft.',
+            'Draft podcasts remain private when saving a draft. '
+            'Publishing under a draft podcast asks for your approval '
+            'to publish the show and episode together.',
           ),
         ],
         if (_destination == RecordingDestination.newPodcast) ...[
@@ -444,9 +506,9 @@ class _LiveRecordingEditorPageState
             ),
           ),
           const Text(
-            'This creates a new public podcast with category Other and '
-            'language English when you save. You can change its artwork, '
-            'category and other details in Creator Studio.',
+            'Saving a draft also keeps the new podcast private. '
+            'Publish publicly to release both. Defaults: category Other, '
+            'language English; customize the show in Creator Studio.',
           ),
         ],
       ],
@@ -472,7 +534,7 @@ class _LiveRecordingEditorPageState
         ),
       );
     }
-    if (_error != null && _titleController.text.isEmpty) {
+    if (_loadFailed) {
       return Scaffold(
         appBar: AppBar(title: const Text('Edit Live Recording')),
         body: Center(
@@ -481,9 +543,15 @@ class _LiveRecordingEditorPageState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_error!, textAlign: TextAlign.center),
+                Text(
+                  _error ?? 'Could not load recording.',
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 16),
-                FilledButton(onPressed: _loadEpisode, child: const Text('Retry')),
+                FilledButton(
+                  onPressed: _loadEpisode,
+                  child: const Text('Retry'),
+                ),
               ],
             ),
           ),
@@ -513,14 +581,20 @@ class _LiveRecordingEditorPageState
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    _published
-                        ? 'This recording is public.'
-                        : 'Review the recording details before publishing it publicly.',
+                    _published ? 'This recording is public.' : 'Review the recording details before publishing it publicly.',
                   ),
                 ),
               ],
             ),
           ),
+          if (_legacyPublicCleanupPending) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'A private review copy is ready. The old public audio link '
+              'still needs support cleanup and may remain accessible.',
+              style: TextStyle(color: Colors.orange),
+            ),
+          ],
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(16),
@@ -573,11 +647,12 @@ class _LiveRecordingEditorPageState
                   label: Text(_saving ? 'Saving...' : 'Publish publicly'),
                 ),
                 const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: _saving ? null : () => _save(publish: false),
-                  icon: const Icon(Icons.save_outlined),
-                  label: const Text('Save draft'),
-                ),
+                if (!_published)
+                  OutlinedButton.icon(
+                    onPressed: _saving ? null : () => _save(publish: false),
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('Save draft'),
+                  ),
               ],
             ),
           ),

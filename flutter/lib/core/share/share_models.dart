@@ -22,7 +22,7 @@ enum ShareContentType {
     ShareContentType.creatorProfile => 'profile',
     ShareContentType.liveRoom => 'live-room',
     ShareContentType.playlist => 'playlist',
-    ShareContentType.audiobook => 'audiobook',
+    ShareContentType.audiobook => 'audiobooks',
     ShareContentType.communityPost => 'post',
   };
 }

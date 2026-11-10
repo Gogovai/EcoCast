@@ -38,18 +38,20 @@ class CommentBubble extends StatelessWidget {
   // ── Type-specific styling ──────────────────────────────────────────
 
   Color get _accentColor => switch (comment.authorRole) {
-        CommentAuthorRole.host => const Color(0xFFE63946),
-        CommentAuthorRole.speaker => AppColors.onImageSecondary,
-        CommentAuthorRole.moderator => AppColors.violet,
-        CommentAuthorRole.system => Colors.transparent,
-        CommentAuthorRole.viewer => Colors.white,
-      };
+    CommentAuthorRole.host => const Color(0xFFE63946),
+    CommentAuthorRole.speaker => AppColors.onImageSecondary,
+    CommentAuthorRole.moderator => AppColors.violet,
+    CommentAuthorRole.system => Colors.transparent,
+    CommentAuthorRole.viewer => Colors.white,
+  };
 
   Color get _bgColor {
     if (comment.isSystem) return Colors.transparent;
-    if (comment.isGift) return const Color(0xFFE63946).withValues(alpha: 0x14 / 255);
+    if (comment.isGift)
+      return const Color(0xFFE63946).withValues(alpha: 0x14 / 255);
     if (comment.isJoin) return Colors.transparent;
-    if (comment.isHighlighted) return const Color(0xFFE63946).withValues(alpha: 0x10 / 255);
+    if (comment.isHighlighted)
+      return const Color(0xFFE63946).withValues(alpha: 0x10 / 255);
     if (comment.authorRole == CommentAuthorRole.host) {
       return const Color(0xFFE63946).withValues(alpha: 0x10 / 255);
     }
@@ -61,7 +63,8 @@ class CommentBubble extends StatelessWidget {
 
   Color get _borderColor {
     if (comment.isPinned) return const Color(0xFFE63946).withValues(alpha: 0.5);
-    if (comment.isHighlighted) return const Color(0xFFE63946).withValues(alpha: 0.3);
+    if (comment.isHighlighted)
+      return const Color(0xFFE63946).withValues(alpha: 0.3);
     if (comment.isGift) return const Color(0xFFE63946).withValues(alpha: 0.3);
     if (comment.authorRole == CommentAuthorRole.host) {
       return const Color(0xFFE63946).withValues(alpha: 0.25);
@@ -90,10 +93,7 @@ class CommentBubble extends StatelessWidget {
 
     // ── Gift messages ────────────────────────────────────────────
     if (comment.isGift) {
-      return _GiftBubble(
-        comment: comment,
-        onTap: onTap,
-      );
+      return _GiftBubble(comment: comment, onTap: onTap);
     }
 
     // ── Normal / Host / Moderator / Pinned / Highlighted ─────────
@@ -156,10 +156,7 @@ class CommentBubble extends StatelessWidget {
                           color: const Color(0xFFE63946),
                         ),
                       if (comment.authorRole == CommentAuthorRole.moderator)
-                        _BadgeChip(
-                          label: 'Mod',
-                          color: AppColors.violet,
-                        ),
+                        _BadgeChip(label: 'Mod', color: AppColors.violet),
                       // ── Pinned icon ────────────────────────────
                       if (comment.isPinned)
                         const Padding(
@@ -303,8 +300,9 @@ class _PresenceMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent =
-        isLeave ? AppColors.onImageSecondary : const Color(0xFFE63946);
+    final accent = isLeave
+        ? AppColors.onImageSecondary
+        : const Color(0xFFE63946);
     final bg = isLeave
         ? Colors.white.withValues(alpha: 0.04)
         : const Color(0xFFE63946).withValues(alpha: 0x08 / 255);
@@ -360,10 +358,7 @@ class _PresenceMessage extends StatelessWidget {
 // ── Gift message ──────────────────────────────────────────────────────
 
 class _GiftBubble extends StatelessWidget {
-  const _GiftBubble({
-    required this.comment,
-    required this.onTap,
-  });
+  const _GiftBubble({required this.comment, required this.onTap});
 
   final LiveComment comment;
   final VoidCallback? onTap;
@@ -459,17 +454,31 @@ class PinnedCommentBanner extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        comment.authorName,
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.bodyS,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFE63946),
+                      Flexible(
+                        child: Text(
+                          comment.authorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: AppTypography.bodyS,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFE63946),
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      const _BadgeChip(label: 'Host', color: Color(0xFFE63946)),
+                      if (comment.authorRole == CommentAuthorRole.host) ...[
+                        const SizedBox(width: 4),
+                        const _BadgeChip(
+                          label: 'Host',
+                          color: Color(0xFFE63946),
+                        ),
+                      ],
+                      if (comment.authorRole ==
+                          CommentAuthorRole.moderator) ...[
+                        const SizedBox(width: 4),
+                        const _BadgeChip(label: 'Mod', color: AppColors.violet),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -489,15 +498,14 @@ class PinnedCommentBanner extends StatelessWidget {
             ),
           ),
           if (onUnpin != null)
-            GestureDetector(
-              onTap: onUnpin,
-              child: Padding(
-                padding: const EdgeInsets.only(left: AppSpacing.s),
-                child: const Icon(
-                  Icons.close_rounded,
-                  size: 16,
-                  color: AppColors.onImageSecondary,
-                ),
+            IconButton(
+              tooltip: 'Unpin comment',
+              onPressed: onUnpin,
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              icon: const Icon(
+                Icons.close_rounded,
+                size: 16,
+                color: AppColors.onImageSecondary,
               ),
             ),
         ],
@@ -514,6 +522,7 @@ class CommentContextMenu extends StatelessWidget {
     required this.isHost,
     required this.isModerator,
     required this.isDark,
+    this.isOwn = false,
     required this.onPin,
     required this.onUnpin,
     required this.onDelete,
@@ -528,6 +537,7 @@ class CommentContextMenu extends StatelessWidget {
   final bool isHost;
   final bool isModerator;
   final bool isDark;
+  final bool isOwn;
   final VoidCallback onPin;
   final VoidCallback onUnpin;
   final VoidCallback onDelete;
@@ -544,72 +554,116 @@ class CommentContextMenu extends StatelessWidget {
         : AppColors.glassLightBackground;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.m),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.m,
+        AppSpacing.m,
+        AppSpacing.m,
+        AppSpacing.m + MediaQuery.viewPaddingOf(context).bottom,
+      ),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppRadius.xl),
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Handle
-          Container(
-            width: 32,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: AppSpacing.m),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.2)
-                  : Colors.black.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(2),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle
+            Container(
+              width: 32,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: AppSpacing.m),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.2)
+                    : Colors.black.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-          ),
-          _MenuAction(
-            icon: Icons.reply_rounded,
-            label: 'Reply',
-            onTap: () { Navigator.of(context).pop(); onReply(); },
-          ),
-          if (isHost || isModerator) ...[
+            if (!comment.id.startsWith('local-') &&
+                !comment.isSystem &&
+                !comment.isJoin &&
+                !comment.isLeave)
+              _MenuAction(
+                icon: Icons.reply_rounded,
+                label: 'Reply',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onReply();
+                },
+              ),
+            if ((isHost || isModerator) &&
+                !comment.id.startsWith('local-') &&
+                !comment.isSystem) ...[
+              _MenuAction(
+                icon: comment.isPinned
+                    ? Icons.push_pin_rounded
+                    : Icons.push_pin_outlined,
+                label: comment.isPinned ? 'Unpin' : 'Pin',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  comment.isPinned ? onUnpin() : onPin();
+                },
+              ),
+              if (!isOwn)
+                _MenuAction(
+                  icon: Icons.volume_off_rounded,
+                  label: 'Mute User',
+                  color: AppColors.coral,
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onMute();
+                  },
+                ),
+            ],
+            if ((isOwn || isHost || isModerator) &&
+                !comment.id.startsWith('local-') &&
+                !comment.isSystem)
+              _MenuAction(
+                icon: Icons.delete_outline_rounded,
+                label: 'Delete',
+                color: AppColors.coral,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onDelete();
+                },
+              ),
+            if (isHost &&
+                !isOwn &&
+                !comment.id.startsWith('local-') &&
+                !comment.isSystem) ...[
+              _MenuAction(
+                icon: Icons.block_rounded,
+                label: 'Block User',
+                color: AppColors.coralHot,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onBlock();
+                },
+              ),
+            ],
             _MenuAction(
-              icon: comment.isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-              label: comment.isPinned ? 'Unpin' : 'Pin',
-              onTap: () { Navigator.of(context).pop(); comment.isPinned ? onUnpin() : onPin(); },
+              icon: Icons.copy_rounded,
+              label: 'Copy',
+              onTap: () {
+                Navigator.of(context).pop();
+                onCopy();
+              },
             ),
-            _MenuAction(
-              icon: Icons.delete_outline_rounded,
-              label: 'Delete',
-              color: AppColors.coral,
-              onTap: () { Navigator.of(context).pop(); onDelete(); },
-            ),
-            _MenuAction(
-              icon: Icons.volume_off_rounded,
-              label: 'Mute User',
-              color: AppColors.coral,
-              onTap: () { Navigator.of(context).pop(); onMute(); },
-            ),
+            if (!isOwn && !comment.id.startsWith('local-') && !comment.isSystem)
+              _MenuAction(
+                icon: Icons.outlined_flag_rounded,
+                label: 'Report',
+                color: AppColors.coral,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onReport();
+                },
+              ),
           ],
-          if (isHost) ...[
-            _MenuAction(
-              icon: Icons.block_rounded,
-              label: 'Block User',
-              color: AppColors.coralHot,
-              onTap: () { Navigator.of(context).pop(); onBlock(); },
-            ),
-          ],
-          _MenuAction(
-            icon: Icons.copy_rounded,
-            label: 'Copy',
-            onTap: () { Navigator.of(context).pop(); onCopy(); },
-          ),
-          _MenuAction(
-            icon: Icons.outlined_flag_rounded,
-            label: 'Report',
-            color: AppColors.coral,
-            onTap: () { Navigator.of(context).pop(); onReport(); },
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -632,27 +686,34 @@ class _MenuAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = AppColors.textPrimary;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.m,
-          vertical: AppSpacing.mPlus,
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: color ?? (AppColors.textTertiary)),
-            const SizedBox(width: AppSpacing.mPlus),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                fontWeight: FontWeight.w600,
-                color: color ?? text,
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.l),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.m,
+            vertical: AppSpacing.mPlus,
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: color ?? (AppColors.textTertiary)),
+              const SizedBox(width: AppSpacing.mPlus),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.body,
+                    fontWeight: FontWeight.w600,
+                    color: color ?? text,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

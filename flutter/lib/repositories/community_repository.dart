@@ -93,6 +93,9 @@ class CommunityReply {
 abstract class CommunityRepository {
   Future<List<CommunityPost>> feed({int limit = 30, int offset = 0});
 
+  /// Resolve a shared post by ID rather than relying on the newest feed page.
+  Future<CommunityPost?> findById(String id);
+
   Future<void> create({
     required String postType,
     String? body,
@@ -153,6 +156,48 @@ class SupabaseCommunityRepository implements CommunityRepository {
       debugPrint('[community] profile lookup failed: $e');
       return const {};
     }
+  }
+
+
+  @override
+  Future<CommunityPost?> findById(String id) async {
+    if (id.isEmpty || id.length > 128) return null;
+    final row = await _client
+        .from('community_posts')
+        .select()
+        .eq('id', id)
+        .maybeSingle();
+    if (row == null) return null;
+    final authorId = row['author_id'] as String;
+    final profiles = await _profilesFor({authorId});
+    var liked = false;
+    if (_client.auth.currentUser != null) {
+      final mine = await _client
+          .from('community_post_likes')
+          .select('post_id')
+          .eq('post_id', id)
+          .eq('user_id', _userId)
+          .maybeSingle();
+      liked = mine != null;
+    }
+    return CommunityPost(
+      id: row['id'] as String,
+      authorId: authorId,
+      authorName: profiles[authorId]?.name ?? 'Listener',
+      authorAvatar: profiles[authorId]?.avatar ?? '',
+      postType: row['post_type'] as String? ?? 'text',
+      body: row['body'] as String?,
+      imageUrl: row['image_url'] as String?,
+      episodeId: (row['episode_id'] as num?)?.toInt(),
+      roomId: (row['room_id'] as num?)?.toInt(),
+      pollOptions:
+          (row['poll_options'] as List<dynamic>?)?.cast<String>() ?? const [],
+      isPinned: row['is_pinned'] as bool? ?? false,
+      likeCount: (row['like_count'] as num?)?.toInt() ?? 0,
+      replyCount: (row['reply_count'] as num?)?.toInt() ?? 0,
+      likedByMe: liked,
+      createdAt: dbDateTime(row['created_at']) ?? DateTime.now(),
+    );
   }
 
   @override

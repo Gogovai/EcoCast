@@ -67,6 +67,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   RealtimeChannel? _inviteChannel;
   final Set<String> _shownStageInvitationIds = <String>{};
   bool _stageInviteResponseBusy = false;
+  bool _stageOperationBusy = false;
   String? _refreshedCoverUrl;
   String get _userId => ref.read(currentUserProvider)?.id ?? '';
   String get _userName => ref.read(currentUserProvider)?.displayName ?? '';
@@ -89,10 +90,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
       _refreshCoverUrl();
     });
     _refreshCoverUrl();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted)
-        ref.read(scriptureBroadcastProvider.notifier).subscribe(widget.room.id);
-    });
   }
 
   @override
@@ -497,11 +494,20 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   }
 
   Future<void> _requestStage() async {
+    if (!mounted || _stageOperationBusy) return;
+    if (ref.read(liveHostProvider).host?.stageRequestsEnabled == false) {
+      _toast('The host has turned off requests to speak.');
+      return;
+    }
+    _stageOperationBusy = true;
+    final repository = ref.read(liveHostRepositoryProvider);
     try {
-      await ref.read(liveHostRepositoryProvider).requestToSpeak(widget.room.id);
+      await repository.requestToSpeak(widget.room.id).timeout(const Duration(seconds: 20));
       _toast('Request sent. Waiting for the host.');
     } catch (_) {
       _toast('Could not send your request.');
+    } finally {
+      _stageOperationBusy = false;
     }
   }
 
@@ -514,6 +520,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
       final stage = await ref
           .read(liveStageStatusProvider(roomId).future)
           .timeout(const Duration(seconds: 5));
+      if (!mounted) return;
       if (stage.status != StageStatus.speaker) {
         _toast('The stage invitation could not be confirmed. Please ask the host to invite you again.');
         return;
@@ -543,6 +550,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
 
+      if (!mounted) return;
       final voice = ref.read(liveVoiceProvider);
       _toast(
         voice.error ??
@@ -554,27 +562,32 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
   }
 
   Future<void> _cancelStage() async {
+    if (!mounted || _stageOperationBusy) return;
+    _stageOperationBusy = true;
     final stage = ref.read(liveStageStatusProvider(widget.room.id)).value;
     final repository = ref.read(liveHostRepositoryProvider);
     final voice = ref.read(liveVoiceProvider.notifier);
-    final user = ref.read(currentUserProvider);
 
     try {
       if (stage?.status == StageStatus.speaker) {
         // Leaving the stage must preserve room membership while revoking the
         // participant's publish grant and microphone track.
-        await repository.leaveStage(widget.room.id);
+        // Silence immediately, then let the screen's authoritative stage
+        // subscription own the token/grant transition. A delayed handler
+        // must never reconnect an old room after this layout is disposed.
         await voice.setMicrophoneEnabled(false);
-        if (user != null) {
-          await voice.connect(widget.room.id, canPublish: false, user: user);
-        }
+        await repository.leaveStage(widget.room.id).timeout(const Duration(seconds: 20));
+        if (!mounted) return;
+        ref.invalidate(liveStageStatusProvider(widget.room.id));
         _toast('You left the stage. You are still in the room.');
       } else {
-        await repository.cancelRequestToSpeak(widget.room.id);
+        await repository.cancelRequestToSpeak(widget.room.id).timeout(const Duration(seconds: 20));
         _toast('Stage request cancelled.');
       }
     } catch (error) {
       _toast('Could not update your stage status: $error');
+    } finally {
+      _stageOperationBusy = false;
     }
   }
 

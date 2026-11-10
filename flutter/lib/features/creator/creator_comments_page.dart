@@ -18,74 +18,99 @@ class CreatorCommentsPage extends ConsumerStatefulWidget {
   const CreatorCommentsPage({super.key});
 
   @override
-  ConsumerState<CreatorCommentsPage> createState() => _CreatorCommentsPageState();
+  ConsumerState<CreatorCommentsPage> createState() =>
+      _CreatorCommentsPageState();
 }
 
 class _CreatorCommentsPageState extends ConsumerState<CreatorCommentsPage> {
   List<CreatorComment>? _comments;
   String? _error;
+  int _loadRequest = 0;
+  final Set<int> _deletingIds = {};
+  // A refresh started before deletion may still contain that row.
+  final Set<int> _deletedIds = {};
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   Future<void> _load() async {
+    final request = ++_loadRequest;
     setState(() => _error = null);
     try {
-      final comments =
-          await ref.read(creatorCommentsRepositoryProvider).getComments();
-      if (!mounted) return;
-      setState(() => _comments = comments);
+      final comments = await ref
+          .read(creatorCommentsRepositoryProvider)
+          .getComments();
+      if (!mounted || request != _loadRequest) return;
+      setState(
+        () => _comments = comments
+            .where((comment) => !_deletedIds.contains(comment.id))
+            .toList(),
+      );
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _error = 'Could not load comments.');
+      if (!mounted || request != _loadRequest) return;
+      if (_comments == null) {
+        setState(() => _error = 'Could not load comments.');
+      } else {
+        _showFeedback('Could not refresh comments. Pull down to try again.');
+      }
     }
   }
 
   Future<void> _delete(CreatorComment comment) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete comment?'),
-        content: Text(
-          'Remove ${comment.authorName}\'s comment on "${comment.episodeTitle}"?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.coral),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
+    if (_deletingIds.contains(comment.id)) return;
+    setState(() => _deletingIds.add(comment.id));
     try {
-      final removed =
-          await ref.read(creatorCommentsRepositoryProvider).deleteComment(comment.id);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Delete comment?'),
+          content: Text(
+            'Remove ${comment.authorName}\'s comment on "${comment.episodeTitle}"?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: TextButton.styleFrom(foregroundColor: AppColors.coral),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      final removed = await ref
+          .read(creatorCommentsRepositoryProvider)
+          .deleteComment(comment.id);
       if (!mounted) return;
       if (removed) {
         setState(() {
-          _comments = _comments
-              ?.where((c) => c.id != comment.id)
-              .toList();
+          _deletedIds.add(comment.id);
+          _comments = _comments?.where((c) => c.id != comment.id).toList();
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Comment deleted from "${comment.episodeTitle}"')),
-        );
+        _showFeedback('Comment deleted from "${comment.episodeTitle}"');
+      } else {
+        _showFeedback('Comment was not deleted. Refresh and try again.');
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not delete the comment.')),
-      );
+      _showFeedback('Could not delete the comment. Try again.');
+    } finally {
+      if (mounted) setState(() => _deletingIds.remove(comment.id));
     }
+  }
+
+  void _showFeedback(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -104,7 +129,7 @@ class _CreatorCommentsPageState extends ConsumerState<CreatorCommentsPage> {
           onPressed: () => context.pop(),
         ),
         title: Text(
-          'Comment Moderation',
+          'Comment moderation',
           style: TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.titleS,
@@ -113,23 +138,49 @@ class _CreatorCommentsPageState extends ConsumerState<CreatorCommentsPage> {
           ),
         ),
         centerTitle: true,
-      ),
-      body: switch ((_comments, _error)) {
-        (null, null) => ListView(
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            children: const [
-              SkeletonListRow(),
-              SkeletonListRow(),
-              SkeletonListRow(),
-              SkeletonListRow(),
-              SkeletonListRow(),
-            ],
+        actions: [
+          IconButton(
+            onPressed: _load,
+            tooltip: 'Refresh comments',
+            icon: const Icon(Icons.refresh_rounded),
           ),
-        (_, String err) => _buildError(err, isDark, textPrimary, textSecondary),
-        (final comments?, _) when comments.isEmpty => _buildEmpty(isDark, textPrimary, textSecondary),
-        (final comments?, _) => _buildList(comments, isDark, textPrimary, textSecondary),
-      },
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: switch ((_comments, _error)) {
+            (null, null) => ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: const [
+                SkeletonListRow(),
+                SkeletonListRow(),
+                SkeletonListRow(),
+                SkeletonListRow(),
+                SkeletonListRow(),
+              ],
+            ),
+            (_, String err) => _buildError(
+              err,
+              isDark,
+              textPrimary,
+              textSecondary,
+            ),
+            (final comments?, _) when comments.isEmpty => _buildEmpty(
+              isDark,
+              textPrimary,
+              textSecondary,
+            ),
+            (final comments?, _) => _buildList(
+              comments,
+              isDark,
+              textPrimary,
+              textSecondary,
+            ),
+          },
+        ),
+      ),
     );
   }
 
@@ -260,14 +311,26 @@ class _CreatorCommentsPageState extends ConsumerState<CreatorCommentsPage> {
                       ),
                     ),
                     IconButton(
-                      onPressed: () => _delete(c),
+                      key: ValueKey('delete-comment-${c.id}'),
+                      onPressed: _deletingIds.contains(c.id)
+                          ? null
+                          : () => _delete(c),
                       tooltip: 'Delete comment',
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        size: 20,
-                        color: AppColors.coral,
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
                       ),
+                      icon: _deletingIds.contains(c.id)
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                              color: AppColors.coral,
+                            ),
                     ),
                   ],
                 ),

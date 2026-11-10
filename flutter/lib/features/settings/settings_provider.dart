@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../repositories/settings_repository.dart';
+import '../../repositories/authentication_repository.dart';
 
 /// State for the Settings module: the loaded snapshot, load status, and a
 /// small in-flight queue of pending patches (for optimistic UI + debounce).
@@ -48,15 +49,29 @@ class SettingsNotifier extends Notifier<SettingsState> {
   /// that can never succeed (e.g. server-rejected) instead of retrying it on
   /// every load forever. Reset when a patch saves or the user changes the key.
   final Map<String, int> _patchFailures = {};
-  bool _disposed = false;
+  int _generation = 0;
+  int _loadGeneration = 0;
+  String? _ownerId;
+
+  bool _isCurrent(int generation) =>
+      ref.mounted &&
+      generation == _generation &&
+      ref.read(currentUserProvider)?.id == _ownerId;
 
   SettingsRepository get _repo => ref.read(settingsRepositoryProvider);
 
   @override
   SettingsState build() {
+    _ownerId = ref.watch(currentUserProvider.select((user) => user?.id));
+    _generation++;
+    _debounce?.cancel();
+    _pendingPatches.clear();
+    _patchFailures.clear();
     ref.onDispose(() {
-      _disposed = true;
+      _generation++;
       _debounce?.cancel();
+      _pendingPatches.clear();
+      _patchFailures.clear();
     });
     return const SettingsState();
   }
@@ -65,24 +80,27 @@ class SettingsNotifier extends Notifier<SettingsState> {
   /// (never an infinite spinner). Any patches that failed to flush earlier
   /// are retried first so offline toggles reconcile on reconnect.
   Future<void> load() async {
+    final generation = _generation;
+    final loadGeneration = ++_loadGeneration;
+    final repo = _repo;
     if (_pendingPatches.isNotEmpty) {
       await _flushPatches();
     }
+    if (!_isCurrent(generation)) return;
     state = state.copyWith(isLoading: true, error: () => null);
     try {
-      final settings = await _repo.load();
-      if (_disposed) return;
+      final settings = await repo.load();
+      if (!_isCurrent(generation) || loadGeneration != _loadGeneration) return;
       state = state.copyWith(
         settings: settings,
         isLoading: false,
         error: () => null,
       );
     } catch (_) {
-      if (_disposed) return;
+      if (!_isCurrent(generation) || loadGeneration != _loadGeneration) return;
       state = state.copyWith(
         isLoading: false,
-        error: () =>
-            'Could not load your settings. Check your connection and try again.',
+        error: () => 'Could not load your settings. Check your connection and try again.',
       );
     }
   }
@@ -92,6 +110,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
   /// call). If the write fails, the patch stays applied in memory — the next
   /// successful save or reload reconciles it.
   void applyPatch(Map<String, dynamic> patch) {
+    if (!_isCurrent(_generation) || _ownerId == null) return;
     var next = state.settings;
     for (final entry in patch.entries) {
       next = _applyKey(next, entry.key, entry.value);
@@ -105,16 +124,19 @@ class SettingsNotifier extends Notifier<SettingsState> {
   }
 
   Future<void> _flushPatches() async {
+    final generation = _generation;
+    if (!_isCurrent(generation)) return;
+    final repo = _repo;
     if (_pendingPatches.isEmpty) return;
     final patch = Map<String, dynamic>.of(_pendingPatches);
     _pendingPatches.clear();
     try {
-      await _repo.savePatch(patch);
-      if (_disposed) return;
+      await repo.savePatch(patch);
+      if (!_isCurrent(generation)) return;
       _patchFailures.clear();
       state = state.copyWith(isSaving: false, lastSavedAt: DateTime.now());
     } catch (_) {
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       // Re-queue keys that haven't exhausted their retry budget so an
       // offline toggle is never silently dropped — but give up after a few
       // consecutive rejections instead of retrying on every load forever.
@@ -125,7 +147,11 @@ class SettingsNotifier extends Notifier<SettingsState> {
         _patchFailures[entry.key] = fails;
         if (fails <= 3) retry[entry.key] = entry.value;
       }
-      if (retry.isNotEmpty) _pendingPatches.addAll(retry);
+      if (retry.isNotEmpty) {
+        for (final entry in retry.entries) {
+          _pendingPatches.putIfAbsent(entry.key, () => entry.value);
+        }
+      }
       state = state.copyWith(isSaving: false);
     }
   }
@@ -133,17 +159,20 @@ class SettingsNotifier extends Notifier<SettingsState> {
   /// Persists a patch immediately (for actions where the user expects an
   /// instant server round-trip, e.g. username change).
   Future<void> saveNow(Map<String, dynamic> patch) async {
+    final generation = _generation;
+    final repo = _repo;
     await _flushPatches();
+    if (!_isCurrent(generation)) return;
     try {
-      await _repo.savePatch(patch);
-      if (_disposed) return;
+      await repo.savePatch(patch);
+      if (!_isCurrent(generation)) return;
       var next = state.settings;
       for (final entry in patch.entries) {
         next = _applyKey(next, entry.key, entry.value);
       }
       state = state.copyWith(settings: next, lastSavedAt: DateTime.now());
     } catch (_) {
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       state = state.copyWith(
         error: () => 'Could not save that change. Please try again.',
       );
@@ -153,18 +182,20 @@ class SettingsNotifier extends Notifier<SettingsState> {
   /// Persists the true defaults (`const AppSettings()`) and applies them to
   /// the snapshot — booleans and strings alike.
   Future<void> resetToDefaults() async {
+    final generation = _generation;
+    final repo = _repo;
     _pendingPatches.clear();
     _debounce?.cancel();
     try {
-      await _repo.save(const AppSettings());
-      if (_disposed) return;
+      await repo.save(const AppSettings());
+      if (!_isCurrent(generation)) return;
       state = state.copyWith(
         settings: const AppSettings(),
         isSaving: false,
         lastSavedAt: DateTime.now(),
       );
     } catch (_) {
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       state = state.copyWith(
         error: () => 'Could not reset settings. Please try again.',
       );
@@ -172,8 +203,9 @@ class SettingsNotifier extends Notifier<SettingsState> {
   }
 
   Future<SettingsActionResult> changeUsername(String username) async {
+    final generation = _generation;
     final result = await _repo.changeUsername(username);
-    if (result.success) {
+    if (_isCurrent(generation) && result.success) {
       state = state.copyWith(error: () => null);
     }
     return result;
@@ -215,12 +247,16 @@ class SettingsNotifier extends Notifier<SettingsState> {
   }
 
   Future<void> clearData(String area) async {
+    final generation = _generation;
     await _repo.clearData(area);
-    if (_disposed) return;
+    if (!_isCurrent(generation)) return;
     state = state.copyWith(lastSavedAt: DateTime.now());
   }
 
   void reset() {
+    _generation++;
+    _debounce?.cancel();
+    _patchFailures.clear();
     _pendingPatches.clear();
     state = const SettingsState();
   }
@@ -255,8 +291,9 @@ class SettingsNotifier extends Notifier<SettingsState> {
       'wifi_only' => s.copyWith(wifiOnly: v as bool),
       'auto_download' => s.copyWith(autoDownload: v as bool),
       'auto_download_limit' => s.copyWith(autoDownloadLimit: value as String),
-      'delete_finished_downloads' =>
-        s.copyWith(deleteFinishedDownloads: v as bool),
+      'delete_finished_downloads' => s.copyWith(
+        deleteFinishedDownloads: v as bool,
+      ),
       'download_quality' => s.copyWith(downloadQuality: value as String),
       'autoplay' => s.copyWith(autoplay: v as bool),
       'crossfade' => s.copyWith(crossfade: v as bool),
@@ -286,5 +323,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
   }
 }
 
-final settingsProvider =
-    NotifierProvider<SettingsNotifier, SettingsState>(SettingsNotifier.new);
+final settingsProvider = NotifierProvider<SettingsNotifier, SettingsState>(
+  SettingsNotifier.new,
+);

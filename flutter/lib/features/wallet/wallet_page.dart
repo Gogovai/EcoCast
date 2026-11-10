@@ -84,8 +84,15 @@ class _WalletPageState extends ConsumerState<WalletPage> {
       physics: const BouncingScrollPhysics(),
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xs, AppSpacing.xl, 0),
-          sliver: SliverToBoxAdapter(child: _buildHero(balance, isDark, textSecondary)),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.xs,
+            AppSpacing.xl,
+            0,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: _buildHero(balance, isDark, textSecondary),
+          ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.m)),
 
@@ -102,7 +109,12 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           sliver: SliverToBoxAdapter(
-            child: _buildEarnings(state.earnings, isDark, textPrimary, textSecondary),
+            child: _buildEarnings(
+              state.earnings,
+              isDark,
+              textPrimary,
+              textSecondary,
+            ),
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.m)),
@@ -129,13 +141,23 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           sliver: SliverToBoxAdapter(
-            child: _buildSectionHeader('Recent Transactions', '${state.transactions.length} total', textPrimary, textSecondary),
+            child: _buildSectionHeader(
+              'Recent Transactions',
+              '${state.transactions.length} total',
+              textPrimary,
+              textSecondary,
+            ),
           ),
         ),
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           sliver: SliverToBoxAdapter(
-            child: _buildTransactions(state.transactions, isDark, textPrimary, textSecondary),
+            child: _buildTransactions(
+              state.transactions,
+              isDark,
+              textPrimary,
+              textSecondary,
+            ),
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.section)),
@@ -144,13 +166,23 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           sliver: SliverToBoxAdapter(
-            child: _buildSectionHeader('Withdrawal History', 'Payouts', textPrimary, textSecondary),
+            child: _buildSectionHeader(
+              'Withdrawal History',
+              'Payouts',
+              textPrimary,
+              textSecondary,
+            ),
           ),
         ),
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           sliver: SliverToBoxAdapter(
-            child: _buildWithdrawalHistory(state.history, isDark, textPrimary, textSecondary),
+            child: _buildWithdrawalHistory(
+              state.history,
+              isDark,
+              textPrimary,
+              textSecondary,
+            ),
           ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxxl)),
@@ -166,8 +198,8 @@ class _WalletPageState extends ConsumerState<WalletPage> {
     final accountLabel = user == null
         ? 'Wallet'
         : user.role == UserRole.creator
-            ? 'Creator account'
-            : 'Listener account';
+        ? 'Creator account'
+        : 'Listener account';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -245,7 +277,9 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                   IconButton(
                     onPressed: () => setState(() => _obscure = !_obscure),
                     icon: Icon(
-                      _obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                      _obscure
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
                       size: 20,
                       color: AppColors.onImageSecondary,
                     ),
@@ -256,7 +290,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
               const SizedBox(height: AppSpacing.xl),
 
               Text(
-                'Total Balance',
+                'Earning credits',
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.meta,
@@ -267,9 +301,12 @@ class _WalletPageState extends ConsumerState<WalletPage> {
               ),
               const SizedBox(height: AppSpacing.xs),
               AnimatedSwitcher(
-                duration: AppAnimations.withReducedMotion(context, AppAnimations.toggle),
+                duration: AppAnimations.withReducedMotion(
+                  context,
+                  AppAnimations.toggle,
+                ),
                 child: Text(
-                  _obscure ? '\$ ••••••' : balance.totalLabel,
+                  _obscure ? '•••••• credits' : balance.totalLabel,
                   key: ValueKey(_obscure),
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
@@ -306,7 +343,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                 children: [
                   Expanded(
                     child: _buildHeroButton(
-                      label: 'Withdraw',
+                      label: balance.canWithdraw ? 'Withdraw' : 'Payout info',
                       icon: Icons.arrow_upward_rounded,
                       filled: true,
                       onTap: () => _showWithdrawSheet(balance),
@@ -323,6 +360,16 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                   ),
                 ],
               ),
+              if (!balance.canWithdraw) ...[
+                const SizedBox(height: AppSpacing.m),
+                const Text(
+                  WalletBalance.payoutNotice,
+                  style: TextStyle(
+                    color: AppColors.onImageSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ],
           ),
         ],
@@ -330,9 +377,16 @@ class _WalletPageState extends ConsumerState<WalletPage> {
     );
   }
 
-  Widget _buildBalanceChip({required String label, required String value, required Color color}) {
+  Widget _buildBalanceChip({
+    required String label,
+    required String value,
+    required Color color,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.s),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.m,
+        vertical: AppSpacing.s,
+      ),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(AppRadius.m),
@@ -347,22 +401,29 @@ class _WalletPageState extends ConsumerState<WalletPage> {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: AppSpacing.xs),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.caption,
-              color: AppColors.onImageSecondary,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.cardTitle,
-              fontWeight: FontWeight.w800,
-              color: AppColors.onImage,
+          Flexible(
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.caption,
+                    color: AppColors.onImageSecondary,
+                  ),
+                ),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.cardTitle,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.onImage,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -382,7 +443,9 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         duration: AppAnimations.press,
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.mPlus),
         decoration: BoxDecoration(
-          color: filled ? AppColors.ecoDark : Colors.white.withValues(alpha: 0.08),
+          color: filled
+              ? AppColors.ecoDark
+              : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(AppRadius.button),
           border: filled
               ? null
@@ -391,15 +454,22 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 18, color: filled ? Colors.white : AppColors.onImage),
+            Icon(
+              icon,
+              size: 18,
+              color: filled ? Colors.white : AppColors.onImage,
+            ),
             const SizedBox(width: AppSpacing.xs),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.body,
-                fontWeight: FontWeight.w700,
-                color: filled ? Colors.white : AppColors.onImage,
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.body,
+                  fontWeight: FontWeight.w700,
+                  color: filled ? Colors.white : AppColors.onImage,
+                ),
               ),
             ),
           ],
@@ -410,39 +480,69 @@ class _WalletPageState extends ConsumerState<WalletPage> {
 
   // ── Balance breakdown ─────────────────────────────────────────────
 
-  Widget _buildBalanceBreakdown(WalletBalance balance, bool isDark, Color textPrimary) {
+  Widget _buildBalanceBreakdown(
+    WalletBalance balance,
+    bool isDark,
+    Color textPrimary,
+  ) {
     final tiles = [
-      _BreakdownTile(icon: Icons.account_balance_wallet_rounded, label: 'Available', value: balance.availableLabel, color: AppColors.eco),
-      _BreakdownTile(icon: Icons.schedule_rounded, label: 'Pending', value: balance.pendingLabel, color: AppColors.amber),
-      _BreakdownTile(icon: Icons.monetization_on_rounded, label: 'Coins', value: _formatInt(balance.coins), color: AppColors.gold),
-      _BreakdownTile(icon: Icons.diamond_rounded, label: 'Diamonds', value: _formatInt(balance.diamonds), color: AppColors.sky),
+      _BreakdownTile(
+        icon: Icons.account_balance_wallet_rounded,
+        label: 'Available',
+        value: balance.availableLabel,
+        color: AppColors.eco,
+      ),
+      _BreakdownTile(
+        icon: Icons.schedule_rounded,
+        label: 'Pending',
+        value: balance.pendingLabel,
+        color: AppColors.amber,
+      ),
+      _BreakdownTile(
+        icon: Icons.monetization_on_rounded,
+        label: 'Coins',
+        value: _formatInt(balance.coins),
+        color: AppColors.gold,
+      ),
+      _BreakdownTile(
+        icon: Icons.diamond_rounded,
+        label: 'Diamonds',
+        value: _formatInt(balance.diamonds),
+        color: AppColors.sky,
+      ),
     ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth > 520 ? 4 : 2;
-        final tileWidth = (constraints.maxWidth - (columns - 1) * AppSpacing.s) / columns;
+        final tileWidth =
+            (constraints.maxWidth - (columns - 1) * AppSpacing.s) / columns;
         return Wrap(
           spacing: AppSpacing.s,
           runSpacing: AppSpacing.s,
           children: [
             for (final t in tiles)
-              SizedBox(width: tileWidth, child: _buildBreakdownTile(t, isDark, textPrimary)),
+              SizedBox(
+                width: tileWidth,
+                child: _buildBreakdownTile(t, isDark, textPrimary),
+              ),
           ],
         );
       },
     );
   }
 
-  Widget _buildBreakdownTile(_BreakdownTile tile, bool isDark, Color textPrimary) {
+  Widget _buildBreakdownTile(
+    _BreakdownTile tile,
+    bool isDark,
+    Color textPrimary,
+  ) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.m),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.l),
-        border: Border.all(
-          color: AppColors.surfaceHover,
-        ),
+        border: Border.all(color: AppColors.surfaceHover),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,7 +583,11 @@ class _WalletPageState extends ConsumerState<WalletPage> {
 
   // ── Earnings breakdown ────────────────────────────────────────────
 
-  Widget _buildPatronProgram(bool isDark, Color textPrimary, Color textSecondary) {
+  Widget _buildPatronProgram(
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
     return GestureDetector(
       onTap: () => context.push(AppRoutes.patronProgram),
       child: Container(
@@ -491,9 +595,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.xl),
-          border: Border.all(
-            color: AppColors.coral.withValues(alpha: 0.3),
-          ),
+          border: Border.all(color: AppColors.coral.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
@@ -536,11 +638,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                 ],
               ),
             ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: textSecondary,
-              size: 20,
-            ),
+            Icon(Icons.chevron_right_rounded, color: textSecondary, size: 20),
           ],
         ),
       ),
@@ -559,22 +657,31 @@ class _WalletPageState extends ConsumerState<WalletPage> {
 
     return Column(
       children: [
-        _buildSectionHeader('Revenue', 'By source · all time', textPrimary, textSecondary),
+        _buildSectionHeader(
+          'Earning credits',
+          'By source · all time',
+          textPrimary,
+          textSecondary,
+        ),
         const SizedBox(height: AppSpacing.m),
         Container(
           padding: const EdgeInsets.all(AppSpacing.l),
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(
-              color: AppColors.surfaceHover,
-            ),
+            border: Border.all(color: AppColors.surfaceHover),
           ),
           child: Column(
             children: [
               for (var i = 0; i < earnings.length; i++) ...[
-                _buildEarningsRow(earnings[i], total, textPrimary, textSecondary),
-                if (i < earnings.length - 1) const Divider(height: AppSpacing.xxl),
+                _buildEarningsRow(
+                  earnings[i],
+                  total,
+                  textPrimary,
+                  textSecondary,
+                ),
+                if (i < earnings.length - 1)
+                  const Divider(height: AppSpacing.xxl),
               ],
             ],
           ),
@@ -639,7 +746,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              '\$${e.amount.toStringAsFixed(2)}',
+              e.amountLabel,
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.body,
@@ -650,7 +757,11 @@ class _WalletPageState extends ConsumerState<WalletPage> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(up ? Icons.trending_up_rounded : Icons.trending_down_rounded, size: 11, color: up ? AppColors.eco : AppColors.coral),
+                Icon(
+                  up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                  size: 11,
+                  color: up ? AppColors.eco : AppColors.coral,
+                ),
                 const SizedBox(width: 2),
                 Text(
                   '${up ? '+' : ''}${e.monthlyChange.toStringAsFixed(1)}%',
@@ -673,16 +784,46 @@ class _WalletPageState extends ConsumerState<WalletPage> {
 
   Widget _buildQuickActions(bool isDark, Color textPrimary) {
     final actions = [
-      _QuickAction(kind: _QuickActionKind.withdraw, icon: Icons.arrow_upward_rounded, label: 'Withdraw', color: AppColors.eco),
-      _QuickAction(kind: _QuickActionKind.addCoins, icon: Icons.add_circle_rounded, label: 'Add Coins', color: AppColors.gold),
-      _QuickAction(kind: _QuickActionKind.bank, icon: Icons.account_balance_rounded, label: 'Bank Accounts', color: AppColors.indigo),
-      _QuickAction(kind: _QuickActionKind.mobileMoney, icon: Icons.smartphone_rounded, label: 'Mobile Money', color: AppColors.sky),
-      _QuickAction(kind: _QuickActionKind.cards, icon: Icons.credit_card_rounded, label: 'Cards', color: AppColors.coral),
+      _QuickAction(
+        kind: _QuickActionKind.withdraw,
+        icon: Icons.arrow_upward_rounded,
+        label: 'Withdraw',
+        color: AppColors.eco,
+      ),
+      _QuickAction(
+        kind: _QuickActionKind.addCoins,
+        icon: Icons.add_circle_rounded,
+        label: 'Add Coins',
+        color: AppColors.gold,
+      ),
+      _QuickAction(
+        kind: _QuickActionKind.bank,
+        icon: Icons.account_balance_rounded,
+        label: 'Bank Accounts',
+        color: AppColors.indigo,
+      ),
+      _QuickAction(
+        kind: _QuickActionKind.mobileMoney,
+        icon: Icons.smartphone_rounded,
+        label: 'Mobile Money',
+        color: AppColors.sky,
+      ),
+      _QuickAction(
+        kind: _QuickActionKind.cards,
+        icon: Icons.credit_card_rounded,
+        label: 'Cards',
+        color: AppColors.coral,
+      ),
     ];
 
     return Column(
       children: [
-        _buildSectionHeader('Quick Actions', 'Tap to continue', textPrimary, AppColors.darkTextSecondary),
+        _buildSectionHeader(
+          'Quick Actions',
+          'Tap to continue',
+          textPrimary,
+          AppColors.darkTextSecondary,
+        ),
         const SizedBox(height: AppSpacing.m),
         Row(
           children: [
@@ -755,20 +896,19 @@ class _WalletPageState extends ConsumerState<WalletPage> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(
-          color: AppColors.surfaceHover,
-        ),
+        border: Border.all(color: AppColors.surfaceHover),
       ),
       child: Column(
         children: [
           for (var i = 0; i < transactions.length; i++) ...[
-            _buildTransactionTile(transactions[i], isDark, textPrimary, textSecondary),
+            _buildTransactionTile(
+              transactions[i],
+              isDark,
+              textPrimary,
+              textSecondary,
+            ),
             if (i < transactions.length - 1)
-              Divider(
-                height: 1,
-                indent: 72,
-                color: AppColors.divider,
-              ),
+              Divider(height: 1, indent: 72, color: AppColors.divider),
           ],
         ],
       ),
@@ -875,20 +1015,19 @@ class _WalletPageState extends ConsumerState<WalletPage> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(
-          color: AppColors.surfaceHover,
-        ),
+        border: Border.all(color: AppColors.surfaceHover),
       ),
       child: Column(
         children: [
           for (var i = 0; i < history.length; i++) ...[
-            _buildWithdrawalTile(history[i], isDark, textPrimary, textSecondary),
+            _buildWithdrawalTile(
+              history[i],
+              isDark,
+              textPrimary,
+              textSecondary,
+            ),
             if (i < history.length - 1)
-              Divider(
-                height: 1,
-                indent: 72,
-                color: AppColors.divider,
-              ),
+              Divider(height: 1, indent: 72, color: AppColors.divider),
           ],
         ],
       ),
@@ -975,7 +1114,10 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: w.status.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(AppRadius.s),
@@ -1001,7 +1143,12 @@ class _WalletPageState extends ConsumerState<WalletPage> {
 
   // ── Section header ────────────────────────────────────────────────
 
-  Widget _buildSectionHeader(String title, String subtitle, Color textPrimary, Color textSecondary) {
+  Widget _buildSectionHeader(
+    String title,
+    String subtitle,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
     return Row(
       children: [
         Expanded(
@@ -1039,7 +1186,8 @@ class _WalletPageState extends ConsumerState<WalletPage> {
       builder: (_) => WalletWithdrawSheet(
         balance: balance,
         methods: methods,
-        onSubmit: (request) => ref.read(walletProvider.notifier).withdraw(request),
+        onSubmit: (request) =>
+            ref.read(walletProvider.notifier).withdraw(request),
       ),
     );
   }
@@ -1060,10 +1208,7 @@ class _WalletPageState extends ConsumerState<WalletPage> {
   /// Buys coins via the shared checkout launch: demo mode credits
   /// immediately; production opens the Stripe Checkout session in the
   /// browser (coins arrive via webhook + realtime).
-  Future<CoinPurchaseResult> _purchaseCoins(
-    int coins,
-    int amountCents,
-  ) =>
+  Future<CoinPurchaseResult> _purchaseCoins(int coins, int amountCents) =>
       openCoinCheckout(ref, coins: coins, amountCents: amountCents);
 
   /// Buys coins via mobile money (Paystack): the provider initiates the
@@ -1075,7 +1220,9 @@ class _WalletPageState extends ConsumerState<WalletPage> {
     MobileMoneyProvider provider,
     String phone,
   ) {
-    return ref.read(walletProvider.notifier).purchaseCoinsMobileMoney(
+    return ref
+        .read(walletProvider.notifier)
+        .purchaseCoinsMobileMoney(
           coins: coins,
           provider: provider,
           phone: phone,
@@ -1144,7 +1291,20 @@ class _WalletPageState extends ConsumerState<WalletPage> {
   }
 
   String _formatDate(DateTime date) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${months[date.month - 1]} ${date.day}';
   }
 }
@@ -1174,7 +1334,10 @@ class _InitialsAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.ecoDark,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.5),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.3),
+          width: 1.5,
+        ),
       ),
       child: Center(
         child: Text(

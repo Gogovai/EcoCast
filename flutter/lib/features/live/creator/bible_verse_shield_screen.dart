@@ -200,13 +200,18 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
     );
   }
 
-  void _putOnScreen(ScripturePassage passage) {
-    ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
-    setState(() => _activePassage = passage);
+  Future<void> _putOnScreen(ScripturePassage passage) async {
+    final broadcaster = ref.read(scriptureBroadcastProvider.notifier);
+    final session = broadcaster.roomSession;
+    final submitted = await broadcaster.broadcast(passage);
+    if (!mounted || session != broadcaster.roomSession) return;
+    if (submitted) setState(() => _activePassage = passage);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${passage.reference} is now on screen'),
-        backgroundColor: CR.primary,
+        content: Text(submitted
+            ? '${passage.reference} submitted to the live room'
+            : 'Could not broadcast scripture. Check your connection and retry.'),
+        backgroundColor: submitted ? CR.primary : null,
       ),
     );
   }
@@ -466,8 +471,7 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
           verseEnd: verse.verse,
           verses: [verse],
         );
-        ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
-        setState(() => _activePassage = passage);
+        await _putOnScreen(passage);
       }
     } catch (error) {
       debugPrint('[bible_shield] verse navigation failed: $error');

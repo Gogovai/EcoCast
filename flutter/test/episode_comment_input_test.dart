@@ -17,6 +17,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,6 +54,7 @@ Future<void> _pumpComposer(
   _FakeCommentRepository repo, {
   int? episodeId = 5,
   Size viewport = const Size(360, 640),
+  ValueNotifier<int?>? episodeTarget,
 }) async {
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1.0;
@@ -73,7 +75,14 @@ Future<void> _pumpComposer(
           body: Column(
             children: [
               const Expanded(child: SizedBox()),
-              EpisodeCommentInput(episodeId: episodeId),
+              if (episodeTarget == null)
+                EpisodeCommentInput(episodeId: episodeId)
+              else
+                ValueListenableBuilder<int?>(
+                  valueListenable: episodeTarget,
+                  builder: (_, target, _) =>
+                      EpisodeCommentInput(episodeId: target),
+                ),
             ],
           ),
         ),
@@ -88,6 +97,83 @@ Finder get _field => find.byType(TextField);
 
 void main() {
   group('Episode composer send states', () {
+    testWidgets('the send target is accessible by touch and keyboard', (
+      tester,
+    ) async {
+      final repo = _FakeCommentRepository();
+      await _pumpComposer(tester, repo);
+      expect(tester.getSize(_sendButton).width, greaterThanOrEqualTo(44));
+      expect(tester.getSize(_sendButton).height, greaterThanOrEqualTo(44));
+      await tester.enterText(_field, 'a keyboard thought');
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+      await tester.pump();
+      expect(repo.posted, ['a keyboard thought']);
+    });
+
+    testWidgets('a completed send preserves edits made while posting', (
+      tester,
+    ) async {
+      final repo = _FakeCommentRepository()..gate = Completer<void>();
+      await _pumpComposer(tester, repo);
+      await tester.enterText(_field, 'first thought');
+      await tester.pump();
+      await tester.tap(_sendButton);
+      await tester.pump();
+      await tester.enterText(_field, 'a second thought');
+      repo.gate!.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(repo.posted, ['first thought']);
+      expect(
+        tester.widget<TextField>(_field).controller!.text,
+        'a second thought',
+      );
+    });
+
+    testWidgets('an older episode send cannot clear the next episode draft', (
+      tester,
+    ) async {
+      final repo = _FakeCommentRepository()..gate = Completer<void>();
+      final episode = ValueNotifier<int?>(5);
+      addTearDown(episode.dispose);
+      await _pumpComposer(tester, repo, episodeTarget: episode);
+      await tester.enterText(_field, 'episode five thought');
+      await tester.pump();
+      await tester.tap(_sendButton);
+      await tester.pump();
+      episode.value = 6;
+      await tester.pump();
+      expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+      await tester.enterText(_field, 'episode six thought');
+      repo.gate!.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(_field).controller!.text,
+        'episode six thought',
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('leaving during a pending send does not use disposed state', (
+      tester,
+    ) async {
+      final repo = _FakeCommentRepository()..gate = Completer<void>();
+      await _pumpComposer(tester, repo);
+      await tester.enterText(_field, 'a thought before leaving');
+      await tester.pump();
+      await tester.tap(_sendButton);
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox.shrink());
+      repo.gate!.complete();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('idle send is disabled; typing enables it', (tester) async {
       final repo = _FakeCommentRepository();
       await _pumpComposer(tester, repo);

@@ -34,29 +34,29 @@ abstract class CreatorAnalyticsRepository {
 /// return empty lists — the page renders its empty state for those.
 class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
   SupabaseCreatorAnalyticsRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
   static String _rpcRange(String range) => switch (range) {
-        'weekly' => 'week',
-        'yearly' => 'year',
-        'all' => 'all',
-        _ => 'month',
-      };
+    'weekly' => 'week',
+    'yearly' => 'year',
+    'all' => 'all',
+    _ => 'month',
+  };
 
   @override
-  Future<CreatorAnalyticsDashboard> getDashboard() =>
-      _loadDashboard('month');
+  Future<CreatorAnalyticsDashboard> getDashboard() => _loadDashboard('month');
 
   @override
   Future<CreatorAnalyticsDashboard> getDashboardForRange(String range) =>
       _loadDashboard(_rpcRange(range));
 
   Future<CreatorAnalyticsDashboard> _loadDashboard(String range) async {
-    final result = await _client.rpc('get_creator_dashboard', params: {
-      'p_range': range,
-    });
+    final result = await _client.rpc(
+      'get_creator_dashboard',
+      params: {'p_range': range},
+    );
     final data = result is Map
         ? Map<String, dynamic>.from(result)
         : <String, dynamic>{};
@@ -73,12 +73,14 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
     try {
       final userId = _client.auth.currentUser?.id;
       if (userId != null) {
-        final intelResult = await _client.rpc('get_engagement_intel', params: {
-          'p_creator_id': userId,
-          'p_days': 30,
-        });
+        final intelResult = await _client.rpc(
+          'get_engagement_intel',
+          params: {'p_creator_id': userId, 'p_days': 30},
+        );
         if (intelResult is Map) {
-          engagementIntel = _parseEngagementIntel(Map<String, dynamic>.from(intelResult));
+          engagementIntel = _parseEngagementIntel(
+            Map<String, dynamic>.from(intelResult),
+          );
         }
       }
     } catch (_) {
@@ -100,9 +102,9 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
           color: AppColors.sky,
         ),
         AnalyticsStat(
-          label: 'Total Revenue',
-          value: '\$${_formatMoney(revenueTotal)}',
-          icon: Icons.attach_money_rounded,
+          label: 'Earning credits',
+          value: '${_formatCreditQuantity(revenueTotal)} credits',
+          icon: Icons.toll_rounded,
           color: AppColors.gold,
         ),
         AnalyticsStat(
@@ -123,7 +125,8 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
         totalSessions: sessions,
         totalHours: (data['live_hours'] as num?)?.toDouble() ?? 0,
         peakListeners: peakListeners,
-        avgListeners: ((data['avg_listeners'] as num?)?.toDouble() ?? 0).round(),
+        avgListeners: ((data['avg_listeners'] as num?)?.toDouble() ?? 0)
+            .round(),
         totalReactions: totalReactions,
       ),
       avgListeningTime: _points(data['avg_listening_time']),
@@ -166,7 +169,8 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
         rank: (e['rank'] as num?)?.toInt() ?? 0,
         title: e['name'] as String? ?? '',
         subtitle: 'Supporter',
-        value: '\$${_formatMoney((e['value'] as num?)?.toDouble() ?? 0)}',
+        value:
+            '${_formatCreditQuantity((e['value'] as num?)?.toDouble() ?? 0)} credits',
         color: AppColors.eco,
         icon: Icons.workspace_premium_rounded,
       );
@@ -185,11 +189,14 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
               episodeId: e['episode_id'] as String? ?? '',
               episodeTitle: e['episode_title'] as String? ?? '',
               totalListeners: (e['total_listeners'] as num?)?.toInt() ?? 0,
-              avgConsumptionPct: (e['avg_consumption_pct'] as num?)?.toDouble() ?? 0,
+              avgConsumptionPct:
+                  (e['avg_consumption_pct'] as num?)?.toDouble() ?? 0,
               completionRate: (e['completion_rate'] as num?)?.toDouble() ?? 0,
-              avgListenSeconds: (e['avg_listen_seconds'] as num?)?.toDouble() ?? 0,
+              avgListenSeconds:
+                  (e['avg_listen_seconds'] as num?)?.toDouble() ?? 0,
               skipForwardCount: (e['skip_forward_count'] as num?)?.toInt() ?? 0,
-              skipBackwardCount: (e['skip_backward_count'] as num?)?.toInt() ?? 0,
+              skipBackwardCount:
+                  (e['skip_backward_count'] as num?)?.toInt() ?? 0,
               pausePoints: pausePoints,
             );
           }).toList()
@@ -203,8 +210,10 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
     return EngagementIntel(
       episodes: episodes,
       summary: EngagementSummary(
-        avgCompletionRate: (summaryMap['avg_completion_rate'] as num?)?.toDouble() ?? 0,
-        totalEngagementEvents: (summaryMap['total_engagement_events'] as num?)?.toInt() ?? 0,
+        avgCompletionRate:
+            (summaryMap['avg_completion_rate'] as num?)?.toDouble() ?? 0,
+        totalEngagementEvents:
+            (summaryMap['total_engagement_events'] as num?)?.toInt() ?? 0,
       ),
     );
   }
@@ -219,7 +228,7 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
     return '$count';
   }
 
-  static String _formatMoney(double amount) {
+  static String _formatCreditQuantity(double amount) {
     if (amount >= 1000) return amount.toStringAsFixed(0);
     return amount.toStringAsFixed(2);
   }
@@ -227,13 +236,14 @@ class SupabaseCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
 
 // ── Riverpod providers ────────────────────────────────────────────────
 
-final creatorAnalyticsRepositoryProvider =
-    Provider<CreatorAnalyticsRepository>((ref) {
-  final client = SupabaseConfig.tryResolveClient();
-  if (client == null) {
-    throw StateError(
-      'CreatorAnalyticsRepository requires Supabase. Ensure Supabase.init() completed.',
-    );
-  }
-  return SupabaseCreatorAnalyticsRepository(client: client);
-});
+final creatorAnalyticsRepositoryProvider = Provider<CreatorAnalyticsRepository>(
+  (ref) {
+    final client = SupabaseConfig.tryResolveClient();
+    if (client == null) {
+      throw StateError(
+        'CreatorAnalyticsRepository requires Supabase. Ensure Supabase.init() completed.',
+      );
+    }
+    return SupabaseCreatorAnalyticsRepository(client: client);
+  },
+);

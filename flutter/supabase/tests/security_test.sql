@@ -4,8 +4,8 @@
 -- Converts the manual security verification into regression protection:
 --
 --   PAYMENTS
---     • Stripe idempotency (record_stripe_coin_purchase, per session)
---     • Paystack idempotency (complete_paystack_charge, per reference)
+--     • Stripe idempotency (complete_payment_purchase, per session)
+--     • Paystack idempotency (complete_payment_purchase, per reference)
 --     • amount mismatch (webhook amount ≠ priced amount → never credited)
 --     • refunds (Paystack + Stripe, exactly-once, clamped at zero)
 --     • unauthorized RPC access (webhook RPCs are service_role only;
@@ -15,7 +15,7 @@
 --     • anonymous → denied (no table grants on sensitive data)
 --     • user A → own records visible
 --     • user A → user B records denied (SELECT/UPDATE/DELETE)
---     • creator → permitted creator operations (request_withdrawal)
+--     • creator → permitted creator operations (request_wallet_withdrawal)
 --     • admin → permitted admin operations (has_admin_permission,
 --       admin_set_role, platform_revenue visibility); non-admin denied
 --
@@ -202,13 +202,19 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
+DO $$ BEGIN
+  PERFORM public.record_payment_purchase('stripe','cs_test_1','aaaa0000-0000-0000-0000-000000000001',200,2000,'USD');
+  INSERT INTO public.payout_methods("Id","UserId","Type","Name","Detail")
+  VALUES('dddd0000-0000-0000-0000-000000000001','aaaa0000-0000-0000-0000-000000000003','bank','Fixture bank','Synthetic account');
+END $$;
+
 SELECT plan(130);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
 -- ═════════════════════════════════════════════════════════════════════
 SELECT is(
-  (public.record_stripe_coin_purchase('aaaa0000-0000-0000-0000-000000000001', 200, 'cs_test_1') ->> 'ok')::boolean,
+  (public.complete_payment_purchase('stripe','cs_test_1',2000,'USD','pi_test_1') ->> 'ok')::boolean,
   true,
   'stripe: first webhook credit succeeds'
 );
@@ -218,7 +224,7 @@ SELECT is(
   'stripe: balance credited 1000 + 200 = 1200'
 );
 SELECT is(
-  (public.record_stripe_coin_purchase('aaaa0000-0000-0000-0000-000000000001', 200, 'cs_test_1') ->> 'already')::boolean,
+  (public.complete_payment_purchase('stripe','cs_test_1',2000,'USD','pi_test_1') ->> 'already')::boolean,
   true,
   'stripe: replay of the same session is a no-op (already=true)'
 );
@@ -237,12 +243,12 @@ SELECT is(
 -- B. PAYMENTS — Paystack idempotency
 -- ═════════════════════════════════════════════════════════════════════
 SELECT is(
-  (public.record_paystack_charge('aaaa0000-0000-0000-0000-000000000001', 150, 'ref_pay_1', 1000) ->> 'ok')::boolean,
+  (public.record_payment_purchase('paystack','ref_pay_1','aaaa0000-0000-0000-0000-000000000001',150,1000,'GHS') ->> 'ok')::boolean,
   true,
   'paystack: pending charge recorded'
 );
 SELECT is(
-  (public.complete_paystack_charge('ref_pay_1', 1000) ->> 'coins')::integer,
+  (public.complete_payment_purchase('paystack','ref_pay_1',1000,'GHS') ->> 'coins')::integer,
   150,
   'paystack: matching webhook amount credits 150 coins'
 );
@@ -252,7 +258,7 @@ SELECT is(
   'paystack: balance 1200 + 150 = 1350'
 );
 SELECT is(
-  (public.complete_paystack_charge('ref_pay_1', 1000) ->> 'already')::boolean,
+  (public.complete_payment_purchase('paystack','ref_pay_1',1000,'GHS') ->> 'already')::boolean,
   true,
   'paystack: replay of the same reference no-ops (already=true)'
 );
@@ -266,13 +272,13 @@ SELECT is(
 -- C. PAYMENTS — amount mismatch (webhook amount ≠ priced amount)
 -- ═════════════════════════════════════════════════════════════════════
 SELECT is(
-  (public.record_paystack_charge('aaaa0000-0000-0000-0000-000000000001', 100, 'ref_pay_2', 700) ->> 'ok')::boolean,
+  (public.record_payment_purchase('paystack','ref_pay_2','aaaa0000-0000-0000-0000-000000000001',100,700,'GHS') ->> 'ok')::boolean,
   true,
   'paystack: second pending charge recorded'
 );
 SELECT is(
-  public.complete_paystack_charge('ref_pay_2', 999) ->> 'reason',
-  'amount_mismatch',
+  public.complete_payment_purchase('paystack','ref_pay_2',999,'GHS') ->> 'reason',
+  'payment_mismatch',
   'paystack: webhook amount that does not match the priced amount is rejected'
 );
 SELECT is(
@@ -290,7 +296,7 @@ SELECT is(
 -- D. PAYMENTS — refunds (exactly-once, clamped at zero)
 -- ═════════════════════════════════════════════════════════════════════
 SELECT is(
-  (public.refund_paystack_charge('ref_pay_1') ->> 'coins_reversed')::integer,
+  (public.refund_payment_purchase('paystack','ref_pay_1','refund_pay_1',1000,'GHS') ->> 'coins_reversed')::integer,
   150,
   'paystack: refund.processed reverses 150 coins'
 );
@@ -300,7 +306,7 @@ SELECT is(
   'paystack: balance 1350 - 150 = 1200 after refund'
 );
 SELECT is(
-  (public.refund_paystack_charge('ref_pay_1') ->> 'already')::boolean,
+  (public.refund_payment_purchase('paystack','ref_pay_1','refund_pay_1',1000,'GHS') ->> 'already')::boolean,
   true,
   'paystack: second refund for the same reference no-ops (exactly-once)'
 );
@@ -310,12 +316,12 @@ SELECT is(
   'paystack: no double reversal'
 );
 SELECT is(
-  (public.record_coin_purchase_payment_intent('cs_test_1', 'pi_test_1') ->> 'ok')::boolean,
+  (public.record_verified_stripe_purchase('cs_test_1','aaaa0000-0000-0000-0000-000000000001',200,2000,'USD','pi_test_1') ->> 'ok')::boolean,
   true,
   'stripe: payment intent linked to the purchase for refund matching'
 );
 SELECT is(
-  (public.refund_stripe_coin_purchase('pi_test_1') ->> 'coins_reversed')::integer,
+  (public.refund_payment_purchase('stripe','cs_test_1','re_test_1',2000,'USD') ->> 'coins_reversed')::integer,
   200,
   'stripe: charge.refunded reverses 200 coins'
 );
@@ -325,7 +331,7 @@ SELECT is(
   'stripe: balance 1200 - 200 = 1000 after refund'
 );
 SELECT is(
-  (public.refund_stripe_coin_purchase('pi_test_1') ->> 'already')::boolean,
+  (public.refund_payment_purchase('stripe','cs_test_1','re_test_1',2000,'USD') ->> 'already')::boolean,
   true,
   'stripe: second refund by the same payment intent no-ops (exactly-once)'
 );
@@ -356,8 +362,8 @@ SELECT is(has_function_privilege('authenticated', 'record_coin_purchase_payment_
   'authenticated cannot attach payment intents');
 SELECT is(has_function_privilege('authenticated', 'purchase_coins(integer)', 'EXECUTE'), false,
   'free-coin hole stays closed: authenticated cannot call purchase_coins');
-SELECT is(has_function_privilege('service_role', 'record_stripe_coin_purchase(uuid,integer,text)', 'EXECUTE'), true,
-  'service_role (webhook) can execute record_stripe_coin_purchase');
+SELECT is(has_function_privilege('service_role', 'complete_payment_purchase(text,text,integer,text,text)', 'EXECUTE'), true,
+  'service_role (webhook) can execute complete_payment_purchase');
 
 -- ═════════════════════════════════════════════════════════════════════
 -- F. RLS — anonymous is denied (behavioral: RLS hides rows and blocks
@@ -540,15 +546,15 @@ SELECT set_config('request.jwt.claims',
   '{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 
-SELECT is((public.request_withdrawal(100, 'bank', 'acc-123') ->> 'ok')::boolean, true,
-  'creator can request a withdrawal');
+SELECT is(public.request_wallet_withdrawal(100,'dddd0000-0000-0000-0000-000000000001','dddd0000-0000-4000-8000-000000000002') ->> 'reason', 'payouts_not_configured',
+  'creator cannot withdraw coin credits as cash before payout policy activation');
 RESET ROLE;
 
 SELECT set_config('request.jwt.claims',
   '{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 
-SELECT is(public.request_withdrawal(100, 'bank', 'acc-123') ->> 'reason', 'not_creator',
+SELECT is(public.request_wallet_withdrawal(100,'dddd0000-0000-0000-0000-000000000001','dddd0000-0000-4000-8000-000000000002') ->> 'reason', 'not_creator',
   'listener cannot request a withdrawal');
 SELECT throws_ok(
   $q$SELECT public.get_engagement_intel('aaaa0000-0000-0000-0000-000000000003'::uuid, 30)$q$,
@@ -834,8 +840,8 @@ SELECT ok(
   'start_live_room is server-side creator-gated (not just UI-hidden)'
 );
 SELECT ok(
-  pg_get_functiondef('public.request_withdrawal(numeric,text,text)'::regprocedure) LIKE '%AvailableBalance% >= p_amount%',
-  'request_withdrawal debits atomically with a guarded reserve'
+  pg_get_functiondef('public.request_wallet_withdrawal(numeric,uuid,uuid)'::regprocedure) LIKE '%payouts_not_configured%',
+  'request_wallet_withdrawal fails closed before unreconciled cash payouts'
 );
 SELECT ok(
   pg_get_functiondef('public.approve_speaker_request(uuid,uuid)'::regprocedure) LIKE '%v_req.room_id <> p_room_id%',
@@ -859,15 +865,15 @@ SELECT ok(
   'send_live_message guards against non-live rooms'
 );
 SELECT ok(
-  pg_get_functiondef('public.complete_paystack_charge(text,integer)'::regprocedure) LIKE '%amount_mismatch%',
-  'complete_paystack_charge contains the amount-mismatch rejection'
+  pg_get_functiondef('public.complete_payment_purchase(text,text,integer,text,text)'::regprocedure) LIKE '%payment_mismatch%',
+  'complete_payment_purchase contains the amount/currency mismatch rejection'
 );
 SELECT ok(
-  pg_get_functiondef('public.refund_paystack_charge(text)'::regprocedure) LIKE '%coins_reversed%',
-  'refund_paystack_charge reverses the credit (clamped, exactly-once)'
+  pg_get_functiondef('public.refund_payment_purchase(text,text,text,integer,text)'::regprocedure) LIKE '%coins_reversed%',
+  'refund_payment_purchase reverses the credit (clamped, exactly-once)'
 );
 SELECT ok(
-  pg_get_functiondef('public.record_stripe_coin_purchase(uuid,integer,text)'::regprocedure) LIKE '%already%',
+  pg_get_functiondef('public.complete_payment_purchase(text,text,integer,text,text)'::regprocedure) LIKE '%already%',
   'record_stripe_coin_purchase contains the per-session idempotency guard'
 );
 SELECT is(

@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
     const s3Secret = Deno.env.get("LIVEKIT_EGRESS_S3_SECRET") ?? "";
     const s3Endpoint = Deno.env.get("LIVEKIT_EGRESS_S3_ENDPOINT") ?? "";
     const s3Region = Deno.env.get("LIVEKIT_EGRESS_S3_REGION") ?? "";
-    const s3Bucket = Deno.env.get("LIVEKIT_EGRESS_S3_BUCKET") || "audio";
+    const s3Bucket = Deno.env.get("LIVEKIT_EGRESS_S3_BUCKET") || "recording-drafts";
     // Supabase Storage S3 can also be authenticated with a session token
     // (`access_key` = project ref, `secret` = legacy anon JWT, `session_token` =
     // a signed JWT). This avoids long-lived S3 access keys that can be deleted
@@ -126,6 +126,8 @@ Deno.serve(async (req: Request) => {
     const roomName = String(room["Id"]);
     const egressId = typeof metadata.egress_id === "string" ? metadata.egress_id : "";
     const storagePath = typeof metadata.egress_storage_path === "string" ? metadata.egress_storage_path : "";
+    const recordingBucket = typeof metadata.egress_bucket === "string"
+      ? metadata.egress_bucket : "audio";
 
     if (action === "end") {
       // Deleting the LiveKit room disconnects all listeners/speakers and stops
@@ -148,6 +150,13 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "start") {
+      // No new Live recording may write even temporarily into a public bucket.
+      // A misconfigured Egress worker must fail closed, never leak draft audio.
+      if (s3Bucket !== "recording-drafts") {
+        return reply(503, {
+          error: "Set LIVEKIT_EGRESS_S3_BUCKET to the private recording-drafts bucket before recording.",
+        });
+      }
       if (s3Mode !== "static" && s3Mode !== "session") {
         return reply(503, {
           error: "LIVEKIT_EGRESS_S3_MODE must be static or session.",
@@ -267,6 +276,7 @@ Deno.serve(async (req: Request) => {
           ...metadata,
           egress_id: startedId,
           egress_storage_path: path,
+          egress_bucket: s3Bucket,
           egress_started_at: new Date().toISOString(),
           egress_active: true,
         },
@@ -292,7 +302,7 @@ Deno.serve(async (req: Request) => {
     const folder = storagePath.split("/").slice(0, -1).join("/");
     const filename = storagePath.split("/").pop() ?? "";
     const fileExists = async () => {
-      const { data, error } = await admin.storage.from(s3Bucket).list(folder, { search: filename, limit: 10 });
+      const { data, error } = await admin.storage.from(recordingBucket).list(folder, { search: filename, limit: 10 });
       return !error && Boolean(data?.some((item) => item.name === filename && Number(item.metadata?.size ?? 0) > 0));
     };
     let uploaded = await fileExists();

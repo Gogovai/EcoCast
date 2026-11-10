@@ -52,6 +52,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
   bool _sending = false;
   bool _focused = false;
   String? _sendError;
+  int _contextGeneration = 0;
 
   @override
   void initState() {
@@ -59,6 +60,22 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_onTextChanged);
     _focusNode.addListener(_onFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant CommentInputWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.roomId != widget.roomId ||
+        oldWidget.currentUserId != widget.currentUserId) {
+      ++_contextGeneration;
+      _controller.clear();
+      _sendError = null;
+      _sending = false;
+      _focusNode.unfocus();
+    } else if (oldWidget.replyToComment?.id != widget.replyToComment?.id &&
+        widget.replyToComment != null) {
+      _focusNode.requestFocus();
+    }
   }
 
   @override
@@ -102,6 +119,17 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     final text = _controller.text.trim();
     if (text.isEmpty || _sending || !widget.roomJoined) return;
 
+    final generation = _contextGeneration;
+    final replyToId = widget.replyToComment?.id;
+    final roomId = widget.roomId;
+    if (widget.replyToComment != null &&
+        (widget.replyToComment!.roomId != roomId ||
+            replyToId!.startsWith('local-'))) {
+      setState(
+        () => _sendError = 'Wait for the comment to send before replying.',
+      );
+      return;
+    }
     final mentionedIds = <String>[];
     final mentionRegex = RegExp(r'@(\w+)');
     for (final match in mentionRegex.allMatches(text)) {
@@ -122,7 +150,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
             authorAvatar: widget.currentUserAvatar,
             authorRole: widget.currentUserRole,
             text: text,
-            replyToId: widget.replyToComment?.id,
+            replyToId: replyToId,
             replyToName: widget.replyToComment?.authorName,
             mentionedUserIds: mentionedIds,
             // Fan-club members pass the "members only" chat gate (§14).
@@ -130,27 +158,28 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                 ref.read(roomFanClubMembershipProvider(widget.roomId)).value ??
                 false,
           );
-      if (!mounted) return;
+      if (!mounted || generation != _contextGeneration) return;
       // A slow network send must not erase text the user typed meanwhile.
       // Keep the keyboard open for consecutive live-room messages.
       if (_controller.text.trim() == text) {
         _controller.clear();
-        widget.onCancelReply?.call();
+        if (widget.replyToComment?.id == replyToId)
+          widget.onCancelReply?.call();
       }
     } on LiveSendException catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _contextGeneration) return;
       setState(() => _sendError = e.message);
       widget.onSendError?.call(e.message);
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _contextGeneration) return;
       const message = 'Couldn\'t send. Check your connection and try again.';
       setState(() => _sendError = message);
       widget.onSendError?.call(message);
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted && generation == _contextGeneration)
+        setState(() => _sending = false);
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -197,6 +226,8 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                   icon: EcoCastIconType.error,
                   iconColor: AppColors.coral,
                   label: _sendError!,
+                  maxLines: 3,
+                  liveRegion: true,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -329,7 +360,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                         _SendButton(
                                           key: const ValueKey('composer-send'),
                                           size: controlSize,
-                                          active: _hasText && !_sending && widget.roomJoined,
+                                          active:
+                                              _hasText &&
+                                              !_sending &&
+                                              widget.roomJoined,
                                           sending: _sending,
                                           onTap: _send,
                                         ),
@@ -338,7 +372,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                   : const SizedBox(
                                       key: ValueKey('idle-actions-hidden'),
                                       width: 0,
-                                    )
+                                    ),
                             ),
                           ),
                         ],
@@ -364,25 +398,22 @@ class LiveComposerActionButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ComposerIconButton(
-            tooltip: 'Share live show',
-            type: EcoCastIconType.share,
-            onTap: () => showShareSheet(
-              context,
-              roomId: roomId,
-              roomTitle: 'Live show',
-            ),
-          ),
-          const SizedBox(width: 4),
-          _ComposerIconButton(
-            tooltip: 'Send a gift',
-            type: EcoCastIconType.gift,
-            onTap: () => showGiftSheet(context, roomId: roomId),
-          ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _ComposerIconButton(
+        tooltip: 'Share live show',
+        type: EcoCastIconType.share,
+        onTap: () =>
+            showShareSheet(context, roomId: roomId, roomTitle: 'Live show'),
+      ),
+      const SizedBox(width: 4),
+      _ComposerIconButton(
+        tooltip: 'Send a gift',
+        type: EcoCastIconType.gift,
+        onTap: () => showGiftSheet(context, roomId: roomId),
+      ),
+    ],
+  );
 }
 
 class _ComposerIconButton extends StatelessWidget {
@@ -404,22 +435,26 @@ class _ComposerIconButton extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: 0.10),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.16),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.10),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+              ),
+              child: EcoCastIcon(
+                type,
+                size: 40 * 0.48,
+                color: AppColors.onImageSecondary,
+              ),
             ),
-          ),
-          child: EcoCastIcon(
-            type,
-            size: 40 * 0.48,
-            color: AppColors.onImageSecondary,
           ),
         ),
       ),
@@ -447,41 +482,49 @@ class _SendButton extends StatelessWidget {
       label: 'Send comment',
       button: true,
       enabled: enabled,
-      child: GestureDetector(
-        onTap: enabled ? onTap : null,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: active
-                ? const Color(0xFFE63946)
-                : Colors.white.withValues(alpha: 0.10),
-            border: Border.all(
-              color: active
-                  ? const Color(0xFFE63946)
-                  : Colors.white.withValues(alpha: 0.16),
-            ),
-          ),
-          child: Center(
-            child: sending
-                ? SizedBox(
-                    width: size * .4,
-                    height: size * .4,
-                    child: const CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.onImage,
-                    ),
-                  )
-                : EcoCastIcon(
-                    EcoCastIconType.send,
-                    size: size * .42,
+      child: Tooltip(
+        message: sending ? 'Sending comment' : 'Send comment',
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: active
+                      ? const Color(0xFFE63946)
+                      : Colors.white.withValues(alpha: 0.10),
+                  border: Border.all(
                     color: active
-                        ? AppColors.onAccent
-                        : AppColors.onImageTertiary,
+                        ? const Color(0xFFE63946)
+                        : Colors.white.withValues(alpha: 0.16),
                   ),
+                ),
+                child: Center(
+                  child: sending
+                      ? SizedBox(
+                          width: size * .4,
+                          height: size * .4,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.onImage,
+                          ),
+                        )
+                      : EcoCastIcon(
+                          EcoCastIconType.send,
+                          size: size * .42,
+                          color: active
+                              ? AppColors.onAccent
+                              : AppColors.onImageTertiary,
+                        ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -495,7 +538,11 @@ class _ContextChip extends StatelessWidget {
     required this.iconColor,
     required this.label,
     this.trailing,
+    this.maxLines = 1,
+    this.liveRegion = false,
   });
+  final int maxLines;
+  final bool liveRegion;
   final EcoCastIconType icon;
   final Color iconColor;
   final String label;
@@ -503,46 +550,49 @@ class _ContextChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        AppSpacing.m,
-        AppSpacing.xs,
-        AppSpacing.m,
-        0,
-      ),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.m,
-        AppSpacing.xsPlus,
-        AppSpacing.xs,
-        AppSpacing.xsPlus,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.11)),
-      ),
-      child: Row(
-        children: [
-          EcoCastIcon(icon, size: 15, color: iconColor),
-          const SizedBox(width: AppSpacing.s),
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.bodyS,
-                fontWeight: FontWeight.w600,
-                color: AppColors.onImage,
+    return Semantics(
+      liveRegion: liveRegion,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(
+          AppSpacing.m,
+          AppSpacing.xs,
+          AppSpacing.m,
+          0,
+        ),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.m,
+          AppSpacing.xsPlus,
+          AppSpacing.xs,
+          AppSpacing.xsPlus,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.11)),
+        ),
+        child: Row(
+          children: [
+            EcoCastIcon(icon, size: 15, color: iconColor),
+            const SizedBox(width: AppSpacing.s),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: maxLines,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.bodyS,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.onImage,
+                ),
               ),
             ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: AppSpacing.xs),
-            trailing!,
+            if (trailing != null) ...[
+              const SizedBox(width: AppSpacing.xs),
+              trailing!,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -567,9 +617,15 @@ class _ChipAction extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: EcoCastIcon(icon, size: 15, color: AppColors.onImageSecondary),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(
+            child: EcoCastIcon(
+              icon,
+              size: 15,
+              color: AppColors.onImageSecondary,
+            ),
+          ),
         ),
       ),
     );

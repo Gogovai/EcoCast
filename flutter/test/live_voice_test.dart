@@ -73,6 +73,121 @@ class _BlockingBackgroundAudioPublisher implements BackgroundAudioPublisher {
 
 void main() {
   test(
+    'a muted speaker stays muted through reconnect and stage changes',
+    () async {
+      var permissionChecks = 0;
+      final container = ProviderContainer(
+        overrides: [
+          liveVoiceProvider.overrideWith(
+            () => LiveVoiceNotifier(
+              permissionStatusSource: () async {
+                permissionChecks++;
+                return PermissionStatus.granted;
+              },
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final voice = container.read(liveVoiceProvider.notifier);
+      await voice.connect(1, canPublish: true, user: _demoUser);
+      await voice.setMicrophoneEnabled(false);
+      expect(voice.microphoneWanted, isFalse);
+      await voice.connect(
+        1,
+        canPublish: true,
+        user: _demoUser,
+        forceReconnect: true,
+      );
+      await voice.setPublishEnabled(false);
+      await voice.setPublishEnabled(true);
+      expect(voice.microphoneWanted, isFalse);
+      expect(container.read(liveVoiceProvider).micEnabled, isFalse);
+      expect(
+        permissionChecks,
+        1,
+        reason: 'A muted reconnect must not reopen capture.',
+      );
+      await voice.connect(2, canPublish: true, user: _demoUser);
+      expect(
+        voice.microphoneWanted,
+        isTrue,
+        reason: 'New rooms get a fresh mic choice.',
+      );
+    },
+  );
+
+  test(
+    'late cleanup cannot disconnect a newer lease for the same room',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final voice = container.read(liveVoiceProvider.notifier);
+      final oldLease = Object();
+      final newLease = Object();
+      await voice.connect(
+        1,
+        canPublish: false,
+        user: _demoUser,
+        lease: oldLease,
+      );
+      await voice.connect(
+        1,
+        canPublish: false,
+        user: _demoUser,
+        lease: newLease,
+      );
+      await voice.disconnect(expectedRoomId: 1, expectedLease: oldLease);
+      expect(container.read(liveVoiceProvider).isConnected, isTrue);
+      await voice.disconnect(expectedRoomId: 2, expectedLease: newLease);
+      expect(container.read(liveVoiceProvider).isConnected, isTrue);
+      await voice.disconnect(expectedRoomId: 1, expectedLease: newLease);
+      expect(container.read(liveVoiceProvider).status, LiveVoiceStatus.idle);
+    },
+  );
+
+  test(
+    'permission failure from an old connection cannot alter the new room',
+    () async {
+      final permission = Completer<PermissionStatus>();
+      final container = ProviderContainer(
+        overrides: [
+          liveVoiceProvider.overrideWith(
+            () => LiveVoiceNotifier(
+              permissionStatusSource: () => permission.future,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final voice = container.read(liveVoiceProvider.notifier);
+      final oldConnect = voice.connect(1, canPublish: true, user: _demoUser);
+      // Start the old permission check before replacing it with listener audio.
+      await Future<void>.delayed(Duration.zero);
+      await voice.connect(2, canPublish: false, user: _demoUser);
+      permission.complete(PermissionStatus.permanentlyDenied);
+      await oldConnect;
+      final current = container.read(liveVoiceProvider);
+      expect(current.status, LiveVoiceStatus.connected);
+      expect(current.canPublish, isFalse);
+      expect(current.micPermanentlyDenied, isFalse);
+      expect(current.error, isNull);
+    },
+  );
+
+  test('explicitly muted publication is ready without a live mic track', () {
+    const muted = LiveVoiceState(
+      status: LiveVoiceStatus.connected,
+      canPublish: true,
+    );
+    expect(
+      muted.isReadyForPublishRole(true, hasRoom: true, microphoneWanted: false),
+      isTrue,
+    );
+    expect(muted.isReadyForPublishRole(true, hasRoom: true), isFalse);
+  });
+
+  test(
     'refreshInputDevices lists and keeps selection across refreshes',
     () async {
       final container = ProviderContainer(

@@ -122,13 +122,19 @@ class LiveVoiceState {
   /// microphone track is enabled and published. Real rooms must have a live
   /// local audio publication before stage synchronization can be considered
   /// complete. Simulated test/demo sessions have no physical track by design.
-  bool isReadyForPublishRole(bool enabled, {required bool hasRoom}) {
+  bool isReadyForPublishRole(
+    bool enabled, {
+    required bool hasRoom,
+    bool microphoneWanted = true,
+  }) {
     if (status != LiveVoiceStatus.connected || canPublish != enabled) {
       return false;
     }
     if (isSimulated) return true;
     if (!hasRoom) return false;
-    return enabled ? micEnabled && localAudioPublished : !micEnabled;
+    return enabled && microphoneWanted
+        ? micEnabled && localAudioPublished
+        : !micEnabled;
   }
 
   /// Sentinel for [copyWith] to explicitly clear [selectedInputDevice] back
@@ -239,10 +245,13 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   int? _pendingConnectRoomId;
   bool? _pendingConnectCanPublish;
   int _connectGeneration = 0;
+  Object? _connectionLease;
+  String? _pendingConnectUserId;
 
   /// User's explicit mic intent — survives LiveKit track events so a muted
   /// mic is never force-unpublished-and-republished by the health check.
   bool _userMicEnabled = true;
+  bool get microphoneWanted => _userMicEnabled;
 
   /// Background audio publisher for publishing music to the LiveKit room.
   BackgroundAudioPublisher? _bgAudioPublisher;
@@ -276,11 +285,14 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// list fresh as devices are plugged/unplugged. On platforms without
   /// enumeration (most mobile/web setups) this resolves to an empty list
   /// and the OS default microphone is used.
-  Future<void> refreshInputDevices() async {
+  Future<void> refreshInputDevices({int? expectedGeneration}) async {
     try {
       final devices =
           await (inputDevicesSource?.call() ?? Hardware.instance.audioInputs());
-      if (_disposed) return;
+      if (_disposed ||
+          (expectedGeneration != null &&
+              expectedGeneration != _connectGeneration))
+        return;
       // Keep the previously selected device when it is still connected.
       final selectedId = state.selectedInputDevice?.deviceId;
       MediaDevice? selected;
@@ -367,25 +379,36 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     required bool canPublish,
     required AppUser user,
     bool forceReconnect = false,
+    Object? lease,
   }) {
+    if (_disposed) return Future<void>.value();
     final pending = _connectFuture;
     if (pending != null &&
         _pendingConnectRoomId == roomId &&
-        _pendingConnectCanPublish == canPublish) {
+        _pendingConnectCanPublish == canPublish &&
+        _pendingConnectUserId == user.id) {
+      if (lease != null) _connectionLease = lease;
       return pending;
     }
 
     if (!forceReconnect &&
         _roomId == roomId &&
+        _lastUser?.id == user.id &&
         canPublish == _canPublish &&
-        (state.isSimulated ||
-            (state.status == LiveVoiceStatus.connected && _room != null))) {
+        state.status == LiveVoiceStatus.connected &&
+        (state.isSimulated || _room != null)) {
+      if (lease != null) _connectionLease = lease;
       return Future<void>.value();
     }
 
+    final microphoneWanted = _roomId == roomId && _lastUser?.id == user.id
+        ? _userMicEnabled
+        : true;
+    _connectionLease = lease;
     final generation = ++_connectGeneration;
     _pendingConnectRoomId = roomId;
     _pendingConnectCanPublish = canPublish;
+    _pendingConnectUserId = user.id;
     late final Future<void> future;
     future =
         _connectInternal(
@@ -393,11 +416,13 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           canPublish: canPublish,
           user: user,
           generation: generation,
+          microphoneWanted: microphoneWanted,
         ).whenComplete(() {
           if (identical(_connectFuture, future)) {
             _connectFuture = null;
             _pendingConnectRoomId = null;
             _pendingConnectCanPublish = null;
+            _pendingConnectUserId = null;
           }
         });
     _connectFuture = future;
@@ -409,6 +434,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     required bool canPublish,
     required AppUser user,
     required int generation,
+    required bool microphoneWanted,
   }) async {
     // A newer connection request supersedes this attempt. Disconnect the
     // old transport without invalidating the generation owned by this call.
@@ -421,6 +447,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     _roomId = targetRoomId;
     _canPublish = canPublish;
     _lastUser = user;
+    _userMicEnabled = microphoneWanted;
     state = LiveVoiceState(
       status: LiveVoiceStatus.connecting,
       canPublish: canPublish,
@@ -437,11 +464,12 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     // Run mic permission (native only) and UUID fetch in parallel —
     // both are independent network/platform calls.
     Future<bool> micFuture = Future.value(true);
-    if (canPublish && !kIsWeb) {
-      micFuture = ensureMicPermission().catchError((e) {
-        _log('mic permission check failed: $e');
-        return false;
-      });
+    if (canPublish && microphoneWanted && !kIsWeb) {
+      micFuture = ensureMicPermission(expectedGeneration: generation)
+          .catchError((e) {
+            _log('mic permission check failed: $e');
+            return false;
+          });
     }
     final uuidFuture = client != null
         ? ref.read(liveRepositoryProvider).roomUuid(roomId)
@@ -486,8 +514,14 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         return;
       }
 
+      if (client.auth.currentUser?.id != user.id) {
+        _fail('Your sign-in session changed. Reopen the live room to reconnect.');
+        return;
+      }
+
       final token = await _fetchToken(uuid, canPublish: canPublish);
       if (stale()) return;
+      if (client.auth.currentUser?.id != user.id) return;
       _log(
         'connecting url=${_sanitizeUrl(token.$1)} room=$uuid '
         'identity=${user.id} canPublish=$canPublish',
@@ -497,7 +531,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
       );
       _room = room;
-      _cancelEvents = room.events.listen(_onRoomEvent);
+      _cancelEvents = room.events.listen((event) {
+        if (!stale() && identical(_room, room)) _onRoomEvent(event);
+      });
 
       await room.connect(token.$1, token.$2);
       if (stale()) {
@@ -508,7 +544,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
       // Enumerate the device's microphones before publishing so a chosen
       // device (if any) is applied to the published track.
-      await refreshInputDevices();
+      await refreshInputDevices(expectedGeneration: generation);
       final selected = state.selectedInputDevice;
       if (stale()) {
         room.disconnect();
@@ -519,7 +555,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       // Publish the local microphone when allowed. The browser permission
       // prompt fires inside setMicrophoneEnabled on web; a denial throws and
       // is surfaced as a real error below.
-      if (canPublish) {
+      if (canPublish && _userMicEnabled) {
         try {
           final local = room.localParticipant;
           if (local == null) {
@@ -529,7 +565,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             true,
             audioCaptureOptions: _audioCaptureOptions(selected?.deviceId),
           );
-          if (!_localAudioPublished(room, canPublish)) {
+          if (!_userMicEnabled) {
+            await local.setMicrophoneEnabled(false);
+          } else if (!_localAudioPublished(room, canPublish)) {
             throw StateError('LiveKit did not publish the microphone track.');
           }
         } catch (e) {
@@ -558,10 +596,11 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       if (hasRemoteAudio && !room.canPlaybackAudio) {
         await room.startAudio();
       }
+      if (stale()) return;
 
       state = LiveVoiceState(
         status: LiveVoiceStatus.connected,
-        micEnabled: canPublish,
+        micEnabled: canPublish && _userMicEnabled,
         canPublish: canPublish,
         speaking: _speakingFrom(room),
         connectionQuality: NetworkQuality.excellent,
@@ -571,7 +610,6 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         remoteAudioPlaying: hasRemoteAudio && room.canPlaybackAudio,
         needsAudioUnlock: hasRemoteAudio && !room.canPlaybackAudio,
       );
-      _userMicEnabled = canPublish;
       _log(
         'connected room=$uuid publish=$_localAudioPublished(room, canPublish) '
         'remoteAudio=$hasRemoteAudio playback=${room.canPlaybackAudio} '
@@ -601,6 +639,17 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     } catch (e) {
       if (stale()) return;
       _log('connect failed: $e');
+      _cancelEvents?.call();
+      _cancelEvents = null;
+      final failedRoom = _room;
+      _room = null;
+      if (failedRoom != null) {
+        try {
+          await failedRoom.disconnect();
+        } catch (_) {}
+        unawaited(failedRoom.dispose());
+      }
+      if (stale()) return;
       state = LiveVoiceState(
         status: LiveVoiceStatus.error,
         error: _voiceErrorMessage(e),
@@ -728,7 +777,11 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     // though no LiveKit room or microphone track is active. Only skip this
     // operation when the transport is genuinely connected in the requested
     // role; otherwise allow the stage transition to retry the connection.
-    if (state.isReadyForPublishRole(enabled, hasRoom: _room != null)) {
+    if (state.isReadyForPublishRole(
+      enabled,
+      hasRoom: _room != null,
+      microphoneWanted: _userMicEnabled,
+    )) {
       return;
     }
     if (enabled) {
@@ -741,15 +794,30 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         canPublish: true,
         user: user,
         forceReconnect: true,
+        lease: _connectionLease,
       );
     } else {
       final targetRoomId = _roomId;
-      await connect(targetRoomId, canPublish: false, user: user);
+      await connect(
+        targetRoomId,
+        canPublish: false,
+        user: user,
+        lease: _connectionLease,
+      );
     }
   }
 
   /// Leaves the current voice room and resets state.
-  Future<void> disconnect() => _disconnectCurrent(invalidatePending: true);
+  Future<void> disconnect({int? expectedRoomId, Object? expectedLease}) {
+    if (_disposed ||
+        (expectedRoomId != null &&
+            expectedRoomId != (_pendingConnectRoomId ?? _roomId)) ||
+        (expectedLease != null &&
+            !identical(expectedLease, _connectionLease))) {
+      return Future<void>.value();
+    }
+    return _disconnectCurrent(invalidatePending: true);
+  }
 
   Future<void> _disconnectCurrent({
     required bool invalidatePending,
@@ -757,14 +825,21 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }) async {
     if (invalidatePending) {
       _connectGeneration++;
+      expectedGeneration = _connectGeneration;
       _connectFuture = null;
       _pendingConnectRoomId = null;
       _pendingConnectCanPublish = null;
+      _pendingConnectUserId = null;
+      _connectionLease = null;
     }
     _cancelEvents?.call();
     _cancelEvents = null;
     _fallbackSub?.cancel();
     _fallbackSub = null;
+    _deviceSub?.cancel();
+    _deviceSub = null;
+    _micHealthTimer?.cancel();
+    _micHealthTimer = null;
     final room = _room;
     _room = null;
     if (room != null) {
@@ -788,7 +863,11 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       return;
     }
     _roomId = 0;
-    _userMicEnabled = true;
+    if (invalidatePending) {
+      _userMicEnabled = true;
+      _lastUser = null;
+      _canPublish = false;
+    }
     // Only write state when there was something to tear down — this keeps
     // idle disconnects (e.g. from a widget dispose) from tripping Riverpod's
     // "modify during build" guard.
@@ -992,11 +1071,17 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// [connect] (host entering a room) and [setPublishEnabled] (listener
   /// promoted to speaker via stage approval).
   @visibleForTesting
-  Future<bool> ensureMicPermission() async {
+  Future<bool> ensureMicPermission({int? expectedGeneration}) async {
+    bool stale() =>
+        _disposed ||
+        !ref.mounted ||
+        (expectedGeneration != null &&
+            expectedGeneration != _connectGeneration);
     // 1. Check the current status without prompting the user.
     var status = permissionStatusSource != null
         ? await permissionStatusSource!()
         : await Permission.microphone.status;
+    if (stale()) return false;
 
     // Already granted — nothing to do.
     if (status.isGranted) {
@@ -1035,6 +1120,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     status = permissionRequestSource != null
         ? await permissionRequestSource!()
         : await Permission.microphone.request();
+    if (stale()) return false;
     if (status.isGranted) return true;
 
     // Denied after request. On Android this may still become permanently

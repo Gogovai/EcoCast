@@ -198,15 +198,24 @@ class WalletNotifier extends Notifier<WalletState> {
     try {
       final result = await _repo.requestWithdrawal(request);
       if (result.success) {
-        final balance = await _repo.getBalance();
-        final history = await _repo.getWithdrawalHistory();
-        final transactions = await _repo.getTransactions();
-        state = state.copyWith(
-          balance: balance,
-          history: history,
-          transactions: transactions,
-          isSubmitting: false,
-        );
+        // The withdrawal is accepted. A failed read must never invite the
+        // user to submit another withdrawal for the same funds.
+        try {
+          final balance = await _repo.getBalance();
+          final history = await _repo.getWithdrawalHistory();
+          final transactions = await _repo.getTransactions();
+          state = state.copyWith(
+            balance: balance,
+            history: history,
+            transactions: transactions,
+          );
+        } catch (_) {
+          final record = result.record;
+          if (record != null) {
+            state = state.copyWith(history: [record, ...state.history]);
+          }
+        }
+        state = state.copyWith(isSubmitting: false);
       } else {
         state = state.copyWith(isSubmitting: false);
       }
@@ -215,7 +224,7 @@ class WalletNotifier extends Notifier<WalletState> {
       state = state.copyWith(isSubmitting: false);
       return const WithdrawalResult(
         success: false,
-        message: 'Withdrawal could not be processed. Please try again.',
+        message: 'Could not confirm the withdrawal. Check your history before retrying.',
       );
     }
   }

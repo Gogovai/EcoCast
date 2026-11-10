@@ -38,12 +38,15 @@ class LiveReactionState {
 class LiveReactionNotifier extends Notifier<LiveReactionState> {
   StreamSubscription<List<LiveReaction>>? _sub;
   int _roomId = 0;
+  int _generation = 0;
+  Object? _lease;
 
   @override
   LiveReactionState build() {
     // Riverpod 3 Notifiers have no dispose hook — guarantee cleanup if this
     // notifier is ever recreated/invalidated.
     ref.onDispose(() {
+      _generation++;
       _sub?.cancel();
       _sub = null;
     });
@@ -51,18 +54,30 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
   }
 
   /// Subscribe to reactions for [roomId] (re-subscribes if the room changed).
-  void startListening(int roomId) {
-    if (_sub != null && _roomId == roomId) return;
+  void startListening(int roomId, {Object? lease}) {
+    if (_sub != null && _roomId == roomId) {
+      _lease = lease;
+      return;
+    }
     stopListening();
     _roomId = roomId;
-    _sub = ref
-        .read(reactionRepositoryProvider)
-        .reactionStream(roomId)
-        .listen(_onBatch);
+    _lease = lease;
+    final generation = _generation;
+    _sub = ref.read(reactionRepositoryProvider).reactionStream(roomId).listen((
+      batch,
+    ) {
+      if (ref.mounted && generation == _generation) _onBatch(batch);
+    });
   }
 
   /// Cancel the subscription and reset state (e.g. when leaving the room).
-  void stopListening() {
+  void stopListening({int? expectedRoomId, Object? expectedLease}) {
+    if ((expectedRoomId != null && expectedRoomId != _roomId) ||
+        (expectedLease != null && !identical(expectedLease, _lease)))
+      return;
+    _generation++;
+    _roomId = 0;
+    _lease = null;
     _sub?.cancel();
     _sub = null;
     try {
@@ -92,6 +107,7 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
   /// stream — no optimistic UI state to desync).
   void send(ReactionType type) {
     if (_roomId == 0) return;
+    final generation = _generation;
     final reaction = LiveReaction(
       id: DateTime.now().microsecondsSinceEpoch,
       type: type,
@@ -107,6 +123,7 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
     ref.read(reactionRepositoryProvider).sendReaction(_roomId, type).catchError(
       (Object error, StackTrace stack) {
         debugPrint('[live_reaction] send failed: $error\n$stack');
+        if (!ref.mounted || generation != _generation) return;
         final updatedCounts = Map<ReactionType, int>.from(state.counts);
         final current = updatedCounts[type] ?? 0;
         if (current <= 1) {

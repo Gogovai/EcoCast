@@ -71,13 +71,66 @@ void main() {
 
   // Fresh Hive boxes per test (delete any leftovers from prior runs).
   setUp(() async {
-    for (final area in CacheArea.values) {
-      if (Hive.isBoxOpen(area.boxName)) await Hive.box(area.boxName).close();
-      await Hive.deleteBoxFromDisk(area.boxName);
+    await Hive.close();
+    await for (final entry in tempDir.list()) {
+      await entry.delete(recursive: true);
     }
   });
 
   group('HiveOfflineCacheRepository', () {
+    test(
+      'account and guest caches never reuse private data or legacy boxes',
+      () async {
+        final legacy = await Hive.openBox<Map>(CacheArea.profile.boxName);
+        await legacy.put(
+          CacheArea.singleKey,
+          CachedEntry(
+            data: {'name': 'legacy owner'},
+            cachedAt: DateTime.now(),
+          ).toMap(),
+        );
+        final a = HiveOfflineCacheRepository(ownerId: 'account-a');
+        final b = HiveOfflineCacheRepository(ownerId: 'account-b');
+        final guest = HiveOfflineCacheRepository();
+        addTearDown(a.close);
+        addTearDown(b.close);
+        addTearDown(guest.close);
+        for (final area in [
+          CacheArea.profile,
+          CacheArea.settings,
+          CacheArea.history,
+        ]) {
+          await a.write(area, CacheArea.singleKey, {'private': 'A'});
+          expect(await b.readData(area, CacheArea.singleKey), isNull);
+          expect(await guest.readData(area, CacheArea.singleKey), isNull);
+        }
+        expect(
+          await b.readData(CacheArea.profile, CacheArea.singleKey),
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'retiring an account blocks late writes without closing its next handle',
+      () async {
+        final old = HiveOfflineCacheRepository(ownerId: 'account-a');
+        await old.write(CacheArea.history, 'history', {'owner': 'A'});
+        old.retire();
+        final returned = HiveOfflineCacheRepository(ownerId: 'account-a');
+        addTearDown(returned.close);
+        expect(await returned.readData(CacheArea.history, 'history'), {
+          'owner': 'A',
+        });
+        await expectLater(
+          old.write(CacheArea.history, 'late', {'owner': 'A'}),
+          throwsStateError,
+        );
+        await returned.write(CacheArea.history, 'fresh', {'owner': 'A'});
+        expect(await returned.count(CacheArea.history), 2);
+      },
+    );
+
     test('write/read round-trips JSON data', () async {
       final repo = HiveOfflineCacheRepository();
       addTearDown(repo.close);
@@ -227,6 +280,32 @@ void main() {
   });
 
   group('OfflineSyncCoordinator', () {
+    test(
+      'a fetch completing after an account switch cannot populate any cache',
+      () async {
+        final repo = HiveOfflineCacheRepository(ownerId: 'account-a');
+        addTearDown(repo.close);
+        final pending = Completer<Map<String, dynamic>?>();
+        final source = _DelayedProfileSource(pending.future);
+        var current = true;
+        final coordinator = OfflineSyncCoordinator(
+          cache: repo,
+          source: source,
+          isCurrentAccount: () => current,
+        );
+        addTearDown(coordinator.dispose);
+        final sync = coordinator.syncArea(CacheArea.profile);
+        current = false;
+        pending.complete({'name': 'A private profile'});
+        await sync;
+        expect(
+          await repo.readData(CacheArea.profile, CacheArea.singleKey),
+          isNull,
+        );
+        expect(await coordinator.syncArea(CacheArea.profile), SyncStatus.idle);
+      },
+    );
+
     test('syncArea fetches fresh data and clears dirty after push', () async {
       final repo = HiveOfflineCacheRepository();
       addTearDown(repo.close);
@@ -416,4 +495,11 @@ void main() {
       },
     );
   });
+}
+
+class _DelayedProfileSource extends CacheSyncSource {
+  _DelayedProfileSource(this.profile);
+  final Future<Map<String, dynamic>?> profile;
+  @override
+  Future<Map<String, dynamic>?> fetchProfile() => profile;
 }

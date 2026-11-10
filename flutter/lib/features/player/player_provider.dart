@@ -162,6 +162,11 @@ class PlayerState {
 }
 
 class PlayerNotifier extends Notifier<PlayerState> {
+  int _playbackRequest = 0;
+
+  bool _currentPlayback(int request) =>
+      ref.mounted && request == _playbackRequest;
+
   /// True once the current episode's play has been recorded (counts once).
   bool _playRecorded = false;
 
@@ -294,20 +299,24 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   /// Stops playback and clears the current episode — hides the mini player.
   void stop() {
+    _playbackRequest++;
     _cancelSleepTimer();
     _cancelAdSession();
     _playRecorded = false;
     _engineActive = false;
-    EcoCastAudioEngine.instance.stop();
+    unawaited(_enqueueEngineLoad(() => EcoCastAudioEngine.instance.stop()));
     state = const PlayerState(isPlaying: false);
   }
 
   /// Called after the player page loads to seed the initial podcast.
   Future<void> seed() async {
+    final request = ++_playbackRequest;
     final repo = ref.read(podcastRepositoryProvider);
     final podcasts = await repo.getPodcasts();
+    if (!_currentPlayback(request)) return;
     if (podcasts.isNotEmpty) {
       final episodes = await repo.getEpisodes(podcasts.first.id);
+      if (!_currentPlayback(request)) return;
       if (episodes.isNotEmpty) {
         await start(podcasts.first, episodes.first);
       } else {
@@ -320,6 +329,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   Future<void> start(Podcast podcast, Episode episode) async {
+    final request = ++_playbackRequest;
     _playRecorded = false;
     _cancelSleepTimer();
     _silenceGaps = const [];
@@ -331,9 +341,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
       intelligentSpeedEnabled: state.intelligentSpeedEnabled,
       error: null,
     );
-    await _restorePosition();
+    await _restorePosition(request);
+    if (!_currentPlayback(request)) return;
     final loaded = await _loadIntoEngine(podcast, episode);
-    if (!loaded || !ref.mounted) return;
+    if (!loaded || !_currentPlayback(request)) return;
     state = state.copyWith(isPlaying: true, clearError: true);
     _recordPlay();
     _recordEngagement('play');
@@ -351,6 +362,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     Episode episode,
     Duration position,
   ) async {
+    final request = ++_playbackRequest;
     _playRecorded = false;
     _cancelSleepTimer();
     _silenceGaps = const [];
@@ -367,7 +379,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       error: null,
     );
     final loaded = await _loadIntoEngine(podcast, episode);
-    if (!loaded || !ref.mounted) return;
+    if (!loaded || !_currentPlayback(request)) return;
     state = state.copyWith(isPlaying: true, clearError: true);
     _recordPlay();
     _recordEngagement('play');
@@ -377,6 +389,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   Future<void> setEpisode(Episode episode) async {
+    final request = ++_playbackRequest;
     _playRecorded = false;
     _cancelSleepTimer();
     _silenceGaps = const [];
@@ -384,9 +397,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final podcast = state.podcast;
     final shouldPlay = podcast != null;
     _engineActive = false;
-    unawaited(
-      _enqueueEngineLoad(() => EcoCastAudioEngine.instance.stop()),
-    );
+    unawaited(_enqueueEngineLoad(() => EcoCastAudioEngine.instance.stop()));
     state = PlayerState(
       podcast: podcast,
       episode: episode,
@@ -401,7 +412,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     );
     if (podcast == null || !shouldPlay) return;
     final loaded = await _loadIntoEngine(podcast, episode);
-    if (!loaded || !ref.mounted) return;
+    if (!loaded || !_currentPlayback(request)) return;
     state = state.copyWith(isPlaying: true, clearError: true);
     _recordPlay();
     _recordEngagement('play');
@@ -798,11 +809,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
 
-    state = state.copyWith(
-      currentAd: ad,
-      isPlayingAd: true,
-      isPlaying: false,
-    );
+    state = state.copyWith(currentAd: ad, isPlayingAd: true, isPlaying: false);
 
     try {
       final adRepo = ref.read(adRepositoryProvider);
@@ -826,11 +833,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (!ref.mounted) return;
     state = completed
         ? const PlayerState(isPlaying: false)
-        : state.copyWith(
-            currentAd: null,
-            isPlayingAd: false,
-            isPlaying: false,
-          );
+        : state.copyWith(currentAd: null, isPlayingAd: false, isPlaying: false);
   }
 
   /// Handles a user click/tap on the currently-playing ad overlay.
@@ -876,10 +879,21 @@ class PlayerNotifier extends Notifier<PlayerState> {
   /// for this episode, not the resume that the ad was about to perform.
   Future<bool> _loadIntoEngine(Podcast podcast, Episode episode) {
     _cancelAdSession();
-    return _enqueueEngineLoad(() => _loadIntoEngineNow(podcast, episode));
+    final request = _playbackRequest;
+    final session = _adSession;
+    return _enqueueEngineLoad(
+      () => _loadIntoEngineNow(podcast, episode, request, session),
+    );
   }
 
-  Future<bool> _loadIntoEngineNow(Podcast podcast, Episode episode) async {
+  Future<bool> _loadIntoEngineNow(
+    Podcast podcast,
+    Episode episode,
+    int request,
+    int session,
+  ) async {
+    bool current() => _currentPlayback(request) && session == _adSession;
+    if (!current()) return false;
     _engineActive = false;
     final audioUrl = episode.audioUrl;
     if (audioUrl == null || audioUrl.isEmpty) {
@@ -890,6 +904,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final engine = EcoCastAudioEngine.instance;
     try {
       await engine.init();
+      if (!current()) return false;
       final handler = engine.handler;
       if (handler == null) {
         _setPlaybackFailure('Audio playback is unavailable on this device.');
@@ -906,6 +921,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       } catch (_) {
         queue = [episode];
       }
+      if (!current()) return false;
       if (!queue.any((e) => e.id == episode.id)) queue = [episode, ...queue];
 
       final streamable = queue
@@ -945,10 +961,15 @@ class PlayerNotifier extends Notifier<PlayerState> {
             if (path.isEmpty || path.contains('..')) {
               throw StateError('Invalid premium audio reference.');
             }
-            url = await client.storage.from('premium-audio').createSignedUrl(path, 3600);
+            url = await client.storage
+                .from('premium-audio')
+                .createSignedUrl(path, 3600);
+            if (!current()) return false;
           } catch (_) {
             if (item.id == episode.id) {
-              throw StateError('Premium access is unavailable or your subscription has expired.');
+              throw StateError(
+                'Premium access is unavailable or your subscription has expired.',
+              );
             }
             // A denied premium item must not prevent free episodes in the
             // same queue from playing.
@@ -957,7 +978,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
         }
         resolved.add((episode: item, url: url));
       }
-      final startIndex = resolved.indexWhere((entry) => entry.episode.id == episode.id);
+      final startIndex = resolved.indexWhere(
+        (entry) => entry.episode.id == episode.id,
+      );
+      if (!current()) return false;
       if (startIndex < 0) {
         throw StateError('You do not have access to this episode.');
       }
@@ -972,6 +996,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
             durationSeconds: entry.episode.durationSeconds,
           ),
       ], startIndex: startIndex);
+      if (!current()) return false;
 
       // Re-apply the user's transport settings.
       await handler.applyTransport(
@@ -984,6 +1009,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
         },
       );
 
+      if (!current()) return false;
       _engineActive = true;
 
       // Restore the resume position (already restored into state).
@@ -991,10 +1017,13 @@ class PlayerNotifier extends Notifier<PlayerState> {
       if (resume >= 30) {
         await engine.seek(Duration(seconds: resume));
       }
+      if (!current()) return false;
       await handler.play();
+      if (!current()) return false;
       _engineActive = true;
       return true;
     } catch (e) {
+      if (!current()) return false;
       debugPrint('[player] engine load failed: $e');
       _engineActive = false;
       _setPlaybackFailure(
@@ -1026,14 +1055,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
   }
 
-  Future<void> _restorePosition() async {
+  Future<void> _restorePosition(int request) async {
     final episode = state.episode;
     final episodeId = episode?.id;
     if (episodeId == null) return;
     try {
       final repo = ref.read(podcastRepositoryProvider);
       final resume = await repo.getResumePosition(episodeId);
-      if (!ref.mounted) return;
+      if (!_currentPlayback(request)) return;
       final max = state.durationSeconds;
       final seconds = resume.inSeconds.clamp(0, max);
       // Only restore meaningful progress (>= 30s) so episodes don't restart

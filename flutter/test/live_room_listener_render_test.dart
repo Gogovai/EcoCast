@@ -20,6 +20,7 @@ import 'package:ecocast/features/live/live_host_data.dart';
 import 'package:ecocast/features/live/live_reaction.dart';
 import 'package:ecocast/features/live/live_room_screen.dart';
 import 'package:ecocast/features/live/live_voice_service.dart';
+import 'package:ecocast/features/live/creator/creator_live_room_layout.dart';
 import 'package:ecocast/repositories/authentication_repository.dart';
 import 'package:ecocast/repositories/gift_repository.dart';
 import 'package:ecocast/repositories/live_host_repository.dart';
@@ -61,6 +62,9 @@ class _FakeLiveRepository implements LiveRepository {
 
   @override
   Future<void> leaveRoom(int roomId) async {}
+
+  @override
+  Future<void> heartbeatRoom(int roomId) async {}
 
   @override
   Future<String?> roomUuid(int publicId) async => null;
@@ -213,6 +217,29 @@ class _StubLiveHostRepository implements LiveHostRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _PendingEndHostRepository extends _StubLiveHostRepository {
+  final end = Completer<LiveHostState>();
+  int endCalls = 0;
+
+  @override
+  Future<LiveHostState> endLive(int roomId) {
+    endCalls++;
+    return end.future;
+  }
+}
+
+class _TrackingReactionRepository extends _StubReactionRepository {
+  int subscriptions = 0;
+  int cancellations = 0;
+
+  @override
+  Stream<List<LiveReaction>> reactionStream(int roomId) =>
+      StreamController<List<LiveReaction>>(
+        onListen: () => subscriptions++,
+        onCancel: () => cancellations++,
+      ).stream;
+}
+
 /// The room header and stage read the room gift totals stream; with no client
 /// configured the real provider throws, so the room would surface a provider
 /// error rather than rendering. Stub the stream instead.
@@ -247,6 +274,7 @@ class _FailedLiveVoiceNotifier extends LiveVoiceNotifier {
     int roomId, {
     required bool canPublish,
     bool forceReconnect = false,
+    Object? lease,
     required AppUser user,
   }) async {
     throw StateError('LiveKit connection failed');
@@ -276,6 +304,8 @@ Future<void> _pumpRoom(
   required LiveRepository repo,
   int? roomId,
   Size viewport = const Size(390, 844),
+  LiveHostRepository? hostRepository,
+  ReactionRepository? reactionRepository,
 }) async {
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1.0;
@@ -285,9 +315,13 @@ Future<void> _pumpRoom(
   final container = ProviderContainer(
     overrides: [
       liveRepositoryProvider.overrideWithValue(repo),
-      liveHostRepositoryProvider.overrideWithValue(_StubLiveHostRepository()),
+      liveHostRepositoryProvider.overrideWithValue(
+        hostRepository ?? _StubLiveHostRepository(),
+      ),
       liveCommentRepositoryProvider.overrideWithValue(comments),
-      reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
+      reactionRepositoryProvider.overrideWithValue(
+        reactionRepository ?? _StubReactionRepository(),
+      ),
       giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
       currentUserProvider.overrideWithValue(
         const AppUser(
@@ -326,6 +360,100 @@ Future<void> _unmount(WidgetTester tester) async {
 }
 
 void main() {
+  for (final viewport in [const Size(320, 480), const Size(844, 390)]) {
+    testWidgets('creator controls remain accessible at $viewport', (
+      tester,
+    ) async {
+      await _pumpRoom(
+        tester,
+        repo: _FakeLiveRepository(ownerError: false, ownerId: 'user-1'),
+        viewport: viewport,
+      );
+      expect(find.byType(CreatorLiveRoomLayout), findsOneWidget);
+      expect(find.text('End'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('End')).bottom,
+        lessThanOrEqualTo(viewport.height),
+      );
+      expect(tester.takeException(), isNull);
+      await _unmount(tester);
+    });
+  }
+
+  testWidgets('creator composer stays above the keyboard in a short window', (
+    tester,
+  ) async {
+    const viewport = Size(640, 390);
+    await _pumpRoom(
+      tester,
+      repo: _FakeLiveRepository(ownerError: false, ownerId: 'user-1'),
+      viewport: viewport,
+    );
+    await tester.tap(find.text('Comment'));
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+    await tester.pump();
+    final composer = find.byType(TextField).first;
+    expect(
+      tester.getRect(composer).bottom,
+      lessThanOrEqualTo(viewport.height - 220),
+    );
+    expect(tester.takeException(), isNull);
+    await _unmount(tester);
+  });
+
+  testWidgets(
+    'room disposal cancels subscriptions without a disposed WidgetRef',
+    (tester) async {
+      final reactions = _TrackingReactionRepository();
+      await _pumpRoom(
+        tester,
+        repo: _FakeLiveRepository(ownerError: false, ownerId: 'someone-else'),
+        reactionRepository: reactions,
+      );
+      expect(reactions.subscriptions, 1);
+      await _unmount(tester);
+      expect(reactions.cancellations, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'host ending is single-flight and a failed room close keeps the room usable',
+    (tester) async {
+      final host = _PendingEndHostRepository();
+      await _pumpRoom(
+        tester,
+        repo: _FakeLiveRepository(ownerError: false, ownerId: 'user-1'),
+        hostRepository: host,
+      );
+      final layout = tester.widget<CreatorLiveRoomLayout>(
+        find.byType(CreatorLiveRoomLayout),
+      );
+      final firstEnd = layout.onEndRequest();
+      final secondEnd = layout.onEndRequest();
+      await tester.pump();
+      expect(host.endCalls, 1);
+      expect(
+        find.text('Ending live room and saving recording…'),
+        findsOneWidget,
+      );
+      host.end.completeError(StateError('offline'));
+      await Future.wait([firstEnd, secondEnd]);
+      await tester.pump();
+      expect(find.text('Ending live room and saving recording…'), findsNothing);
+      expect(find.byType(CreatorLiveRoomLayout), findsOneWidget);
+      expect(
+        find.text(
+          'Could not confirm the room ended. Check your connection and retry.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await _unmount(tester);
+    },
+  );
+
   testWidgets('listener room keeps controls visible in a short viewport', (
     tester,
   ) async {

@@ -36,6 +36,17 @@ class PaymentUnavailableException implements Exception {
   String toString() => message;
 }
 
+/// A hosted Stripe session must open only the provider's HTTPS checkout page.
+String validatedCheckoutUrl(String value) {
+  final uri = Uri.tryParse(value);
+  if (uri == null || uri.scheme != 'https' ||
+      uri.host != 'checkout.stripe.com' || uri.userInfo.isNotEmpty ||
+      (uri.hasPort && uri.port != 443) || uri.path.isEmpty) {
+    throw const PaymentUnavailableException('Checkout did not return a valid payment page.');
+  }
+  return value;
+}
+
 // Ã¢â€â‚¬Ã¢â€â‚¬ Mock implementation (demo mode / widget tests) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Demo implementation Ã¢â‚¬â€ returns a demo Checkout URL. Real money never
@@ -56,15 +67,20 @@ class SupabasePaymentRepository implements PaymentRepository {
       final result = await _client.functions.invoke('stripe-checkout', body: body);
       final data = result.data;
       if (data is Map && data['url'] is String) {
-        return data['url'] as String;
+        return validatedCheckoutUrl(data['url'] as String);
       }
       throw const PaymentUnavailableException(
         'The checkout session did not return a URL.',
       );
+    } on PaymentUnavailableException {
+      rethrow;
+    } on FunctionException catch (error) {
+      if (error.status == 503) throw const PaymentUnavailableException();
+      throw const PaymentUnavailableException('Checkout could not start. Check your connection and try again.');
     } catch (_) {
       // The Edge Function is not deployed or the provider is unconfigured Ã¢â‚¬â€
       // surface a graceful message instead of a hard failure.
-      throw const PaymentUnavailableException();
+      throw const PaymentUnavailableException('Checkout could not start. Check your connection and try again.');
     }
   }
 

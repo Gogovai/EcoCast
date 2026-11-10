@@ -3,7 +3,7 @@ set -e
 
 # Install Flutter
 # Keep the local build toolchain aligned with .github/workflows/ci.yml.
-git clone https://github.com/flutter/flutter.git -b 3.47.2 --depth 1 /tmp/flutter
+git clone https://github.com/flutter/flutter.git -b 3.47.6 --depth 1 /tmp/flutter
 export PATH="/tmp/flutter/bin:$PATH"
 
 # Disable analytics
@@ -50,3 +50,7 @@ fi
 flutter build web --release \
   --no-tree-shake-icons \
   "${DEFINES[@]}"
+
+# Publish app-link association files only when actual release signing IDs
+# were provided. These assets must be copied after Flutter's web build.
+node tool/generate_web_associations.mjs build/web

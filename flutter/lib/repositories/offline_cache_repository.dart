@@ -7,6 +7,7 @@ import 'package:hive/hive.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
+import 'authentication_repository.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // Offline cache repository (Hive).
@@ -232,6 +233,28 @@ abstract class OfflineCacheRepository {
 /// Hive-backed implementation. One box per [CacheArea]; values are plain
 /// JSON stored natively by Hive (no codegen adapters).
 class HiveOfflineCacheRepository implements OfflineCacheRepository {
+  HiveOfflineCacheRepository({String? ownerId})
+    : namespace = ownerId == null
+          ? 'guest_v2'
+          : 'account_v2_${ownerId.codeUnits.map((unit) => unit.toRadixString(16).padLeft(4, '0')).join()}';
+
+  /// Immutable ownership: an old request can never write into a new account.
+  /// Legacy unscoped boxes are deliberately not adopted by any account.
+  final String namespace;
+  bool _retired = false;
+
+  void _ensureActive() {
+    if (_retired) throw StateError('This account cache has been retired.');
+  }
+
+  /// Provider replacement retires access without closing Hive's shared box.
+  /// A rapid A → B → A switch may already have another handle to that box.
+  void retire() {
+    if (_retired) return;
+    _retired = true;
+    unawaited(_changes.close());
+  }
+
   final Map<CacheArea, Box> _boxes = {};
   final StreamController<CacheChange> _changes =
       StreamController<CacheChange>.broadcast();
@@ -243,9 +266,11 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
   }
 
   Future<Box> _boxFor(CacheArea area) async {
+    _ensureActive();
     final existing = _boxes[area];
     if (existing != null && existing.isOpen) return existing;
-    final box = await Hive.openBox<Map>(area.boxName);
+    final box = await Hive.openBox<Map>('${area.boxName}_$namespace');
+    _ensureActive();
     _boxes[area] = box;
     return box;
   }
@@ -253,6 +278,7 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
   @override
   Future<CachedEntry<T>?> read<T>(CacheArea area, String key) async {
     final box = await _boxFor(area);
+    _ensureActive();
     final raw = box.get(key);
     if (raw == null) return null;
     return CachedEntry<T>.fromMap(raw);
@@ -274,6 +300,7 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
     String? etag,
   }) async {
     final box = await _boxFor(area);
+    _ensureActive();
     final effectiveTtl = ttl ?? area.defaultTtl;
     final expiresAt = effectiveTtl > Duration.zero
         ? DateTime.now().add(effectiveTtl)
@@ -286,12 +313,13 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
       etag: etag,
     );
     await box.put(key, entry.toMap());
-    _changes.add(CacheChange(area, key, CacheChangeType.write));
+    if (!_retired) _changes.add(CacheChange(area, key, CacheChangeType.write));
   }
 
   @override
   Future<void> setDirty(CacheArea area, String key, {bool dirty = true}) async {
     final box = await _boxFor(area);
+    _ensureActive();
     final raw = box.get(key);
     if (raw == null) return;
     final entry = CachedEntry<dynamic>.fromMap(raw);
@@ -312,15 +340,20 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
   @override
   Future<void> remove(CacheArea area, String key) async {
     final box = await _boxFor(area);
+    _ensureActive();
     await box.delete(key);
-    _changes.add(CacheChange(area, key, CacheChangeType.delete));
+    if (!_retired) _changes.add(CacheChange(area, key, CacheChangeType.delete));
   }
 
   @override
   Future<void> clearArea(CacheArea area) async {
     final box = await _boxFor(area);
+    _ensureActive();
     await box.clear();
-    _changes.add(CacheChange(area, CacheArea.singleKey, CacheChangeType.clear));
+    if (!_retired)
+      _changes.add(
+        CacheChange(area, CacheArea.singleKey, CacheChangeType.clear),
+      );
   }
 
   @override
@@ -339,18 +372,21 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
   @override
   Future<List<String>> keys(CacheArea area) async {
     final box = await _boxFor(area);
+    _ensureActive();
     return box.keys.cast<String>().toList();
   }
 
   @override
   Future<int> count(CacheArea area) async {
     final box = await _boxFor(area);
+    _ensureActive();
     return box.length;
   }
 
   @override
   Future<List<CachedEntry<dynamic>>> dirtyEntries(CacheArea area) async {
     final box = await _boxFor(area);
+    _ensureActive();
     final dirty = <CachedEntry<dynamic>>[];
     for (final key in box.keys) {
       final entry = CachedEntry<dynamic>.fromMap(box.get(key) as Map);
@@ -364,11 +400,11 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
 
   @override
   Future<void> close() async {
+    retire();
     for (final box in _boxes.values) {
       if (box.isOpen) await box.close();
     }
     _boxes.clear();
-    await _changes.close();
   }
 }
 
@@ -490,8 +526,12 @@ class CacheSyncSource {
 /// repository (home / discover collections) return `null`, which makes the
 /// coordinator keep the existing cached copy.
 class SupabaseCacheSyncSource extends CacheSyncSource {
-  SupabaseCacheSyncSource({SupabaseClient? client})
-    : _client = client ?? Supabase.instance.client;
+  SupabaseCacheSyncSource({SupabaseClient? client, String? ownerId})
+    : _client = client ?? Supabase.instance.client,
+      _ownerId =
+          ownerId ?? (client ?? Supabase.instance.client).auth.currentUser?.id;
+
+  final String? _ownerId;
 
   final SupabaseClient _client;
 
@@ -571,25 +611,25 @@ class SupabaseCacheSyncSource extends CacheSyncSource {
 
   @override
   Future<Map<String, dynamic>?> fetchProfile() async {
-    final user = _client.auth.currentUser;
-    if (user == null) return null;
+    final ownerId = _ownerId;
+    if (ownerId == null || _client.auth.currentUser?.id != ownerId) return null;
     return _client
         .from('profiles')
         .select(
-          'id,display_name,username,bio,avatar_url,cover_url,website,contact_email,country,created_at',
+          'id,display_name,username,bio,avatar_url,cover_url,website,country,created_at',
         )
-        .eq('id', user.id)
+        .eq('id', ownerId)
         .maybeSingle();
   }
 
   @override
   Future<Map<String, dynamic>?> fetchSettings() async {
-    final user = _client.auth.currentUser;
-    if (user == null) return null;
+    final ownerId = _ownerId;
+    if (ownerId == null || _client.auth.currentUser?.id != ownerId) return null;
     return _client
         .from('settings')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', ownerId)
         .maybeSingle();
   }
 }
@@ -607,11 +647,15 @@ class OfflineSyncCoordinator {
     required this.cache,
     required this.source,
     NetworkStatus? network,
-  }) : _network = network ?? DefaultNetworkStatus();
+    bool Function()? isCurrentAccount,
+  }) : _network = network ?? DefaultNetworkStatus(),
+       _isCurrentAccount = isCurrentAccount ?? (() => true);
 
   final OfflineCacheRepository cache;
   final CacheSyncSource source;
   final NetworkStatus _network;
+  final bool Function() _isCurrentAccount;
+  bool get _isActive => !_disposed && _isCurrentAccount();
 
   /// Current sync status (listenable).
   final ValueNotifier<SyncStatus> status = ValueNotifier(SyncStatus.idle);
@@ -625,22 +669,23 @@ class OfflineSyncCoordinator {
   /// [syncAll] may still be awaiting when [dispose] runs, and writing to a
   /// disposed [ValueNotifier] throws.
   void _setStatus(SyncStatus value) {
-    if (_disposed) return;
+    if (!_isActive) return;
     status.value = value;
   }
 
   /// Start watching connectivity and auto-syncing on reconnect.
   Future<void> start() async {
-    if (_started) return;
+    if (_started || !_isActive) return;
     _started = true;
     await cache.init();
+    if (!_isActive) return;
     _lastOnline = _network.isOnline;
     if (!_lastOnline) _setStatus(SyncStatus.offline);
     _subscription = _network.onChanged.listen(_onNetworkChanged);
   }
 
   void _onNetworkChanged(bool online) {
-    if (_disposed) return;
+    if (!_isActive) return;
     if (online == _lastOnline) return;
     _lastOnline = online;
     if (online) {
@@ -652,17 +697,18 @@ class OfflineSyncCoordinator {
 
   /// Refresh every area, then report the overall outcome.
   Future<SyncStatus> syncAll() async {
-    if (_disposed) return SyncStatus.idle;
+    if (!_isActive) return SyncStatus.idle;
     if (status.value == SyncStatus.syncing) return status.value;
     _setStatus(SyncStatus.syncing);
     var failed = false;
     var skipped = false;
     for (final area in CacheArea.values) {
+      if (!_isActive) return SyncStatus.idle;
       final result = await syncArea(area);
       if (result == SyncStatus.failed) failed = true;
       if (result == SyncStatus.skipped) skipped = true;
     }
-    if (_disposed) return SyncStatus.idle;
+    if (!_isActive) return SyncStatus.idle;
     _setStatus(
       failed
           ? SyncStatus.failed
@@ -676,10 +722,13 @@ class OfflineSyncCoordinator {
   /// Refresh one area: push its dirty entries (user-owned), then re-fetch
   /// and overwrite the cache when the source serves fresh data.
   Future<SyncStatus> syncArea(CacheArea area) async {
+    if (!_isActive) return SyncStatus.idle;
     try {
       if (area.isUserOwned) {
         for (final entry in await cache.dirtyEntries(area)) {
+          if (!_isActive) return SyncStatus.idle;
           final acknowledged = await source.pushDirty(area, entry);
+          if (!_isActive) return SyncStatus.idle;
           if (!acknowledged) return SyncStatus.failed;
           await cache.setDirty(area, _entryKey(area, entry), dirty: false);
         }
@@ -700,8 +749,10 @@ class OfflineSyncCoordinator {
   }
 
   Future<bool> _fetchAndStore(CacheArea area, String key) async {
+    if (!_isActive) return false;
     final fresh = await _fetch(area, key);
-    if (fresh == null) return false; // Keep the cached copy when not refreshed.
+    if (!_isActive || fresh == null)
+      return false; // Keep the cached copy when not refreshed.
     await cache.write<Map<String, dynamic>>(area, key, fresh, dirty: false);
     return true;
   }
@@ -728,6 +779,7 @@ class OfflineSyncCoordinator {
       CacheArea.singleKey;
 
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
     await _subscription?.cancel();
     status.dispose();
@@ -738,8 +790,9 @@ class OfflineSyncCoordinator {
 
 /// App-wide offline cache (Hive-backed).
 final offlineCacheRepositoryProvider = Provider<OfflineCacheRepository>((ref) {
-  final repo = HiveOfflineCacheRepository();
-  ref.onDispose(() => repo.close());
+  final ownerId = ref.watch(currentUserProvider.select((user) => user?.id));
+  final repo = HiveOfflineCacheRepository(ownerId: ownerId);
+  ref.onDispose(repo.retire);
   return repo;
 });
 
@@ -748,16 +801,22 @@ final offlineCacheRepositoryProvider = Provider<OfflineCacheRepository>((ref) {
 /// otherwise a no-op source keeps the cache read-only. Connectivity comes
 /// from the `connectivity_plus` plugin (falls back to "always online").
 final offlineSyncCoordinatorProvider = Provider<OfflineSyncCoordinator>((ref) {
+  final ownerId = ref.watch(currentUserProvider.select((user) => user?.id));
   final client = SupabaseConfig.tryResolveClient();
   final network = ConnectivityPlusNetworkStatus();
   ref.onDispose(() => network.dispose());
   final coordinator = OfflineSyncCoordinator(
     cache: ref.watch(offlineCacheRepositoryProvider),
     source: client != null
-        ? SupabaseCacheSyncSource(client: client)
+        ? SupabaseCacheSyncSource(client: client, ownerId: ownerId)
         : CacheSyncSource(),
     network: network,
+    isCurrentAccount: () =>
+        ref.mounted &&
+        ref.read(currentUserProvider)?.id == ownerId &&
+        (client == null || client.auth.currentUser?.id == ownerId),
   );
+  unawaited(coordinator.start().catchError((Object _) {}));
   ref.onDispose(() => coordinator.dispose());
   return coordinator;
 });
