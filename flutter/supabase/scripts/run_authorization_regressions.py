@@ -186,11 +186,11 @@ def main():
                     if not failures:
                         raise RuntimeError(f"{test}: original insecure schema unexpectedly passed")
                     print(f"Before fixes: {test}: {len(failures)} expected security failures")
-            sql(migration("20261109170128_secure_creator_authorization.sql"))
-            sql(migration("20261109170533_require_existing_account_for_storage_access.sql"))
+            sql(migration("20261110104854_secure_creator_authorization.sql"))
+            sql(migration("20261110104944_require_existing_account_for_storage_access.sql"))
             if args.reapply:
-                sql(migration("20261109170128_secure_creator_authorization.sql"))
-                sql(migration("20261109170533_require_existing_account_for_storage_access.sql"))
+                sql(migration("20261110104854_secure_creator_authorization.sql"))
+                sql(migration("20261110104944_require_existing_account_for_storage_access.sql"))
             for test in tests + ["premium_creator_badge_test.sql"]:
                 output = sql((SUPABASE / "tests" / test).read_text())
                 if re.search(r"^not ok |^# Looks like", output, re.MULTILINE):

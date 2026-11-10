@@ -22,7 +22,7 @@ run_sql() { docker exec -i "$container_name" psql -U postgres -d "$test_database
 run_sql < "$supabase_dir/tests/fixtures/discovery_bootstrap.sql" >/dev/null
 for migration in \
   20261018061959_aggregate_public_trending_searches.sql \
-  20261109170113_protect_personal_feed_and_discovery_aggregates.sql \
+  20261110104816_protect_personal_feed_and_discovery_aggregates.sql \
   20261109171228_protect_public_topic_aggregates.sql; do
   run_sql < "$supabase_dir/migrations/$migration" >/dev/null
   # The pending files must be safe to reapply after a failed transaction/review.

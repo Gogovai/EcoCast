@@ -1,6 +1,6 @@
 # EcoCast web-first audit repair status — 9 November 2026
 
-> **Historical snapshot — superseded 10 November 2026.** Use [the current application audit and release gates](FULL_APP_AUDIT_2026-11-10.md) for the integrated repair scope, validation state and deployment dependencies. The 242-test count and production observations below describe the earlier run. Eight additional SQL migrations remain unapplied, and final source verification and remaining hosted-service checks are tracked in the current report. Payments are now explicitly authorized in scope; the former no-payment-modification restriction no longer applies.
+> **Historical snapshot — superseded 10 November 2026.** Use [the current application audit and release gates](FULL_APP_AUDIT_2026-11-10.md) for the integrated repair scope, validation state and deployment dependencies. The 242-test count and production observations below describe the earlier run. Three subsequent security migrations are applied and five additional SQL migrations remain pending; final verification and hosted-service checks are tracked in the current report. Payments are now explicitly authorized in scope; the former no-payment-modification restriction no longer applies.
 
 **Branch:** `fix/general-audit-security-release-20261109`  
 **PR:** [#84](https://github.com/Gogovai/EcoCast/pull/84)  

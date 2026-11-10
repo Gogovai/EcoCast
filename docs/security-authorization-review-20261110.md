@@ -1,5 +1,7 @@
 # EcoCast authorization differential review — 2026-11-10
 
+> Subsequent release update: the feed/privacy, creator and Storage migrations were applied after Supabase confirmation; their local filenames match hosted versions `20261110104816`, `20261110104854` and `20261110104944`, with identical reviewed SQL bytes. The public-topic migration was declined at confirmation and remains pending. See [the production post-check record](production/SECURITY_DEPLOYMENT_2026-11-10.md). The review/preflight statements below describe their original pre-apply point in time.
+
 ## Decision and scope
 
 The four security migrations below are verified locally and ready for independent
@@ -22,9 +24,9 @@ this decision.
 
 | Migration | Concrete effect | Direct application consumers |
 | --- | --- | --- |
-| `20261109170113_protect_personal_feed_and_discovery_aggregates.sql` | Cache only ranking IDs/scores, recheck current visibility on each feed read, use explicit public projections, limit public aggregate counts and search suggestions | Seven RPCs; nine callsites across podcast/live/profile/creator repositories |
-| `20261109170128_secure_creator_authorization.sql` | Signup always provisions Listener; only safe creator settings columns remain client writable | Signup trigger; creator profile upsert at `creator_profile_repository.dart:542`; eight creator-profile reads remain allowed |
-| `20261109170533_require_existing_account_for_storage_access.sql` | Restrictive policy requires the JWT subject to still exist in Auth, in addition to existing owner/subscriber/reviewer permissions | Every authenticated Storage operation; anon public reads and service-role access retain their existing permissions |
+| `20261110104816_protect_personal_feed_and_discovery_aggregates.sql` | Cache only ranking IDs/scores, recheck current visibility on each feed read, use explicit public projections, limit public aggregate counts and search suggestions | Seven RPCs; nine callsites across podcast/live/profile/creator repositories |
+| `20261110104854_secure_creator_authorization.sql` | Signup always provisions Listener; only safe creator settings columns remain client writable | Signup trigger; creator profile upsert at `creator_profile_repository.dart:542`; eight creator-profile reads remain allowed |
+| `20261110104944_require_existing_account_for_storage_access.sql` | Restrictive policy requires the JWT subject to still exist in Auth, in addition to existing owner/subscriber/reviewer permissions | Every authenticated Storage operation; anon public reads and service-role access retain their existing permissions |
 | `20261109171228_protect_public_topic_aggregates.sql` | Hide raw search counters, restrict topic maintenance and rebuild public-only tags; refresh on visibility, publication, tag, parent and deletion changes | Three maintenance functions and two triggers; search, topic and trending RPC consumers |
 
 Historical context: the original signup function came from `20260804000000_connect_user_profiles.sql`;
@@ -88,7 +90,7 @@ be retained by the release owner until post-release verification is complete.
    state if another release has touched them. Review payment/comment/Scripture
    separately; do not include those files in an unrelated privacy rollout.
 2. Apply each migration transactionally through the normal migration mechanism,
-   in timestamp order. `170113` intentionally deletes only the derived
+   in timestamp order. The feed/privacy migration intentionally deletes only the derived
    recommendation cache; it regenerates on reads. `171228` rebuilds only the
    derived hashtag index. No source media, searches, listening data, users or
    billing records are deleted or rewritten.
