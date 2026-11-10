@@ -1950,9 +1950,12 @@ class SupabasePodcastRepository implements PodcastRepository {
 
   @override
   Future<void> toggleDownload(int episodeId) async {
+    final uid = _userId;
     final uuid = await _episodeUuidByPublicId(episodeId);
     if (uuid == null) return;
-    final uid = _userId;
+    if (_client.auth.currentUser?.id != uid) {
+      throw StateError('The download account changed.');
+    }
     final existing = await _client
         .from('episode_downloads')
         .select('episode_id')
@@ -1960,6 +1963,9 @@ class SupabasePodcastRepository implements PodcastRepository {
         .eq('episode_id', uuid)
         .limit(1)
         .maybeSingle();
+    if (_client.auth.currentUser?.id != uid) {
+      throw StateError('The download account changed.');
+    }
     if (existing != null) {
       await _client
           .from('episode_downloads')

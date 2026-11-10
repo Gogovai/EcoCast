@@ -1,0 +1,3 @@
+
+# Preserve pinned upstream skill bytes, including original Markdown spacing.
+.agents/skills/** -whitespace

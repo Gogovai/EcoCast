@@ -45,7 +45,9 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
   @override
   void initState() {
     super.initState();
-    _selectedMethodId = widget.methods.isNotEmpty ? widget.methods.first.id : '';
+    _selectedMethodId = widget.methods.isNotEmpty
+        ? widget.methods.first.id
+        : '';
   }
 
   static const _quickAmounts = [25.0, 50.0, 100.0, 250.0];
@@ -59,7 +61,10 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
   double get _amount => double.tryParse(_amountController.text) ?? 0;
 
   bool get _valid =>
-      _amount > 0 && _amount <= widget.balance.available && _selectedMethodId.isNotEmpty;
+      widget.balance.canWithdraw &&
+      _amount > 0 &&
+      _amount <= widget.balance.available &&
+      _selectedMethodId.isNotEmpty;
 
   WithdrawalMethod? get _selectedMethod => widget.methods.isEmpty
       ? null
@@ -68,7 +73,7 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
           orElse: () => widget.methods.first,
         );
 
-Future<void> _submit() async {
+  Future<void> _submit() async {
     if (!_valid || _submitting) return;
     setState(() {
       _submitting = true;
@@ -96,12 +101,48 @@ Future<void> _submit() async {
     final textSecondary = AppColors.darkTextSecondary;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         decoration: sheet,
         child: SafeArea(
           top: false,
-          child: _result != null && _result!.success
+          child: !widget.balance.canWithdraw
+              ? Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.lock_outline_rounded,
+                        size: 32,
+                        color: AppColors.gold,
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      Text(
+                        'Cash payouts unavailable',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.darkTextPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      Text(
+                        WalletBalance.payoutNotice,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.darkTextSecondary),
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      Text(
+                        'Available: ${widget.balance.availableLabel}',
+                        style: TextStyle(color: AppColors.darkTextPrimary),
+                      ),
+                    ],
+                  ),
+                )
+              : _result != null && _result!.success
               ? _buildSuccess(textPrimary, textSecondary)
               : _buildForm(textPrimary, textSecondary),
         ),
@@ -111,7 +152,12 @@ Future<void> _submit() async {
 
   Widget _buildForm(Color textPrimary, Color textSecondary) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.s, AppSpacing.xl, AppSpacing.xxl),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.s,
+        AppSpacing.xl,
+        AppSpacing.xxl,
+      ),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +179,10 @@ Future<void> _submit() async {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s,
+                    vertical: AppSpacing.xxs,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.eco.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(AppRadius.s),
@@ -155,7 +204,9 @@ Future<void> _submit() async {
             // Amount input
             TextField(
               controller: _amountController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
               ],
@@ -174,10 +225,15 @@ Future<void> _submit() async {
                   color: textSecondary,
                 ),
                 hintText: '0.00',
-                hintStyle: TextStyle(color: textSecondary.withValues(alpha: 0.4)),
+                hintStyle: TextStyle(
+                  color: textSecondary.withValues(alpha: 0.4),
+                ),
                 filled: true,
                 fillColor: Colors.white.withValues(alpha: 0.06),
-                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.l, vertical: AppSpacing.mPlus),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.l,
+                  vertical: AppSpacing.mPlus,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadius.m),
                   borderSide: BorderSide.none,
@@ -201,7 +257,10 @@ Future<void> _submit() async {
                       setState(() {});
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.s),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.m,
+                        vertical: AppSpacing.s,
+                      ),
                       decoration: BoxDecoration(
                         color: (_amount == q)
                             ? AppColors.eco.withValues(alpha: 0.2)
@@ -239,7 +298,8 @@ Future<void> _submit() async {
               ),
             ),
             const SizedBox(height: AppSpacing.m),
-            for (final m in widget.methods) _buildMethodTile(m, textPrimary, textSecondary),
+            for (final m in widget.methods)
+              _buildMethodTile(m, textPrimary, textSecondary),
             const SizedBox(height: AppSpacing.m),
 
             // Info row
@@ -258,34 +318,41 @@ Future<void> _submit() async {
                   ),
                 ),
               ],
-            ),              if (_error != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.m),
-                  decoration: BoxDecoration(
-                    color: AppColors.coral.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppRadius.m),
-                    border: Border.all(color: AppColors.coral.withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.error_outline_rounded, size: 18, color: AppColors.coral),
-                      const SizedBox(width: AppSpacing.s),
-                      Expanded(
-                        child: Text(
-                          _error!,
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: AppTypography.caption,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.coral,
-                          ),
-                        ),
-                      ),
-                    ],
+            ),
+            if (_error != null) ...[
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.m),
+                decoration: BoxDecoration(
+                  color: AppColors.coral.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(AppRadius.m),
+                  border: Border.all(
+                    color: AppColors.coral.withValues(alpha: 0.4),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.m),
-              ],
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: AppColors.coral,
+                    ),
+                    const SizedBox(width: AppSpacing.s),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.caption,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.coral,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.m),
+            ],
 
             // Confirm button
             SizedBox(
@@ -306,15 +373,22 @@ Future<void> _submit() async {
                         ? const SizedBox(
                             width: 22,
                             height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
                           )
                         : Text(
-                            _valid ? 'Withdraw \$${_amount.toStringAsFixed(2)}' : 'Enter an amount',
+                            _valid
+                                ? 'Withdraw \$${_amount.toStringAsFixed(2)}'
+                                : 'Enter an amount',
                             style: TextStyle(
                               fontFamily: AppTypography.fontFamily,
                               fontSize: AppTypography.button,
                               fontWeight: FontWeight.w800,
-                              color: _valid ? Colors.white : AppColors.darkTextSecondary,
+                              color: _valid
+                                  ? Colors.white
+                                  : AppColors.darkTextSecondary,
                             ),
                           ),
                   ),
@@ -327,7 +401,11 @@ Future<void> _submit() async {
     );
   }
 
-  Widget _buildMethodTile(WithdrawalMethod m, Color textPrimary, Color textSecondary) {
+  Widget _buildMethodTile(
+    WithdrawalMethod m,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
     final selected = m.id == _selectedMethodId;
     final color = switch (m.type) {
       WithdrawalMethodType.bank => AppColors.indigo,
@@ -348,7 +426,9 @@ Future<void> _submit() async {
           color: Colors.white.withValues(alpha: selected ? 0.1 : 0.04),
           borderRadius: BorderRadius.circular(AppRadius.m),
           border: Border.all(
-            color: selected ? AppColors.eco.withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.08),
+            color: selected
+                ? AppColors.eco.withValues(alpha: 0.6)
+                : Colors.white.withValues(alpha: 0.08),
           ),
         ),
         child: Row(
@@ -385,7 +465,10 @@ Future<void> _submit() async {
                       if (m.isDefault) ...[
                         const SizedBox(width: AppSpacing.xs),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                            vertical: 1,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.gold.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(AppRadius.s),
@@ -417,7 +500,9 @@ Future<void> _submit() async {
               ),
             ),
             Icon(
-              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
               size: 20,
               color: selected ? AppColors.eco : textSecondary,
             ),
@@ -439,7 +524,8 @@ Future<void> _submit() async {
             tween: Tween(begin: 0, end: 1),
             duration: const Duration(milliseconds: 500),
             curve: Curves.elasticOut,
-            builder: (context, v, child) => Transform.scale(scale: v, child: child),
+            builder: (context, v, child) =>
+                Transform.scale(scale: v, child: child),
             child: Container(
               width: 72,
               height: 72,
@@ -448,7 +534,11 @@ Future<void> _submit() async {
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.eco, width: 2),
               ),
-              child: const Icon(Icons.check_rounded, size: 36, color: AppColors.eco),
+              child: const Icon(
+                Icons.check_rounded,
+                size: 36,
+                color: AppColors.eco,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -499,7 +589,8 @@ class WalletCoinsSheet extends ConsumerStatefulWidget {
   });
 
   final WalletBalance balance;
-  final Future<CoinPurchaseResult> Function(int coins, int amountCents) onPurchase;
+  final Future<CoinPurchaseResult> Function(int coins, int amountCents)
+  onPurchase;
 
   /// Card → mobile money. Resolves the charge reference, then waits for the
   /// user to confirm the USSD/STK push on their phone (polling inside the
@@ -508,7 +599,8 @@ class WalletCoinsSheet extends ConsumerStatefulWidget {
     int coins,
     MobileMoneyProvider provider,
     String phone,
-  ) onPurchaseMobileMoney;
+  )
+  onPurchaseMobileMoney;
 
   @override
   ConsumerState<WalletCoinsSheet> createState() => _CoinsSheetState();
@@ -536,9 +628,9 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
 
   /// The region the user picked (or resolved), for the picker row.
   CoinRegion get _region => coinRegions.firstWhere(
-        (r) => r.code == _countryCode,
-        orElse: () => coinRegions.first,
-      );
+    (r) => r.code == _countryCode,
+    orElse: () => coinRegions.first,
+  );
 
   CoinPackage? _packFor(int coins) {
     for (final p in _packages) {
@@ -557,7 +649,8 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
   bool get _momoSupported => _countryCode == 'GH';
 
   /// Ghana mobile numbers: 9 digits, optionally with a leading 0.
-  bool get _phoneValid => RegExp(r'^0?[2-9][0-9]{8}$').hasMatch(_phoneController.text.trim());
+  bool get _phoneValid =>
+      RegExp(r'^0?[2-9][0-9]{8}$').hasMatch(_phoneController.text.trim());
 
   /// E.164 for Paystack: +233 followed by the digits (leading 0 stripped).
   String get _phoneNormalized {
@@ -565,7 +658,8 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
     return '+233$digits';
   }
 
-  bool get _buyEnabled => _selectedPack != null && (!_mobileMoney || _phoneValid);
+  bool get _buyEnabled =>
+      _selectedPack != null && (!_mobileMoney || _phoneValid);
 
   String get _buyLabel {
     if (_selectedPack == null) return 'Select a pack';
@@ -595,7 +689,11 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                 color: AppColors.sky.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: const Icon(Icons.public_rounded, size: 20, color: AppColors.sky),
+              child: const Icon(
+                Icons.public_rounded,
+                size: 20,
+                color: AppColors.sky,
+              ),
             ),
             const SizedBox(width: AppSpacing.m),
             Expanded(
@@ -633,7 +731,11 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
-            Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.darkTextSecondary),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: AppColors.darkTextSecondary,
+            ),
           ],
         ),
       ),
@@ -668,7 +770,9 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
     final enabled = onTap != null;
     final color = selected
         ? AppColors.gold
-        : (enabled ? AppColors.darkTextSecondary : AppColors.darkTextSecondary.withValues(alpha: 0.35));
+        : (enabled
+              ? AppColors.darkTextSecondary
+              : AppColors.darkTextSecondary.withValues(alpha: 0.35));
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -676,11 +780,15 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
         decoration: BoxDecoration(
           color: enabled
-              ? (selected ? AppColors.gold.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.05))
+              ? (selected
+                    ? AppColors.gold.withValues(alpha: 0.16)
+                    : Colors.white.withValues(alpha: 0.05))
               : Colors.white.withValues(alpha: 0.02),
           borderRadius: BorderRadius.circular(AppRadius.m),
           border: Border.all(
-            color: selected ? AppColors.gold.withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.08),
+            color: selected
+                ? AppColors.gold.withValues(alpha: 0.6)
+                : Colors.white.withValues(alpha: 0.08),
           ),
         ),
         child: Row(
@@ -709,15 +817,24 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
       child: Column(
         children: [
           _momoTimedOut
-              ? const Icon(Icons.hourglass_top_rounded, size: 48, color: AppColors.gold)
+              ? const Icon(
+                  Icons.hourglass_top_rounded,
+                  size: 48,
+                  color: AppColors.gold,
+                )
               : const SizedBox(
                   width: 44,
                   height: 44,
-                  child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.gold),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: AppColors.gold,
+                  ),
                 ),
           const SizedBox(height: AppSpacing.m),
           Text(
-            _momoTimedOut ? 'Waiting for confirmation' : 'Confirm on your phone',
+            _momoTimedOut
+                ? 'Waiting for confirmation'
+                : 'Confirm on your phone',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
@@ -749,8 +866,7 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
     if (pack == null) return;
     setState(() => _submitting = true);
     try {
-      final result =
-          await widget.onPurchase(pack.coins, pack.amountCents);
+      final result = await widget.onPurchase(pack.coins, pack.amountCents);
       if (!mounted) return;
       if (result.purchased) {
         // Demo mode: coins credited immediately.
@@ -840,7 +956,12 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
         top: false,
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.s, AppSpacing.xl, AppSpacing.xxl),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.s,
+              AppSpacing.xl,
+              AppSpacing.xxl,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -854,191 +975,217 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                         _done
                             ? 'Coins added!'
                             : _checkout
-                                ? 'Checkout opened'
-                                : _momoPending
-                                    ? (_momoTimedOut ? 'Payment processing' : 'Confirm on your phone')
-                                    : 'Buy Coins',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.titleS,
-                        fontWeight: FontWeight.w800,
-                        color: textPrimary,
-                      ),
-                    ),
-                  ),
-                  if (!_done)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
-                      decoration: BoxDecoration(
-                        color: AppColors.gold.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(AppRadius.s),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.monetization_on_rounded, size: 14, color: AppColors.gold),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${widget.balance.coins} coins',
-                            style: TextStyle(
-                              fontFamily: AppTypography.fontFamily,
-                              fontSize: AppTypography.micro,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.gold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.l),
-
-              if (_done)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.l),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.check_circle_rounded, size: 56, color: AppColors.eco),
-                      const SizedBox(height: AppSpacing.m),
-                      Text(
-                        '+${_selectedPack ?? 0} coins',
+                            ? 'Checkout opened'
+                            : _momoPending
+                            ? (_momoTimedOut
+                                  ? 'Payment processing'
+                                  : 'Confirm on your phone')
+                            : 'Buy Coins',
                         style: TextStyle(
                           fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.titleM,
+                          fontSize: AppTypography.titleS,
                           fontWeight: FontWeight.w800,
                           color: textPrimary,
                         ),
                       ),
-                    ],
-                  ),
-                )
-              else if (_checkout)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.l),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.language_rounded, size: 48, color: AppColors.gold),
-                      const SizedBox(height: AppSpacing.m),
-                      Text(
-                        'Complete payment in your browser',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.body,
-                          fontWeight: FontWeight.w700,
-                          color: textPrimary,
+                    ),
+                    if (!_done)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s,
+                          vertical: AppSpacing.xxs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.gold.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(AppRadius.s),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.monetization_on_rounded,
+                              size: 14,
+                              color: AppColors.gold,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${widget.balance.coins} coins',
+                              style: TextStyle(
+                                fontFamily: AppTypography.fontFamily,
+                                fontSize: AppTypography.micro,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.gold,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Your coins will appear automatically once the payment completes.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.meta,
-                          color: textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else if (_momoPending)
-                _buildMomoPending(textPrimary, textSecondary)
-              else ...[
-                // Pricing region — tap to override the device locale. The
-                // choice persists and re-prices the packages below.
-                _buildRegionRow(textPrimary, textSecondary),
-                const SizedBox(height: AppSpacing.l),
-
-                // Payment method: Card (Stripe checkout) or Mobile Money
-                // (Paystack USSD/STK push).
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildMethodChip(
-                        label: 'Card',
-                        icon: Icons.credit_card_rounded,
-                        selected: !_mobileMoney,
-                        onTap: () => setState(() => _mobileMoney = false),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.s),
-                    Expanded(
-                      child: _buildMethodChip(
-                        label: 'Mobile Money',
-                        icon: Icons.smartphone_rounded,
-                        selected: _mobileMoney && _momoSupported,
-                        onTap: _momoSupported
-                            ? () => setState(() => _mobileMoney = true)
-                            : null,
-                      ),
-                    ),
                   ],
                 ),
-                if (!_momoSupported) ...[
-                  const SizedBox(height: AppSpacing.s),
-                  Row(
-                    children: [
-                      Icon(Icons.info_outline_rounded, size: 13, color: textSecondary.withValues(alpha: 0.7)),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          'Mobile money is available in Ghana only.',
+                const SizedBox(height: AppSpacing.l),
+
+                if (_done)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.l),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          size: 56,
+                          color: AppColors.eco,
+                        ),
+                        const SizedBox(height: AppSpacing.m),
+                        Text(
+                          '+${_selectedPack ?? 0} coins',
                           style: TextStyle(
                             fontFamily: AppTypography.fontFamily,
-                            fontSize: AppTypography.micro,
-                            color: textSecondary.withValues(alpha: 0.7),
+                            fontSize: AppTypography.titleM,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
                           ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_checkout)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.l),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.language_rounded,
+                          size: 48,
+                          color: AppColors.gold,
+                        ),
+                        const SizedBox(height: AppSpacing.m),
+                        Text(
+                          'Complete payment in your browser',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: AppTypography.body,
+                            fontWeight: FontWeight.w700,
+                            color: textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Your coins will appear automatically once the payment completes.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: AppTypography.meta,
+                            color: textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_momoPending)
+                  _buildMomoPending(textPrimary, textSecondary)
+                else ...[
+                  // Pricing region — tap to override the device locale. The
+                  // choice persists and re-prices the packages below.
+                  _buildRegionRow(textPrimary, textSecondary),
+                  const SizedBox(height: AppSpacing.l),
+
+                  // Payment method: Card (Stripe checkout) or Mobile Money
+                  // (Paystack USSD/STK push).
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildMethodChip(
+                          label: 'Card',
+                          icon: Icons.credit_card_rounded,
+                          selected: !_mobileMoney,
+                          onTap: () => setState(() => _mobileMoney = false),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.s),
+                      Expanded(
+                        child: _buildMethodChip(
+                          label: 'Mobile Money',
+                          icon: Icons.smartphone_rounded,
+                          selected: _mobileMoney && _momoSupported,
+                          onTap: _momoSupported
+                              ? () => setState(() => _mobileMoney = true)
+                              : null,
                         ),
                       ),
                     ],
                   ),
-                ],
-                const SizedBox(height: AppSpacing.l),
+                  if (!_momoSupported) ...[
+                    const SizedBox(height: AppSpacing.s),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 13,
+                          color: textSecondary.withValues(alpha: 0.7),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            'Mobile money is available in Ghana only.',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: AppTypography.micro,
+                              color: textSecondary.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.l),
 
-                if (_mobileMoney) ...[
-                  _buildMomoNetworkField(textPrimary, textSecondary),
-                ],
-                for (final pack in _packages)
-                  _buildPackTile(pack, textPrimary, textSecondary),
-                const SizedBox(height: AppSpacing.m),
-                SizedBox(
-                  width: double.infinity,
-                  height: AppSpacing.primaryButtonHeight,
-                  child: GestureDetector(
-                    onTap: _submitting
-                        ? null
-                        : (_mobileMoney ? _purchaseMobileMoney : _purchase),
-                    child: AnimatedContainer(
-                      duration: AppAnimations.press,
-                      decoration: BoxDecoration(
-                        color: _buyEnabled
-                            ? AppColors.gold
-                            : AppColors.gold.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(AppRadius.button),
-                      ),
-                      child: Center(
-                        child: _submitting
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black),
-                              )
-                            : Text(
-                                _buyLabel,
-                                style: TextStyle(
-                                  fontFamily: AppTypography.fontFamily,
-                                  fontSize: AppTypography.button,
-                                  fontWeight: FontWeight.w800,
-                                  color: _buyEnabled ? Colors.black : AppColors.darkTextSecondary,
+                  if (_mobileMoney) ...[
+                    _buildMomoNetworkField(textPrimary, textSecondary),
+                  ],
+                  for (final pack in _packages)
+                    _buildPackTile(pack, textPrimary, textSecondary),
+                  const SizedBox(height: AppSpacing.m),
+                  SizedBox(
+                    width: double.infinity,
+                    height: AppSpacing.primaryButtonHeight,
+                    child: GestureDetector(
+                      onTap: _submitting
+                          ? null
+                          : (_mobileMoney ? _purchaseMobileMoney : _purchase),
+                      child: AnimatedContainer(
+                        duration: AppAnimations.press,
+                        decoration: BoxDecoration(
+                          color: _buyEnabled
+                              ? AppColors.gold
+                              : AppColors.gold.withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(AppRadius.button),
+                        ),
+                        child: Center(
+                          child: _submitting
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: Colors.black,
+                                  ),
+                                )
+                              : Text(
+                                  _buyLabel,
+                                  style: TextStyle(
+                                    fontFamily: AppTypography.fontFamily,
+                                    fontSize: AppTypography.button,
+                                    fontWeight: FontWeight.w800,
+                                    color: _buyEnabled
+                                        ? Colors.black
+                                        : AppColors.darkTextSecondary,
+                                  ),
                                 ),
-                              ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
               ],
             ),
           ),
@@ -1070,7 +1217,10 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                 onTap: () => setState(() => _provider = p),
                 child: AnimatedContainer(
                   duration: AppAnimations.press,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.s),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.m,
+                    vertical: AppSpacing.s,
+                  ),
                   decoration: BoxDecoration(
                     color: _provider == p
                         ? AppColors.sky.withValues(alpha: 0.2)
@@ -1125,7 +1275,10 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
         hintStyle: TextStyle(color: textSecondary.withValues(alpha: 0.4)),
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.06),
-        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.m, vertical: AppSpacing.mPlus),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.m,
+          vertical: AppSpacing.mPlus,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.m),
           borderSide: BorderSide.none,
@@ -1135,7 +1288,11 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
     );
   }
 
-  Widget _buildPackTile(CoinPackage pack, Color textPrimary, Color textSecondary) {
+  Widget _buildPackTile(
+    CoinPackage pack,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
     final coins = pack.coins;
     final selected = _selectedPack == coins;
     final bonus = coins >= 2000 ? 'BONUS' : null;
@@ -1150,7 +1307,9 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
           color: Colors.white.withValues(alpha: selected ? 0.1 : 0.04),
           borderRadius: BorderRadius.circular(AppRadius.m),
           border: Border.all(
-            color: selected ? AppColors.gold.withValues(alpha: 0.7) : Colors.white.withValues(alpha: 0.08),
+            color: selected
+                ? AppColors.gold.withValues(alpha: 0.7)
+                : Colors.white.withValues(alpha: 0.08),
           ),
         ),
         child: Row(
@@ -1162,7 +1321,11 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                 color: AppColors.gold.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: const Icon(Icons.monetization_on_rounded, size: 20, color: AppColors.gold),
+              child: const Icon(
+                Icons.monetization_on_rounded,
+                size: 20,
+                color: AppColors.gold,
+              ),
             ),
             const SizedBox(width: AppSpacing.m),
             Expanded(
@@ -1180,7 +1343,10 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                   const SizedBox(width: AppSpacing.s),
                   if (bonus != null)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.coral.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(AppRadius.s),
@@ -1237,7 +1403,12 @@ class RegionPickerSheet extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.s, AppSpacing.xl, AppSpacing.xxl),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.s,
+            AppSpacing.xl,
+            AppSpacing.xxl,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1289,7 +1460,9 @@ class RegionPickerSheet extends StatelessWidget {
           color: Colors.white.withValues(alpha: selected ? 0.1 : 0.04),
           borderRadius: BorderRadius.circular(AppRadius.m),
           border: Border.all(
-            color: selected ? AppColors.sky.withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.08),
+            color: selected
+                ? AppColors.sky.withValues(alpha: 0.6)
+                : Colors.white.withValues(alpha: 0.08),
           ),
         ),
         child: Row(
@@ -1301,7 +1474,11 @@ class RegionPickerSheet extends StatelessWidget {
                 color: AppColors.sky.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: const Icon(Icons.public_rounded, size: 18, color: AppColors.sky),
+              child: const Icon(
+                Icons.public_rounded,
+                size: 18,
+                color: AppColors.sky,
+              ),
             ),
             const SizedBox(width: AppSpacing.m),
             Expanded(
@@ -1326,7 +1503,9 @@ class RegionPickerSheet extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.s),
             Icon(
-              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
               size: 20,
               color: selected ? AppColors.sky : textSecondary,
             ),
@@ -1356,7 +1535,12 @@ class WalletPayoutMethodsSheet extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.s, AppSpacing.xl, AppSpacing.xxl),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.s,
+            AppSpacing.xl,
+            AppSpacing.xxl,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1389,7 +1573,9 @@ class WalletPayoutMethodsSheet extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.04),
                     borderRadius: BorderRadius.circular(AppRadius.m),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -1429,7 +1615,10 @@ class WalletPayoutMethodsSheet extends StatelessWidget {
                       ),
                       if (m.isDefault)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                            vertical: 1,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.gold.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(AppRadius.s),
@@ -1462,7 +1651,9 @@ class WalletPayoutMethodsSheet extends StatelessWidget {
 BoxDecoration _sheetChrome(BuildContext context) {
   return BoxDecoration(
     color: const Color(0xFF141414),
-    borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+    borderRadius: const BorderRadius.vertical(
+      top: Radius.circular(AppRadius.xl),
+    ),
     border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
     boxShadow: [
       BoxShadow(
@@ -1489,8 +1680,8 @@ Widget _dragHandle() {
 
 extension on WithdrawalMethodType {
   Color get color => switch (this) {
-        WithdrawalMethodType.bank => AppColors.indigo,
-        WithdrawalMethodType.mobileMoney => AppColors.eco,
-        WithdrawalMethodType.card => AppColors.coral,
-      };
+    WithdrawalMethodType.bank => AppColors.indigo,
+    WithdrawalMethodType.mobileMoney => AppColors.eco,
+    WithdrawalMethodType.card => AppColors.coral,
+  };
 }

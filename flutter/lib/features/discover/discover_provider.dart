@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
         SupabaseClient;
 
 import '../../core/config/supabase_config.dart';
+import '../../repositories/authentication_repository.dart';
 import '../../repositories/offline_cache_repository.dart';
 import '../../repositories/podcast_repository.dart';
 import '../home/home_data.dart' show Creator, Podcast;
@@ -101,23 +102,30 @@ Future<void> saveDiscoverCache(
   DiscoverCachePayload payload,
 ) async {
   try {
-    await cache.write<Map<String, dynamic>>(
-      CacheArea.discover,
-      'discover',
-      {
-        'categories': [for (final c in payload.categories ?? const <DiscoverCategory>[]) c.toJson()],
-        'hashtags': [for (final h in payload.hashtags ?? const <DiscoverHashtag>[]) h.toJson()],
-        'collections': [for (final c in payload.collections ?? const <FeaturedCollection>[]) c.toJson()],
-        'languages': payload.languages ?? const [],
-        'trending_searches': [
-          for (final t in payload.trendingSearches ?? const <TrendingSearch>[]) t.toJson(),
-        ],
-        'trending_rooms': [
-          for (final r in payload.trendingRooms ?? const <DiscoverLiveRoom>[]) r.toJson(),
-        ],
-        'last_results': payload.lastResults?.toJson(),
-      },
-    );
+    await cache.write<Map<String, dynamic>>(CacheArea.discover, 'discover', {
+      'categories': [
+        for (final c in payload.categories ?? const <DiscoverCategory>[])
+          c.toJson(),
+      ],
+      'hashtags': [
+        for (final h in payload.hashtags ?? const <DiscoverHashtag>[])
+          h.toJson(),
+      ],
+      'collections': [
+        for (final c in payload.collections ?? const <FeaturedCollection>[])
+          c.toJson(),
+      ],
+      'languages': payload.languages ?? const [],
+      'trending_searches': [
+        for (final t in payload.trendingSearches ?? const <TrendingSearch>[])
+          t.toJson(),
+      ],
+      'trending_rooms': [
+        for (final r in payload.trendingRooms ?? const <DiscoverLiveRoom>[])
+          r.toJson(),
+      ],
+      'last_results': payload.lastResults?.toJson(),
+    });
   } catch (_) {
     // Best-effort cache — never surface a persistence failure.
   }
@@ -128,20 +136,21 @@ const String _searchHistoryCacheKey = 'search_history';
 
 // ── Categories (DB, cached) ─────────────────────────────────────────
 
-final discoverCategoriesProvider = FutureProvider<List<DiscoverCategory>>(
-  (ref) async {
-    final cached = ref.watch(discoverCacheProvider).value?.categories;
-    try {
-      final categories =
-          await ref.watch(podcastRepositoryProvider).getDiscoverCategories();
-      unawaited(_updateDiscoverCache(ref, categories: categories));
-      return categories;
-    } catch (_) {
-      if (cached != null && cached.isNotEmpty) return cached;
-      rethrow;
-    }
-  },
-);
+final discoverCategoriesProvider = FutureProvider<List<DiscoverCategory>>((
+  ref,
+) async {
+  final cached = ref.watch(discoverCacheProvider).value?.categories;
+  try {
+    final categories = await ref
+        .watch(podcastRepositoryProvider)
+        .getDiscoverCategories();
+    unawaited(_updateDiscoverCache(ref, categories: categories));
+    return categories;
+  } catch (_) {
+    if (cached != null && cached.isNotEmpty) return cached;
+    rethrow;
+  }
+});
 
 // ── Trending hashtags (DB, realtime) ────────────────────────────────
 
@@ -160,23 +169,24 @@ class _TrendVersionNotifier extends Notifier<int> {
   void bump() => state++;
 }
 
-final trendingHashtagsProvider = FutureProvider<List<DiscoverHashtag>>(
-  (ref) async {
-    // Keep the realtime channel alive: any hashtag change re-fetches.
-    ref.watch(_hashtagChannelProvider);
-    ref.watch(_trendVersionProvider);
-    final cached = ref.watch(discoverCacheProvider).value?.hashtags;
-    try {
-      final hashtags =
-          await ref.watch(podcastRepositoryProvider).getTrendingHashtags();
-      unawaited(_updateDiscoverCache(ref, hashtags: hashtags));
-      return hashtags;
-    } catch (_) {
-      if (cached != null && cached.isNotEmpty) return cached;
-      rethrow;
-    }
-  },
-);
+final trendingHashtagsProvider = FutureProvider<List<DiscoverHashtag>>((
+  ref,
+) async {
+  // Keep the realtime channel alive: any hashtag change re-fetches.
+  ref.watch(_hashtagChannelProvider);
+  ref.watch(_trendVersionProvider);
+  final cached = ref.watch(discoverCacheProvider).value?.hashtags;
+  try {
+    final hashtags = await ref
+        .watch(podcastRepositoryProvider)
+        .getTrendingHashtags();
+    unawaited(_updateDiscoverCache(ref, hashtags: hashtags));
+    return hashtags;
+  } catch (_) {
+    if (cached != null && cached.isNotEmpty) return cached;
+    rethrow;
+  }
+});
 
 final _hashtagChannelProvider = Provider<RealtimeChannelHandle?>((ref) {
   final client = SupabaseConfig.tryResolveClient();
@@ -193,66 +203,84 @@ final _hashtagChannelProvider = Provider<RealtimeChannelHandle?>((ref) {
 /// windows). Realtime-invalidated by live-room + hashtag changes.
 final FutureProvider<TrendingResults> trendingProvider =
     FutureProvider<TrendingResults>((ref) async {
-  ref.watch(_discoverTrendChannelProvider);
-  ref.watch(_trendVersionProvider);
-  final cached = ref.watch(discoverCacheProvider).value;
-  try {
-    final trending = await ref.watch(podcastRepositoryProvider).getTrending();
-    unawaited(_updateDiscoverCache(ref, trendingRooms: trending.liveRooms));
-    return trending;
-  } catch (_) {
-    // Offline: rebuild a minimal trending payload from the cached rooms /
-    // hashtags / categories so the section still renders.
-    final payload = cached;
-    if (payload != null &&
-        (payload.trendingRooms?.isNotEmpty ?? false)) {
-      return TrendingResults(
-        liveRooms: payload.trendingRooms!,
-        hashtags: payload.hashtags ?? const [],
-        categories: payload.categories ?? const [],
-      );
-    }
-    rethrow;
-  }
-});
+      ref.watch(_discoverTrendChannelProvider);
+      ref.watch(_trendVersionProvider);
+      final cached = ref.watch(discoverCacheProvider).value;
+      try {
+        final trending = await ref
+            .watch(podcastRepositoryProvider)
+            .getTrending();
+        unawaited(_updateDiscoverCache(ref, trendingRooms: trending.liveRooms));
+        return trending;
+      } catch (_) {
+        // Offline: rebuild a minimal trending payload from the cached rooms /
+        // hashtags / categories so the section still renders.
+        final payload = cached;
+        if (payload != null && (payload.trendingRooms?.isNotEmpty ?? false)) {
+          return TrendingResults(
+            liveRooms: payload.trendingRooms!,
+            hashtags: payload.hashtags ?? const [],
+            categories: payload.categories ?? const [],
+          );
+        }
+        rethrow;
+      }
+    });
 
 /// Trending searches within a rolling 24h window. Realtime-invalidated by
 /// `search_trends` changes.
 final FutureProvider<List<TrendingSearch>> trendingSearchesProvider =
     FutureProvider<List<TrendingSearch>>((ref) async {
-  ref.watch(_discoverTrendChannelProvider);
-  ref.watch(_trendVersionProvider);
-  final cached = ref.watch(discoverCacheProvider).value?.trendingSearches;
-  try {
-    final searches =
-        await ref.watch(podcastRepositoryProvider).getTrendingSearches();
-    unawaited(_updateDiscoverCache(ref, trendingSearches: searches));
-    return searches;
-  } catch (_) {
-    if (cached != null && cached.isNotEmpty) return cached;
-    rethrow;
-  }
-});
+      ref.watch(_discoverTrendChannelProvider);
+      ref.watch(_trendVersionProvider);
+      final cached = ref.watch(discoverCacheProvider).value?.trendingSearches;
+      try {
+        final searches = await ref
+            .watch(podcastRepositoryProvider)
+            .getTrendingSearches();
+        unawaited(_updateDiscoverCache(ref, trendingSearches: searches));
+        return searches;
+      } catch (_) {
+        if (cached != null && cached.isNotEmpty) return cached;
+        rethrow;
+      }
+    });
 
-/// One channel backing both trending sections: live rooms, hashtags and
-/// search trends invalidate the trending providers on any change.
+/// Public room/hashtag changes refresh the aggregate trend RPC results.
+/// Raw search events remain private and are never subscribed to by clients.
 final Provider<RealtimeChannelHandle?> _discoverTrendChannelProvider =
     Provider<RealtimeChannelHandle?>((ref) {
-  final client = SupabaseConfig.tryResolveClient();
-  if (client == null) return null;
-  // Bump the version counter on a fresh microtask: invalidating
-  // `trendingProvider` / `trendingSearchesProvider` directly is impossible
-  // here because they watch this channel provider (Riverpod's
-  // circular-dependency guard throws CircularDependencyError).
-  final handle = RealtimeChannelHandle(client, ref,
-      onLiveRoom: (_) => scheduleMicrotask(
-          () => ref.read(_trendVersionProvider.notifier).bump()),
-      onTrend: (_) => scheduleMicrotask(
-          () => ref.read(_trendVersionProvider.notifier).bump()));
-  handle.ensure();
-  ref.onDispose(handle.dispose);
-  return handle;
-});
+      ref.watch(currentUserProvider.select((user) => user?.id));
+      final client = SupabaseConfig.tryResolveClient();
+      if (client == null) return null;
+      // Bump the version counter on a fresh microtask: invalidating
+      // `trendingProvider` / `trendingSearchesProvider` directly is impossible
+      // here because they watch this channel provider (Riverpod's
+      // circular-dependency guard throws CircularDependencyError).
+      var active = true;
+      void refreshAggregates() => scheduleMicrotask(() {
+        if (active && ref.mounted) {
+          ref.read(_trendVersionProvider.notifier).bump();
+        }
+      });
+      final network = ConnectivityPlusNetworkStatus();
+      final subscription = network.onChanged.listen((online) {
+        if (online) refreshAggregates();
+      });
+      final handle = RealtimeChannelHandle(
+        client,
+        ref,
+        onLiveRoom: (_) => refreshAggregates(),
+      );
+      handle.ensure();
+      ref.onDispose(() {
+        active = false;
+        handle.dispose();
+        unawaited(subscription.cancel());
+        unawaited(network.dispose());
+      });
+      return handle;
+    });
 
 // ── Type-ahead suggestions ────────────────────────────────────────────
 
@@ -260,14 +288,16 @@ final Provider<RealtimeChannelHandle?> _discoverTrendChannelProvider =
 /// and network-failure-safe (never blocks the search field).
 final searchSuggestionsProvider =
     FutureProvider.family<SearchSuggestionSet, String>((ref, query) async {
-  final q = query.trim();
-  if (q.isEmpty) return const SearchSuggestionSet();
-  try {
-    return await ref.watch(podcastRepositoryProvider).getSearchSuggestions(q);
-  } catch (_) {
-    return const SearchSuggestionSet();
-  }
-});
+      final q = query.trim();
+      if (q.isEmpty) return const SearchSuggestionSet();
+      try {
+        return await ref
+            .watch(podcastRepositoryProvider)
+            .getSearchSuggestions(q);
+      } catch (_) {
+        return const SearchSuggestionSet();
+      }
+    });
 
 // ── Saved searches (owner-only, local mirror) ─────────────────────────
 
@@ -278,14 +308,21 @@ class SavedSearchesNotifier extends AsyncNotifier<List<SavedSearch>> {
   Future<List<SavedSearch>> build() async {
     final cache = ref.watch(offlineCacheRepositoryProvider);
     final local = await _readLocal(cache);
+    if (!ref.mounted ||
+        !identical(ref.read(offlineCacheRepositoryProvider), cache))
+      return const [];
     if (local.isNotEmpty) {
       // Seed instantly; refresh from the backend in the background.
       unawaited(_syncFromBackend(cache));
       return local;
     }
     try {
-      final saved =
-          await ref.watch(podcastRepositoryProvider).getSavedSearches();
+      final saved = await ref
+          .watch(podcastRepositoryProvider)
+          .getSavedSearches();
+      if (!ref.mounted ||
+          !identical(ref.read(offlineCacheRepositoryProvider), cache))
+        return const [];
       unawaited(_writeLocal(cache, saved));
       final existing = state.value;
       if (existing != null && existing.isNotEmpty) {
@@ -299,11 +336,19 @@ class SavedSearchesNotifier extends AsyncNotifier<List<SavedSearch>> {
 
   Future<void> _syncFromBackend(OfflineCacheRepository cache) async {
     try {
-      final saved =
-          await ref.read(podcastRepositoryProvider).getSavedSearches();
+      final saved = await ref
+          .read(podcastRepositoryProvider)
+          .getSavedSearches();
+      if (!ref.mounted ||
+          !identical(ref.read(offlineCacheRepositoryProvider), cache))
+        return;
       final merged = _merge(state.value ?? const [], saved);
       await _writeLocal(cache, merged);
-      if (state.hasValue) state = AsyncData(merged);
+      if (ref.mounted &&
+          identical(ref.read(offlineCacheRepositoryProvider), cache) &&
+          state.hasValue) {
+        state = AsyncData(merged);
+      }
     } catch (_) {
       // Offline — keep the local mirror.
     }
@@ -370,8 +415,7 @@ class SavedSearchesNotifier extends AsyncNotifier<List<SavedSearch>> {
     );
   }
 
-  static int _localId(String query) =>
-      query.hashCode & 0x7fffffff;
+  static int _localId(String query) => query.hashCode & 0x7fffffff;
 
   static List<SavedSearch> _merge(
     List<SavedSearch> local,
@@ -419,8 +463,8 @@ class SavedSearchesNotifier extends AsyncNotifier<List<SavedSearch>> {
 
 final savedSearchesProvider =
     AsyncNotifierProvider<SavedSearchesNotifier, List<SavedSearch>>(
-  SavedSearchesNotifier.new,
-);
+      SavedSearchesNotifier.new,
+    );
 
 // ── Personal feed (recommendation_cache-backed) ───────────────────────
 
@@ -438,20 +482,21 @@ final personalFeedProvider = FutureProvider<List<Podcast>>((ref) async {
 
 // ── Featured collections (DB, cached) ───────────────────────────────
 
-final featuredCollectionsProvider = FutureProvider<List<FeaturedCollection>>(
-  (ref) async {
-    final cached = ref.watch(discoverCacheProvider).value?.collections;
-    try {
-      final collections =
-          await ref.watch(podcastRepositoryProvider).getFeaturedCollections();
-      unawaited(_updateDiscoverCache(ref, collections: collections));
-      return collections;
-    } catch (_) {
-      if (cached != null && cached.isNotEmpty) return cached;
-      rethrow;
-    }
-  },
-);
+final featuredCollectionsProvider = FutureProvider<List<FeaturedCollection>>((
+  ref,
+) async {
+  final cached = ref.watch(discoverCacheProvider).value?.collections;
+  try {
+    final collections = await ref
+        .watch(podcastRepositoryProvider)
+        .getFeaturedCollections();
+    unawaited(_updateDiscoverCache(ref, collections: collections));
+    return collections;
+  } catch (_) {
+    if (cached != null && cached.isNotEmpty) return cached;
+    rethrow;
+  }
+});
 
 // ── Discovery shelves ───────────────────────────────────────────────
 
@@ -468,8 +513,9 @@ final discoverShelvesProvider = FutureProvider<DiscoverShelves>((ref) async {
 final discoverLanguagesProvider = FutureProvider<List<String>>((ref) async {
   final cached = ref.watch(discoverCacheProvider).value?.languages;
   try {
-    final languages =
-        await ref.watch(podcastRepositoryProvider).getPodcastLanguages();
+    final languages = await ref
+        .watch(podcastRepositoryProvider)
+        .getPodcastLanguages();
     unawaited(_updateDiscoverCache(ref, languages: languages));
     return languages;
   } catch (_) {
@@ -490,21 +536,27 @@ final discoverCreatorsProvider = FutureProvider<List<Creator>>((ref) async {
 
 // ── Search history (persistent, backend-synced) ─────────────────────
 
-class SearchHistoryNotifier
-    extends AsyncNotifier<List<SearchHistoryEntry>> {
+class SearchHistoryNotifier extends AsyncNotifier<List<SearchHistoryEntry>> {
   @override
   Future<List<SearchHistoryEntry>> build() async {
     // Seed from the local mirror first so history is instant + offline.
     final cache = ref.watch(offlineCacheRepositoryProvider);
     final local = await _readLocal(cache);
+    if (!ref.mounted ||
+        !identical(ref.read(offlineCacheRepositoryProvider), cache))
+      return const [];
     if (local.isNotEmpty) {
       // Refresh from the backend in the background; fall back to local.
       unawaited(_syncFromBackend(cache));
       return local;
     }
     try {
-      final history =
-          await ref.watch(podcastRepositoryProvider).getSearchHistory();
+      final history = await ref
+          .watch(podcastRepositoryProvider)
+          .getSearchHistory();
+      if (!ref.mounted ||
+          !identical(ref.read(offlineCacheRepositoryProvider), cache))
+        return const [];
       // Persist the mirror in the background — never block provider
       // resolution on Hive I/O (hangs under test FakeAsync zones).
       unawaited(_writeLocal(cache, history));
@@ -522,8 +574,12 @@ class SearchHistoryNotifier
 
   Future<void> _syncFromBackend(OfflineCacheRepository cache) async {
     try {
-      final history =
-          await ref.read(podcastRepositoryProvider).getSearchHistory();
+      final history = await ref
+          .read(podcastRepositoryProvider)
+          .getSearchHistory();
+      if (!ref.mounted ||
+          !identical(ref.read(offlineCacheRepositoryProvider), cache))
+        return;
       final merged = _merge(
         history,
         state.value ?? [],
@@ -531,7 +587,11 @@ class SearchHistoryNotifier
         preferBackend: true,
       );
       await _writeLocal(cache, merged);
-      if (state.hasValue) state = AsyncData(merged);
+      if (ref.mounted &&
+          identical(ref.read(offlineCacheRepositoryProvider), cache) &&
+          state.hasValue) {
+        state = AsyncData(merged);
+      }
     } catch (_) {
       // Offline — keep the local mirror.
     }
@@ -594,9 +654,7 @@ class SearchHistoryNotifier
   Future<void> remove(String query) async {
     final cache = ref.read(offlineCacheRepositoryProvider);
     final current = [...(state.value ?? const <SearchHistoryEntry>[])]
-      ..removeWhere(
-        (e) => e.query.toLowerCase() == query.trim().toLowerCase(),
-      );
+      ..removeWhere((e) => e.query.toLowerCase() == query.trim().toLowerCase());
     state = AsyncData(current);
     unawaited(_writeLocal(cache, current));
     unawaited(
@@ -652,8 +710,10 @@ class SearchHistoryNotifier
     OfflineCacheRepository cache,
   ) async {
     try {
-      final raw =
-          await cache.readData<List>(CacheArea.history, _searchHistoryCacheKey);
+      final raw = await cache.readData<List>(
+        CacheArea.history,
+        _searchHistoryCacheKey,
+      );
       if (raw == null || raw.isEmpty) return const [];
       // Backwards compatible: legacy mirror stored plain query strings.
       if (raw.every((e) => e is String)) {
@@ -693,8 +753,8 @@ class SearchHistoryNotifier
 
 final searchHistoryProvider =
     AsyncNotifierProvider<SearchHistoryNotifier, List<SearchHistoryEntry>>(
-  SearchHistoryNotifier.new,
-);
+      SearchHistoryNotifier.new,
+    );
 
 // ── Shared cache wiring ─────────────────────────────────────────────
 
@@ -764,24 +824,18 @@ Future<void> cacheSearchResults(
 
 /// Thin wrapper keeping realtime channels alive for Discover. The default
 /// handle subscribes to `hashtags` (invalidating [trendingHashtagsProvider]);
-/// the Sprint 12 handle additionally listens to `live_audio_rooms` and
-/// `search_trends` to keep the trending sections live.
+/// the shared trend handle additionally listens to public live rooms.
 class RealtimeChannelHandle {
-  RealtimeChannelHandle(
-    this._client,
-    this._ref, {
-    this.onLiveRoom,
-    this.onTrend,
-  });
+  RealtimeChannelHandle(this._client, this._ref, {this.onLiveRoom});
 
   final SupabaseClient _client;
   final Ref _ref;
   final void Function(PostgresChangePayload payload)? onLiveRoom;
-  final void Function(PostgresChangePayload payload)? onTrend;
   RealtimeChannel? _channel;
+  bool _disposed = false;
 
   void ensure() {
-    if (_channel != null) return;
+    if (_disposed || _channel != null) return;
     var channel = _client.channel('discover-hashtags');
     for (final event in PostgresChangeEvent.values) {
       channel = channel.onPostgresChanges(
@@ -790,8 +844,11 @@ class RealtimeChannelHandle {
         table: 'hashtags',
         // Deferred (see above): `trendingHashtagsProvider` watches this
         // channel provider, so a direct invalidate re-enters its build.
-        callback: (_) => scheduleMicrotask(
-            () => _ref.read(_trendVersionProvider.notifier).bump()),
+        callback: (_) => scheduleMicrotask(() {
+          if (!_disposed && _ref.mounted) {
+            _ref.read(_trendVersionProvider.notifier).bump();
+          }
+        }),
       );
     }
     if (onLiveRoom != null) {
@@ -804,21 +861,13 @@ class RealtimeChannelHandle {
         );
       }
     }
-    if (onTrend != null) {
-      for (final event in PostgresChangeEvent.values) {
-        channel = channel.onPostgresChanges(
-          event: event,
-          schema: 'public',
-          table: 'search_trends',
-          callback: onTrend!,
-        );
-      }
-    }
     _channel = channel.subscribe();
   }
 
   void dispose() {
+    _disposed = true;
     final channel = _channel;
+    _channel = null;
     if (channel != null) _client.removeChannel(channel);
   }
 }

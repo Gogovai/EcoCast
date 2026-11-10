@@ -46,7 +46,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       icon: Icons.headphones_rounded,
       title: 'A world of podcasts',
       body:
-          'Stream millions of episodes, follow the shows you love and '
+          'Discover episodes, follow the shows you love and '
           'pick up right where you left off.',
     ),
     _OnboardingSlide(

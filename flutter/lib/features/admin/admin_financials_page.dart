@@ -29,7 +29,11 @@ class AdminFinancialsPage extends ConsumerWidget {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text(approve ? 'Withdrawal approved' : 'Withdrawal rejected')),
+          SnackBar(
+            content: Text(
+              approve ? 'Withdrawal approved' : 'Withdrawal rejected',
+            ),
+          ),
         );
     } catch (e) {
       messenger
@@ -68,30 +72,32 @@ class AdminFinancialsPage extends ConsumerWidget {
                       onPressed: () => ref.invalidate(adminFinancialsProvider),
                       icon: const Icon(Icons.refresh_rounded, size: 18),
                       label: const Text('Retry'),
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.eco),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.eco,
+                      ),
                     ),
                   ),
                 ],
               )
             : financialsAsync.isLoading
-                ? const Padding(
-                    padding: EdgeInsets.all(AppSpacing.xl),
-                    child: Column(
-                      children: [
-                        SkeletonBlock(height: 80, radius: AppRadius.l),
-                        SizedBox(height: 12),
-                        SkeletonBlock(height: 80, radius: AppRadius.l),
-                        SizedBox(height: 12),
-                        SkeletonBlock(height: 80, radius: AppRadius.l),
-                      ],
-                    ),
-                  )
-                : _FinancialsView(
-                    financials: financialsAsync.value ?? const AdminFinancials(),
-                    isDark: isDark,
-                    onApprove: (w) => _review(context, ref, w, true),
-                    onReject: (w) => _review(context, ref, w, false),
-                  ),
+            ? const Padding(
+                padding: EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  children: [
+                    SkeletonBlock(height: 80, radius: AppRadius.l),
+                    SizedBox(height: 12),
+                    SkeletonBlock(height: 80, radius: AppRadius.l),
+                    SizedBox(height: 12),
+                    SkeletonBlock(height: 80, radius: AppRadius.l),
+                  ],
+                ),
+              )
+            : _FinancialsView(
+                financials: financialsAsync.value ?? const AdminFinancials(),
+                isDark: isDark,
+                onApprove: (w) => _review(context, ref, w, true),
+                onReject: (w) => _review(context, ref, w, false),
+              ),
       ),
     );
   }
@@ -113,14 +119,15 @@ class _FinancialsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = AppColors.textPrimary;
-    final pending =
-        financials.withdrawals.where((w) => w.status == 'Pending').toList();
+    final pending = financials.withdrawals
+        .where((w) => w.status.toLowerCase() == 'pending')
+        .toList();
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(AppSpacing.xl),
       children: [
         Text(
-          'Revenue summary',
+          'Recorded finance units',
           style: TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.titleS,
@@ -128,13 +135,21 @@ class _FinancialsView extends StatelessWidget {
             color: text,
           ),
         ),
+        const SizedBox(height: AppSpacing.s),
+        Text(
+          'Platform totals need unit reconciliation; coin sales must be reviewed per currency. Cash payouts remain unavailable.',
+          style: TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: AppTypography.meta,
+          ),
+        ),
         const SizedBox(height: AppSpacing.m),
         Row(
           children: [
             Expanded(
               child: _MoneyCard(
-                label: 'Gross revenue',
-                value: '\$${financials.grossRevenue.toStringAsFixed(2)}',
+                label: 'Platform total',
+                value: 'Reconcile units',
                 color: AppColors.eco,
                 isDark: isDark,
               ),
@@ -143,7 +158,7 @@ class _FinancialsView extends StatelessWidget {
             Expanded(
               child: _MoneyCard(
                 label: 'Coin sales',
-                value: '\$${financials.coinSales.toStringAsFixed(2)}',
+                value: 'By currency',
                 color: AppColors.indigo,
                 isDark: isDark,
               ),
@@ -164,8 +179,8 @@ class _FinancialsView extends StatelessWidget {
             const SizedBox(width: AppSpacing.m),
             Expanded(
               child: _MoneyCard(
-                label: 'Platform cut',
-                value: '\$${financials.platformCut.toStringAsFixed(2)}',
+                label: 'Commission total',
+                value: 'Reconcile units',
                 color: AppColors.amber,
                 isDark: isDark,
               ),
@@ -197,6 +212,7 @@ class _FinancialsView extends StatelessWidget {
             _WithdrawalCard(
               withdrawal: w,
               isDark: isDark,
+              canApprove: false,
               onApprove: () => onApprove(w),
               onReject: () => onReject(w),
             ),
@@ -223,7 +239,9 @@ class _MoneyCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.06) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -263,12 +281,14 @@ class _WithdrawalCard extends StatelessWidget {
   const _WithdrawalCard({
     required this.withdrawal,
     required this.isDark,
+    required this.canApprove,
     required this.onApprove,
     required this.onReject,
   });
 
   final WithdrawalItem withdrawal;
   final bool isDark;
+  final bool canApprove;
   final VoidCallback onApprove;
   final VoidCallback onReject;
 
@@ -276,12 +296,14 @@ class _WithdrawalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = AppColors.textPrimary;
     final muted = AppColors.textSecondary;
-    final pending = withdrawal.status == 'Pending';
+    final pending = withdrawal.status.toLowerCase() == 'pending';
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.m),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.l),
       ),
       child: Row(
@@ -291,7 +313,7 @@ class _WithdrawalCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '\$${withdrawal.amount.toStringAsFixed(2)}',
+                  '${withdrawal.amount.toStringAsFixed(2)} legacy credits',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.bodyL,
@@ -300,7 +322,9 @@ class _WithdrawalCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  withdrawal.creatorEmail ?? withdrawal.creatorUsername ?? 'creator',
+                  withdrawal.creatorEmail ??
+                      withdrawal.creatorUsername ??
+                      'creator',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.meta,
@@ -318,8 +342,8 @@ class _WithdrawalCard extends StatelessWidget {
               icon: Icon(Icons.close_rounded, color: AppColors.coral),
             ),
             IconButton(
-              onPressed: onApprove,
-              tooltip: 'Approve',
+              onPressed: canApprove ? onApprove : null,
+              tooltip: canApprove ? 'Approve' : 'Cash payouts unavailable',
               icon: Icon(Icons.check_rounded, color: AppColors.eco),
             ),
           ],

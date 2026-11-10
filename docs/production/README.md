@@ -7,7 +7,21 @@ check which section it is in first.
 
 ---
 
-## Current web-first checkpoint (2026-11-07) — DRAFT, NOT RELEASED
+## Current web-first audit (2026-11-10) — DRAFT, NOT RELEASED
+
+Start with [the application audit and release gates](FULL_APP_AUDIT_2026-11-10.md).
+The active changes are in draft [PR #84](https://github.com/Gogovai/EcoCast/pull/84)
+on `fix/general-audit-security-release-20261109`. That report records the latest
+comment, live-room, account, sharing, payment and authorization repairs, local
+verification, unapplied database migrations and remaining production checks.
+Payments are included in the authorized repair scope. Creator earnings stay in
+credits; cash payout activation still requires an approved conversion policy
+and historical reconciliation.
+
+The checkpoints below are historical and do not establish current release
+readiness.
+
+## Historical web-first checkpoint (2026-11-07)
 
 Start here: [WEB_RELEASE_HANDOFF_2026-11-07.md](WEB_RELEASE_HANDOFF_2026-11-07.md) is the current end-to-end checklist from splash/login to logout and the VS Code local validation boundary. The active work is draft GitHub [PR #77](https://github.com/Gogovai/EcoCast/pull/77) on `fix/web-profile-privacy-rpc-20261107`.
 
@@ -43,7 +57,7 @@ merge verification document for how its findings map onto `master` today.
 ## 1. Previous production reference documents (August 2026 snapshot)
 
 These documents reflect the code as of **August 16, 2026** and are useful background only.
-For current release readiness, use the 2026-11-07 checkpoint above.
+For current release readiness, use the 2026-11-10 audit above.
 
 | Document | What it covers |
 |---|---|

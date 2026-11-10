@@ -1,9 +1,11 @@
 # EcoCast web-first audit repair status — 9 November 2026
 
+> **Historical snapshot — superseded 10 November 2026.** Use [the current application audit and release gates](FULL_APP_AUDIT_2026-11-10.md) for the integrated repair scope, validation state and deployment dependencies. The 242-test count and production observations below describe the earlier run. Eight additional SQL migrations remain unapplied, and final source verification and remaining hosted-service checks are tracked in the current report. Payments are now explicitly authorized in scope; the former no-payment-modification restriction no longer applies.
+
 **Branch:** `fix/general-audit-security-release-20261109`  
 **PR:** [#84](https://github.com/Gogovai/EcoCast/pull/84)  
 **Release:** draft, not merged into `master`  
-**Scope:** Flutter Web + Supabase + LiveKit. Do not begin Android/iOS releases or modify Play Store, Paystack, Mobile Money, or GitHub Actions.
+**Current scope:** Flutter Web + Supabase + LiveKit, including the now-authorized Stripe/Paystack/Mobile Money and wallet/ledger safety repairs described in the superseding report. Do not begin Android/iOS releases or modify Play Store or GitHub Actions. The remaining sections retain the 9 November historical snapshot.
 
 ## Deployed and verified
 

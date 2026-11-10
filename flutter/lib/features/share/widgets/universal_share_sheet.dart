@@ -362,18 +362,11 @@ class _UniversalShareContentState
     // Show and copy exactly the same deep link used by destinations. The
     // original sheet displayed a plain URL even when a timestamp/referral
     // link was actually shared elsewhere.
-    final shareLink = widget.initialPositionSeconds != null &&
-            widget.content.type == ShareContentType.episode
-        ? shareService.generateTimestampShareUrl(
-            widget.content,
-            widget.initialPositionSeconds!,
-          )
-        : widget.referrerId != null
-            ? shareService.generateReferralShareUrl(
-                widget.content,
-                widget.referrerId!,
-              )
-            : shareService.generateShareUrl(widget.content);
+    final shareLink = generateContextualShareUrl(
+      widget.content,
+      positionSeconds: widget.initialPositionSeconds,
+      referrerId: widget.referrerId,
+    );
 
     return CustomScrollView(
       controller: widget.scrollController,
@@ -398,7 +391,7 @@ class _UniversalShareContentState
             child: _LinkBar(
               link: shareLink,
               copied: _copied,
-              onCopy: () => _copyLink(shareService),
+              onCopy: _sharing ? null : () => _copyLink(shareService),
             ),
           ),
         ),
@@ -475,29 +468,38 @@ class _UniversalShareContentState
   }
 
   Future<void> _copyLink(ShareService service) async {
-    final result = await service.shareToPlatform(
-      SharePlatform.copyLink,
-      widget.content,
-      positionSeconds: widget.initialPositionSeconds,
-      referrerId: widget.referrerId,
-    );
-    if (result.success) {
-      setState(() => _copied = true);
-      _copyResetTimer?.cancel();
-      _copyResetTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted) setState(() => _copied = false);
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Link copied to clipboard'),
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 2),
-          ),
-        );
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    try {
+      final result = await service.shareToPlatform(
+        SharePlatform.copyLink,
+        widget.content,
+        positionSeconds: widget.initialPositionSeconds,
+        referrerId: widget.referrerId,
+      );
+      if (!mounted) return;
+      if (result.success) {
+        setState(() => _copied = true);
+        _copyResetTimer?.cancel();
+        _copyResetTimer = Timer(const Duration(seconds: 2), () {
+          if (mounted) setState(() => _copied = false);
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text('Link copied to clipboard'),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+      } else {
+        _showError('Failed to copy link: ${result.error}');
       }
-    } else {
-      _showError('Failed to copy link: ${result.error}');
+    } catch (_) {
+      if (mounted) _showError('Could not copy this link. Please try again.');
+    } finally {
+      if (mounted) setState(() => _sharing = false);
     }
   }
 
@@ -520,13 +522,13 @@ class _UniversalShareContentState
       if (result.success) {
         widget.config.onShareComplete?.call(result);
         setState(() => _lastSharedPlatform = platform);
-        final message = result.copiedToClipboard ||
-                platform == SharePlatform.instagram
+        final message =
+            result.copiedToClipboard || platform == SharePlatform.instagram
             ? 'Link copied — paste it into ${platform.label}'
             : platform == SharePlatform.nativeShare ||
-                    platform == SharePlatform.whatsAppBusiness
-                ? 'Share options opened — choose an app'
-                : 'Opened ${platform.label} sharing';
+                  platform == SharePlatform.whatsAppBusiness
+            ? 'Share options opened — choose an app'
+            : 'Opened ${platform.label} sharing';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(message),
@@ -538,12 +540,15 @@ class _UniversalShareContentState
         widget.config.onError?.call(result.error ?? 'Could not open sharing');
         _showError(result.error ?? 'Could not open sharing');
       }
+    } catch (_) {
+      if (mounted) _showError('Could not open sharing. Please try again.');
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
   }
 
   void _showError(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -564,7 +569,7 @@ class _LinkBar extends StatelessWidget {
 
   final String link;
   final bool copied;
-  final VoidCallback onCopy;
+  final VoidCallback? onCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -602,43 +607,28 @@ class _LinkBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.s),
-          GestureDetector(
-            onTap: onCopy,
-            child: AnimatedContainer(
-              duration: AppAnimations.toggle,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.m,
-                vertical: AppSpacing.xs,
+          TextButton.icon(
+            onPressed: onCopy,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(72, 44),
+              foregroundColor: copied
+                  ? AppColors.ecoLight
+                  : AppColors.textTertiary,
+              backgroundColor: copied
+                  ? AppColors.eco.withValues(alpha: 0x20 / 255)
+                  : Colors.white.withValues(alpha: 0.08),
+              textStyle: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.micro,
+                fontWeight: FontWeight.w700,
               ),
-              decoration: BoxDecoration(
-                color: copied
-                    ? AppColors.eco.withValues(alpha: 0x20 / 255)
-                    : Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(AppRadius.circle),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    copied ? Icons.check_rounded : Icons.copy_rounded,
-                    size: 14,
-                    color: copied ? AppColors.ecoLight : AppColors.textTertiary,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    copied ? 'Copied' : 'Copy',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.micro,
-                      fontWeight: FontWeight.w700,
-                      color: copied
-                          ? AppColors.ecoLight
-                          : AppColors.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
+              shape: const StadiumBorder(),
             ),
+            icon: Icon(
+              copied ? Icons.check_rounded : Icons.copy_rounded,
+              size: 14,
+            ),
+            label: Text(copied ? 'Copied' : 'Copy'),
           ),
         ],
       ),

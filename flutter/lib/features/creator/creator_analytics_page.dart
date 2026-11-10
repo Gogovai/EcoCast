@@ -23,7 +23,8 @@ class CreatorAnalyticsPage extends ConsumerStatefulWidget {
   const CreatorAnalyticsPage({super.key});
 
   @override
-  ConsumerState<CreatorAnalyticsPage> createState() => _CreatorAnalyticsPageState();
+  ConsumerState<CreatorAnalyticsPage> createState() =>
+      _CreatorAnalyticsPageState();
 }
 
 class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
@@ -66,23 +67,22 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
       body: state.isLoading
           ? _buildLoading(isDark)
           : state.error != null && state.dashboard == null
-              ? _buildError(isDark, textPrimary, textSecondary)
-              : state.dashboard == null
-                  ? _buildEmpty(isDark, textPrimary)
-                  : RefreshIndicator(
-                      onRefresh: () =>
-                          ref.read(creatorAnalyticsProvider.notifier).load(),
-                      color: AppColors.eco,
-                      backgroundColor:
-                          AppColors.surface,
-                      child: _buildContent(
-                        context,
-                        isDark,
-                        state.dashboard!,
-                        textPrimary,
-                        textSecondary,
-                      ),
-                    ),
+          ? _buildError(isDark, textPrimary, textSecondary)
+          : state.dashboard == null
+          ? _buildEmpty(isDark, textPrimary)
+          : RefreshIndicator(
+              onRefresh: () =>
+                  ref.read(creatorAnalyticsProvider.notifier).load(),
+              color: AppColors.eco,
+              backgroundColor: AppColors.surface,
+              child: _buildContent(
+                context,
+                isDark,
+                state.dashboard!,
+                textPrimary,
+                textSecondary,
+              ),
+            ),
     );
   }
 
@@ -93,11 +93,7 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.cloud_off_rounded,
-              size: 44,
-              color: textSecondary,
-            ),
+            Icon(Icons.cloud_off_rounded, size: 44, color: textSecondary),
             const SizedBox(height: AppSpacing.m),
             Text(
               'Unable to load analytics',
@@ -167,7 +163,11 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.analytics_rounded, size: 64, color: textPrimary.withValues(alpha: 0.2)),
+          Icon(
+            Icons.analytics_rounded,
+            size: 64,
+            color: textPrimary.withValues(alpha: 0.2),
+          ),
           const SizedBox(height: AppSpacing.l),
           Text(
             'No analytics data yet',
@@ -199,7 +199,9 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
         // Summary stats
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          sliver: SliverToBoxAdapter(child: _buildSummaryStats(data.summary, isDark, textPrimary)),
+          sliver: SliverToBoxAdapter(
+            child: _buildSummaryStats(data.summary, isDark, textPrimary),
+          ),
         ),
 
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.m)),
@@ -244,8 +246,8 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
         ),
         _chartCard(
           show: data.revenue.isNotEmpty,
-          title: 'Revenue',
-          subtitle: 'Last 6 months',
+          title: 'Earning credits',
+          subtitle: 'Coin credits · last 6 months',
           child: BarChart(
             data: data.revenue,
             color: AppColors.gold,
@@ -276,7 +278,13 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                 AnalyticsSegment(
                   label: p.label,
                   value: p.value,
-                  color: [AppColors.eco, AppColors.sky, AppColors.indigo, AppColors.coral, AppColors.violet][data.podcastPerformance.indexOf(p) % 5],
+                  color: [
+                    AppColors.eco,
+                    AppColors.sky,
+                    AppColors.indigo,
+                    AppColors.coral,
+                    AppColors.violet,
+                  ][data.podcastPerformance.indexOf(p) % 5],
                 ),
             ],
           ),
@@ -292,7 +300,12 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           sliver: SliverToBoxAdapter(
-            child: _buildEpisodeComparison(data.episodeComparison, isDark, textPrimary, textSecondary),
+            child: _buildEpisodeComparison(
+              data.episodeComparison,
+              isDark,
+              textPrimary,
+              textSecondary,
+            ),
           ),
         ),
 
@@ -300,7 +313,12 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           sliver: SliverToBoxAdapter(
-            child: _buildLiveStats(data.liveStats, isDark, textPrimary, textSecondary),
+            child: _buildLiveStats(
+              data.liveStats,
+              isDark,
+              textPrimary,
+              textSecondary,
+            ),
           ),
         ),
 
@@ -309,7 +327,12 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
             sliver: SliverToBoxAdapter(
-              child: _buildEngagementIntel(data.engagementIntel!, isDark, textPrimary, textSecondary),
+              child: _buildEngagementIntel(
+                data.engagementIntel!,
+                isDark,
+                textPrimary,
+                textSecondary,
+              ),
             ),
           ),
 
@@ -338,7 +361,12 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                       child: ChartCard(
                         title: 'Countries',
                         subtitle: 'Listener locations',
-                        child: _buildCountriesChart(data, data.countries, textPrimary, textSecondary),
+                        child: _buildCountriesChart(
+                          data,
+                          data.countries,
+                          textPrimary,
+                          textSecondary,
+                        ),
                       ),
                     ),
                   if (data.countries.isNotEmpty && data.devices.isNotEmpty)
@@ -348,7 +376,12 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                       child: ChartCard(
                         title: 'Devices',
                         subtitle: 'Platform breakdown',
-                        child: _buildDevicesChart(data, data.devices, textPrimary, textSecondary),
+                        child: _buildDevicesChart(
+                          data,
+                          data.devices,
+                          textPrimary,
+                          textSecondary,
+                        ),
                       ),
                     ),
                 ],
@@ -359,7 +392,10 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
           show: data.trafficSources.isNotEmpty,
           title: 'Traffic Sources',
           subtitle: 'How listeners find you',
-          child: HorizontalBarChart(animSeed: data, segments: data.trafficSources),
+          child: HorizontalBarChart(
+            animSeed: data,
+            segments: data.trafficSources,
+          ),
         ),
         _chartCard(
           show: data.topSupporters.isNotEmpty,
@@ -399,7 +435,12 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
     final state = ref.watch(creatorAnalyticsProvider);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.l),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        0,
+        AppSpacing.xl,
+        AppSpacing.l,
+      ),
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.xxs),
         decoration: BoxDecoration(
@@ -411,14 +452,14 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
             final isSelected = range == state.selectedRange;
             return Expanded(
               child: GestureDetector(
-                onTap: () => ref.read(creatorAnalyticsProvider.notifier).selectRange(range),
+                onTap: () => ref
+                    .read(creatorAnalyticsProvider.notifier)
+                    .selectRange(range),
                 child: AnimatedContainer(
                   duration: AppAnimations.press,
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.s),
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.eco
-                        : Colors.transparent,
+                    color: isSelected ? AppColors.eco : Colors.transparent,
                     borderRadius: BorderRadius.circular(AppRadius.s - 2),
                   ),
                   child: Center(
@@ -428,7 +469,9 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.meta,
                         fontWeight: FontWeight.w700,
-                        color: isSelected ? Colors.white : textPrimary.withValues(alpha: 0.5),
+                        color: isSelected
+                            ? Colors.white
+                            : textPrimary.withValues(alpha: 0.5),
                       ),
                     ),
                   ),
@@ -443,7 +486,11 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
 
   // ── Summary Stats ───────────────────────────────────────────────
 
-  Widget _buildSummaryStats(List<AnalyticsStat> stats, bool isDark, Color textPrimary) {
+  Widget _buildSummaryStats(
+    List<AnalyticsStat> stats,
+    bool isDark,
+    Color textPrimary,
+  ) {
     final textSecondary = AppColors.textSecondary;
     return SizedBox(
       height: 120,
@@ -459,9 +506,7 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(AppRadius.l),
-              border: Border.all(
-                color: AppColors.surfaceHover,
-              ),
+              border: Border.all(color: AppColors.surfaceHover),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -503,7 +548,9 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                     if (stat.trend != null) ...[
                       const SizedBox(width: 4),
                       Icon(
-                        stat.trendUp ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                        stat.trendUp
+                            ? Icons.trending_up_rounded
+                            : Icons.trending_down_rounded,
                         size: 10,
                         color: stat.trendUp ? AppColors.eco : AppColors.coral,
                       ),
@@ -541,7 +588,10 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.coral.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(AppRadius.s),
@@ -586,10 +636,30 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
             crossAxisSpacing: AppSpacing.m,
             childAspectRatio: 2.2,
             children: [
-              _buildLiveStatTile('Sessions', '${stats.totalSessions}', Icons.record_voice_over_rounded, AppColors.coral),
-              _buildLiveStatTile('Hours', '${stats.totalHours.toStringAsFixed(1)}h', Icons.timer_rounded, AppColors.indigo),
-              _buildLiveStatTile('Peak Listeners', '${stats.peakListeners}', Icons.people_rounded, AppColors.eco),
-              _buildLiveStatTile('Reactions', _formatNum(stats.totalReactions), Icons.favorite_rounded, AppColors.rose),
+              _buildLiveStatTile(
+                'Sessions',
+                '${stats.totalSessions}',
+                Icons.record_voice_over_rounded,
+                AppColors.coral,
+              ),
+              _buildLiveStatTile(
+                'Hours',
+                '${stats.totalHours.toStringAsFixed(1)}h',
+                Icons.timer_rounded,
+                AppColors.indigo,
+              ),
+              _buildLiveStatTile(
+                'Peak Listeners',
+                '${stats.peakListeners}',
+                Icons.people_rounded,
+                AppColors.eco,
+              ),
+              _buildLiveStatTile(
+                'Reactions',
+                _formatNum(stats.totalReactions),
+                Icons.favorite_rounded,
+                AppColors.rose,
+              ),
             ],
           ),
         ],
@@ -597,7 +667,12 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
     );
   }
 
-  Widget _buildLiveStatTile(String label, String value, IconData icon, Color color) {
+  Widget _buildLiveStatTile(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
     return Row(
       children: [
         Container(
@@ -653,7 +728,9 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.06),
         ),
         boxShadow: [
           BoxShadow(
@@ -669,7 +746,10 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.violet.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(AppRadius.s),
@@ -677,7 +757,11 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.insights_rounded, size: 12, color: AppColors.violet),
+                    const Icon(
+                      Icons.insights_rounded,
+                      size: 12,
+                      color: AppColors.violet,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       'ENGAGEMENT INTEL',
@@ -734,7 +818,15 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.s),
-            ...intel.episodes.take(8).map((ep) => _buildEpisodeEngagementRow(ep, textPrimary, textSecondary)),
+            ...intel.episodes
+                .take(8)
+                .map(
+                  (ep) => _buildEpisodeEngagementRow(
+                    ep,
+                    textPrimary,
+                    textSecondary,
+                  ),
+                ),
           ],
 
           // Top pause points across all episodes
@@ -832,8 +924,8 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                       completionPct >= 70
                           ? AppColors.eco
                           : completionPct >= 40
-                              ? AppColors.gold
-                              : AppColors.coral,
+                          ? AppColors.gold
+                          : AppColors.coral,
                     ),
                     minHeight: 4,
                   ),
@@ -898,7 +990,9 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                   Container(
                     height: barHeight,
                     decoration: BoxDecoration(
-                      color: AppColors.violet.withValues(alpha: 0.4 + fraction * 0.6),
+                      color: AppColors.violet.withValues(
+                        alpha: 0.4 + fraction * 0.6,
+                      ),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -943,7 +1037,10 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.eco.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(AppRadius.s),
@@ -951,7 +1048,11 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.compare_arrows_rounded, size: 10, color: AppColors.eco),
+                    Icon(
+                      Icons.compare_arrows_rounded,
+                      size: 10,
+                      color: AppColors.eco,
+                    ),
                     SizedBox(width: 4),
                     Text(
                       'EPISODE COMPARISON',
@@ -987,7 +1088,12 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
           const Divider(height: 1, color: AppColors.divider),
           // Metric rows
           for (int i = 0; i < comparison.metrics.length; i++) ...[
-            _buildComparisonRow(comparison.metrics[i], i, textPrimary, textSecondary),
+            _buildComparisonRow(
+              comparison.metrics[i],
+              i,
+              textPrimary,
+              textSecondary,
+            ),
             if (i < comparison.metrics.length - 1)
               const Divider(height: 1, color: AppColors.divider, indent: 0),
           ],
@@ -1018,7 +1124,12 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
     Color textPrimary,
     Color textSecondary,
   ) {
-    final colors = [AppColors.eco, AppColors.sky, AppColors.indigo, AppColors.coral];
+    final colors = [
+      AppColors.eco,
+      AppColors.sky,
+      AppColors.indigo,
+      AppColors.coral,
+    ];
     final color = colors[index % colors.length];
 
     return Padding(
@@ -1094,7 +1205,10 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: BoxDecoration(color: c.color, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: c.color,
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
@@ -1156,7 +1270,10 @@ class _CreatorAnalyticsPageState extends ConsumerState<CreatorAnalyticsPage> {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: BoxDecoration(color: d.color, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: d.color,
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(

@@ -8,6 +8,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/sheet_chrome.dart';
 import '../../../repositories/comment_repository.dart';
+import '../../../repositories/live_host_repository.dart';
 import '../live_data.dart' show LiveViewerEvent;
 import '../live_room_telemetry_provider.dart';
 import 'comment_models.dart';
@@ -57,7 +58,8 @@ class LiveCommentOverlay extends ConsumerStatefulWidget {
 }
 
 class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
-  final GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
+  GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
+  final Object _feedLease = Object();
   final ScrollController _scrollController = ScrollController();
   final List<LiveComment> _displayedComments = [];
 
@@ -85,11 +87,26 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     // Start the comment provider for this room. Deferred: startListening
     // resets provider state, which Riverpod 3 forbids inside initState.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _commentNotifier.startListening(widget.roomId);
+      if (mounted)
+        _commentNotifier.startListening(widget.roomId, lease: _feedLease);
     });
 
     // Comments persist — no auto-cleanup timer.
     // Listeners scroll up to see history; newest always at bottom.
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveCommentOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.roomId == widget.roomId) return;
+    _displayedComments.clear();
+    _renderedKeys.clear();
+    _lastPresenceEvent = null;
+    _listKey = GlobalKey<AnimatedListState>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted)
+        _commentNotifier.startListening(widget.roomId, lease: _feedLease);
+    });
   }
 
   @override
@@ -99,8 +116,12 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     // it open for the app's lifetime. Deferred post-frame: the notifier
     // writes provider state, which Riverpod 3 forbids inside dispose.
     final commentNotifier = _commentNotifier;
+    final roomId = widget.roomId;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      commentNotifier.stopListening();
+      commentNotifier.stopListening(
+        expectedRoomId: roomId,
+        expectedLease: _feedLease,
+      );
     });
     super.dispose();
   }
@@ -124,7 +145,34 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     // Join notices in the comment stream are skipped: join/leave presence is
     // delivered by the telemetry stream below, so the two sources never
     // double-announce the same listener.
-    for (final comment in state.comments) {
+    final comments = state.comments.where(
+      (comment) => comment.roomId == widget.roomId,
+    );
+    final activeKeys = comments.map((comment) => comment.feedKey).toSet();
+    // A delete or rejected optimistic send removes the actual bubble too.
+    // Presence entries come from telemetry and are not in the comment feed.
+    for (var index = _displayedComments.length - 1; index >= 0; index--) {
+      final comment = _displayedComments[index];
+      if (!comment.id.startsWith('presence-') &&
+          !activeKeys.contains(comment.feedKey)) {
+        final removed = _displayedComments.removeAt(index);
+        _listKey.currentState?.removeItem(
+          index,
+          (context, animation) => SizeTransition(
+            sizeFactor: animation,
+            child: FadeTransition(
+              opacity: animation,
+              child: CommentBubble(comment: removed),
+            ),
+          ),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+        );
+      }
+    }
+    _renderedKeys.retainAll(activeKeys);
+    for (final comment in comments) {
       if (_renderedKeys.add(comment.feedKey)) {
         if (comment.isJoin) continue;
         _insertEntry(comment);
@@ -192,8 +240,11 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
         if (state.pinnedComment != null)
           PinnedCommentBanner(
             comment: state.pinnedComment!,
-            onUnpin: widget.isHost
-                ? () => ref.read(liveCommentProvider.notifier).unpinComment()
+            onUnpin: widget.isHost || widget.isModerator
+                ? () => _moderate(
+                    _commentNotifier.unpinComment,
+                    'Could not unpin the comment.',
+                  )
                 : null,
           ),
 
@@ -236,7 +287,14 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
                   isHost: widget.isHost,
                   isModerator: widget.isModerator,
                   isReplying: widget.replyToComment?.id == comment.id,
-                  onReply: () => widget.onReplyToComment?.call(comment),
+                  onReply: () {
+                    if (!comment.id.startsWith('local-') &&
+                        !comment.isSystem &&
+                        !comment.isJoin &&
+                        !comment.isLeave) {
+                      widget.onReplyToComment?.call(comment);
+                    }
+                  },
                   onLongPress: () => _showContextMenu(context, comment, isDark),
                 );
               },
@@ -295,6 +353,17 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     }
   }
 
+  Future<void> _moderate(Future<void> Function() action, String failure) async {
+    try {
+      await action();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failure)));
+    }
+  }
+
   void _showContextMenu(
     BuildContext context,
     LiveComment comment,
@@ -308,16 +377,29 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
         comment: comment,
         isHost: widget.isHost,
         isModerator: widget.isModerator,
+        isOwn: comment.authorId == widget.currentUserId,
         isDark: isDark,
-        onPin: () =>
-            ref.read(liveCommentProvider.notifier).pinComment(comment.id),
-        onUnpin: () => ref.read(liveCommentProvider.notifier).unpinComment(),
-        onDelete: () =>
-            ref.read(liveCommentProvider.notifier).deleteComment(comment.id),
-        onMute: () =>
-            ref.read(liveCommentProvider.notifier).muteUser(comment.authorId),
-        onBlock: () =>
-            ref.read(liveCommentProvider.notifier).blockUser(comment.authorId),
+        onPin: () => _moderate(
+          () => _commentNotifier.pinComment(comment.id),
+          'Could not pin the comment.',
+        ),
+        onUnpin: () => _moderate(
+          _commentNotifier.unpinComment,
+          'Could not unpin the comment.',
+        ),
+        onDelete: () => _moderate(
+          () => _commentNotifier.deleteComment(comment.id),
+          'Could not delete the comment.',
+        ),
+        onMute: () => _moderate(
+          () => _commentNotifier.muteUser(comment.authorId),
+          'Could not mute this listener.',
+        ),
+        onBlock: () => _moderate(() async {
+          await ref
+              .read(liveHostRepositoryProvider)
+              .blockUser(widget.roomId, comment.authorId);
+        }, 'Could not block this listener.'),
         onReply: () => widget.onReplyToComment?.call(comment),
         onCopy: () {
           Clipboard.setData(ClipboardData(text: comment.text));
@@ -331,10 +413,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
               ),
             );
         },
-        onReport: () {
-          Navigator.of(sheetContext).pop();
-          _showReportSheet(context, comment);
-        },
+        onReport: () => _showReportSheet(context, comment),
       ),
     );
   }
@@ -352,6 +431,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final text = AppColors.textPrimary;
     final muted = AppColors.textSecondary;
+    var submitting = false;
 
     showModalBottomSheet<void>(
       context: context,
@@ -364,6 +444,8 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
           for (final reason in reasons)
             GestureDetector(
               onTap: () async {
+                if (submitting) return;
+                submitting = true;
                 final messenger = ScaffoldMessenger.of(context);
                 try {
                   await ref
@@ -375,6 +457,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
                         reason: reason,
                       );
                   if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                  if (!mounted || !messenger.mounted) return;
                   messenger
                     ..hideCurrentSnackBar()
                     ..showSnackBar(
@@ -387,6 +470,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
                     );
                 } catch (_) {
                   if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                  if (!mounted || !messenger.mounted) return;
                   messenger
                     ..hideCurrentSnackBar()
                     ..showSnackBar(

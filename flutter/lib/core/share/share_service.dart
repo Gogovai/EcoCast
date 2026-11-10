@@ -9,7 +9,9 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart' hide ShareResult;
@@ -57,7 +59,7 @@ abstract class ShareService {
 class ProductionShareService implements ShareService {
   /// [openExternalUrl] can be injected for regression tests.
   ProductionShareService({Future<bool> Function(Uri)? openExternalUrl})
-      : _openExternalUrl = openExternalUrl ?? _launchExternalUrl;
+    : _openExternalUrl = openExternalUrl ?? _launchExternalUrl;
 
   final Future<bool> Function(Uri) _openExternalUrl;
 
@@ -74,11 +76,11 @@ class ProductionShareService implements ShareService {
   }
 
   static String _shareText(ShareContent content, String link) => [
-        if (content.title.trim().isNotEmpty) content.title.trim(),
-        if (content.description?.trim().isNotEmpty ?? false)
-          content.description!.trim(),
-        link,
-      ].join('\n');
+    if (content.title.trim().isNotEmpty) content.title.trim(),
+    if (content.description?.trim().isNotEmpty ?? false)
+      content.description!.trim(),
+    link,
+  ].join('\n');
 
   @override
   String generateShareUrl(ShareContent content) =>
@@ -109,12 +111,11 @@ class ProductionShareService implements ShareService {
       // Build the destination intent from the canonical link. Previously a
       // timestamp/referral URL bypassed platform.buildUrl and opened EcoCast
       // instead of the selected sharing app.
-      final canonicalUrl =
-          positionSeconds != null && content.type == ShareContentType.episode
-              ? generateTimestampShareUrl(content, positionSeconds)
-              : referrerId != null
-                  ? generateReferralShareUrl(content, referrerId)
-                  : generateShareUrl(content);
+      final canonicalUrl = share_urls.generateContextualShareUrl(
+        content,
+        positionSeconds: positionSeconds,
+        referrerId: referrerId,
+      );
       if (platform == SharePlatform.copyLink) {
         await Clipboard.setData(ClipboardData(text: canonicalUrl));
         return ShareResult.copied();
@@ -212,10 +213,7 @@ class ProductionShareService implements ShareService {
       final url = generateShareUrl(content);
       try {
         final outcome = await SharePlus.instance.share(
-          ShareParams(
-            text: _shareText(content, url),
-            subject: content.title,
-          ),
+          ShareParams(text: _shareText(content, url), subject: content.title),
         );
         if (outcome.status == ShareResultStatus.dismissed) {
           return ShareResult.failure('Share cancelled');
@@ -252,4 +250,6 @@ class ProductionShareService implements ShareService {
 }
 
 /// Riverpod provider for the share service.
-final shareServiceProvider = Provider<ShareService>((ref) => ProductionShareService());
+final shareServiceProvider = Provider<ShareService>(
+  (ref) => ProductionShareService(),
+);

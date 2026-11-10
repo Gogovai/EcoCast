@@ -5,6 +5,7 @@ import 'core/router/app_router.dart';
 import 'features/player/player_provider.dart';
 import 'features/settings/settings_provider.dart';
 import 'repositories/authentication_repository.dart';
+import 'repositories/offline_cache_repository.dart';
 import 'theme/app_theme.dart';
 
 /// Root application widget — hosts the new EcoCast UI on top of the shared
@@ -36,8 +37,10 @@ class _EcocastAppState extends ConsumerState<EcocastApp> {
     // app session so sign-in/up/out emissions always reach [authUserProvider]
     // and the router redirect re-runs.
     ref.watch(authUserProvider);
+    ref.watch(offlineSyncCoordinatorProvider);
     ref.listen(currentUserProvider, (previous, next) {
       if (previous?.id != next?.id) {
+        if (previous != null) ref.read(playerProvider.notifier).stop();
         ref.read(settingsProvider.notifier).load();
       }
     });

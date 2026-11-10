@@ -53,11 +53,11 @@ abstract class CommentRepository {
 // ── Supabase implementation ────────────────────────────────────────────
 
 /// Supabase-backed implementation reading from the `comments` table (joined
-/// with `users` for author names / avatars) and keeping `likes_count` in
+/// with public `profiles` for author names / avatars) and keeping `likes_count` in
 /// sync via the `toggle_comment_like` RPC.
 class SupabaseCommentRepository implements CommentRepository {
   SupabaseCommentRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
@@ -102,8 +102,8 @@ class SupabaseCommentRepository implements CommentRepository {
     final authors = <String, Map<String, dynamic>>{};
     if (userIds.isNotEmpty) {
       final userRows = await _client
-          .from('users')
-          .select('id,full_name,avatar_url')
+          .from('profiles')
+          .select('id,display_name,avatar_url')
           .inFilter('id', userIds);
       for (final u in userRows) {
         authors[u['id'] as String] = u;
@@ -115,7 +115,10 @@ class SupabaseCommentRepository implements CommentRepository {
       return Comment(
         id: (row['id'] as num).toInt(),
         episodeId: episodeId,
-        authorName: author?['full_name'] as String? ?? 'Listener',
+        authorName:
+            (author?['display_name'] as String?)?.trim().isNotEmpty == true
+            ? (author!['display_name'] as String).trim()
+            : 'Listener',
         authorAvatar: photoIdFromUrl(author?['avatar_url'] as String? ?? ''),
         text: row['body'] as String? ?? '',
         timeAgo: _timeAgo(dbDateTime(row['created_at'])),
@@ -126,12 +129,18 @@ class SupabaseCommentRepository implements CommentRepository {
 
   @override
   Future<void> postComment(int episodeId, String text) async {
+    final body = text.trim();
+    if (body.isEmpty)
+      throw ArgumentError.value(text, 'text', 'Comment is empty.');
+    final userId = _userId;
     final episodeUuid = await _episodeUuid(episodeId);
-    if (episodeUuid == null) return;
+    if (episodeUuid == null) {
+      throw StateError('This episode is no longer available for comments.');
+    }
     await _client.from('comments').insert({
       'episode_id': episodeUuid,
-      'user_id': _userId,
-      'body': text.trim(),
+      'user_id': userId,
+      'body': body,
     });
   }
 
@@ -139,7 +148,10 @@ class SupabaseCommentRepository implements CommentRepository {
   Future<void> likeComment(int commentId) async {
     final isLiked = await _isLiked(commentId);
     if (!isLiked) {
-      await _client.rpc('toggle_comment_like', params: {'p_comment_id': commentId});
+      await _client.rpc(
+        'toggle_comment_like',
+        params: {'p_comment_id': commentId},
+      );
     }
   }
 
@@ -147,7 +159,10 @@ class SupabaseCommentRepository implements CommentRepository {
   Future<void> unlikeComment(int commentId) async {
     final isLiked = await _isLiked(commentId);
     if (isLiked) {
-      await _client.rpc('toggle_comment_like', params: {'p_comment_id': commentId});
+      await _client.rpc(
+        'toggle_comment_like',
+        params: {'p_comment_id': commentId},
+      );
     }
   }
 
@@ -168,17 +183,14 @@ class SupabaseCommentRepository implements CommentRepository {
     String? authorId,
     required String reason,
   }) async {
-    await _client.from('comment_reports').upsert(
-      {
-        'reporter_id': _userId,
-        'content_type': contentType,
-        'content_id': contentId,
-        'author_id': authorId,
-        'reason': reason.trim(),
-        'status': 'open',
-      },
-      onConflict: 'reporter_id,content_type,content_id',
-    );
+    await _client.from('comment_reports').upsert({
+      'reporter_id': _userId,
+      'content_type': contentType,
+      'content_id': contentId,
+      'author_id': authorId,
+      'reason': reason.trim(),
+      'status': 'open',
+    }, onConflict: 'reporter_id,content_type,content_id');
   }
 }
 

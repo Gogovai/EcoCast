@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/config/supabase_config.dart';
 import '../core/services/app_user.dart';
 import '../core/services/auth_service.dart';
+import '../core/services/latest_auth_users.dart';
 
 /// Abstract interface for authentication operations.
 /// Replaces direct calls to [AuthService] so the app can be tested with
@@ -138,13 +139,16 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     final authUser = AppUser.fromSupabaseUser(user);
     return authUser.copyWith(
       role: role,
-      avatarUrl: profile?['avatar_url'] as String? ??
+      avatarUrl:
+          profile?['avatar_url'] as String? ??
           row?['avatar_url'] as String? ??
           authUser.avatarUrl,
-      fullName: profile?['display_name'] as String? ??
+      fullName:
+          profile?['display_name'] as String? ??
           row?['full_name'] as String? ??
           authUser.fullName,
-      username: profile?['username'] as String? ??
+      username:
+          profile?['username'] as String? ??
           row?['username'] as String? ??
           authUser.username,
     );
@@ -238,18 +242,27 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
   /// session is a recovery session and the router must force the new-password
   /// screen until [updatePassword] succeeds.
   bool _passwordRecoveryPending = false;
+  String? _recoveryUserId;
 
   @override
   bool get isPasswordRecoveryPending => _passwordRecoveryPending;
 
   @override
   Stream<AppUser?> authStateChanges() {
-    return _service.authStateChanges.asyncMap((state) async {
-      if (state.event == AuthChangeEvent.passwordRecovery) {
-        _passwordRecoveryPending = true;
-      }
-      return _userWithRole(state.session?.user);
-    });
+    return latestAuthUsers(
+      _service.authStateChanges,
+      resolve: _userWithRole,
+      onEvent: (state) {
+        final userId = state.session?.user.id;
+        if (state.event == AuthChangeEvent.passwordRecovery) {
+          _passwordRecoveryPending = true;
+          _recoveryUserId = userId;
+        } else if (userId == null || userId != _recoveryUserId) {
+          _passwordRecoveryPending = false;
+          _recoveryUserId = null;
+        }
+      },
+    );
   }
 
   @override
@@ -321,6 +334,7 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
   Future<void> updatePassword(String newPassword) async {
     await _service.updatePassword(newPassword);
     _passwordRecoveryPending = false;
+    _recoveryUserId = null;
   }
 
   @override
@@ -333,14 +347,16 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
 
   @override
   Future<void> signOut() async {
-    _passwordRecoveryPending = false;
     await _service.signOut();
+    _passwordRecoveryPending = false;
+    _recoveryUserId = null;
   }
 
   @override
   Future<void> deleteAccount() async {
-    _passwordRecoveryPending = false;
     await _service.deleteAccount();
+    _passwordRecoveryPending = false;
+    _recoveryUserId = null;
   }
 }
 
@@ -402,15 +418,21 @@ final authUserProvider = StreamNotifierProvider<AuthUserNotifier, AppUser?>(
 );
 
 class AuthUserNotifier extends StreamNotifier<AppUser?> {
+  int _revision = 0;
+
   @override
   Stream<AppUser?> build() {
+    ref.onDispose(() => _revision++);
     return ref.watch(authenticationRepositoryProvider).authStateChanges();
   }
 
   Future<AppUser> signInWithGoogle() async {
+    final revision = ++_revision;
     final repo = ref.read(authenticationRepositoryProvider);
     final user = await repo.signInWithGoogle();
-    state = AsyncValue<AppUser?>.data(user);
+    if (ref.mounted && revision == _revision) {
+      state = AsyncValue<AppUser?>.data(user);
+    }
     return user;
   }
 
@@ -431,9 +453,12 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
     required String email,
     required String password,
   }) async {
+    final revision = ++_revision;
     final repo = ref.read(authenticationRepositoryProvider);
     final user = await repo.signInWithEmail(email: email, password: password);
-    state = AsyncValue<AppUser?>.data(user);
+    if (ref.mounted && revision == _revision) {
+      state = AsyncValue<AppUser?>.data(user);
+    }
     return user;
   }
 
@@ -453,7 +478,9 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
   Future<void> verifyOtp({required String email, required String token}) async {
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) {
-      throw StateError('Authentication is unavailable. Check the Supabase connection.');
+      throw StateError(
+        'Authentication is unavailable. Check the Supabase connection.',
+      );
     }
     final response = await client.auth.verifyOTP(
       type: OtpType.signup,
@@ -469,7 +496,9 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
   Future<void> resendOtp({required String email}) async {
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) {
-      throw StateError('Authentication is unavailable. Check the Supabase connection.');
+      throw StateError(
+        'Authentication is unavailable. Check the Supabase connection.',
+      );
     }
     await client.auth.resend(type: OtpType.signup, email: email);
   }
@@ -519,8 +548,12 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
   }
 
   Future<void> signOut() async {
+    final revision = ++_revision;
     final repo = ref.read(authenticationRepositoryProvider);
-    return repo.signOut();
+    await repo.signOut();
+    if (ref.mounted && revision == _revision) {
+      state = const AsyncValue<AppUser?>.data(null);
+    }
   }
 
   /// Re-reads the signed-in user's role from the backend and emits the
@@ -528,11 +561,14 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
   /// (e.g. creator activation) so creator gates unlock immediately without
   /// requiring a sign-out/sign-in.
   Future<void> refreshCurrentUser() async {
+    final revision = ++_revision;
     final repo = ref.read(authenticationRepositoryProvider);
     final user = await repo.refreshUserRole();
     // StreamNotifier state is AsyncValue — emit the refreshed user onto the
     // stream so every currentUserProvider consumer rebuilds immediately.
-    state = AsyncValue<AppUser?>.data(user);
+    if (ref.mounted && revision == _revision) {
+      state = AsyncValue<AppUser?>.data(user);
+    }
   }
 }
 

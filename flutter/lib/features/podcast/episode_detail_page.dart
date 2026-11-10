@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/ecocast.dart' show artworkUrl;
 
@@ -590,7 +591,7 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'COMMENTS',
+            'Comments',
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
               fontSize: AppTypography.caption,
@@ -610,13 +611,16 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
             error: (e, _) => Center(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.l),
-                child: Text(
-                  'Failed to load comments',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.body,
-                    color: AppColors.textTertiary,
-                  ),
+                child: Column(
+                  children: [
+                    const Text('Could not load comments.'),
+                    TextButton.icon(
+                      onPressed: () =>
+                          ref.invalidate(episodeCommentsProvider(episodeId)),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Retry'),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -772,13 +776,17 @@ class _CommentItem extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.caption,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.caption,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.s),
@@ -855,6 +863,7 @@ class EpisodeCommentInput extends ConsumerStatefulWidget {
 class _EpisodeCommentInputState extends ConsumerState<EpisodeCommentInput> {
   final TextEditingController _controller = TextEditingController();
   bool _posting = false;
+  int _requestId = 0;
 
   bool get _canSubmit =>
       _controller.text.trim().isNotEmpty &&
@@ -870,6 +879,16 @@ class _EpisodeCommentInputState extends ConsumerState<EpisodeCommentInput> {
   }
 
   @override
+  void didUpdateWidget(covariant EpisodeCommentInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.episodeId != widget.episodeId) {
+      _requestId++;
+      _posting = false;
+      _controller.clear();
+    }
+  }
+
+  @override
   void dispose() {
     _controller.removeListener(_onDraftChanged);
     _controller.dispose();
@@ -877,31 +896,39 @@ class _EpisodeCommentInputState extends ConsumerState<EpisodeCommentInput> {
   }
 
   Future<void> _post() async {
-    final text = _controller.text.trim();
+    final draft = _controller.text;
+    final text = draft.trim();
     final episodeId = widget.episodeId;
     if (text.isEmpty || episodeId == null || _posting) return;
 
+    final requestId = ++_requestId;
     setState(() => _posting = true);
     try {
       await ref.read(commentRepositoryProvider).postComment(episodeId, text);
-      // The backend accepted the comment — only now is the draft cleared.
-      _controller.clear();
-      ref.invalidate(episodeCommentsProvider(episodeId));
-    } catch (_) {
       if (!mounted) return;
+      ref.invalidate(episodeCommentsProvider(episodeId));
+      // Preserve edits made while sending, including a different episode's draft.
+      if (requestId == _requestId && _controller.text == draft) {
+        _controller.clear();
+      }
+    } catch (_) {
+      if (!mounted || requestId != _requestId) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text(
+          SnackBar(
+            content: const Text(
               "Couldn't post your comment. It's still here — try again.",
             ),
+            action: SnackBarAction(label: 'Retry', onPressed: _post),
             behavior: SnackBarBehavior.floating,
             duration: Duration(seconds: 4),
           ),
         );
     } finally {
-      if (mounted) setState(() => _posting = false);
+      if (mounted && requestId == _requestId) {
+        setState(() => _posting = false);
+      }
     }
   }
 
@@ -939,38 +966,48 @@ class _EpisodeCommentInputState extends ConsumerState<EpisodeCommentInput> {
                   color: AppColors.surfaceSubtle,
                   borderRadius: BorderRadius.circular(AppRadius.button),
                 ),
-                child: Semantics(
-                  label: 'Add a comment',
-                  child: TextField(
-                    controller: _controller,
-                    minLines: 1,
-                    maxLines: 4,
-                    keyboardType: TextInputType.multiline,
-                    textInputAction: TextInputAction.newline,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.body,
-                      color: AppColors.textPrimary,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'Add a comment...',
-                      hintStyle: const TextStyle(
+                child: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(
+                      LogicalKeyboardKey.enter,
+                      control: true,
+                    ): _post,
+                    const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+                        _post,
+                  },
+                  child: Semantics(
+                    label: 'Add a comment',
+                    child: TextField(
+                      controller: _controller,
+                      minLines: 1,
+                      maxLines: 4,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      style: const TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.body,
-                        color: AppColors.textTertiary,
+                        color: AppColors.textPrimary,
                       ),
-                      border: InputBorder.none,
-                      // Visible keyboard focus indicator (a11y).
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.button),
-                        borderSide: BorderSide(
-                          color: AppColors.amber,
-                          width: 1.25,
+                      decoration: InputDecoration(
+                        hintText: 'Add a comment...',
+                        hintStyle: const TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.body,
+                          color: AppColors.textTertiary,
                         ),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.l,
-                        vertical: AppSpacing.s,
+                        border: InputBorder.none,
+                        // Visible keyboard focus indicator (a11y).
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.button),
+                          borderSide: BorderSide(
+                            color: AppColors.amber,
+                            width: 1.25,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.l,
+                          vertical: AppSpacing.s,
+                        ),
                       ),
                     ),
                   ),
@@ -983,30 +1020,30 @@ class _EpisodeCommentInputState extends ConsumerState<EpisodeCommentInput> {
             label: 'Post comment',
             button: true,
             enabled: _canSubmit,
-            child: GestureDetector(
-              onTap: _canSubmit ? _post : null,
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: _canSubmit
-                      ? AppColors.amber
-                      : AppColors.textTertiary.withValues(alpha: 0.25),
-                  shape: BoxShape.circle,
+            onTap: _canSubmit ? _post : null,
+            child: ExcludeSemantics(
+              child: IconButton(
+                tooltip: 'Post comment',
+                onPressed: _canSubmit ? _post : null,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  backgroundColor: AppColors.amber,
+                  disabledBackgroundColor: AppColors.textTertiary.withValues(
+                    alpha: 0.25,
+                  ),
+                  foregroundColor: Colors.black,
+                  disabledForegroundColor: AppColors.textTertiary,
                 ),
-                child: Center(
-                  child: _posting
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.send_rounded, size: 18),
-                ),
+                icon: _posting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.send_rounded, size: 18),
               ),
             ),
           ),

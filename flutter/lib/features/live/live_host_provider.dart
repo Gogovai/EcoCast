@@ -50,64 +50,76 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
   StreamSubscription<SpeakerRequest>? _requestSub;
   int _roomId = 0;
   bool _disposed = false;
+  int _generation = 0;
+  Object? _lease;
 
   @override
   LiveHostPanelState build() {
     ref.onDispose(() {
       _disposed = true;
+      _generation++;
       _stateSub?.cancel();
       _requestSub?.cancel();
     });
     return const LiveHostPanelState();
   }
 
-  void startListening(int roomId) {
-    if (_stateSub != null && _roomId == roomId) return;
+  void startListening(int roomId, {Object? lease}) {
+    if (_stateSub != null && _roomId == roomId) {
+      _lease = lease;
+      return;
+    }
     stopListening();
     _roomId = roomId;
+    _lease = lease;
+    final generation = _generation;
     final repo = ref.read(liveHostRepositoryProvider);
 
     try {
-      _stateSub = repo.hostStateStream(roomId).listen(
-        (host) {
-          if (_disposed) return;
-          state = state.copyWith(host: host, error: null);
-          // The host stream emits when live_room_members changes, but the
-          // audience roster is loaded separately. Refresh it on each roster
-          // update so newly joined listeners immediately appear in Invite to
-          // Stage instead of waiting for a host action or reopening the panel.
-          unawaited(_loadAudience());
-        },
-        onError: (Object error, StackTrace stack) {
-          if (_disposed) return;
-          state = state.copyWith(error: _friendlyError(error));
-        },
-      );
-      _requestSub = repo.speakerRequestStream(roomId).listen(
-        (request) {
-          if (_disposed) return;
-          if (request.userId.isEmpty) {
-            final updated = state.requests
-                .where((r) => r.id != request.id)
-                .toList();
-            if (updated.length != state.requests.length) {
-              state = state.copyWith(requests: updated);
-            }
-            return;
-          }
-          if (state.requests.any((r) => r.id == request.id)) return;
-          final requests = [...state.requests, request];
-          state = state.copyWith(
-            requests: requests.length > 8
-                ? requests.sublist(requests.length - 8)
-                : requests,
+      _stateSub = repo
+          .hostStateStream(roomId)
+          .listen(
+            (host) {
+              if (_disposed || generation != _generation) return;
+              state = state.copyWith(host: host, error: null);
+              // The host stream emits when live_room_members changes, but the
+              // audience roster is loaded separately. Refresh it on each roster
+              // update so newly joined listeners immediately appear in Invite to
+              // Stage instead of waiting for a host action or reopening the panel.
+              unawaited(_loadAudience());
+            },
+            onError: (Object error, StackTrace stack) {
+              if (_disposed || generation != _generation) return;
+              state = state.copyWith(error: _friendlyError(error));
+            },
           );
-        },
-        onError: (Object error, StackTrace stack) {
-          if (_disposed) return;
-          state = state.copyWith(error: _friendlyError(error));
-        },
-      );
+      _requestSub = repo
+          .speakerRequestStream(roomId)
+          .listen(
+            (request) {
+              if (_disposed || generation != _generation) return;
+              if (request.userId.isEmpty) {
+                final updated = state.requests
+                    .where((r) => r.id != request.id)
+                    .toList();
+                if (updated.length != state.requests.length) {
+                  state = state.copyWith(requests: updated);
+                }
+                return;
+              }
+              if (state.requests.any((r) => r.id == request.id)) return;
+              final requests = [...state.requests, request];
+              state = state.copyWith(
+                requests: requests.length > 8
+                    ? requests.sublist(requests.length - 8)
+                    : requests,
+              );
+            },
+            onError: (Object error, StackTrace stack) {
+              if (_disposed || generation != _generation) return;
+              state = state.copyWith(error: _friendlyError(error));
+            },
+          );
     } catch (error) {
       state = state.copyWith(error: _friendlyError(error));
     }
@@ -132,7 +144,13 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
     return 'Live controls could not be updated. Please try again.';
   }
 
-  void stopListening() {
+  void stopListening({int? expectedRoomId, Object? expectedLease}) {
+    if ((expectedRoomId != null && expectedRoomId != _roomId) ||
+        (expectedLease != null && !identical(expectedLease, _lease)))
+      return;
+    _generation++;
+    _roomId = 0;
+    _lease = null;
     _stateSub?.cancel();
     _stateSub = null;
     _requestSub?.cancel();
@@ -143,14 +161,15 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
 
   Future<void> _loadAudience() async {
     final roomId = _roomId;
+    final generation = _generation;
     try {
       final audience = await ref
           .read(liveHostRepositoryProvider)
           .getAudience(roomId);
-      if (_disposed || _roomId != roomId) return;
+      if (_disposed || generation != _generation) return;
       state = state.copyWith(audience: audience);
     } catch (error) {
-      if (!_disposed && _roomId == roomId) {
+      if (!_disposed && generation == _generation) {
         state = state.copyWith(error: _friendlyError(error));
       }
     }
@@ -158,30 +177,32 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
 
   Future<void> _loadAnalytics() async {
     final roomId = _roomId;
+    final generation = _generation;
     try {
       final analytics = await ref
           .read(liveHostRepositoryProvider)
           .getAnalytics(roomId);
-      if (_disposed || _roomId != roomId) return;
+      if (_disposed || generation != _generation) return;
       state = state.copyWith(analytics: analytics);
     } catch (error) {
-      if (!_disposed && _roomId == roomId) {
+      if (!_disposed && generation == _generation) {
         state = state.copyWith(error: _friendlyError(error));
       }
     }
   }
 
   Future<void> _apply(Future<LiveHostState> Function() operation) async {
-    if (_disposed || state.busy) return;
+    if (_disposed || state.busy || _roomId == 0) return;
     final roomId = _roomId;
+    final generation = _generation;
     state = state.copyWith(busy: true, error: null);
     try {
       final host = await operation();
-      if (_disposed || _roomId != roomId) return;
+      if (_disposed || generation != _generation) return;
       final audience = await ref
           .read(liveHostRepositoryProvider)
           .getAudience(roomId);
-      if (_disposed || _roomId != roomId) return;
+      if (_disposed || generation != _generation) return;
       state = state.copyWith(
         host: host,
         audience: audience,
@@ -189,11 +210,8 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
         error: null,
       );
     } catch (error) {
-      if (_disposed || _roomId != roomId) return;
-      state = state.copyWith(
-        busy: false,
-        error: _friendlyError(error),
-      );
+      if (_disposed || generation != _generation) return;
+      state = state.copyWith(busy: false, error: _friendlyError(error));
     }
   }
 
@@ -201,145 +219,144 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
       _apply(() => ref.read(liveHostRepositoryProvider).startLive(_roomId));
 
   Future<void> endLive() async {
+    final roomId = _roomId;
+    final generation = _generation;
     // Other host-control calls use a single-flight guard. Wait for that
     // operation to settle rather than silently skipping the critical end-live
     // mutation when the creator taps End during a pending control update.
-    while (!_disposed && state.busy) {
+    while (!_disposed && generation == _generation && state.busy) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    if (_disposed) return;
-    await _apply(() => ref.read(liveHostRepositoryProvider).endLive(_roomId));
+    if (_disposed || generation != _generation) return;
+    await _apply(() => ref.read(liveHostRepositoryProvider).endLive(roomId));
   }
 
   Future<void> setMicMuted(bool muted) => _apply(
-        () => ref.read(liveHostRepositoryProvider).setMicMuted(_roomId, muted),
-      );
+    () => ref.read(liveHostRepositoryProvider).setMicMuted(_roomId, muted),
+  );
 
   Future<void> setRecording(bool recording) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setRecording(_roomId, recording),
-      );
+    () => ref.read(liveHostRepositoryProvider).setRecording(_roomId, recording),
+  );
 
   Future<void> setRoomLocked(bool locked) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setRoomLocked(_roomId, locked),
-      );
+    () => ref.read(liveHostRepositoryProvider).setRoomLocked(_roomId, locked),
+  );
 
   Future<void> setRoomTitle(String title) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setRoomTitle(_roomId, title),
-      );
+    () => ref.read(liveHostRepositoryProvider).setRoomTitle(_roomId, title),
+  );
 
   Future<void> setRoomCategory(String category) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setRoomCategory(_roomId, category),
-      );
+    () =>
+        ref.read(liveHostRepositoryProvider).setRoomCategory(_roomId, category),
+  );
 
   Future<void> setGreetingMessage(String message) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setGreetingMessage(_roomId, message),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .setGreetingMessage(_roomId, message),
+  );
 
   Future<void> setGiftsEnabled(bool enabled) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setGiftsEnabled(_roomId, enabled),
-      );
+    () =>
+        ref.read(liveHostRepositoryProvider).setGiftsEnabled(_roomId, enabled),
+  );
 
   Future<void> setStageRequestsEnabled(bool enabled) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setStageRequestsEnabled(_roomId, enabled),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .setStageRequestsEnabled(_roomId, enabled),
+  );
 
   Future<void> setRoomCover(List<int> imageBytes, String extension) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setRoomCover(_roomId, Uint8List.fromList(imageBytes), extension),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .setRoomCover(_roomId, Uint8List.fromList(imageBytes), extension),
+  );
 
   Future<void> removeRoomCover() => _apply(
-        () => ref.read(liveHostRepositoryProvider).removeRoomCover(_roomId),
-      );
+    () => ref.read(liveHostRepositoryProvider).removeRoomCover(_roomId),
+  );
 
   Future<void> setBackgroundAudio({
     required String? url,
     required double volume,
     required bool isPlaying,
   }) => _apply(
-        () => ref.read(liveHostRepositoryProvider).setBackgroundAudio(
-              _roomId,
-              url: url,
-              volume: volume,
-              isPlaying: isPlaying,
-            ),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .setBackgroundAudio(
+          _roomId,
+          url: url,
+          volume: volume,
+          isPlaying: isPlaying,
+        ),
+  );
 
   Future<void> setMemberRole(String userId, String role) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .setMemberRole(_roomId, userId, role),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .setMemberRole(_roomId, userId, role),
+  );
 
   Future<void> inviteSpeaker(String userId) async {
+    if (_disposed || state.busy || _roomId == 0) return;
+    final generation = _generation;
     await _apply(
-      () => ref
-          .read(liveHostRepositoryProvider)
-          .inviteSpeaker(_roomId, userId),
+      () => ref.read(liveHostRepositoryProvider).inviteSpeaker(_roomId, userId),
     );
     // Only notify after the invitation RPC is confirmed. An application-level
     // error is captured by _apply() in state.error rather than thrown here.
-    if (_disposed || state.error != null) return;
+    if (_disposed || generation != _generation || state.error != null) return;
     final client = SupabaseConfig.tryResolveClient();
     if (client != null) {
       try {
-        client.channel('invites:$_roomId').sendBroadcastMessage(
-          event: 'stage_invite',
-          payload: {
-            'userId': userId,
-            'hostName': state.host?.title ?? 'The host',
-          },
-        );
+        client
+            .channel('invites:$_roomId')
+            .sendBroadcastMessage(
+              event: 'stage_invite',
+              payload: {
+                'userId': userId,
+                'hostName': state.host?.title ?? 'The host',
+              },
+            );
       } catch (_) {}
     }
   }
 
   Future<void> removeSpeaker(String userId) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .removeSpeaker(_roomId, userId),
-      );
+    () => ref.read(liveHostRepositoryProvider).removeSpeaker(_roomId, userId),
+  );
 
   Future<void> approveSpeakerRequest(String requestId) async {
-    if (_disposed) return;
+    if (_disposed || state.busy || _roomId == 0) return;
+    final roomId = _roomId;
+    final generation = _generation;
     state = state.copyWith(busy: true, error: null);
     try {
       await ref
           .read(liveHostRepositoryProvider)
-          .approveSpeakerRequest(_roomId, requestId);
+          .approveSpeakerRequest(roomId, requestId);
     } catch (error) {
-      if (!_disposed) {
+      if (!_disposed && generation == _generation) {
         state = state.copyWith(busy: false, error: _friendlyError(error));
       }
       return;
     }
-    if (_disposed) return;
+    if (_disposed || generation != _generation) return;
     try {
       final audience = await ref
           .read(liveHostRepositoryProvider)
-          .getAudience(_roomId);
-      if (!_disposed) {
+          .getAudience(roomId);
+      if (!_disposed && generation == _generation) {
         state = state.copyWith(audience: audience, busy: false, error: null);
       }
     } catch (_) {
-      if (!_disposed) state = state.copyWith(busy: false);
+      if (!_disposed && generation == _generation)
+        state = state.copyWith(busy: false);
     }
-    if (!_disposed && state.error == null) {
+    if (!_disposed && generation == _generation && state.error == null) {
       state = state.copyWith(
         requests: state.requests.where((r) => r.id != requestId).toList(),
       );
@@ -347,30 +364,33 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
   }
 
   Future<void> rejectSpeakerRequest(String requestId) async {
-    if (_disposed) return;
+    if (_disposed || state.busy || _roomId == 0) return;
+    final roomId = _roomId;
+    final generation = _generation;
     state = state.copyWith(busy: true, error: null);
     try {
       await ref
           .read(liveHostRepositoryProvider)
-          .rejectSpeakerRequest(_roomId, requestId);
+          .rejectSpeakerRequest(roomId, requestId);
     } catch (error) {
-      if (!_disposed) {
+      if (!_disposed && generation == _generation) {
         state = state.copyWith(busy: false, error: _friendlyError(error));
       }
       return;
     }
-    if (_disposed) return;
+    if (_disposed || generation != _generation) return;
     try {
       final audience = await ref
           .read(liveHostRepositoryProvider)
-          .getAudience(_roomId);
-      if (!_disposed) {
+          .getAudience(roomId);
+      if (!_disposed && generation == _generation) {
         state = state.copyWith(audience: audience, busy: false, error: null);
       }
     } catch (_) {
-      if (!_disposed) state = state.copyWith(busy: false);
+      if (!_disposed && generation == _generation)
+        state = state.copyWith(busy: false);
     }
-    if (!_disposed && state.error == null) {
+    if (!_disposed && generation == _generation && state.error == null) {
       state = state.copyWith(
         requests: state.requests.where((r) => r.id != requestId).toList(),
       );
@@ -378,35 +398,34 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
   }
 
   Future<void> muteAudienceMember(String userId) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .muteAudienceMember(_roomId, userId),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .muteAudienceMember(_roomId, userId),
+  );
 
   Future<void> unmuteAudienceMember(String userId) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .unmuteAudienceMember(_roomId, userId),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .unmuteAudienceMember(_roomId, userId),
+  );
 
   Future<void> forceMuteAudienceMember(String userId) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .forceMuteAudienceMember(_roomId, userId),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .forceMuteAudienceMember(_roomId, userId),
+  );
 
   Future<void> removeAudienceMember(String userId) => _apply(
-        () => ref
-            .read(liveHostRepositoryProvider)
-            .removeAudienceMember(_roomId, userId),
-      );
+    () => ref
+        .read(liveHostRepositoryProvider)
+        .removeAudienceMember(_roomId, userId),
+  );
 
   Future<void> blockUser(String userId) => _apply(
-        () => ref.read(liveHostRepositoryProvider).blockUser(_roomId, userId),
-      );
+    () => ref.read(liveHostRepositoryProvider).blockUser(_roomId, userId),
+  );
 }
 
-final liveHostProvider =
-    NotifierProvider<LiveHostNotifier, LiveHostPanelState>(
+final liveHostProvider = NotifierProvider<LiveHostNotifier, LiveHostPanelState>(
   LiveHostNotifier.new,
 );

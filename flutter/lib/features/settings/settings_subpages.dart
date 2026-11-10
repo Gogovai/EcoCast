@@ -201,9 +201,12 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
         .changePassword(current.text, next.text);
     if (!mounted) return;
     setState(() => _busy = false);
-    _toast(context, result.success
-        ? 'Password updated — other sessions were kept signed in.'
-        : (result.message ?? 'Password could not be changed.'));
+    _toast(
+      context,
+      result.success
+          ? 'Password updated — other sessions were kept signed in.'
+          : (result.message ?? 'Password could not be changed.'),
+    );
   }
 
   Future<void> _logoutAllDevices() async {
@@ -225,7 +228,10 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Log Out All', style: TextStyle(color: AppColors.coral)),
+            child: const Text(
+              'Log Out All',
+              style: TextStyle(color: AppColors.coral),
+            ),
           ),
         ],
       ),
@@ -233,9 +239,19 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
     if (confirmed != true || !mounted) return;
 
     setState(() => _busy = true);
-    await ref.read(authenticationRepositoryProvider).signOut();
-    if (!mounted) return;
-    // The auth gate redirects to login automatically.
+    try {
+      await ref.read(authUserProvider.notifier).signOut();
+      // The auth gate redirects to login automatically.
+    } catch (_) {
+      if (mounted) {
+        _toast(
+          context,
+          'Could not confirm sign-out on every device. Try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   static void _toast(BuildContext context, String message) {
@@ -248,8 +264,7 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
 
   @override
   Widget build(BuildContext context) {
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
     final user = ref.watch(currentUserProvider);
 
     return Scaffold(
@@ -259,7 +274,10 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
         children: [
           _card(context, [
             ListTile(
-              leading: const Icon(Icons.password_rounded, color: AppColors.indigo),
+              leading: const Icon(
+                Icons.password_rounded,
+                color: AppColors.indigo,
+              ),
               title: const Text('Change Password'),
               subtitle: const Text('Re-authentication required'),
               trailing: const Icon(Icons.chevron_right_rounded),
@@ -267,7 +285,10 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
             ),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.devices_rounded, color: AppColors.violet),
+              leading: const Icon(
+                Icons.devices_rounded,
+                color: AppColors.violet,
+              ),
               title: const Text('Active Sessions'),
               subtitle: Text(
                 'This device — ${user?.email ?? 'signed in'}',
@@ -341,8 +362,10 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage> {
     final data = await ref.read(settingsProvider.notifier).exportAccountData();
     if (!mounted) return;
     setState(() => _exporting = false);
-    _toast(context,
-        'Export ready — ${data.length} sections of your account data.');
+    _toast(
+      context,
+      'Export ready — ${data.length} sections of your account data.',
+    );
   }
 
   Future<void> _clear(String area, String label) async {
@@ -361,7 +384,10 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Clear', style: TextStyle(color: AppColors.coral)),
+            child: const Text(
+              'Clear',
+              style: TextStyle(color: AppColors.coral),
+            ),
           ),
         ],
       ),
@@ -389,7 +415,10 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage> {
         children: [
           _card(context, [
             ListTile(
-              leading: const Icon(Icons.download_outlined, color: AppColors.indigo),
+              leading: const Icon(
+                Icons.download_outlined,
+                color: AppColors.indigo,
+              ),
               title: const Text('Export My Data'),
               subtitle: const Text('GDPR-style archive of your account'),
               trailing: _exporting
@@ -406,14 +435,19 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage> {
             ),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.history_rounded, color: AppColors.amber),
+              leading: const Icon(
+                Icons.history_rounded,
+                color: AppColors.amber,
+              ),
               title: const Text('Clear Playback History'),
               onTap: () => _clear('playback_history', 'Playback history'),
             ),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.notifications_off_outlined,
-                  color: AppColors.sky),
+              leading: const Icon(
+                Icons.notifications_off_outlined,
+                color: AppColors.sky,
+              ),
               title: const Text('Clear Notifications'),
               onTap: () => _clear('notifications', 'Notifications'),
             ),
@@ -451,7 +485,11 @@ class _ErrorRetryView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.coral),
+            const Icon(
+              Icons.cloud_off_rounded,
+              size: 40,
+              color: AppColors.coral,
+            ),
             const SizedBox(height: AppSpacing.m),
             Text(
               message,

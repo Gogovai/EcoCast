@@ -8,45 +8,47 @@
 //   * `fullText`-only payloads are recovered as a single verse
 //   * listeners dismiss locally without broadcasting a room-wide clear
 // ═══════════════════════════════════════════════════════════════════
+import 'dart:async';
+
 import 'package:ecocast/features/live/bible/bible_models.dart';
 import 'package:ecocast/features/live/bible/scripture_broadcast_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ScripturePassage richPassage() => const ScripturePassage(
+  version: 'KJV',
+  book: 'John',
+  chapter: 3,
+  verseStart: 16,
+  verseEnd: 16,
+  verses: [
+    BibleVerse(
       version: 'KJV',
       book: 'John',
       chapter: 3,
-      verseStart: 16,
-      verseEnd: 16,
-      verses: [
-        BibleVerse(
-          version: 'KJV',
-          book: 'John',
-          chapter: 3,
-          verse: 16,
-          text: 'For God so loved the world.',
-        ),
-      ],
-    );
+      verse: 16,
+      text: 'For God so loved the world.',
+    ),
+  ],
+);
 
 Map<String, dynamic> richPayload() => {
-      'version': 'KJV',
+  'version': 'KJV',
+  'book': 'John',
+  'chapter': 3,
+  'verseStart': 16,
+  'verseEnd': 16,
+  'reference': 'John 3:16',
+  'fullText': 'For God so loved the world.',
+  'verses': [
+    {
       'book': 'John',
       'chapter': 3,
-      'verseStart': 16,
-      'verseEnd': 16,
-      'reference': 'John 3:16',
-      'fullText': 'For God so loved the world.',
-      'verses': [
-        {
-          'book': 'John',
-          'chapter': 3,
-          'verse': 16,
-          'text': 'For God so loved the world.',
-        },
-      ],
-    };
+      'verse': 16,
+      'text': 'For God so loved the world.',
+    },
+  ],
+};
 
 void main() {
   late ProviderContainer container;
@@ -73,8 +75,11 @@ void main() {
     notifier().subscribe(7);
     notifier().broadcast(richPassage());
     notifier().subscribe(7); // overlay remount for the same room
-    expect(state(), isNotNull,
-        reason: 'a remount must not clear an on-screen passage');
+    expect(
+      state(),
+      isNotNull,
+      reason: 'a remount must not clear an on-screen passage',
+    );
     expect(state()?.verses, isNotEmpty);
   });
 
@@ -93,8 +98,11 @@ void main() {
       'verseEnd': 16,
       'verses': <dynamic>[],
     });
-    expect(state()?.verses.single.text, 'For God so loved the world.',
-        reason: 'empty payload must not blank the overlay');
+    expect(
+      state()?.verses.single.text,
+      'For God so loved the world.',
+      reason: 'empty payload must not blank the overlay',
+    );
   });
 
   test('fullText-only payload is recovered as a verse', () {
@@ -142,4 +150,129 @@ void main() {
     n.subscribe(8); // room changed — old passage must not leak
     expect(state(), isNull);
   });
+
+  test('late scripture cleanup preserves a replacement room lease', () {
+    final n = notifier();
+    final oldLease = Object();
+    final newLease = Object();
+    n.subscribe(7, lease: oldLease);
+    n.broadcast(richPassage());
+    n.subscribe(7, lease: newLease);
+    n.unsubscribe(expectedRoomId: 7, expectedLease: oldLease);
+    expect(state(), isNotNull);
+    n.unsubscribe(expectedRoomId: 8, expectedLease: newLease);
+    expect(state(), isNotNull);
+    n.unsubscribe(expectedRoomId: 7, expectedLease: newLease);
+    expect(state(), isNull);
+  });
+
+  test(
+    'broadcast awaits the RPC and reports failure with the prior overlay',
+    () async {
+      final request = Completer<void>();
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          scriptureBroadcastProvider.overrideWith(
+            () => ScriptureBroadcastNotifier(
+              publishSource: (roomId, event, payload) {
+                expect(roomId, 7);
+                expect(event, 'scripture_shared');
+                expect(payload['fullText'], isNotEmpty);
+                return request.future;
+              },
+            ),
+          ),
+        ],
+      );
+      final n = notifier();
+      n.subscribe(7);
+      var completed = false;
+      final result = n.broadcast(richPassage()).then((value) {
+        completed = true;
+        return value;
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(completed, isFalse);
+      request.completeError(StateError('RPC denied'));
+      expect(await result, isFalse);
+      expect(state(), isNull);
+    },
+  );
+
+  test(
+    'a failed clear preserves the previously shared passage for retry',
+    () async {
+      var fail = false;
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          scriptureBroadcastProvider.overrideWith(
+            () => ScriptureBroadcastNotifier(
+              publishSource: (_, _, _) async {
+                if (fail) throw StateError('offline');
+              },
+            ),
+          ),
+        ],
+      );
+      final n = notifier();
+      n.subscribe(7);
+      expect(await n.broadcast(richPassage()), isTrue);
+      fail = true;
+      expect(await n.clear(), isFalse);
+      expect(state()?.reference, 'John 3:16');
+    },
+  );
+
+  test('late RPC failure cannot restore a passage into another room', () async {
+    final request = Completer<void>();
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        scriptureBroadcastProvider.overrideWith(
+          () => ScriptureBroadcastNotifier(
+            publishSource: (_, _, _) => request.future,
+          ),
+        ),
+      ],
+    );
+    final n = notifier();
+    n.subscribe(7);
+    final oldSession = n.roomSession;
+    final result = n.broadcast(richPassage());
+    n.subscribe(8);
+    request.completeError(StateError('old room rejected'));
+    expect(await result, isFalse);
+    expect(n.roomSession, isNot(oldSession));
+    expect(state(), isNull);
+  });
+
+  test(
+    'pending RPC failure cannot change a replacement lease in the same room',
+    () async {
+      final request = Completer<void>();
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          scriptureBroadcastProvider.overrideWith(
+            () => ScriptureBroadcastNotifier(
+              publishSource: (_, _, _) => request.future,
+            ),
+          ),
+        ],
+      );
+      final n = notifier();
+      n.subscribe(7, lease: Object());
+      final oldSession = n.roomSession;
+      final result = n.broadcast(richPassage());
+      n.subscribe(7, lease: Object());
+      expect(n.roomSession.generation, oldSession.generation);
+      expect(n.roomSession, isNot(oldSession));
+      final replacementPassage = state();
+      request.completeError(StateError('old route rejected'));
+      expect(await result, isFalse);
+      expect(state(), same(replacementPassage));
+    },
+  );
 }

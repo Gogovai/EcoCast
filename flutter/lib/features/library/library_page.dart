@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_config.dart';
+import '../../repositories/authentication_repository.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/icons/icon_sizes.dart';
 import '../../core/router/app_routes.dart';
@@ -125,16 +126,58 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   bool _historyOffline = false;
 
   RealtimeChannel? _channel;
+  int _generation = 0;
+  String? _ownerId;
+
+  bool _isCurrent(int generation) =>
+      mounted &&
+      generation == _generation &&
+      ref.read(currentUserProvider)?.id == _ownerId;
+
+  void _clearSection<T>(_Section<T> section) {
+    section.data = null;
+    section.error = null;
+    section.loading = _ownerId != null;
+  }
+
+  void _accountChanged(String? ownerId) {
+    _generation++;
+    _ownerId = ownerId;
+    _channel?.unsubscribe();
+    _channel = null;
+    setState(() {
+      _clearSection(_continue);
+      _clearSection(_history);
+      _clearSection(_saved);
+      _clearSection(_following);
+      _clearSection(_playlists);
+      _selectedDownloadIds.clear();
+      _offlineHistory = const [];
+      _historyOffline = false;
+      _search.clear();
+      _query = '';
+    });
+    if (ownerId != null) {
+      _loadAll();
+      _setupRealtime();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _ownerId = ref.read(currentUserProvider)?.id;
+    ref.listenManual(
+      currentUserProvider.select((user) => user?.id),
+      (previous, next) => _accountChanged(next),
+    );
     _loadAll();
     _setupRealtime();
   }
 
   @override
   void dispose() {
+    _generation++;
     _channel?.unsubscribe();
     _search.dispose();
     super.dispose();
@@ -143,6 +186,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   // ── Data loading ────────────────────────────────────────────────────
 
   Future<void> _loadAll() async {
+    final generation = _generation;
+    final cache = ref.read(offlineCacheRepositoryProvider);
+    if (_ownerId == null) {
+      _clearSection(_continue);
+      _clearSection(_history);
+      _clearSection(_saved);
+      _clearSection(_following);
+      _clearSection(_playlists);
+      return;
+    }
     final podcastRepo = ref.read(podcastRepositoryProvider);
     final followRepo = ref.read(followRepositoryProvider);
     final playlistRepo = ref.read(playlistRepositoryProvider);
@@ -155,9 +208,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       _loadSection(_playlists, playlistRepo.getMyPlaylists),
     ]);
 
-    if (!mounted) return;
+    if (!_isCurrent(generation)) return;
     setState(() {});
-    _cacheHistory();
+    _cacheHistory(cache, generation);
     // Downloads refresh in the background — the section watcher rebuilds.
     ref.read(downloadsProvider.notifier).refresh();
   }
@@ -166,23 +219,31 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     _Section<T> section,
     Future<T> Function() fetch,
   ) async {
+    final generation = _generation;
+    final cache = ref.read(offlineCacheRepositoryProvider);
     section.loading = true;
     section.error = null;
     try {
-      section.data = await fetch();
+      final data = await fetch();
+      if (!_isCurrent(generation)) return;
+      section.data = data;
     } catch (_) {
+      if (!_isCurrent(generation)) return;
       section.error = 'Could not load this section.';
       // History has an offline-cache fallback — surface the saved copy.
-      if (identical(section, _history)) _readOfflineHistory();
+      if (identical(section, _history)) _readOfflineHistory(cache, generation);
     }
     section.loading = false;
   }
 
-  Future<void> _cacheHistory() async {
+  Future<void> _cacheHistory(
+    OfflineCacheRepository cache,
+    int generation,
+  ) async {
+    if (!_isCurrent(generation)) return;
     final entries = _history.data;
     if (entries == null) return;
     try {
-      final cache = ref.read(offlineCacheRepositoryProvider);
       await cache.write<List<dynamic>>(CacheArea.history, CacheArea.singleKey, [
         for (final e in entries)
           {
@@ -201,14 +262,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     }
   }
 
-  Future<void> _readOfflineHistory() async {
+  Future<void> _readOfflineHistory(
+    OfflineCacheRepository cache,
+    int generation,
+  ) async {
     try {
-      final cache = ref.read(offlineCacheRepositoryProvider);
       final raw = await cache.readData<List<dynamic>>(
         CacheArea.history,
         CacheArea.singleKey,
       );
-      if (!mounted) return;
+      if (!_isCurrent(generation)) return;
       if (raw != null && raw.isNotEmpty) {
         setState(() {
           _offlineHistory = raw.cast<Map<dynamic, dynamic>>();
@@ -224,8 +287,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   /// downloads refresh the corresponding sections (Supabase mode only).
   void _setupRealtime() {
     final client = SupabaseConfig.tryResolveClient();
-    final uid = client?.auth.currentUser?.id;
-    if (client == null || uid == null) return;
+    final uid = _ownerId;
+    final generation = _generation;
+    if (client == null || uid == null || client.auth.currentUser?.id != uid)
+      return;
     _channel = client
         .channel('library:$uid')
         .onPostgresChanges(
@@ -237,7 +302,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             column: 'user_id',
             value: uid,
           ),
-          callback: (_) => _reloadHistorySection(),
+          callback: (_) {
+            if (_isCurrent(generation)) _reloadHistorySection();
+          },
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
@@ -248,19 +315,24 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             column: 'user_id',
             value: uid,
           ),
-          callback: (_) => ref.read(downloadsProvider.notifier).refresh(),
+          callback: (_) {
+            if (_isCurrent(generation))
+              ref.read(downloadsProvider.notifier).refresh();
+          },
         )
         .subscribe();
   }
 
   Future<void> _reloadHistorySection() async {
+    final generation = _generation;
+    final cache = ref.read(offlineCacheRepositoryProvider);
     await _loadSection(
       _history,
       ref.read(podcastRepositoryProvider).getHistoryEntries,
     );
-    if (!mounted) return;
+    if (!_isCurrent(generation)) return;
     setState(() {});
-    _cacheHistory();
+    _cacheHistory(cache, generation);
   }
 
   // ── Playlist flows ─────────────────────────────────────────────────
@@ -975,9 +1047,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         );
       case LibrarySort.popular:
         list.sort(
-          (a, b) => _parsePlays(
-            b.episode.plays,
-          ).compareTo(_parsePlays(a.episode.plays)),
+          (a, b) =>
+              _parsePlays(b.episode.plays)
+                  .compareTo(_parsePlays(a.episode.plays)),
         );
     }
     return list;
@@ -1013,9 +1085,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         );
       case LibrarySort.popular:
         list.sort(
-          (a, b) => _parsePlays(
-            b.episode.plays,
-          ).compareTo(_parsePlays(a.episode.plays)),
+          (a, b) =>
+              _parsePlays(b.episode.plays)
+                  .compareTo(_parsePlays(a.episode.plays)),
         );
     }
     return list;

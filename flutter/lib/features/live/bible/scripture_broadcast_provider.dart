@@ -6,28 +6,60 @@ import '../../../core/config/supabase_config.dart';
 import 'bible_models.dart';
 
 class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
+  ScriptureBroadcastNotifier({this.publishSource});
+
+  @visibleForTesting
+  final Future<void> Function(
+    int roomId,
+    String event,
+    Map<String, dynamic> payload,
+  )?
+  publishSource;
+
   RealtimeChannel? _channel;
   int _roomId = 0;
   bool _subscribedToRoom = false;
+  Object? _lease;
+  int _generation = 0;
+  int _publishGeneration = 0;
+
+  ({int roomId, int generation, Object? lease}) get roomSession =>
+      (roomId: _roomId, generation: _generation, lease: _lease);
 
   @override
-  ScripturePassage? build() => null;
+  ScripturePassage? build() {
+    ref.onDispose(() {
+      _generation++;
+      _channel?.unsubscribe();
+      _channel = null;
+    });
+    return null;
+  }
 
-  void subscribe(int roomId) {
+  void subscribe(int roomId, {Object? lease}) {
     // Re-subscribing for the same room (overlay remount, layout rebuild)
     // must NOT tear down a passage that is currently on screen.
-    if (_subscribedToRoom && _roomId == roomId) return;
+    if (_subscribedToRoom && _roomId == roomId) {
+      _lease = lease;
+      return;
+    }
     _dispose();
     _roomId = roomId;
+    _lease = lease;
+    final generation = _generation;
     _subscribedToRoom = true;
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) return;
 
-    _channel = client.channel('scripture:$roomId');
+    _channel = client.channel(
+      'scripture:$roomId',
+      opts: const RealtimeChannelConfig(private: true),
+    );
     _channel!
         .onBroadcast(
           event: 'scripture_shared',
           callback: (payload) {
+            if (!ref.mounted || generation != _generation) return;
             try {
               final data = Map<String, dynamic>.from(payload as Map);
               applySharedPayload(data);
@@ -39,6 +71,7 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
         .onBroadcast(
           event: 'scripture_clear',
           callback: (_) {
+            if (!ref.mounted || generation != _generation) return;
             state = null;
           },
         )
@@ -87,14 +120,27 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
     state = parsed;
   }
 
-  void broadcast(ScripturePassage passage) {
-    state = passage;
-    _send('scripture_shared', _passageToJson(passage));
-  }
+  Future<bool> broadcast(ScripturePassage passage) =>
+      _publish('scripture_shared', _passageToJson(passage), passage);
 
-  void clear() {
-    state = null;
-    _send('scripture_clear', <String, dynamic>{});
+  Future<bool> clear() =>
+      _publish('scripture_clear', <String, dynamic>{}, null);
+
+  Future<bool> _publish(
+    String event,
+    Map<String, dynamic> payload,
+    ScripturePassage? next,
+  ) async {
+    final session = roomSession;
+    final operation = ++_publishGeneration;
+    final previous = state;
+    state = next;
+    final submitted = await _send(event, payload);
+    final current = ref.mounted && session == roomSession;
+    if (!submitted && current && operation == _publishGeneration) {
+      state = previous;
+    }
+    return submitted && current;
   }
 
   /// Local-only dismissal (listener tapping "Tap to dismiss") — must not
@@ -103,49 +149,77 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
     state = null;
   }
 
-  /// Sends on the already-subscribed channel when possible (websocket push,
-  /// no extra channel objects). Falls back to a one-off channel that is
-  /// removed again so repeated sends cannot leak channels into the client's
-  /// channel list.
-  void _send(String event, Map<String, dynamic> payload) {
+  /// Publishing always rechecks the current database host role. A private
+  /// channel's cached admission permission only permits receiving messages.
+  Future<bool> _send(String event, Map<String, dynamic> payload) async {
     final client = SupabaseConfig.tryResolveClient();
-    if (client == null) return;
-    final subscribed = _channel;
-    if (subscribed != null && _roomId != 0) {
-      subscribed.sendBroadcastMessage(event: event, payload: payload);
-      return;
+    try {
+      final publish = publishSource;
+      if (publish != null) {
+        await publish(
+          _roomId,
+          event,
+          payload,
+        ).timeout(const Duration(seconds: 20));
+        return true;
+      }
+      if (client == null)
+        return !kReleaseMode && SupabaseConfig.env.label != 'production';
+      if (_roomId == 0) return false;
+      await client
+          .rpc(
+            'broadcast_live_scripture',
+            params: {
+              'p_room_id': _roomId,
+              'p_event': event,
+              'p_payload': payload,
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      return true;
+    } catch (error) {
+      debugPrint('[scripture_broadcast] publishing failed: $error');
+      return false;
     }
-    if (_roomId == 0) return;
-    final oneOff = client.channel('scripture:$_roomId');
-    oneOff
-        .sendBroadcastMessage(event: event, payload: payload)
-        .whenComplete(() => client.removeChannel(oneOff));
   }
 
   void _dispose() {
+    _generation++;
     _channel?.unsubscribe();
     _channel = null;
     _subscribedToRoom = false;
+    _roomId = 0;
+    _lease = null;
     state = null;
   }
 
+  void unsubscribe({int? expectedRoomId, Object? expectedLease}) {
+    if (!ref.mounted ||
+        (expectedRoomId != null && expectedRoomId != _roomId) ||
+        (expectedLease != null && !identical(expectedLease, _lease)))
+      return;
+    _dispose();
+  }
+
   static Map<String, dynamic> _passageToJson(ScripturePassage p) => {
-        'version': p.version,
-        'book': p.book,
-        'chapter': p.chapter,
-        'verseStart': p.verseStart,
-        'verseEnd': p.verseEnd,
-        'reference': p.reference,
-        'fullText': p.fullText,
-        'verses': p.verses
-            .map((v) => {
-                  'book': v.book,
-                  'chapter': v.chapter,
-                  'verse': v.verse,
-                  'text': v.text,
-                })
-            .toList(),
-      };
+    'version': p.version,
+    'book': p.book,
+    'chapter': p.chapter,
+    'verseStart': p.verseStart,
+    'verseEnd': p.verseEnd,
+    'reference': p.reference,
+    'fullText': p.fullText,
+    'verses': p.verses
+        .map(
+          (v) => {
+            'book': v.book,
+            'chapter': v.chapter,
+            'verse': v.verse,
+            'text': v.text,
+          },
+        )
+        .toList(),
+  };
 
   static ScripturePassage _passageFromJson(Map<String, dynamic> json) {
     final version = json['version'] as String? ?? 'KJV';
@@ -163,13 +237,15 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
             : int.tryParse('${m['verse']}') ?? 0;
         final String text = '${m['text'] ?? ''}';
         if (text.isNotEmpty) {
-          verses.add(BibleVerse(
-            version: version,
-            book: book,
-            chapter: chapter,
-            verse: verse,
-            text: text,
-          ));
+          verses.add(
+            BibleVerse(
+              version: version,
+              book: book,
+              chapter: chapter,
+              verse: verse,
+              text: text,
+            ),
+          );
         }
       }
     }
@@ -192,5 +268,5 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
 
 final scriptureBroadcastProvider =
     NotifierProvider<ScriptureBroadcastNotifier, ScripturePassage?>(
-  ScriptureBroadcastNotifier.new,
-);
+      ScriptureBroadcastNotifier.new,
+    );

@@ -189,12 +189,29 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
 
   // ── Display on screen ────────────────────────────────────────────
 
-  void _displayOnScreen() {
+  bool _publishing = false;
+
+  Future<void> _publishAndClose(ScripturePassage passage) async {
+    if (_publishing) return;
+    final broadcaster = ref.read(scriptureBroadcastProvider.notifier);
+    final session = broadcaster.roomSession;
+    setState(() => _publishing = true);
+    final submitted = await broadcaster.broadcast(passage);
+    if (!mounted) return;
+    setState(() => _publishing = false);
+    if (session != broadcaster.roomSession) return;
+    if (submitted) {
+      Navigator.of(context).pop();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not broadcast scripture. Check your connection and retry.')),
+      );
+    }
+  }
+
+  Future<void> _displayOnScreen() async {
     if (_searchResult == null) return;
-    // Publish the scripture before dismissing the sheet so the room overlay
-    // updates as the modal route is being removed.
-    ref.read(scriptureBroadcastProvider.notifier).broadcast(_searchResult!);
-    Navigator.of(context).pop();
+    await _publishAndClose(_searchResult!);
   }
 
   // ── Quick access tap ─────────────────────────────────────────────
@@ -206,7 +223,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
 
   // ── Recent tap ───────────────────────────────────────────────────
 
-  void _recentTap(BibleVerse verse) {
+  Future<void> _recentTap(BibleVerse verse) async {
     final passage = ScripturePassage(
       version: verse.version,
       book: verse.book,
@@ -215,8 +232,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
       verseEnd: verse.verse,
       verses: [verse],
     );
-    ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
-    Navigator.of(context).pop();
+    await _publishAndClose(passage);
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -475,7 +491,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: _displayOnScreen,
+                  onPressed: _publishing ? null : _displayOnScreen,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.amber,
                     foregroundColor: AppColors.onAccent,

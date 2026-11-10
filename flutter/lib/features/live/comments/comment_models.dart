@@ -1,22 +1,10 @@
 import 'package:flutter/material.dart';
 
 /// Who sent the comment.
-enum CommentAuthorRole {
-  viewer,
-  speaker,
-  host,
-  moderator,
-  system,
-}
+enum CommentAuthorRole { viewer, speaker, host, moderator, system }
 
 /// Current chat mode for the room.
-enum ChatMode {
-  normal,
-  slow,
-  followersOnly,
-  subscribersOnly,
-  muted,
-}
+enum ChatMode { normal, slow, followersOnly, subscribersOnly, muted }
 
 /// A single live comment in a room.
 class LiveComment {
@@ -84,10 +72,10 @@ class LiveComment {
   final List<String> mentionedUserIds;
 
   /// Whether this comment is recent enough to show the new-tag.
-  bool get isRecent =>
-      DateTime.now().difference(timestamp).inSeconds < 10;
+  bool get isRecent => DateTime.now().difference(timestamp).inSeconds < 10;
 
   LiveComment copyWith({
+    String? id,
     bool? isPinned,
     bool? isHighlighted,
     String? text,
@@ -96,7 +84,7 @@ class LiveComment {
     String? clientRef,
   }) {
     return LiveComment(
-      id: id,
+      id: id ?? this.id,
       roomId: roomId,
       authorId: authorId,
       authorName: authorName,
@@ -114,7 +102,7 @@ class LiveComment {
       giftLabel: giftLabel,
       replyToId: replyToId ?? this.replyToId,
       replyToName: replyToName ?? this.replyToName,
-      clientRef: clientRef,
+      clientRef: clientRef ?? this.clientRef,
       mentionedUserIds: mentionedUserIds,
     );
   }

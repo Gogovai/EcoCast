@@ -248,6 +248,14 @@ class AuthService {
   Future<void> deleteAccount() async {
     try {
       await _client!.rpc('delete_account');
+      // Account deletion is already committed. Clear local credentials even
+      // if the subsequent revocation request cannot reach the Auth server.
+      // GoTrue removes its local session before making that request.
+      try {
+        await _client.auth.signOut(scope: SignOutScope.local);
+      } catch (error) {
+        debugPrint('Deleted-account session cleanup: $error');
+      }
     } catch (e) {
       debugPrint('Account deletion error: $e');
       rethrow;

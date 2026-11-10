@@ -12,7 +12,7 @@
 //   2. WEBHOOK — Stripe POSTs signed events (no JWT). On
 //      `checkout.session.completed` the user's coins are credited or their
 //      Premium Verified plan activated through the service-role-only RPCs
-//      (`record_stripe_coin_purchase` / `grant_premium`).
+//      (`complete_payment_purchase` / `grant_premium`).
 //
 // Environment secrets (set via `supabase secrets set`):
 //   STRIPE_SECRET_KEY          — Stripe secret key
@@ -23,7 +23,8 @@
 // ============================================================================
 
 import Stripe from 'https://esm.sh/stripe@16.12.0?target=deno';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { positiveInteger, priceMinor } from '../_shared/payment_validation.ts';
 
 const stripeSecret = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
 const corsHeaders = {
@@ -39,23 +40,26 @@ const appUrl = Deno.env.get('APP_URL') ?? 'https://ecocast.app';
 let stripeClient: Stripe | null = null;
 function getStripe(): Stripe {
   if (!stripeSecret) throw new Error('Stripe payments are not configured yet.');
-  return stripeClient ??= new Stripe(stripeSecret, { apiVersion: '2024-06-20' });
+  return stripeClient ??= new Stripe(stripeSecret, { apiVersion: '2024-06-20', httpClient: Stripe.createFetchHttpClient() });
 }
 
 async function assertRpcSuccess(name: string, args: Record<string, unknown>) {
-  const { data, error } = await serviceClient.rpc(name, args);
+  const { data, error } = await getServiceClient().rpc(name, args);
   if (error) throw new Error(`${name} failed: ${error.message}`);
-  if (data && typeof data === 'object' && 'ok' in data && data.ok === false) {
-    throw new Error(`${name} rejected the operation: ${String(data.reason ?? 'unknown reason')}`);
+  if (!data || typeof data !== 'object' || data.ok !== true) {
+    throw new Error(`${name} rejected the operation: ${String(data?.reason ?? 'unknown reason')}`);
   }
   return data;
 }
 
-const serviceClient = createClient(
+let cachedServiceClient: SupabaseClient | undefined;
+function getServiceClient() {
+  return cachedServiceClient ??= createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   { auth: { persistSession: false } },
-);
+  );
+}
 
 // Resolves the signed-in user from the client JWT (checkout-creation path).
 async function userFromToken(token: string | null) {
@@ -82,31 +86,37 @@ async function createCheckoutSession(
   const cancelUrl = `${appUrl}/payment/cancel`;
 
   if (mode === 'coins') {
-    const coins = Number(body.coins ?? 0);
+    const coins = positiveInteger(body.coins, 'coin amount');
     if (coins <= 0) {
       throw new Error('Invalid coin amount');
     }
     const country = String(body.country_code ?? 'US').toUpperCase();
     // Authoritative price from `coin_packages` + `coin_package_prices` —
     // never trust the client's amount, otherwise a caller could underpay.
-    const { data: pkg } = await serviceClient
+    const { data: pkg, error: packageError } = await getServiceClient()
       .from('coin_packages')
       .select('"Id","PriceAmount"')
       .eq('"CoinAmount"', coins)
+      .eq('Status', 'active')
       .maybeSingle();
+    if (packageError) throw packageError;
     if (!pkg) {
       throw new Error('Unknown coin package');
     }
     // Native regional price (GHS/NGN/KES/…), falling back to USD.
-    const { data: native } = await serviceClient
+    const { data: native, error: priceError } = await getServiceClient()
       .from('coin_package_prices')
       .select('price, currency')
       .eq('package_id', pkg['Id'])
       .eq('country_code', country)
       .maybeSingle();
+    if (priceError) throw priceError;
     const price = native ? Number(native.price) : Number(pkg['PriceAmount']);
     const currency = native ? String(native.currency).toLowerCase() : 'usd';
-    const amountCents = Math.round(price * 100);
+    const amountCents = priceMinor(price, currency.toUpperCase());
+    if (body.amount_cents !== undefined && body.amount_cents !== amountCents) {
+      throw new Error('The package price changed. Reload the coin store.');
+    }
     if (amountCents <= 0) {
       throw new Error('Invalid coin package price');
     }
@@ -125,7 +135,12 @@ async function createCheckoutSession(
       success_url: successUrl,
       cancel_url: cancelUrl,
     });
-    return { url: session.url ?? '' };
+    if (!session.url) throw new Error('Stripe did not return a Checkout URL');
+    await assertRpcSuccess('record_payment_purchase', {
+      p_provider: 'stripe', p_reference: session.id, p_user_id: userId,
+      p_coin_amount: coins, p_amount_cents: amountCents, p_currency: currency.toUpperCase(),
+    });
+    return { url: session.url };
   }
 
   if (mode === 'premium') {
@@ -156,14 +171,48 @@ async function createCheckoutSession(
 }
 
 async function handleWebhookEvent(event: Stripe.Event) {
-  // Full refunds reverse the credited coins exactly-once (server-side
-  // lookup by payment intent against the coin_purchases ledger).
+  // Refund identities and amounts are verified with Stripe, then reversed
+  // exactly once. Partial refunds reverse only their share of the package.
   if (event.type === 'charge.refunded') {
     const charge = event.data.object as Stripe.Charge;
-    const isFullRefund = charge.amount_refunded >= charge.amount;
-    if (isFullRefund && charge.payment_intent) {
-      await assertRpcSuccess('refund_stripe_coin_purchase', {
-        p_payment_intent: charge.payment_intent,
+    const paymentIntent = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+    if (!paymentIntent) return { received: true, skipped: 'no_payment_intent' };
+    let { data: purchase, error } = await getServiceClient().from('coin_purchases')
+      .select('session_id,user_id,coin_amount,amount_cents,currency,status').eq('provider', 'stripe').eq('payment_intent', paymentIntent).maybeSingle();
+    if (error) throw error;
+    // A refund can beat settlement, or an older webhook may have failed to
+    // attach its payment intent. Resolve the provider-owned session first.
+    if (!purchase) {
+      const sessions = await getStripe().checkout.sessions.list({ payment_intent: paymentIntent, limit: 1 });
+      const session = sessions.data[0];
+      if (session) {
+        const lookup = await getServiceClient().from('coin_purchases')
+          .select('session_id,user_id,coin_amount,amount_cents,currency,status').eq('provider', 'stripe').eq('session_id', session.id).maybeSingle();
+        if (lookup.error) throw lookup.error;
+        purchase = lookup.data;
+      }
+    }
+    // Checkout settlement may still be in flight; make Stripe retry this event.
+    if (!purchase) throw new Error('Refund purchase is not recorded yet');
+    if (!purchase.currency || purchase.amount_cents <= 0) {
+      const verified = await getStripe().checkout.sessions.retrieve(purchase.session_id);
+      const intent = typeof verified.payment_intent === 'string' ? verified.payment_intent : verified.payment_intent?.id;
+      if (verified.payment_status !== 'paid' || verified.client_reference_id !== purchase.user_id ||
+          verified.metadata?.mode !== 'coins' || positiveInteger(verified.metadata.coins, 'coin amount') !== purchase.coin_amount || intent !== paymentIntent) {
+        throw new Error('Historic Stripe purchase could not be verified');
+      }
+      const reconciled = await assertRpcSuccess('record_verified_stripe_purchase', {
+        p_reference: verified.id, p_user_id: purchase.user_id, p_coin_amount: purchase.coin_amount,
+        p_amount_cents: positiveInteger(verified.amount_total, 'paid amount'),
+        p_currency: String(verified.currency).toUpperCase(), p_payment_intent: intent,
+      });
+      if (reconciled.already_refunded === true) return { received: true };
+    }
+    for await (const refund of getStripe().refunds.list({ charge: charge.id, limit: 100 })) {
+      if (refund.status !== 'succeeded') continue;
+      await assertRpcSuccess('refund_payment_purchase', {
+        p_provider: 'stripe', p_reference: purchase.session_id, p_refund_id: refund.id,
+        p_amount_cents: refund.amount, p_currency: refund.currency.toUpperCase(),
       });
     }
     return { received: true };
@@ -225,18 +274,29 @@ async function handleWebhookEvent(event: Stripe.Event) {
     if (session.payment_status !== 'paid') {
       return { received: true, skipped: 'payment_not_paid' };
     }
-    await assertRpcSuccess('record_stripe_coin_purchase', {
-      p_user_id: userId,
-      p_coin_amount: Number(metadata.coins ?? 0),
-      p_stripe_session: session.id,
-    });
-    // Link the payment intent so `charge.refunded` can find this credit.
-    if (session.payment_intent) {
-      await assertRpcSuccess('record_coin_purchase_payment_intent', {
-        p_session_id: session.id,
-        p_payment_intent: session.payment_intent as string,
-      });
+    // Fetch the current session and bind its paid amount/currency to the
+    // immutable quote stored before the client received the Checkout URL.
+    const verified = await getStripe().checkout.sessions.retrieve(session.id);
+    if (verified.payment_status !== 'paid' || verified.client_reference_id !== userId || verified.metadata?.mode !== 'coins') {
+      throw new Error('Stripe Checkout payment could not be verified');
     }
+    // Paid sessions opened before this migration have no pending ledger quote.
+    // Bind only Stripe's retrieved, server-created metadata and paid units;
+    // existing quotes remain immutable and old credits are preserved.
+    await assertRpcSuccess('record_verified_stripe_purchase', {
+      p_reference: verified.id, p_user_id: userId,
+      p_coin_amount: positiveInteger(verified.metadata?.coins, 'coin amount'),
+      p_amount_cents: positiveInteger(verified.amount_total, 'paid amount'),
+      p_currency: String(verified.currency).toUpperCase(),
+      p_payment_intent: typeof verified.payment_intent === 'string' ? verified.payment_intent : verified.payment_intent?.id ?? null,
+    });
+    await assertRpcSuccess('complete_payment_purchase', {
+      p_provider: 'stripe', p_reference: verified.id,
+      p_amount_cents: positiveInteger(verified.amount_total, 'paid amount'),
+      p_currency: String(verified.currency).toUpperCase(),
+      p_payment_intent: typeof verified.payment_intent === 'string'
+        ? verified.payment_intent : verified.payment_intent?.id ?? null,
+    });
   } else if (metadata.mode === 'premium') {
     const stripe = getStripe();
     const subscriptionId = typeof session.subscription === 'string'
@@ -258,9 +318,12 @@ async function handleWebhookEvent(event: Stripe.Event) {
   return { received: true };
 }
 
-Deno.serve(async (req) => {
+export async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return text('Method not allowed', 405);
+  if (!stripeSecret || !Deno.env.get('SUPABASE_URL') || !Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
+    return json({ error: 'Payments are not configured yet.' }, 503);
+  }
   const signature = req.headers.get('stripe-signature');
 
   // ── Webhook path (signed events from Stripe) ─────────────────────────
@@ -271,7 +334,7 @@ Deno.serve(async (req) => {
     let event: Stripe.Event;
     try {
       const payload = await req.text();
-      event = getStripe().webhooks.constructEvent(payload, signature, webhookSecret);
+      event = await getStripe().webhooks.constructEventAsync(payload, signature, webhookSecret, undefined, Stripe.createSubtleCryptoProvider());
     } catch (err) {
       return text(`Webhook signature verification failed: ${(err as Error).message}`, 400);
     }
@@ -288,7 +351,7 @@ Deno.serve(async (req) => {
     const token = req.headers.get('authorization')?.replace('Bearer ', '') ?? null;
     const user = await userFromToken(token);
     if (!user) {
-      return Response.json({ error: 'Not authenticated' }, { status: 401 });
+      return json({ error: 'Not authenticated' }, 401);
     }
     if (!stripeSecret) return json({ error: 'Payments are not configured yet.' }, 503);
     const body = await req.json();
@@ -297,4 +360,5 @@ Deno.serve(async (req) => {
   } catch (err) {
     return json({ error: (err as Error).message }, 400);
   }
-});
+}
+if (import.meta.main) Deno.serve(handler);

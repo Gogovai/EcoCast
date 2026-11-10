@@ -9,10 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// v_platform_share := round(v_cost * 0.30, 2);
 /// ```
 ///
-/// This Dart test is a pure-arithmetic regression guard for the P0
-/// financial bug where the split multiplied by `0.05` first (95% of every
-/// gift's value vanished from the economy). It does NOT execute the SQL
-/// function — real SQL/integration coverage of split math, conservation,
+/// This checks coin attribution only. Coin credits have no implied cash value;
+/// a redemption policy and historical reconciliation are required before cash
+/// payouts can be activated. This does NOT execute the SQL function — real
+/// SQL/integration coverage of split math, conservation,
 /// atomic debit, GiftsEnabled, and the rate limit lives in
 /// `supabase/tests/send_gift_test.sql` (pgTAP).
 void main() {
@@ -31,8 +31,11 @@ void main() {
       final creator = creatorShare(cost);
       final platform = platformShare(cost);
       // The full coin value must be distributed between the two parties.
-      expect(creator + platform, closeTo(cost.toDouble(), 0.01),
-          reason: 'cost $cost: creator + platform must equal the full value');
+      expect(
+        creator + platform,
+        closeTo(cost.toDouble(), 0.01),
+        reason: 'cost $cost: creator + platform must equal the full value',
+      );
     }
   });
 
@@ -43,13 +46,12 @@ void main() {
     }
   });
 
-  test('a 100-coin Diamond gift pays the creator 70 and the platform 30', () {
+  test('a 100-coin gift attributes 70 credits to the creator and 30 to the platform', () {
     expect(creatorShare(100), 70.0);
     expect(platformShare(100), 30.0);
   });
 
-  test('the buggy 0.05 multiplier is gone — value never disappears', () {
-    // The old formula produced 3.50/1.50 for a 100-coin gift (95% lost).
+  test('coin attribution conserves units without assigning a cash value', () {
     expect(creatorShare(100), isNot(closeTo(3.50, 0.001)));
     expect(splitValue(100), closeTo(100.0, 0.01));
   });
