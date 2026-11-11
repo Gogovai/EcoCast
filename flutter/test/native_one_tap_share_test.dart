@@ -168,4 +168,48 @@ void main() {
     expect(service.nativeCalls, 1);
     expect(find.textContaining('link copied instead'), findsOneWidget);
   });
+  testWidgets('legacy universal sheet and dialog APIs both invoke native', (
+    tester,
+  ) async {
+    final service = _RecordingShareService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [shareServiceProvider.overrideWithValue(service)],
+        child: MaterialApp(
+          home: Builder(builder: (context) {
+            return Scaffold(
+              body: Column(
+                children: [
+                  ElevatedButton(
+                    onPressed: () => showUniversalShareSheet(
+                      context,
+                      content: episode,
+                    ),
+                    child: const Text('Sheet entry'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => showUniversalShareDialog(
+                      context,
+                      content: episode,
+                    ),
+                    child: const Text('Dialog entry'),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Sheet entry'));
+    await tester.pump();
+    await tester.tap(find.text('Dialog entry'));
+    await tester.pump();
+
+    expect(service.nativeCalls, 2);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
+  });
+
 }

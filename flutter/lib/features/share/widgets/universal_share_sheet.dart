@@ -1,8 +1,7 @@
-/// Universal Share Sheet for EcoCast.
+/// EcoCast sharing entrypoints.
 ///
-/// A polished, responsive share sheet that works for all content types
-/// (podcasts, episodes, creator profiles, live rooms, playlists, etc.).
-/// Supports both mobile (bottom sheet) and desktop (modal) presentations.
+/// Regular Share actions invoke the platform share chooser immediately.
+/// Optional advanced QR/statistics panels remain explicitly available.
 library;
 
 import 'dart:async';
@@ -24,8 +23,39 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/share_destination_icon.dart';
 import 'share_content_preview.dart';
 
-/// Opens the universal share sheet for the given content.
+/// Compatibility entry: old callers now open the native device chooser.
 Future<void> showUniversalShareSheet(
+  BuildContext context, {
+  required ShareContent content,
+  ShareSheetConfig config = const ShareSheetConfig(),
+  int? initialPositionSeconds,
+  String? referrerId,
+}) => showUniversalShare(
+  context,
+  content: content,
+  config: config,
+  initialPositionSeconds: initialPositionSeconds,
+  referrerId: referrerId,
+);
+
+/// Compatibility entry for desktop callers: also opens native sharing.
+Future<void> showUniversalShareDialog(
+  BuildContext context, {
+  required ShareContent content,
+  ShareSheetConfig config = const ShareSheetConfig(),
+  int? initialPositionSeconds,
+  String? referrerId,
+}) => showUniversalShare(
+  context,
+  content: content,
+  config: config,
+  initialPositionSeconds: initialPositionSeconds,
+  referrerId: referrerId,
+);
+
+/// Optional advanced in-app panel (QR code, share details and statistics).
+/// Never called by the regular Share action.
+Future<void> showAdvancedUniversalShareSheet(
   BuildContext context, {
   required ShareContent content,
   ShareSheetConfig config = const ShareSheetConfig(),
@@ -45,8 +75,8 @@ Future<void> showUniversalShareSheet(
   );
 }
 
-/// Opens the universal share sheet as a dialog on desktop.
-Future<void> showUniversalShareDialog(
+/// Optional advanced desktop panel, not a normal Share action.
+Future<void> showAdvancedUniversalShareDialog(
   BuildContext context, {
   required ShareContent content,
   ShareSheetConfig config = const ShareSheetConfig(),
