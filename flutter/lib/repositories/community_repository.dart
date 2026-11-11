@@ -91,7 +91,7 @@ class CommunityReply {
 }
 
 abstract class CommunityRepository {
-  Future<List<CommunityPost>> feed({int limit = 30, int offset = 0});
+  Future<List<CommunityPost>> feed({int limit = 30, int offset = 0, String? postId});
 
   Future<void> create({
     required String postType,
@@ -156,10 +156,10 @@ class SupabaseCommunityRepository implements CommunityRepository {
   }
 
   @override
-  Future<List<CommunityPost>> feed({int limit = 30, int offset = 0}) async {
-    final rows = await _client
-        .from('community_posts')
-        .select()
+  Future<List<CommunityPost>> feed({int limit = 30, int offset = 0, String? postId}) async {
+    // Fetch one shared post through the existing RLS-protected table.
+    final query = _client.from('community_posts').select();
+    final rows = await (postId == null ? query : query.eq('id', postId))
         .order('is_pinned', ascending: false)
         .order('created_at', ascending: false)
         .range(offset, offset + limit - 1);

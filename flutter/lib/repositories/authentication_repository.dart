@@ -334,6 +334,21 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
   @override
   Future<void> signOut() async {
     _passwordRecoveryPending = false;
+    // The backend token-revocation RPC relies on auth.uid(). Remove push
+    // registrations while the global sign-out still has a valid session.
+    final client = SupabaseConfig.tryResolveClient();
+    final currentUserId = client?.auth.currentUser?.id;
+    if (currentUserId != null) {
+      try {
+        await client!
+            .from('push_tokens')
+            .delete()
+            .eq('user_id', currentUserId);
+      } catch (error) {
+        // The sign-out must remain possible when the user is offline.
+        debugPrint('[auth] pre-logout push token cleanup failed: $error');
+      }
+    }
     await _service.signOut();
   }
 

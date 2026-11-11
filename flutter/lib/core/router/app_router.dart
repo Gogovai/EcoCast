@@ -152,9 +152,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.profileSetup, pageBuilder: (_, state) => AppPageTransitions.fade(const ProfileSetupPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.callback, pageBuilder: (_, state) => AppPageTransitions.fade(const OAuthCallbackPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.publicProfile, pageBuilder: (_, state) => AppPageTransitions.slideRight(CreatorProfileScreen(username: state.pathParameters['username']!), state.uri.toString())),
-      GoRoute(path: AppRoutes.podcast, pageBuilder: (_, state) => AppPageTransitions.slideRight(PodcastDetailsScreen(podcastId: int.parse(state.pathParameters['id']!)), state.uri.toString())),
+      GoRoute(
+        path: AppRoutes.podcast,
+        pageBuilder: (_, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '');
+          return AppPageTransitions.slideRight(
+            id == null || id <= 0
+                ? const Scaffold(body: Center(child: Text('Invalid podcast link')))
+                : PodcastDetailsScreen(podcastId: id),
+            state.uri.toString(),
+          );
+        },
+      ),
       GoRoute(path: '/episode/:id', pageBuilder: (_, state) => AppPageTransitions.slideRight(SharedEpisodePage(publicId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0, initialPositionSeconds: int.tryParse(state.uri.queryParameters['t'] ?? '') ?? 0), state.uri.toString())),
-      GoRoute(path: AppRoutes.playlist, pageBuilder: (_, state) => AppPageTransitions.slideRight(PlaylistDetailScreen(playlistId: int.parse(state.pathParameters['id']!)), state.uri.toString())),
+      GoRoute(
+        path: AppRoutes.playlist,
+        pageBuilder: (_, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '');
+          return AppPageTransitions.slideRight(
+            id == null || id <= 0
+                ? const Scaffold(body: Center(child: Text('Invalid playlist link')))
+                : PlaylistDetailScreen(playlistId: id),
+            state.uri.toString(),
+          );
+        },
+      ),
       GoRoute(path: AppRoutes.player, pageBuilder: (_, state) => AppPageTransitions.slideUp(PlayerScreen(podcast: (state.extra as PlayerRouteArgs?)?.podcast, episode: (state.extra as PlayerRouteArgs?)?.episode), state.uri.toString())),
       GoRoute(path: AppRoutes.liveRoom, pageBuilder: (_, state) => AppPageTransitions.slideUp(LiveRoomScreen(room: (state.extra as LiveRoomRouteArgs?)?.room, isHost: (state.extra as LiveRoomRouteArgs?)?.isHost ?? false), state.uri.toString())),
       GoRoute(path: '${AppRoutes.liveRoom}/:id', pageBuilder: (_, state) => AppPageTransitions.slideUp(LiveRoomScreen(roomId: int.tryParse(state.pathParameters['id'] ?? ''), isHost: (state.extra as LiveRoomDeepLinkArgs?)?.isHost ?? false), state.uri.toString())),
@@ -164,6 +186,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.notifications, pageBuilder: (_, state) => AppPageTransitions.slideRight(const NotificationsScreen(), state.uri.toString())),
       GoRoute(path: AppRoutes.settings, pageBuilder: (_, state) => AppPageTransitions.slideRight(const SettingsScreen(), state.uri.toString())),
       GoRoute(path: AppRoutes.community, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Community', child: CommunityPage()), state.uri.toString())),
+      GoRoute(path: AppRoutes.communityPost, pageBuilder: (_, state) => AppPageTransitions.slideRight(DetailScaffold(title: 'Community Post', child: CommunityPage(postId: state.pathParameters['id'])), state.uri.toString())),
       GoRoute(path: AppRoutes.fanClub, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Fan Club', child: FanClubPage()), state.uri.toString())),
       GoRoute(path: AppRoutes.ambient, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Ambient Relaxation', child: AmbientPage()), state.uri.toString())),
       GoRoute(path: AppRoutes.audiobooks, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Audiobooks', child: AudiobooksPage()), state.uri.toString())),
@@ -176,7 +199,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.dashboard, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Creator Studio', child: CreatorStudioPage()), state.uri.toString())),
       GoRoute(path: AppRoutes.podcastUpload, pageBuilder: (_, state) => AppPageTransitions.slideUp(const PodcastUploadPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.episodeUpload, pageBuilder: (_, state) => AppPageTransitions.slideUp(const EpisodeUploadPage(), state.uri.toString())),
-      GoRoute(path: AppRoutes.liveRecordingEditor, pageBuilder: (_, state) => AppPageTransitions.slideUp(LiveRecordingEditorPage(episodeId: int.parse(state.pathParameters['id']!)), state.uri.toString())),
+      GoRoute(
+        path: AppRoutes.liveRecordingEditor,
+        pageBuilder: (_, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '');
+          return AppPageTransitions.slideUp(
+            id == null || id <= 0
+                ? const Scaffold(body: Center(child: Text('Invalid recording link')))
+                : LiveRecordingEditorPage(episodeId: id),
+            state.uri.toString(),
+          );
+        },
+      ),
       GoRoute(path: AppRoutes.creatorRegister, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Become a Creator', child: CreatorRegisterPage()), state.uri.toString())),
       GoRoute(path: AppRoutes.creatorVerification, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Creator Verification', child: CreatorVerificationPage()), state.uri.toString())),
       GoRoute(path: AppRoutes.analytics, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Analytics', child: CreatorAnalyticsPage()), state.uri.toString())),
