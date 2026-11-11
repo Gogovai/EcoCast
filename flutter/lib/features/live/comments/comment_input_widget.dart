@@ -216,7 +216,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
             _ContextChip(
               iconAsset: 'assets/icons/live/reply.svg',
               iconColor: const Color(0xFFED1C24),
-              label: 'Replying to @' + widget.replyToComment!.authorName,
+              label: 'Replying to @${widget.replyToComment!.authorName}',
               trailing: _ChipAction(
                 key: const ValueKey('composer-cancel-reply'),
                 label: 'Cancel reply',
@@ -389,7 +389,7 @@ class LiveFooterActionButton extends StatelessWidget {
               border: Border.all(color: const Color(0xFF474747), width: 1),
             ),
             child: SvgPicture.asset(
-              'assets/icons/live/' + iconName + '.svg',
+              'assets/icons/live/$iconName.svg',
               width: 22,
               height: 22,
               colorFilter: const ColorFilter.mode(
