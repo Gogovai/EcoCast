@@ -1,8 +1,7 @@
-/// Universal Share Sheet for EcoCast.
+/// EcoCast sharing entrypoints.
 ///
-/// A polished, responsive share sheet that works for all content types
-/// (podcasts, episodes, creator profiles, live rooms, playlists, etc.).
-/// Supports both mobile (bottom sheet) and desktop (modal) presentations.
+/// Regular Share actions invoke the platform share chooser immediately.
+/// Optional advanced QR/statistics panels remain explicitly available.
 library;
 
 import 'dart:async';
@@ -24,8 +23,39 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/share_destination_icon.dart';
 import 'share_content_preview.dart';
 
-/// Opens the universal share sheet for the given content.
+/// Compatibility entry: old callers now open the native device chooser.
 Future<void> showUniversalShareSheet(
+  BuildContext context, {
+  required ShareContent content,
+  ShareSheetConfig config = const ShareSheetConfig(),
+  int? initialPositionSeconds,
+  String? referrerId,
+}) => showUniversalShare(
+  context,
+  content: content,
+  config: config,
+  initialPositionSeconds: initialPositionSeconds,
+  referrerId: referrerId,
+);
+
+/// Compatibility entry for desktop callers: also opens native sharing.
+Future<void> showUniversalShareDialog(
+  BuildContext context, {
+  required ShareContent content,
+  ShareSheetConfig config = const ShareSheetConfig(),
+  int? initialPositionSeconds,
+  String? referrerId,
+}) => showUniversalShare(
+  context,
+  content: content,
+  config: config,
+  initialPositionSeconds: initialPositionSeconds,
+  referrerId: referrerId,
+);
+
+/// Optional advanced in-app panel (QR code, share details and statistics).
+/// Never called by the regular Share action.
+Future<void> showAdvancedUniversalShareSheet(
   BuildContext context, {
   required ShareContent content,
   ShareSheetConfig config = const ShareSheetConfig(),
@@ -45,8 +75,8 @@ Future<void> showUniversalShareSheet(
   );
 }
 
-/// Opens the universal share sheet as a dialog on desktop.
-Future<void> showUniversalShareDialog(
+/// Optional advanced desktop panel, not a normal Share action.
+Future<void> showAdvancedUniversalShareDialog(
   BuildContext context, {
   required ShareContent content,
   ShareSheetConfig config = const ShareSheetConfig(),
@@ -65,32 +95,55 @@ Future<void> showUniversalShareDialog(
   );
 }
 
-/// Automatically chooses the right presentation based on screen size.
+/// Standard EcoCast Share action: open the device's native share chooser
+/// immediately, with no intervening EcoCast modal or grid of destination apps.
+///
+/// On supported mobile platforms share_plus presents Android Sharesheet or
+/// iOS UIActivityViewController. On browsers without Web Share API support,
+/// the service copies the exact canonical link and we notify the user.
+/// Keep the service call on the original tap stack (no awaited preflight)
+/// because web sharing requires transient user activation.
 Future<void> showUniversalShare(
   BuildContext context, {
   required ShareContent content,
   ShareSheetConfig config = const ShareSheetConfig(),
   int? initialPositionSeconds,
   String? referrerId,
-}) {
-  final width = MediaQuery.of(context).size.width;
-  if (width >= 600) {
-    return showUniversalShareDialog(
-      context,
-      content: content,
-      config: config,
-      initialPositionSeconds: initialPositionSeconds,
+}) async {
+  final service = ProviderScope.containerOf(context, listen: false)
+      .read(shareServiceProvider);
+
+  ShareResult result;
+  try {
+    result = await service.shareToPlatform(
+      SharePlatform.nativeShare,
+      content,
+      positionSeconds: initialPositionSeconds,
       referrerId: referrerId,
     );
-  } else {
-    return showUniversalShareSheet(
-      context,
-      content: content,
-      config: config,
-      initialPositionSeconds: initialPositionSeconds,
-      referrerId: referrerId,
-    );
+  } catch (_) {
+    result = ShareResult.failure('Could not open device sharing.');
   }
+
+  if (!context.mounted) return;
+  if (result.success) {
+    config.onShareComplete?.call(result);
+    if (result.copiedToClipboard) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text('Device sharing unavailable — link copied instead.'),
+        ),
+      );
+    }
+    return;
+  }
+  if (result.error == 'Share cancelled') return;
+
+  final message = result.error ?? 'Could not share this link.';
+  config.onError?.call(message);
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(content: Text(message)),
+  );
 }
 
 /// Host widget for bottom sheet presentation.

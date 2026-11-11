@@ -73,13 +73,6 @@ class ProductionShareService implements ShareService {
     }
   }
 
-  static String _shareText(ShareContent content, String link) => [
-        if (content.title.trim().isNotEmpty) content.title.trim(),
-        if (content.description?.trim().isNotEmpty ?? false)
-          content.description!.trim(),
-        link,
-      ].join('\n');
-
   @override
   String generateShareUrl(ShareContent content) =>
       share_urls.generateShareUrl(content);
@@ -129,8 +122,17 @@ class ProductionShareService implements ShareService {
         try {
           final outcome = await SharePlus.instance.share(
             ShareParams(
-              text: _shareText(content, canonicalUrl),
+              // Copy from the OS sheet should copy the *link*, not a long
+              // title/description block. The OS uses title/subject as
+              // additional context where supported.
+              text: canonicalUrl,
+              title: content.title,
               subject: content.title,
+              // Never download an incidental text file or open an email-only
+              // fallback when native/Web Share API is unavailable. We copy
+              // the canonical URL to the clipboard below instead.
+              downloadFallbackEnabled: false,
+              mailToFallbackEnabled: false,
             ),
           );
           if (outcome.status == ShareResultStatus.dismissed) {
@@ -207,31 +209,8 @@ class ProductionShareService implements ShareService {
   }
 
   @override
-  Future<ShareResult> openNativeShareSheet(ShareContent content) async {
-    try {
-      final url = generateShareUrl(content);
-      try {
-        final outcome = await SharePlus.instance.share(
-          ShareParams(
-            text: _shareText(content, url),
-            subject: content.title,
-          ),
-        );
-        if (outcome.status == ShareResultStatus.dismissed) {
-          return ShareResult.failure('Share cancelled');
-        }
-        if (outcome.status == ShareResultStatus.success) {
-          return ShareResult.success(SharePlatform.nativeShare);
-        }
-      } catch (_) {
-        // Some web contexts cannot show the system sharing surface.
-      }
-      await Clipboard.setData(ClipboardData(text: url));
-      return ShareResult.copied();
-    } catch (e) {
-      return ShareResult.failure('Unable to share: ${e.toString()}');
-    }
-  }
+  Future<ShareResult> openNativeShareSheet(ShareContent content) =>
+      shareToPlatform(SharePlatform.nativeShare, content);
 
   @override
   Future<bool> canShareNatively() async {
