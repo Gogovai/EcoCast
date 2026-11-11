@@ -440,6 +440,32 @@ class _FeaturedLiveRoom extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text(
+                        room.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppFonts.display,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          height: 1.2,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      if (room.description.trim().isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          room.description.trim(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            height: 1.3,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Container(
@@ -471,17 +497,6 @@ class _FeaturedLiveRoom extends StatelessWidget {
                           if (room.host.verified)
                             const VerifiedBadge(size: 12),
                         ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        room.title,
-                        style: TextStyle(
-                          fontFamily: AppFonts.display,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          height: 1.2,
-                          color: AppColors.textPrimary,
-                        ),
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -615,7 +630,7 @@ class _TrendingNow extends StatelessWidget {
             )
           else
             SizedBox(
-              height: 278,
+              height: 316,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -726,6 +741,19 @@ class _TrendingNow extends StatelessWidget {
                                           color: AppColors.textPrimary,
                                         ),
                                       ),
+                                      if (room.description.trim().isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          room.description.trim(),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            height: 1.3,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
                                       const SizedBox(height: 4),
                                       Text(
                                         'Hosted by ${room.host.name}',
@@ -805,7 +833,7 @@ class _PeopleYouFollow extends ConsumerWidget {
           child: SectionHeader(title: 'From People You Follow'),
         ),
         SizedBox(
-          height: 278,
+          height: 316,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -896,22 +924,35 @@ class _PeopleYouFollow extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        room.host.name,
-                        maxLines: 1,
+                        room.title,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
                       ),
+                      if (room.description.trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          room.description.trim(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            height: 1.3,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 4),
                       Text(
-                        room.title,
-                        maxLines: 2,
+                        room.host.name,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
+                        style: const TextStyle(
+                          fontSize: 11,
                           color: AppColors.textTertiary,
                         ),
                       ),
