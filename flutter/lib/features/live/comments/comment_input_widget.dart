@@ -230,7 +230,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
               Expanded(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
-                  child: DecoratedBox(
+                  // Send is in the TextField's tap region so tapping it
+                  // does not dismiss the device keyboard while composing.
+                  child: TextFieldTapRegion(
+                    child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: const Color(0xFF262627),
                       borderRadius: BorderRadius.circular(26),
@@ -332,6 +335,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                         ],
                       ),
                     ),
+                    ),
                   ),
                 ),
               ),
@@ -371,6 +375,7 @@ class LiveFooterActionButton extends StatelessWidget {
       enabled: onTap != null,
       child: Tooltip(
         message: label,
+        excludeFromSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
