@@ -105,6 +105,7 @@ Future<ProviderContainer> _pumpComposer(
   CommentAuthorRole role = CommentAuthorRole.viewer,
   Brightness brightness = Brightness.dark,
   Size viewport = const Size(360, 640),
+  Widget? idleActions,
 }) async {
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1.0;
@@ -137,6 +138,7 @@ Future<ProviderContainer> _pumpComposer(
               currentUserName: 'Me',
               currentUserAvatar: '',
               currentUserRole: role,
+              idleActions: idleActions,
               replyToComment: replyTo,
               onCancelReply: onCancelReply,
             ),
@@ -413,23 +415,66 @@ void main() {
     });
   });
 
-  group('External idle composer actions', () {
-    testWidgets('share and gift actions render beside the message field', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(brightness: Brightness.dark),
-          home: const Scaffold(
-            body: Align(
-              alignment: Alignment.bottomCenter,
-              child: LiveComposerActionButtons(roomId: 1),
+  group('UXMagic native SVG footer actions', () {
+    testWidgets('Call In / Share / Gift stay beside idle comment field',
+        (tester) async {
+      await _pumpComposer(
+        tester,
+        viewport: const Size(427, 680),
+        idleActions: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LiveFooterActionButton(
+              iconName: 'phone-call',
+              label: 'Call in',
+              onTap: () {},
             ),
-          ),
+            const SizedBox(width: 6),
+            LiveFooterActionButton(
+              iconName: 'share-2',
+              label: 'Share live room',
+              onTap: () {},
+            ),
+            const SizedBox(width: 6),
+            LiveFooterActionButton(
+              iconName: 'gift',
+              label: 'Send a gift',
+              onTap: () {},
+            ),
+          ],
         ),
       );
-      expect(find.bySemanticsLabel('Share live show'), findsOneWidget);
+      expect(find.bySemanticsLabel('Call in'), findsOneWidget);
+      expect(find.bySemanticsLabel('Share live room'), findsOneWidget);
       expect(find.bySemanticsLabel('Send a gift'), findsOneWidget);
+      expect(find.byKey(const ValueKey('composer-send')), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'I love this conversation');
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('Call in'), findsNothing);
+      expect(find.bySemanticsLabel('Share live room'), findsNothing);
+      expect(find.bySemanticsLabel('Send a gift'), findsNothing);
+      expect(find.byKey(const ValueKey('composer-send')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('creator composer contains none of the listener actions',
+        (tester) async {
+      await _pumpComposer(
+        tester,
+        role: CommentAuthorRole.host,
+        viewport: const Size(390, 680),
+      );
+      expect(find.bySemanticsLabel('Call in'), findsNothing);
+      expect(find.bySemanticsLabel('Share live room'), findsNothing);
+      expect(find.bySemanticsLabel('Send a gift'), findsNothing);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('composer-send')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
