@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MaxLengthEnforcement;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/ecocast_icon.dart';
-import '../widgets/gift_sheet.dart';
-import '../widgets/share_sheet.dart';
 import 'comment_models.dart';
 import 'comment_provider.dart';
 import 'comment_repository.dart' show LiveSendException;
@@ -27,6 +25,8 @@ class CommentInputWidget extends ConsumerStatefulWidget {
     this.onSendError,
     this.roomJoined = true,
     this.onFocusChanged,
+    this.idleActions,
+    this.applyBottomSafeArea = true,
   });
 
   final int roomId;
@@ -39,6 +39,10 @@ class CommentInputWidget extends ConsumerStatefulWidget {
   final ValueChanged<String>? onSendError;
   final bool roomJoined;
   final ValueChanged<bool>? onFocusChanged;
+  /// Listener-only SVG controls. Hidden while the input is focused.
+  final Widget? idleActions;
+  /// Set false when a separate creator-control dock owns the bottom inset.
+  final bool applyBottomSafeArea;
 
   @override
   ConsumerState<CommentInputWidget> createState() => _CommentInputWidgetState();
@@ -153,126 +157,113 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
 
 
   @override
+  void didUpdateWidget(covariant CommentInputWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.replyToComment != null &&
+        widget.replyToComment?.id != oldWidget.replyToComment?.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // Kick off the membership probe on first frame so a fan-club member is
-    // not briefly rejected by the "members only" chat gate on their first
-    // message (§14).
+    // Reuse the existing backend send/reply/error logic; only the OLD
+    // composer visuals are replaced. The real device owns its keyboard.
     ref.watch(roomFanClubMembershipProvider(widget.roomId));
     final media = MediaQuery.of(context);
     final keyboardVisible =
         media.viewInsets.bottom > 0 || View.of(context).viewInsets.bottom > 0;
-    // The software keyboard already consumes the bottom viewport. Do not add
-    // the device's navigation/home-indicator inset on top of that keyboard.
-    final safeBottom = keyboardVisible ? 0.0 : media.viewPadding.bottom;
-    // Focus may arrive before the first keyboard metric on Android/iOS.
-    // Keep the send affordance visible throughout the transition and for
-    // hardware-keyboard users, too.
-    final isFocused = _focused || keyboardVisible;
-    final actionTransitionDuration = media.disableAnimations
-        ? Duration.zero
-        : const Duration(milliseconds: 160);
+    final focused = _focused || keyboardVisible;
+    final safeBottom = widget.applyBottomSafeArea && !keyboardVisible
+        ? media.viewPadding.bottom
+        : 0.0;
 
-    return Padding(
-      // Safe area exactly once, and never stacked on top of the keyboard:
-      // when the software keyboard is open the viewInsets already place the
-      // composer above it, so adding the bottom inset again would leave a
-      // dead gap (double-counting keyboard height + safe-area padding).
-      // `View.of` is used because Scaffold consumes the keyboard inset from
-      // the child MediaQuery — MediaQuery.viewInsets reads 0 inside a
-      // resized Scaffold body.
-      padding: EdgeInsets.only(
-        bottom: (keyboardVisible || View.of(context).viewInsets.bottom > 0)
-            ? 0
-            : safeBottom,
+    return Container(
+      key: const ValueKey('live-comment-footer'),
+      decoration: const BoxDecoration(
+        color: Color(0xFF111113),
+        border: Border(top: BorderSide(color: Color(0xFF474747), width: 1)),
       ),
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      padding: EdgeInsets.fromLTRB(14, 12, 14, 12 + safeBottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_sendError != null)
+            _ContextChip(
+              iconAsset: 'assets/icons/live/alert-circle.svg',
+              iconColor: const Color(0xFFED1C24),
+              label: _sendError!,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _ChipAction(
+                    key: const ValueKey('composer-retry'),
+                    label: 'Retry',
+                    iconAsset: 'assets/icons/live/rotate-cw.svg',
+                    onTap: _send,
+                  ),
+                  _ChipAction(
+                    label: 'Dismiss error',
+                    iconAsset: 'assets/icons/live/x.svg',
+                    onTap: () => setState(() => _sendError = null),
+                  ),
+                ],
+              ),
+            ),
+          if (widget.replyToComment != null)
+            _ContextChip(
+              iconAsset: 'assets/icons/live/reply.svg',
+              iconColor: const Color(0xFFED1C24),
+              label: 'Replying to @' + widget.replyToComment!.authorName,
+              trailing: _ChipAction(
+                key: const ValueKey('composer-cancel-reply'),
+                label: 'Cancel reply',
+                iconAsset: 'assets/icons/live/x.svg',
+                onTap: widget.onCancelReply,
+              ),
+            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              if (_sendError != null)
-                _ContextChip(
-                  icon: EcoCastIconType.error,
-                  iconColor: AppColors.coral,
-                  label: _sendError!,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _ChipAction(
-                        key: const ValueKey('composer-retry'),
-                        label: 'Retry',
-                        icon: EcoCastIconType.refresh,
-                        onTap: _send,
+              Expanded(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF262627),
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(
+                        color: const Color(0xFF474747),
+                        width: 1,
                       ),
-                      _ChipAction(
-                        label: 'Dismiss error',
-                        icon: EcoCastIconType.close,
-                        onTap: () => setState(() => _sendError = null),
-                      ),
-                    ],
-                  ),
-                ),
-              if (widget.replyToComment != null)
-                _ContextChip(
-                  icon: EcoCastIconType.reply,
-                  iconColor: const Color(0xFFE63946),
-                  label: 'Replying to @${widget.replyToComment!.authorName}',
-                  trailing: _ChipAction(
-                    key: const ValueKey('composer-cancel-reply'),
-                    label: 'Cancel reply',
-                    icon: EcoCastIconType.close,
-                    onTap: widget.onCancelReply,
-                  ),
-                ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.m,
-                  AppSpacing.xs,
-                  AppSpacing.m,
-                  AppSpacing.s,
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      width: 1,
                     ),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final compact = constraints.maxWidth < 390;
-                      final controlSize = compact ? 36.0 : 40.0;
-                      return Row(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 3, 6, 3),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
                             child: TextField(
                               controller: _controller,
                               focusNode: _focusNode,
+                              enabled: widget.roomJoined,
                               keyboardType: TextInputType.multiline,
                               textInputAction: TextInputAction.send,
                               minLines: 1,
-                              // Grows with the message up to four lines,
-                              // then scrolls internally — capped so the
-                              // composer never swallows the chat feed.
                               maxLines: 4,
                               maxLength: 2000,
-                              maxLengthEnforcement:
-                                  MaxLengthEnforcement.enforced,
-                              enabled: widget.roomJoined,
+                              maxLengthEnforcement: MaxLengthEnforcement.enforced,
                               onSubmitted: widget.roomJoined
                                   ? (_) => _send()
                                   : null,
-                              cursorColor: const Color(0xFFE63946),
-                              textAlignVertical: TextAlignVertical.center,
+                              cursorColor: const Color(0xFFED1C24),
                               style: const TextStyle(
                                 fontFamily: AppTypography.fontFamily,
-                                fontSize: AppTypography.body,
-                                color: AppColors.onImage,
+                                fontSize: 14,
+                                color: Color(0xFFFFFFFF),
+                                fontWeight: FontWeight.w500,
                               ),
                               decoration: InputDecoration(
                                 hintText: widget.roomJoined
@@ -280,208 +271,127 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                     : 'Joining room...',
                                 hintStyle: const TextStyle(
                                   fontFamily: AppTypography.fontFamily,
-                                  fontSize: AppTypography.body,
-                                  color: AppColors.onImageTertiary,
+                                  fontSize: 14,
+                                  color: Color(0xFFECDDDB),
                                 ),
-                                isCollapsed: true,
                                 border: InputBorder.none,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 9,
-                                ),
+                                isDense: true,
                                 counterText: '',
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                  horizontal: 0,
+                                ),
                               ),
                             ),
                           ),
-                          AnimatedSize(
-                            duration: actionTransitionDuration,
-                            curve: Curves.easeOut,
-                            alignment: Alignment.centerRight,
-                            child: AnimatedSwitcher(
-                              duration: actionTransitionDuration,
-                              switchInCurve: Curves.easeOut,
-                              switchOutCurve: Curves.easeIn,
-                              transitionBuilder: (child, animation) =>
-                                  AnimatedBuilder(
-                                    animation: animation,
-                                    child: child,
-                                    builder: (context, child) {
-                                      final leaving =
-                                          animation.status ==
-                                          AnimationStatus.reverse;
-                                      return IgnorePointer(
-                                        ignoring: leaving,
-                                        child: ExcludeSemantics(
-                                          excluding: leaving,
-                                          child: FadeTransition(
-                                            opacity: animation,
-                                            child: child,
+                          if (focused) ...[
+                            const SizedBox(width: 6),
+                            Semantics(
+                              label: 'Send comment',
+                              button: true,
+                              enabled: _hasText && !_sending && widget.roomJoined,
+                              child: GestureDetector(
+                                key: const ValueKey('composer-send'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _hasText && !_sending && widget.roomJoined
+                                    ? _send
+                                    : null,
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Color(0xFFED1C24),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: _sending
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Color(0xFF0B0A0A),
+                                          ),
+                                        )
+                                      : Opacity(
+                                          opacity: _hasText ? 1 : .48,
+                                          child: SvgPicture.asset(
+                                            'assets/icons/live/send.svg',
+                                            width: 23,
+                                            height: 23,
+                                            colorFilter: const ColorFilter.mode(
+                                              Color(0xFF0B0A0A),
+                                              BlendMode.srcIn,
+                                            ),
                                           ),
                                         ),
-                                      );
-                                    },
-                                  ),
-                              child: isFocused
-                                  ? Row(
-                                      key: const ValueKey('focused-actions'),
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _SendButton(
-                                          key: const ValueKey('composer-send'),
-                                          size: controlSize,
-                                          active: _hasText && !_sending && widget.roomJoined,
-                                          sending: _sending,
-                                          onTap: _send,
-                                        ),
-                                      ],
-                                    )
-                                  : const SizedBox(
-                                      key: ValueKey('idle-actions-hidden'),
-                                      width: 0,
-                                    )
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ],
-                      );
-                    },
+                      ),
+                    ),
                   ),
                 ),
               ),
+              if (!focused && widget.idleActions != null) ...[
+                const SizedBox(width: 8),
+                widget.idleActions!,
+              ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Share and gift controls sit beside (not inside) the comment field so the
-/// idle live-room footer matches the compact reference layout. The parent hides
-/// this row while the keyboard is open.
-class LiveComposerActionButtons extends StatelessWidget {
-  const LiveComposerActionButtons({super.key, required this.roomId});
-  final int roomId;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ComposerIconButton(
-            tooltip: 'Share live show',
-            type: EcoCastIconType.share,
-            onTap: () => showShareSheet(
-              context,
-              roomId: roomId,
-              roomTitle: 'Live show',
-            ),
-          ),
-          const SizedBox(width: 4),
-          _ComposerIconButton(
-            tooltip: 'Send a gift',
-            type: EcoCastIconType.gift,
-            onTap: () => showGiftSheet(context, roomId: roomId),
-          ),
         ],
-      );
-}
-
-class _ComposerIconButton extends StatelessWidget {
-  const _ComposerIconButton({
-    required this.tooltip,
-    required this.type,
-    required this.onTap,
-  });
-
-  final String tooltip;
-  final EcoCastIconType type;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: tooltip,
-      button: true,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: 0.10),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.16),
-            ),
-          ),
-          child: EcoCastIcon(
-            type,
-            size: 40 * 0.48,
-            color: AppColors.onImageSecondary,
-          ),
-        ),
       ),
     );
   }
 }
 
-class _SendButton extends StatelessWidget {
-  const _SendButton({
+/// Native tap targets matching the UXMagic live-room footer; SVG only.
+/// Standard listener layout uses Call in, Share and Gift in a single row.
+class LiveFooterActionButton extends StatelessWidget {
+  const LiveFooterActionButton({
     super.key,
-    required this.size,
-    required this.active,
-    required this.sending,
+    required this.iconName,
+    required this.label,
     required this.onTap,
+    this.active = false,
   });
-  final double size;
+
+  final String iconName;
+  final String label;
+  final VoidCallback? onTap;
   final bool active;
-  final bool sending;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = active && !sending;
     return Semantics(
-      label: 'Send comment',
+      label: label,
       button: true,
-      enabled: enabled,
-      child: GestureDetector(
-        onTap: enabled ? onTap : null,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: active
-                ? const Color(0xFFE63946)
-                : Colors.white.withValues(alpha: 0.10),
-            border: Border.all(
-              color: active
-                  ? const Color(0xFFE63946)
-                  : Colors.white.withValues(alpha: 0.16),
+      enabled: onTap != null,
+      child: Tooltip(
+        message: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active ? const Color(0xFF343436) : const Color(0xFF262627),
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF474747), width: 1),
             ),
-          ),
-          child: Center(
-            child: sending
-                ? SizedBox(
-                    width: size * .4,
-                    height: size * .4,
-                    child: const CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.onImage,
-                    ),
-                  )
-                : EcoCastIcon(
-                    EcoCastIconType.send,
-                    size: size * .42,
-                    color: active
-                        ? AppColors.onAccent
-                        : AppColors.onImageTertiary,
-                  ),
+            child: SvgPicture.asset(
+              'assets/icons/live/' + iconName + '.svg',
+              width: 22,
+              height: 22,
+              colorFilter: const ColorFilter.mode(
+                Color(0xFFFFFFFF),
+                BlendMode.srcIn,
+              ),
+            ),
           ),
         ),
       ),
@@ -491,12 +401,12 @@ class _SendButton extends StatelessWidget {
 
 class _ContextChip extends StatelessWidget {
   const _ContextChip({
-    required this.icon,
+    required this.iconAsset,
     required this.iconColor,
     required this.label,
     this.trailing,
   });
-  final EcoCastIconType icon;
+  final String iconAsset;
   final Color iconColor;
   final String label;
   final Widget? trailing;
@@ -523,7 +433,7 @@ class _ContextChip extends StatelessWidget {
       ),
       child: Row(
         children: [
-          EcoCastIcon(icon, size: 15, color: iconColor),
+          SvgPicture.asset(iconAsset, width: 15, height: 15, colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn)),
           const SizedBox(width: AppSpacing.s),
           Expanded(
             child: Text(
@@ -552,11 +462,11 @@ class _ChipAction extends StatelessWidget {
   const _ChipAction({
     super.key,
     required this.label,
-    required this.icon,
+    required this.iconAsset,
     required this.onTap,
   });
   final String label;
-  final EcoCastIconType icon;
+  final String iconAsset;
   final VoidCallback? onTap;
 
   @override
@@ -569,7 +479,7 @@ class _ChipAction extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: Padding(
           padding: const EdgeInsets.all(6),
-          child: EcoCastIcon(icon, size: 15, color: AppColors.onImageSecondary),
+          child: SvgPicture.asset(iconAsset, width: 15, height: 15, colorFilter: const ColorFilter.mode(Color(0xFFFFFFFF), BlendMode.srcIn)),
         ),
       ),
     );

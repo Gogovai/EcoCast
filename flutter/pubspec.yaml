@@ -135,6 +135,7 @@ flutter:
     - assets/icons/share/share_qr.svg
     - assets/icons/share/share_more.svg
     - assets/icons/share/share_invite.svg
+    - assets/icons/live/
 
   # New UI design fonts (Satoshi body / Cabinet Grotesk display).
   fonts:
