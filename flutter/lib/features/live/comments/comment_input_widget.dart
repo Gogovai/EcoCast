@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MaxLengthEnforcement;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,8 @@ import 'comment_models.dart';
 import 'comment_provider.dart';
 import 'comment_repository.dart' show LiveSendException;
 import 'room_membership_provider.dart';
+import 'live_keyboard_viewport_stub.dart'
+    if (dart.library.js_interop) 'live_keyboard_viewport_web.dart';
 
 class CommentInputWidget extends ConsumerStatefulWidget {
   const CommentInputWidget({
@@ -52,6 +55,8 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     with WidgetsBindingObserver {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
+  late final LiveKeyboardViewport _browserViewport;
+  double _webKeyboardInset = 0;
   bool _hasText = false;
   bool _sending = false;
   bool _focused = false;
@@ -63,6 +68,20 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_onTextChanged);
     _focusNode.addListener(_onFocusChange);
+    _browserViewport = LiveKeyboardViewport()..listen(_onBrowserViewportChange);
+  }
+
+  void _onBrowserViewportChange() {
+    if (!mounted || !_focusNode.hasFocus) return;
+    final viewHeight = MediaQuery.maybeSizeOf(context)?.height ?? 0.0;
+    final frameworkInset = MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0.0;
+    final fallback = _browserViewport.bottomInset(
+      flutterHeight: viewHeight,
+      frameworkInset: frameworkInset,
+    );
+    if ((_webKeyboardInset - fallback).abs() >= 2) {
+      setState(() => _webKeyboardInset = fallback);
+    }
   }
 
   @override
@@ -81,6 +100,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     _focusNode.removeListener(_onFocusChange);
     _controller.dispose();
     _focusNode.dispose();
+    _browserViewport.dispose();
     super.dispose();
   }
 
@@ -89,6 +109,13 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     if (mounted && focused != _focused) {
       setState(() => _focused = focused);
       widget.onFocusChanged?.call(focused);
+    }
+    if (focused) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onBrowserViewportChange();
+      });
+    } else if (_webKeyboardInset != 0 && mounted) {
+      setState(() => _webKeyboardInset = 0);
     }
   }
 
@@ -173,20 +200,46 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     // composer visuals are replaced. The real device owns its keyboard.
     ref.watch(roomFanClubMembershipProvider(widget.roomId));
     final media = MediaQuery.of(context);
-    final keyboardVisible =
-        media.viewInsets.bottom > 0 || View.of(context).viewInsets.bottom > 0;
+    final frameworkKeyboardInset = media.viewInsets.bottom;
+    final viewKeyboardInset = View.of(context).viewInsets.bottom /
+        View.of(context).devicePixelRatio;
+    // Safari sometimes resizes visualViewport without updating Flutter's
+    // viewInsets. Only use the browser fallback when Flutter has no inset,
+    // and never add both offsets together.
+    final browserKeyboardInset = kIsWeb && _focused &&
+            frameworkKeyboardInset == 0 && viewKeyboardInset == 0
+        ? _browserViewport.bottomInset(
+            flutterHeight: media.size.height,
+            frameworkInset: frameworkKeyboardInset,
+          )
+        : 0.0;
+    final webKeyboardInset =
+        browserKeyboardInset > 0 ? browserKeyboardInset : _webKeyboardInset;
+    final keyboardVisible = frameworkKeyboardInset > 0 ||
+        viewKeyboardInset > 0 || webKeyboardInset > 0;
     final focused = _focused || keyboardVisible;
+    final compact = media.size.width < 400;
     final safeBottom = widget.applyBottomSafeArea && !keyboardVisible
         ? media.viewPadding.bottom
         : 0.0;
 
-    return Container(
+    return Padding(
+      key: const ValueKey('live-comment-keyboard-clearance'),
+      padding: EdgeInsets.only(
+        bottom: kIsWeb && _focused && frameworkKeyboardInset == 0 &&
+                viewKeyboardInset == 0
+            ? webKeyboardInset
+            : 0,
+      ),
+      child: Container(
       key: const ValueKey('live-comment-footer'),
       decoration: const BoxDecoration(
         color: Color(0xFF111113),
         border: Border(top: BorderSide(color: Color(0xFF474747), width: 1)),
       ),
-      padding: EdgeInsets.fromLTRB(14, 12, 14, 12 + safeBottom),
+      padding: EdgeInsets.fromLTRB(
+        compact ? 10 : 14, 10, compact ? 10 : 14, 10 + safeBottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -229,7 +282,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
             children: [
               Expanded(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
+                  constraints: const BoxConstraints(minHeight: 46),
                   // Send is in the TextField's tap region so tapping it
                   // does not dismiss the device keyboard while composing.
                   child: TextFieldTapRegion(
@@ -243,7 +296,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                       ),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 3, 6, 3),
+                      padding: EdgeInsets.fromLTRB(compact ? 10 : 12, 3, 6, 3),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
@@ -264,9 +317,9 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                               cursorColor: const Color(0xFFED1C24),
                               style: const TextStyle(
                                 fontFamily: AppTypography.fontFamily,
-                                fontSize: 14,
+                                fontSize: kIsWeb ? 16 : 14,
                                 color: Color(0xFFFFFFFF),
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w400,
                               ),
                               decoration: InputDecoration(
                                 // Prevent the app-wide InputDecorationTheme from
@@ -285,14 +338,14 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                     : 'Joining room...',
                                 hintStyle: const TextStyle(
                                   fontFamily: AppTypography.fontFamily,
-                                  fontSize: 13,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w400,
                                   color: Color(0xFF969696),
                                 ),
                                 isDense: true,
                                 counterText: '',
                                 contentPadding: const EdgeInsets.symmetric(
-                                  vertical: 10,
+                                  vertical: 9,
                                   horizontal: 0,
                                 ),
                               ),
@@ -351,13 +404,14 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                 ),
               ),
               if (!focused && widget.idleActions != null) ...[
-                const SizedBox(width: 8),
+                SizedBox(width: compact ? 5 : 8),
                 widget.idleActions!,
               ],
             ],
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -391,8 +445,8 @@ class LiveFooterActionButton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Container(
-            width: 48,
-            height: 48,
+            width: MediaQuery.sizeOf(context).width < 400 ? 44 : 48,
+            height: MediaQuery.sizeOf(context).width < 400 ? 44 : 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: active ? const Color(0xFF343436) : const Color(0xFF262627),

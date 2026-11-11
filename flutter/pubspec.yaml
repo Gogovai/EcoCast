@@ -45,6 +45,8 @@ dependencies:
   # Supabase
   supabase_flutter: ^2.17.2
   flutter_svg: ^2.0.10
+  # Browser VisualViewport fallback for iOS Safari Live Room keyboards.
+  web: ^1.1.1
 
   # Direct HTTP client (Bible API + other REST lookups)
   http: ^1.2.0
