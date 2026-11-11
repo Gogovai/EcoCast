@@ -52,10 +52,13 @@ class HomeLiveRoom {
     required this.category,
     required this.listeners,
     this.coverUrl,
+    this.description = '',
   });
 
   final int id;
   final String title;
+  /// Creator-provided live-room summary, used on Discover cards.
+  final String description;
   final String hostId;
   final String hostName;
   final String hostAvatar;

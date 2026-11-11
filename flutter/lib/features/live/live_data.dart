@@ -3,10 +3,12 @@
 import '../home/home_data.dart';
 
 class LiveRoom {
-  const LiveRoom({required this.id, required this.title, required this.host, required this.category, required this.listeners, required this.pinnedMessage, this.coverUrl});
+  const LiveRoom({required this.id, required this.title, required this.host, required this.category, required this.listeners, required this.pinnedMessage, this.coverUrl, this.description = ''});
   final int id; final String title; final Creator host; final String category; final String listeners; final String pinnedMessage; final String? coverUrl;
+  /// Room summary supplied by the creator during Go Live setup.
+  final String description;
 
-  LiveRoom copyWith({String? title, String? category, String? coverUrl}) =>
+  LiveRoom copyWith({String? title, String? category, String? coverUrl, String? description}) =>
       LiveRoom(
         id: id,
         title: title ?? this.title,
@@ -15,6 +17,7 @@ class LiveRoom {
         listeners: listeners,
         pinnedMessage: pinnedMessage,
         coverUrl: coverUrl ?? this.coverUrl,
+        description: description ?? this.description,
       );
 }
 

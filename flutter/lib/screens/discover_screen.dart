@@ -563,6 +563,7 @@ class _LiveRoomsGrid extends ConsumerWidget {
                       room: LiveRoom(
                         id: room.id,
                         title: room.title,
+                        description: room.description,
                         host: Creator(
                           id: 0,
                           name: room.hostName,
