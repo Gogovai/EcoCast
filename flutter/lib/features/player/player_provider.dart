@@ -296,6 +296,24 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   // ── Transport state ─────────────────────────────────────────────────
 
+  /// Give the live voice conversation exclusive audible focus. The selected
+  /// episode remains available in the mini player, paused for a manual resume
+  /// after the listener leaves Live. Pending loads/ad continuations are also
+  /// invalidated so they cannot restart podcast audio behind LiveKit.
+  void pauseForLiveRoom() {
+    _playbackGeneration++;
+    _cancelAdSession();
+    final wasPlaying = state.isPlaying;
+    final engine = EcoCastAudioEngine.instance;
+    engine.setLiveRoomActive(true);
+    unawaited(engine.pause());
+    if (wasPlaying) {
+      _recordEngagement('pause');
+      unawaited(_savePosition());
+    }
+    if (state.isPlaying) state = state.copyWith(isPlaying: false);
+  }
+
   /// Stops playback and clears the current episode — hides the mini player.
   void stop() {
     _playbackGeneration++;
@@ -327,6 +345,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   Future<void> start(Podcast podcast, Episode episode) async {
+    if (EcoCastAudioEngine.instance.liveRoomActive) return;
     final generation = ++_playbackGeneration;
     _playRecorded = false;
     _cancelSleepTimer();
@@ -360,6 +379,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     Episode episode,
     Duration position,
   ) async {
+    if (EcoCastAudioEngine.instance.liveRoomActive) return;
     final generation = ++_playbackGeneration;
     _playRecorded = false;
     _cancelSleepTimer();
@@ -387,6 +407,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   Future<void> setEpisode(Episode episode) async {
+    if (EcoCastAudioEngine.instance.liveRoomActive) return;
     final generation = ++_playbackGeneration;
     _playRecorded = false;
     _cancelSleepTimer();
@@ -424,6 +445,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   // ── Transport ────────────────────────────────────────────────────────
 
   void togglePlay() {
+    if (EcoCastAudioEngine.instance.liveRoomActive) return;
     final wasPlaying = state.isPlaying;
     if (_engineActive) {
       final engine = EcoCastAudioEngine.instance;
