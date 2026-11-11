@@ -244,6 +244,12 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// mic is never force-unpublished-and-republished by the health check.
   bool _userMicEnabled = true;
 
+  /// Optional crowded-room preset. Disables AGC's amplification of quiet
+  /// distant voices while keeping noise suppression and echo cancellation.
+  /// It cannot completely separate simultaneous human speakers.
+  bool _reduceDistantVoices = false;
+  bool get reduceDistantVoices => _reduceDistantVoices;
+
   /// Background audio publisher for publishing music to the LiveKit room.
   BackgroundAudioPublisher? _bgAudioPublisher;
 
@@ -353,10 +359,62 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         deviceId: deviceId,
         echoCancellation: true,
         noiseSuppression: true,
-        autoGainControl: true,
+        autoGainControl: !_reduceDistantVoices,
         highPassFilter: true,
         typingNoiseDetection: true,
       );
+
+  /// Optional microphone profile for noisy or shared spaces.
+  ///
+  /// Recreate only the local published mic track so the new capture
+  /// constraints take effect; keep LiveKit connection, other speakers,
+  /// background music and room recording untouched. If re-publish fails,
+  /// restore the previous profile and attempt to recover the mic.
+  Future<void> setReduceDistantVoices(bool enabled) async {
+    if (_reduceDistantVoices == enabled) return;
+    final previous = _reduceDistantVoices;
+    _reduceDistantVoices = enabled;
+    final room = _room;
+    final local = room?.localParticipant;
+    if (room == null || local == null || !state.canPublish || !state.micEnabled) {
+      state = state.copyWith(error: LiveVoiceState.clearError);
+      return;
+    }
+    final deviceId = state.selectedInputDevice?.deviceId;
+    try {
+      await local.setMicrophoneEnabled(false);
+      await local.setMicrophoneEnabled(
+        true,
+        audioCaptureOptions: _audioCaptureOptions(deviceId),
+      );
+      final published = _localAudioPublished(room, state.canPublish);
+      if (!published) {
+        throw StateError('Microphone did not re-publish after changing audio profile.');
+      }
+      state = state.copyWith(
+        micEnabled: published,
+        localAudioPublished: published,
+        error: LiveVoiceState.clearError,
+      );
+    } catch (error) {
+      _reduceDistantVoices = previous;
+      _log('background voice reduction could not be applied: $error');
+      try {
+        await local.setMicrophoneEnabled(
+          true,
+          audioCaptureOptions: _audioCaptureOptions(deviceId),
+        );
+      } catch (recoveryError) {
+        _log('mic processing rollback failed: $recoveryError');
+      }
+      final published = _localAudioPublished(room, state.canPublish);
+      state = state.copyWith(
+        micEnabled: published,
+        localAudioPublished: published,
+        error: 'Could not change microphone sensitivity. Check your mic and retry.',
+      );
+    }
+  }
 
   /// Joins the voice room for [roomId] (re-connects if the room changed).
   ///
