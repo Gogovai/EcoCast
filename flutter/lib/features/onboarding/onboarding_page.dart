@@ -13,8 +13,8 @@ import '../../widgets/brand_logo.dart';
 /// First-launch onboarding — three swipeable pages shown once, before the
 /// welcome / auth flow (Podbean: Splash → Onboarding → Welcome).
 ///
-/// The "seen" flag is persisted locally so returning users boot straight to
-/// sign-in.
+/// The "seen" flag is persisted locally so returning signed-out users
+/// reach the welcome screen with all authentication choices.
 class OnboardingPage extends ConsumerStatefulWidget {
   const OnboardingPage({super.key});
 
@@ -75,7 +75,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
 
   Future<void> _finish() async {
     await OnboardingPrefs.markSeen();
-    if (mounted) context.go(AppRoutes.login);
+    if (mounted) context.go(AppRoutes.welcome);
   }
 
   void _next() {

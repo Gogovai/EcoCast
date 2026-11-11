@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_routes.dart';
+import '../../core/widgets/google_logo.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/utils/auth_errors.dart';
@@ -21,6 +22,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _loading = false;
+  bool _googleLoading = false;
   bool _obscurePassword = true;
 
   @override
@@ -31,7 +33,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _login() async {
-    if (_loading) return;
+    if (_loading || _googleLoading) return;
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     if (email.isEmpty || password.isEmpty ||
@@ -63,6 +65,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    if (_googleLoading || _loading) return;
+    setState(() => _googleLoading = true);
+    try {
+      await ref.read(authUserProvider.notifier).signInWithGoogle();
+    } catch (error) {
+      if (mounted) {
+        final message = AuthErrors.map(error);
+        if (message.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Google sign-in failed: $message')),
+          );
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -77,7 +98,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: GestureDetector(
-                  onTap: () => context.pop(),
+                  onTap: () => context.go(AppRoutes.welcome),
                   child: Container(
                     width: 44,
                     height: 44,
@@ -136,7 +157,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  onTap: _loading ? null : _login,
+                  onTap: _loading || _googleLoading ? null : _login,
                   borderRadius: BorderRadius.circular(AppRadius.l),
                   child: Ink(
                     height: 48,
@@ -155,6 +176,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               'Log in',
                               style: AuthT.bodyBold.copyWith(color: AuthT.bg),
                             ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.l),
+              const Center(
+                child: Text('Or continue with', style: AuthT.subtitle),
+              ),
+              const SizedBox(height: AppSpacing.m),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: _loading || _googleLoading
+                      ? null
+                      : _signInWithGoogle,
+                  borderRadius: BorderRadius.circular(AppRadius.l),
+                  child: Ink(
+                    height: 48,
+                    decoration: AuthT.googleBtnDec(),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const GoogleLogo(size: 20),
+                        const SizedBox(width: AppSpacing.m),
+                        Text(
+                          _googleLoading
+                              ? 'Connecting…'
+                              : 'Continue with Google',
+                          style: AuthT.bodyBold,
+                        ),
+                      ],
                     ),
                   ),
                 ),
