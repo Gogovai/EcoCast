@@ -173,6 +173,10 @@ jobs:
           for name in push-notify stripe-checkout mobile-money-checkout livekit-token livekit-room-recording livekit-background-audio finalize-live-recording livekit-sync-participant-role; do
             cmp "supabase/functions/$name/index.ts" "flutter/supabase/functions/$name/index.ts"
           done
+          # Mirror the shared retry policy too. A missing helper breaks the
+          # root function even when index.ts itself matches the Flutter copy.
+          cmp "supabase/functions/livekit-background-audio/dispatch_retry_policy.mjs" \
+              "flutter/supabase/functions/livekit-background-audio/dispatch_retry_policy.mjs"
       - name: Type-check APNs push notification handler
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/push-notify/index.ts
       - name: Type-check Paystack checkout and webhook
