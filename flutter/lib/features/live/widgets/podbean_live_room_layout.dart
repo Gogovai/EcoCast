@@ -276,10 +276,18 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
                         ),
                 ),
               ),
-              // The host and every listener subscribe to the same room-wide
-              // reaction feed, so animations appear on every participant's UI.
-              Positioned.fill(
-                child: FloatingReactionsLayer(roomId: widget.room.id),
+              // Isolate the animation to a small right-hand painting layer.
+              // Full-screen repainting during reaction frames caused visible
+              // flashes on some Android Chrome GPUs.
+              Positioned(
+                right: 10,
+                bottom: 86,
+                width: 164,
+                height: 280,
+                child: FloatingReactionsLayer(
+                  roomId: widget.room.id,
+                  maxBubbles: 12,
+                ),
               ),
               if (voice.needsAudioUnlock)
                 const Positioned(

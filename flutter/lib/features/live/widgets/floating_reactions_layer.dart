@@ -88,10 +88,11 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
   @override
   void initState() {
     super.initState();
-    // The controller's only job is to repaint every frame; bubble math uses
-    // wall-clock age, so the repeating cycle never corrupts positions.
+    // No animation frames while idle. On mobile Web the previous always-
+    // running controller repainted the overlay over the room backdrop,
+    // including when no one had reacted.
     _controller = AnimationController(vsync: this, duration: widget.lifetime)
-      ..repeat();
+      ..addListener(_pruneExpired);
   }
 
   @override
@@ -103,14 +104,17 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
   /// Consumes newly arrived reactions from the provider, spawning one bubble
   /// per reaction. Batches are drained by id — each bubble exactly once.
   void _consume(List<LiveReaction> pending) {
-    if (pending.isEmpty) return;
     if (!_initialized) {
-      // First sync: mark everything seen without spawning stale bubbles
-      // (e.g. when the layer remounts with leftovers in the queue).
+      // Initialize even when pending is empty: otherwise the first real
+      // reaction after mounting is mistakenly treated as stale and hidden.
       _initialized = true;
-      _seenReactionIds.addAll(pending.map((r) => r.id));
-      return;
+      if (pending.isNotEmpty) {
+        // On remount, suppress only reactions queued before this layer existed.
+        _seenReactionIds.addAll(pending.map((r) => r.id));
+        return;
+      }
     }
+    if (pending.isEmpty) return;
     for (final r in pending) {
       if (!_seenReactionIds.add(r.id)) continue;
       _spawn(r.type);
@@ -140,6 +144,7 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
     if (_bubbles.length > widget.maxBubbles) {
       _bubbles.removeAt(0);
     }
+    if (!_controller.isAnimating) _controller.repeat();
   }
 
   @override
@@ -158,9 +163,8 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
               return AnimatedBuilder(
                 animation: _controller,
                 builder: (context, _) {
-                  _pruneExpired();
                   return Stack(
-                    clipBehavior: Clip.none,
+                    clipBehavior: Clip.hardEdge,
                     children: [
                       for (final b in _bubbles) _buildBubble(b, w, startY),
                     ],
@@ -177,6 +181,8 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
   void _pruneExpired() {
     final now = DateTime.now();
     _bubbles.removeWhere((b) => now.difference(b.spawnAt) >= widget.lifetime);
+    // Stop repainting immediately once the last floating icon disappears.
+    if (_bubbles.isEmpty && _controller.isAnimating) _controller.stop();
   }
 
   double _age(_Bubble b) {
