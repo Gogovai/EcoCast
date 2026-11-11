@@ -219,6 +219,17 @@ void main() {
         await _pumpComposer(tester, repository: repo);
 
         expect(find.text('Say something...'), findsOneWidget);
+        // The input must use only the single outer charcoal pill border,
+        // regardless of the global Material focused input theme.
+        final entry = tester.widget<TextField>(_field);
+        final decoration = entry.decoration!;
+        expect(decoration.filled, isFalse);
+        expect(decoration.enabledBorder, InputBorder.none);
+        expect(decoration.focusedBorder, InputBorder.none);
+        expect(decoration.disabledBorder, InputBorder.none);
+        expect(decoration.errorBorder, InputBorder.none);
+        expect(decoration.focusedErrorBorder, InputBorder.none);
+        expect(decoration.hintStyle!.color, const Color(0xFF969696));
 
         // Empty → the send button is not in the tree at all (iMessage
         // style: no reserved dead space), so nothing can be sent.
