@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { pendingAudioCommandId, PENDING_DISPATCH_MAX_AGE_MS } from '../flutter/supabase/functions/livekit-background-audio/dispatch_retry_policy.mjs';
+const now = Date.UTC(2026, 10, 11, 7);
+const req = { roomName:'room-uuid',ownerId:'host-uuid',trackUrl:'https://example.supabase.co/storage/v1/object/public/audio/host/music.mp3',volume:0.35 };
+const matching = {room_id:req.roomName,owner_id:req.ownerId,url:req.trackUrl,volume:req.volume,command_id:'original-command',started_at_ms:now-25_000};
+const dispatch = (meta, agentName='ecocast-background-audio')=>({agentName,metadata:JSON.stringify(meta)});
+test('same pending music dispatch preserves original acknowledgment ID',()=>assert.equal(pendingAudioCommandId([dispatch(matching)],req,now),'original-command'));
+test('new volume requires new dispatch',()=>assert.equal(pendingAudioCommandId([dispatch(matching)],{...req,volume:0.8},now),null));
+test('new track requires new dispatch',()=>assert.equal(pendingAudioCommandId([dispatch(matching)],{...req,trackUrl:'https://other.test/song.mp3'},now),null));
+test('different creator or room cannot reuse job',()=>{assert.equal(pendingAudioCommandId([dispatch(matching)],{...req,ownerId:'another'},now),null);assert.equal(pendingAudioCommandId([dispatch(matching)],{...req,roomName:'other-room'},now),null)});
+test('abandoned jobs expire instead of retrying forever',()=>assert.equal(pendingAudioCommandId([dispatch({...matching,started_at_ms:now-PENDING_DISPATCH_MAX_AGE_MS-1})],req,now),null));
+test('jobs with future or missing timestamps are not reused',()=>{for (const meta of [{...matching,started_at_ms:now+1},{...matching,started_at_ms:undefined},{...matching,started_at_ms:'yesterday'}])assert.equal(pendingAudioCommandId([dispatch(meta)],req,now),null)});
+test('different agent and broken JSON ignored',()=>assert.equal(pendingAudioCommandId([{agentName:'ecocast-background-audio',metadata:'{broken'},dispatch(matching,'other-agent')],req,now),null));
+test('invalid acknowledgement IDs are not reused',()=>{for (const value of ['',null,123,'x'.repeat(129)])assert.equal(pendingAudioCommandId([dispatch({...matching,command_id:value})],req,now),null)});

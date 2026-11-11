@@ -1,6 +1,7 @@
 import { AgentDispatchClient, RoomServiceClient } from "npm:livekit-server-sdk@2.10.1";
 import { DataPacket_Kind, TrackType } from "npm:@livekit/protocol";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { pendingAudioCommandId } from "./dispatch_retry_policy.mjs";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -146,24 +147,18 @@ Deno.serve(async (req: Request) => {
       // window to download and decode the track. Previously every Retry
       // deleted its still-starting job and reset the cold start to zero.
       // Keep a pending dispatch when the exact track/host/volume match.
-      const matching = playing && !failedPublisher ? existing.find((item) => {
-        try {
-          const meta = JSON.parse(item.metadata || "{}");
-          return meta.room_id === roomName &&
-            meta.owner_id === user.id &&
-            meta.url === trackUrl &&
-            meta.volume === volume &&
-            typeof meta.command_id === "string" &&
-            meta.command_id.length > 0;
-        } catch {
-          return false;
-        }
-      }) : undefined;
-      if (matching) {
-        // The worker's initial metadata acknowledges the original command,
-        // not a fresh request ID. Match that ID to verify real playback.
-        const meta = JSON.parse(matching.metadata || "{}");
-        command.command_id = meta.command_id;
+      const pendingCommandId = playing && !failedPublisher
+        ? pendingAudioCommandId(existing, {
+          roomName,
+          ownerId: user.id,
+          trackUrl,
+          volume,
+        })
+        : null;
+      if (pendingCommandId !== null) {
+        // Reuse only a *recent* matching cold start. Its worker reports the
+        // original command ID. An abandoned job expires and is restarted.
+        command.command_id = pendingCommandId;
       } else {
         // Changing the track, volume or host replaces the old job on purpose.
         for (const item of existing) {
@@ -177,6 +172,7 @@ Deno.serve(async (req: Request) => {
               volume,
               owner_id: user.id,
               command_id: command.command_id,
+              started_at_ms: Date.now(),
             }),
           });
         }
