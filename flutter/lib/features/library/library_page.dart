@@ -1629,9 +1629,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     ),
                     onTap: () {
                       if (podcast != null) {
-                        ref
-                            .read(playerProvider.notifier)
-                            .start(podcast, episode);
+                        // Queue taps are explicit listening actions: open
+                        // the full player, never only the mini player.
+                        ref.read(playerProvider.notifier).start(podcast, episode);
+                        context.push(AppRoutes.player);
                       }
                     },
                   ),
