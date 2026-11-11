@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -8,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../core/animations/app_animations.dart';
 import '../../../core/share/share.dart' as core;
+import '../../share/widgets/universal_share_sheet.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_gradients.dart';
 import '../../../core/theme/app_radius.dart';
@@ -20,9 +22,10 @@ import '../share_provider.dart';
 import 'qr_code_widget.dart';
 
 // ═══════════════════════════════════════════════════════════════════
-// Premium share sheet — the heart of the sharing experience.
+// Optional live-room sharing details (QR code and share analytics).
 //
-// Opens via [showShareSheet] from the live room HUD. Features:
+// The standard live-room HUD [showShareSheet] action now opens the native
+// device chooser directly. This older details UI remains opt-in only.
 //   • Shareable link + copy button
 //   • Platform grid (WhatsApp, Facebook, X, Telegram, Instagram)
 //   • Invite friends button
@@ -32,8 +35,42 @@ import 'qr_code_widget.dart';
 //   • Native share sheet
 // ═══════════════════════════════════════════════════════════════════
 
-/// Opens the premium share sheet for the given [roomId].
+/// A single tap on Share opens the device's installed sharing destinations.
+/// No network lookup or EcoCast-specific sheet runs before the native chooser.
 void showShareSheet(
+  BuildContext context, {
+  required int roomId,
+  required String roomTitle,
+}) {
+  if (roomId <= 0) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(content: Text('This live room cannot be shared.')),
+    );
+    return;
+  }
+  unawaited(showUniversalShare(
+    context,
+    content: core.ShareContent.liveRoom(
+      id: roomId.toString(),
+      title: 'Join $roomTitle on EcoCast',
+    ),
+    config: core.ShareSheetConfig(
+      onShareComplete: (result) {
+        final platform = result.copiedToClipboard
+            ? SharePlatform.copyLink
+            : SharePlatform.nativeShare;
+        // Analytics are best-effort and must not delay the platform share UI.
+        unawaited(ProviderScope.containerOf(context, listen: false)
+            .read(shareProvider.notifier)
+            .recordSuccessfulShare(roomId, platform));
+      },
+    ),
+  ));
+}
+
+/// Optional advanced live-room sharing details (QR/stats), deliberately not
+/// used by the ordinary Share button.
+void showLiveShareDetails(
   BuildContext context, {
   required int roomId,
   required String roomTitle,

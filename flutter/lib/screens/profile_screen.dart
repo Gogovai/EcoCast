@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/router/app_routes.dart';
+import '../core/share/share_models.dart';
+import '../features/share/widgets/universal_share_sheet.dart';
 import '../core/services/app_user.dart';
 import '../core/widgets/avatar.dart';
 import '../data/ecocast.dart';
@@ -66,6 +68,28 @@ class ProfileScreen extends ConsumerWidget {
                 onBack: onBackToHome ?? () => Navigator.of(context).pop(),
                 onSettings: () => context.push(AppRoutes.settings),
                 onEditProfile: () => _editProfile(context, ref, user),
+                onShareProfile: () {
+                  final username = user?.username?.trim().replaceFirst('@', '') ?? '';
+                  if (username.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text(
+                        'Set a public username before sharing your profile.',
+                      )),
+                    );
+                    return;
+                  }
+                  showUniversalShare(
+                    context,
+                    content: ShareContent.creatorProfile(
+                      id: username,
+                      title: user!.displayName,
+                      thumbnailUrl: user.avatarUrl,
+                      creatorName: user.displayName,
+                      creatorHandle: username,
+                      creatorAvatarUrl: user.avatarUrl,
+                    ),
+                  );
+                },
                 displayName: user?.displayName ?? 'Guest',
                 email: user?.email ?? '',
                 avatarUrl: user?.avatarUrl ?? '',
@@ -107,6 +131,7 @@ class _ProfileHeader extends StatelessWidget {
     required this.onBack,
     required this.onSettings,
     required this.onEditProfile,
+    required this.onShareProfile,
     required this.displayName,
     required this.email,
     required this.avatarUrl,
@@ -117,6 +142,7 @@ class _ProfileHeader extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onSettings;
   final VoidCallback onEditProfile;
+  final VoidCallback onShareProfile;
   final String displayName;
   final String email;
   final String avatarUrl;
@@ -246,6 +272,8 @@ class _ProfileHeader extends StatelessWidget {
                 radius: 16,
                 color: AppColors.textSecondary,
                 backgroundColor: AppColors.surface,
+                onTap: onShareProfile,
+                tooltip: 'Share profile',
               ),
             ],
           ),

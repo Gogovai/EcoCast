@@ -65,32 +65,55 @@ Future<void> showUniversalShareDialog(
   );
 }
 
-/// Automatically chooses the right presentation based on screen size.
+/// Standard EcoCast Share action: open the device's native share chooser
+/// immediately, with no intervening EcoCast modal or grid of destination apps.
+///
+/// On supported mobile platforms share_plus presents Android Sharesheet or
+/// iOS UIActivityViewController. On browsers without Web Share API support,
+/// the service copies the exact canonical link and we notify the user.
+/// Keep the service call on the original tap stack (no awaited preflight)
+/// because web sharing requires transient user activation.
 Future<void> showUniversalShare(
   BuildContext context, {
   required ShareContent content,
   ShareSheetConfig config = const ShareSheetConfig(),
   int? initialPositionSeconds,
   String? referrerId,
-}) {
-  final width = MediaQuery.of(context).size.width;
-  if (width >= 600) {
-    return showUniversalShareDialog(
-      context,
-      content: content,
-      config: config,
-      initialPositionSeconds: initialPositionSeconds,
+}) async {
+  final service = ProviderScope.containerOf(context, listen: false)
+      .read(shareServiceProvider);
+
+  ShareResult result;
+  try {
+    result = await service.shareToPlatform(
+      SharePlatform.nativeShare,
+      content,
+      positionSeconds: initialPositionSeconds,
       referrerId: referrerId,
     );
-  } else {
-    return showUniversalShareSheet(
-      context,
-      content: content,
-      config: config,
-      initialPositionSeconds: initialPositionSeconds,
-      referrerId: referrerId,
-    );
+  } catch (_) {
+    result = ShareResult.failure('Could not open device sharing.');
   }
+
+  if (!context.mounted) return;
+  if (result.success) {
+    config.onShareComplete?.call(result);
+    if (result.copiedToClipboard) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text('Device sharing unavailable — link copied instead.'),
+        ),
+      );
+    }
+    return;
+  }
+  if (result.error == 'Share cancelled') return;
+
+  final message = result.error ?? 'Could not share this link.';
+  config.onError?.call(message);
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(content: Text(message)),
+  );
 }
 
 /// Host widget for bottom sheet presentation.
