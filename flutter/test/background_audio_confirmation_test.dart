@@ -27,6 +27,23 @@ void main() {
     )), isNull);
   });
 
+  test('decoder errors and expired sessions show actionable messages', () {
+    expect(
+      backgroundAudioFailureMessage(FunctionsHttpException(
+        status: 422,
+        details: {
+          'code': 'audio_worker_failed',
+          'error': 'The selected audio file could not be played.',
+        },
+      )),
+      contains('could not be played'),
+    );
+    expect(
+      backgroundAudioFailureMessage(FunctionsHttpException(status: 401)),
+      contains('Sign in'),
+    );
+  });
+
   test('polling recovers a delayed worker without redispatch', () async {
     var checks = 0;
     await waitForBackgroundAudioConfirmation(

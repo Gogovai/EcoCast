@@ -28,6 +28,33 @@ String? pendingBackgroundAudioCommandId(Object error) {
       : null;
 }
 
+/// Maps verified LiveKit function failures to useful creator-facing errors.
+String? backgroundAudioFailureMessage(Object error) {
+  if (error is! FunctionsHttpException) return null;
+  dynamic details = error.details;
+  if (details is String) {
+    try {
+      details = jsonDecode(details);
+    } catch (_) {
+      details = null;
+    }
+  }
+  if (error.status == 401) {
+    return 'Your session may have expired. Sign in again, then retry the music.';
+  }
+  if (details is Map) {
+    final code = details['code'];
+    final message = details['error'];
+    if (code == 'audio_worker_failed' && message is String) {
+      return message;
+    }
+    if (error.status == 503 && message is String) {
+      return message;
+    }
+  }
+  return null;
+}
+
 /// Wait for an existing room-audio command to appear in the LiveKit room.
 /// Read-only status checks must never start another worker or re-upload media.
 /// Failure preserves the host repository's existing rollback semantics.

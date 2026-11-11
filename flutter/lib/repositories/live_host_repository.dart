@@ -1038,7 +1038,11 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         // Non-retryable errors (including 401, configuration, 403 and 500)
         // still propagate immediately and restore the prior room state.
         final commandId = pendingBackgroundAudioCommandId(error);
-        if (commandId == null) rethrow;
+        if (commandId == null) {
+          final message = backgroundAudioFailureMessage(error);
+          if (message != null) throw StateError(message);
+          rethrow;
+        }
         await waitForBackgroundAudioConfirmation(
           check: () async {
             final status = await _client.functions.invoke(
