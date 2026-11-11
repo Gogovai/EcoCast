@@ -723,6 +723,7 @@ class _NewEpisodesGrid extends ConsumerWidget {
                         ? episodeArtwork
                         : entry.podcast.cover,
                     title: entry.episode.title,
+                    description: entry.episode.description,
                     subtitle: entry.podcast.id == 0
                         ? entry.podcast.creator
                         : entry.podcast.title,
