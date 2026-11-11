@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_config.dart';
+import '../../../core/share/share.dart' as core;
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/app_network_image.dart';
@@ -21,8 +22,11 @@ import '../live_room_telemetry_provider.dart';
 import '../live_stage_provider.dart';
 import '../live_voice_service.dart';
 import '../room_gift_totals_provider.dart';
+import '../share_data.dart' show SharePlatform;
+import '../share_provider.dart';
 import 'live_room_background_audio.dart';
 import 'creator_live_control_panel.dart';
+import 'gift_sheet.dart';
 import 'floating_reactions_layer.dart';
 import '../creator/design_tokens.dart';
 
@@ -1518,179 +1522,157 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
     }
   }
 
+
+  /// Starts native sharing from the original user tap. No backend request,
+  /// icon-grid dialog, or awaited preflight can consume browser activation.
+  Future<void> _shareRoom() async {
+    core.ShareResult result;
+    try {
+      result = await ref.read(core.shareServiceProvider).shareToPlatform(
+        core.SharePlatform.nativeShare,
+        core.ShareContent.liveRoom(
+          id: widget.room.id.toString(),
+          title: 'Join ' + widget.room.title + ' on EcoCast',
+        ),
+      );
+    } catch (_) {
+      result = core.ShareResult.failure('Could not share this room.');
+    }
+    if (!mounted) return;
+    if (!result.success) {
+      if (result.error != 'Share cancelled') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result.error ?? 'Could not open sharing')),
+        );
+      }
+      return;
+    }
+    if (result.copiedToClipboard) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Share unavailable — room link copied')),
+      );
+    }
+    // Analytics are best effort and only recorded once a share was invoked.
+    unawaited(ref.read(shareProvider.notifier).recordSuccessfulShare(
+      widget.room.id,
+      result.copiedToClipboard ? SharePlatform.copyLink : SharePlatform.nativeShare,
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final isOnStage = widget.stage?.status == StageStatus.speaker;
     final isPending = widget.stage?.status == StageStatus.pending;
     final host = ref.watch(liveHostProvider).host;
     final hasBackgroundAudio = host?.backgroundAudioUrl?.isNotEmpty ?? false;
-    // Scaffold may consume MediaQuery.viewInsets when resizing its body.
-    // The underlying FlutterView still reports the native keyboard height.
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0 ||
         View.of(context).viewInsets.bottom > 0;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-      decoration: const BoxDecoration(
-        color: _Live.bg,
-        border: Border(top: BorderSide(color: _Live.border, width: 0.5)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Background music volume control (only when host has set background audio)
-          if (hasBackgroundAudio && widget.isHost && !keyboardVisible) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: Row(
-                children: [
-                  Icon(Icons.music_note, size: 16, color: _Live.textSecondary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 3,
-                        thumbShape: const RoundSliderThumbShape(
-                          enabledThumbRadius: 8,
-                        ),
-                        overlayShape: const RoundSliderOverlayShape(
-                          overlayRadius: 16,
-                        ),
-                        activeTrackColor: _Live.red,
-                        inactiveTrackColor: _Live.border,
-                        thumbColor: _Live.red,
-                      ),
-                      child: Slider(
-                        value: _bgVolume,
-                        min: 0.0,
-                        max: 1.0,
-                        divisions: 20,
-                        label: '${(_bgVolume * 100).round()}%',
-                        onChanged: _onVolumeChanged,
-                        onChangeEnd: _saveVolume,
-                      ),
-                    ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Operational creator audio control is separate from comment input.
+        if (widget.isHost && hasBackgroundAudio && !keyboardVisible)
+          Container(
+            color: const Color(0xFF111113),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Row(
+              children: [
+                const Text('Room audio',
+                    style: TextStyle(color: Color(0xFFECDDDB), fontSize: 12)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Slider(
+                    value: _bgVolume,
+                    min: 0,
+                    max: 1,
+                    divisions: 20,
+                    activeColor: const Color(0xFFED1C24),
+                    inactiveColor: const Color(0xFF474747),
+                    onChanged: _onVolumeChanged,
+                    onChangeEnd: _saveVolume,
                   ),
-                  Text(
-                    '${(_bgVolume * 100).round()}%',
-                    style: TextStyle(
-                      fontFamily: _T._f,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: _Live.textSecondary,
-                    ),
+                ),
+                Text(
+                  (_bgVolume * 100).round().toString() + '%',
+                  style: const TextStyle(color: Color(0xFFECDDDB), fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        CommentInputWidget(
+          roomId: widget.room.id,
+          currentUserId: widget.userId,
+          currentUserName: widget.userName,
+          currentUserAvatar: widget.userAvatar,
+          currentUserRole: widget.composerRole,
+          replyToComment: widget.replyTo,
+          onCancelReply: widget.onCancelReply,
+          roomJoined: true,
+          idleActions: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.isHost)
+                LiveFooterActionButton(
+                  iconName: 'sliders-horizontal',
+                  label: 'Live controls',
+                  onTap: () => showCreatorLiveControlPanel(context, room: widget.room),
+                )
+              else ...[
+                if (isPending)
+                  LiveFooterActionButton(
+                    iconName: 'x',
+                    label: 'Cancel your request to speak',
+                    onTap: widget.onLeaveStage,
+                  )
+                else if (!isOnStage)
+                  LiveFooterActionButton(
+                    iconName: 'phone-call',
+                    label: 'Call in',
+                    onTap: widget.onRequestStage,
+                  )
+                else ...[
+                  LiveFooterActionButton(
+                    iconName: (widget.voice.micEnabled && widget.stage?.isMuted != true)
+                        ? 'mic'
+                        : 'mic-off',
+                    label: widget.stage?.isMuted == true
+                        ? 'Microphone muted by host'
+                        : widget.voice.micEnabled
+                            ? 'Mute microphone'
+                            : 'Turn microphone on',
+                    onTap: widget.stage?.isMuted == true
+                        ? null
+                        : widget.onToggleMic,
+                  ),
+                  const SizedBox(width: 6),
+                  LiveFooterActionButton(
+                    iconName: 'phone-off',
+                    label: 'Leave stage',
+                    onTap: widget.onLeaveStage,
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 4),
-          ],
-          Row(
-            children: [
-              Expanded(
-                child: CommentInputWidget(
-                  roomId: widget.room.id,
-                  currentUserId: widget.userId,
-                  currentUserName: widget.userName,
-                  currentUserAvatar: widget.userAvatar,
-                  currentUserRole: widget.composerRole,
-                  replyToComment: widget.replyTo,
-                  onCancelReply: widget.onCancelReply,
-                  roomJoined: true,
-                  // The native keyboard inset controls action visibility;
-                  // focus alone must not hide the closed-keyboard controls.
-                  onFocusChanged: (_) {},
-                ),
-              ),
-              if (!keyboardVisible) ...[
                 const SizedBox(width: 6),
-                if (!widget.isHost)
-                  if (isPending)
-                    _CircleActionButton(
-                      icon: Icons.close,
-                      semanticLabel: 'Cancel your request to speak',
-                      onTap: widget.onLeaveStage,
-                      active: true,
-                    )
-                  else if (!isOnStage)
-                    _CircleActionButton(
-                      icon: Icons.phone_in_talk_rounded,
-                      semanticLabel: 'Call in',
-                      onTap: widget.onRequestStage,
-                    )
-                  else ...[
-                    _CircleActionButton(
-                      icon: (widget.voice.micEnabled && widget.stage?.isMuted != true)
-                          ? Icons.mic_rounded
-                          : Icons.mic_off_rounded,
-                      semanticLabel: widget.stage?.isMuted == true
-                          ? 'Microphone muted by the host'
-                          : widget.voice.micEnabled
-                              ? 'Mute microphone'
-                              : 'Turn microphone on',
-                      onTap: widget.stage?.isMuted == true
-                          ? () {}
-                          : widget.onToggleMic,
-                      active: !widget.voice.micEnabled || widget.stage?.isMuted == true,
-                    ),
-                    const SizedBox(width: 6),
-                    _CircleActionButton(
-                      icon: Icons.call_end_rounded,
-                      semanticLabel: 'Leave stage',
-                      onTap: widget.onLeaveStage,
-                      active: true,
-                    ),
-                  ]
-                else
-                  _CircleActionButton(
-                    icon: Icons.tune,
-                    semanticLabel: 'Live controls',
-                    onTap: () =>
-                        showCreatorLiveControlPanel(context, room: widget.room),
-                  ),
-                LiveComposerActionButtons(roomId: widget.room.id),
+                LiveFooterActionButton(
+                  iconName: 'share-2',
+                  label: 'Share live room',
+                  onTap: _shareRoom,
+                ),
+                const SizedBox(width: 6),
+                LiveFooterActionButton(
+                  iconName: 'gift',
+                  label: 'Send a gift',
+                  onTap: widget.canGift
+                      ? () => showGiftSheet(context, roomId: widget.room.id)
+                      : null,
+                ),
               ],
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
-}
-
-class _CircleActionButton extends StatelessWidget {
-  const _CircleActionButton({
-    required this.icon,
-    required this.onTap,
-    this.active = false,
-    this.semanticLabel,
-  });
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool active;
-  final String? semanticLabel;
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 44,
-    height: 44,
-    child: Center(
-      child: CRPressable(
-        onTap: onTap,
-        semanticLabel: semanticLabel,
-        tooltip: semanticLabel,
-        borderRadius: 17,
-        color: _Live.surface,
-        borderColor: _Live.border,
-        minWidth: 34,
-        minHeight: 34,
-        child: Icon(
-          icon,
-          size: 16,
-          color: active ? _Live.red : _Live.textPrimary,
-        ),
-      ),
-    ),
-  );
 }
 
 // ── Shared small widgets ───────────────────────────────────────────────────
