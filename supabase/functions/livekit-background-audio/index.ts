@@ -239,13 +239,38 @@ Deno.serve(async (req: Request) => {
           }
         });
 
-      let ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
-      // Permit a worker cold start and bounded Storage download. Production
-      // previously allowed 25s but the repository only 10s, so redeploying
-      // the old file would reintroduce premature 503 failures.
+      const hasReportedDecoderFailure = (current: typeof participants) =>
+        current.some((participant) => {
+          try {
+            const meta = JSON.parse(participant.metadata || "{}");
+            return meta.ecocast_role === "background_audio_publisher" &&
+              meta.ecocast_audio_state === "error" &&
+              meta.ecocast_command_id === command.command_id;
+          } catch {
+            return false;
+          }
+        });
+      let current = await rooms.listParticipants(roomName);
+      let ready = hasAcknowledgedAudioState(current);
+      // Permit bounded worker cold-start time, but fail immediately if the
+      // worker explicitly says decoding/playing failed. A failed track is
+      // not a startup delay and must not be retried for another 40 seconds.
       for (let attempt = 0; attempt < 50 && !ready; attempt++) {
+        if (hasReportedDecoderFailure(current)) {
+          return reply(422, {
+            code: "audio_worker_failed",
+            error: "The selected audio file could not be played. Try another MP3 or WAV file, or check the LiveKit agent logs.",
+          });
+        }
         await new Promise((resolve) => setTimeout(resolve, 500));
-        ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
+        current = await rooms.listParticipants(roomName);
+        ready = hasAcknowledgedAudioState(current);
+      }
+      if (!ready && hasReportedDecoderFailure(current)) {
+        return reply(422, {
+          code: "audio_worker_failed",
+          error: "The selected audio file could not be played. Try another MP3 or WAV file, or check the LiveKit agent logs.",
+        });
       }
       if (!ready) {
         // A 503 explicitly means confirmation timed out, not necessarily
