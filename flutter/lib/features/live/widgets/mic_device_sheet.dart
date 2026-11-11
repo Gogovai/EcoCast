@@ -131,6 +131,33 @@ class _MicDeviceSheet extends ConsumerWidget {
                     textPrimary: textPrimary,
                     textSecondary: textSecondary,
                   ),
+              const SizedBox(height: AppSpacing.m),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: ref.read(liveVoiceProvider.notifier).reduceDistantVoices,
+                onChanged: voice.canPublish
+                    ? (enabled) => ref
+                        .read(liveVoiceProvider.notifier)
+                        .setReduceDistantVoices(enabled)
+                    : null,
+                title: const Text(
+                  'Reduce distant voices',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Limits automatic amplification of distant speech. '
+                  'Keep the mic close and use headphones for best clarity. '
+                  'Other voices may still be audible.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                    height: 1.3,
+                  ),
+                ),
+              ),
             ],
           ),
         ),

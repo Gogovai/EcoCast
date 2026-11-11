@@ -249,17 +249,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     _openPlayer();
   }
 
-  /// Apple-style instant resume: plays immediately, stays on Home, and lets
-  /// the mini player appear/update — no navigation.
-  void _resumePlay(ContinueEntry entry) {
-    final episode = entry.episode;
-    final podcast = entry.podcast;
-    if (episode.id == null || podcast == null) {
-      if (podcast != null) _openPodcast(podcast.id);
-      return;
-    }
-    ref.read(playerProvider.notifier).start(podcast, episode);
-  }
+  /// Resume playback from Home and open the full player on the first tap.
+  void _resumePlay(ContinueEntry entry) => _resumeEntry(entry);
 
   void _onHeroPlay(int heroIndex) {
     final items = ref.read(homeHeroProvider).value ?? const <HeroItem>[];
@@ -283,8 +274,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  /// Instant play: seeds the player with the podcast's latest episode and
-  /// lets the mini player appear — no navigation, the user stays on Home.
+  /// Podcast Play starts the latest episode and opens the full player.
+  /// The mini player remains available after the user dismisses it.
   Future<void> _onCardPlay(Podcast p) async {
     try {
       final episodes = await ref
@@ -295,7 +286,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         return;
       }
       if (!mounted) return;
-      await ref.read(playerProvider.notifier).start(p, episodes.first);
+      await playEpisodeAndOpen(context, ref, p, episodes.first);
     } catch (_) {
       _openPodcast(p.id);
     }

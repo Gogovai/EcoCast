@@ -60,32 +60,33 @@ String relativeTime(DateTime? date, String fallback) {
   return '${(diff.inDays / 30).round()}mo ago';
 }
 
-/// Starts playback of [episode] (from [podcast]) through the shared player
-/// provider. Playback happens in place — the persistent mini player appears
-/// (tapping it opens the full player). No navigation is performed.
+/// An explicit episode Play tap opens the full player immediately.
+/// The mini player is shown after dismissing that route, not as an extra
+/// navigation step before listening.
 Future<void> playEpisode(
   BuildContext context,
   WidgetRef ref,
   Podcast podcast,
   Episode episode,
 ) async {
-  await ref.read(playerProvider.notifier).start(podcast, episode);
+  await playEpisodeAndOpen(context, ref, podcast, episode);
 }
 
-/// Starts playback and opens the full player screen. Use only when the user
-/// explicitly asked to open the player (e.g. tapping the mini player); plain
-/// play actions should call [playEpisode] to keep the user on screen.
+/// Starts playback and opens the full player immediately. Do not await network
+/// stream resolution before navigating, or the user sees a mini player first
+/// and can lose the browser's playback-activation gesture.
 Future<void> playEpisodeAndOpen(
   BuildContext context,
   WidgetRef ref,
   Podcast podcast,
   Episode episode,
 ) async {
-  await playEpisode(context, ref, podcast, episode);
+  final playback = ref.read(playerProvider.notifier).start(podcast, episode);
   if (context.mounted) {
-    context.push(AppRoutes.player, extra: PlayerRouteArgs(
-      podcast: podcast,
-      episode: episode,
-    ));
+    context.push(
+      AppRoutes.player,
+      extra: PlayerRouteArgs(podcast: podcast, episode: episode),
+    );
   }
+  await playback;
 }

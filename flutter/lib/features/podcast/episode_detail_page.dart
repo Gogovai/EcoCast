@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../data/ecocast.dart' show artworkUrl;
+import '../../data/ecocast.dart' show artworkUrl, playEpisodeAndOpen;
 
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -125,7 +125,7 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
   }
 
   void _playEpisode() {
-    ref.read(playerProvider.notifier).start(widget.podcast, widget.episode);
+    playEpisodeAndOpen(context, ref, widget.podcast, widget.episode);
   }
 
   void _openPodcastDetail() {

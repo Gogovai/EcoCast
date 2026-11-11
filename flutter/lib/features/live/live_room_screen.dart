@@ -18,6 +18,8 @@ import 'live_host_data.dart';
 import 'live_host_provider.dart';
 import 'live_reaction_provider.dart';
 import 'live_recorder.dart';
+import '../player/player_provider.dart';
+import '../player/audio_engine.dart';
 import 'live_recording_result.dart';
 import 'live_room_telemetry_provider.dart';
 import 'live_stage_provider.dart';
@@ -91,6 +93,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   @override
   void initState() {
     super.initState();
+    // Suspend podcast playback as soon as a Live Room is entered, before
+    // token lookup, membership checks or asynchronous LiveKit connection.
+    // Never automatically resume the podcast when leaving the room.
+    ref.read(playerProvider.notifier).pauseForLiveRoom();
     _voice = ref.read(liveVoiceProvider.notifier);
     _repo = ref.read(liveRepositoryProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) => _resolveAndEnter());
@@ -444,6 +450,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
   @override
   void dispose() {
+    // Release exclusive Live Room audio focus; the podcast remains paused
+    // until the user explicitly presses Play again.
+    EcoCastAudioEngine.instance.setLiveRoomActive(false);
     _entryGeneration++;
     _membershipAttemptGeneration++;
     _heartbeat?.cancel();
