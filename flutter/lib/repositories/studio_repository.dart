@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/config/supabase_config.dart';
 import '../core/theme/app_colors.dart';
 import '../features/creator/studio_data.dart';
+import '../features/creator/live_recording_draft_lookup.dart';
 
 // Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // Creator Studio repository Ã¢â‚¬â€ abstract interface + implementations.
@@ -508,13 +509,7 @@ class SupabaseStudioRepository implements StudioRepository {
             .from('live_audio_rooms')
             .select('"RecordingMetadata"')
             .eq('HostCreatorId', _userId);
-        for (final room in rooms) {
-          final metadata = room['RecordingMetadata'];
-          if (metadata is! Map) continue;
-          final raw = metadata['episode_public_id'];
-          final id = raw is int ? raw : int.tryParse(raw?.toString() ?? '');
-          if (id != null && id > 0) recordedIds.add(id);
-        }
+        recordedIds.addAll(recordedDraftIdsFromOwnedRoomRows(rooms));
       } catch (error) {
         // A temporarily unavailable room-metadata lookup must not hide the
         // creator's regular drafts.
