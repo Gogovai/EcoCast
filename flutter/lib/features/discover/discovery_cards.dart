@@ -42,7 +42,7 @@ class DiscoveryGridMetrics {
 class DiscoveryCardDimensions {
   static const double cardWidth = 150;
   static const double coverSize = 150;
-  static const double metadataHeight = 96;
+  static const double metadataHeight = 136;
   static const double totalHeight = coverSize + metadataHeight;
   static const double radius = 14;
 
@@ -167,6 +167,7 @@ class DiscoveryCard extends StatelessWidget {
     required this.coverUrl,
     required this.title,
     required this.subtitle,
+    this.description,
     this.metadata,
     this.onTap,
     this.badge,
@@ -178,6 +179,8 @@ class DiscoveryCard extends StatelessWidget {
   final String coverUrl;
   final String title;
   final String subtitle;
+  /// Optional real episode summary / show notes.
+  final String? description;
   final String? metadata;
   final VoidCallback? onTap;
   final String? badge;
@@ -294,6 +297,19 @@ class DiscoveryCard extends StatelessWidget {
                             letterSpacing: AppTypography.trackingTightSmall,
                           ),
                         ),
+                        if (description?.trim().isNotEmpty == true) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            description!.trim(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                              height: 1.25,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 3),
                         Text(
                           subtitle,
@@ -671,6 +687,19 @@ class PodcastCard extends StatelessWidget {
                             letterSpacing: AppTypography.trackingTightSmall,
                           ),
                         ),
+                        if (podcast.description.trim().isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            podcast.description.trim(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              height: 1.25,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 4),
                         Text(
                           podcast.creator,
@@ -845,6 +874,20 @@ class LiveRoomCard extends StatelessWidget {
                             height: 1.25,
                           ),
                         ),
+
+                        if (room.description.trim().isNotEmpty) ...[
+                          SizedBox(height: compact ? 3 : 5),
+                          Text(
+                            room.description.trim(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: compact ? 10 : 11,
+                              height: 1.3,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
                         SizedBox(height: compact ? 3 : 5),
                         Row(
                           children: [

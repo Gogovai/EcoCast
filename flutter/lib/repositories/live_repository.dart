@@ -80,6 +80,7 @@ class SupabaseLiveRepository implements LiveRepository {
     return LiveRoom(
       id: (r['PublicId'] as num).toInt(),
       title: r['Title'] as String? ?? '',
+      description: r['Description'] as String? ?? '',
       host: Creator(
         id: 0,
         name: hostName,
@@ -146,7 +147,7 @@ class SupabaseLiveRepository implements LiveRepository {
     final r = await _client
         .from('live_audio_rooms')
         .select(
-          '"Id","PublicId","HostCreatorId","Title","Category","CoverImageUrl","ListenerCount","StartedAt","HostMicMuted"',
+          '"Id","PublicId","HostCreatorId","Title","Description","Category","CoverImageUrl","ListenerCount","StartedAt","HostMicMuted"',
         )
         .eq('PublicId', id)
         .maybeSingle();

@@ -563,6 +563,7 @@ class _LiveRoomsGrid extends ConsumerWidget {
                       room: LiveRoom(
                         id: room.id,
                         title: room.title,
+                        description: room.description,
                         host: Creator(
                           id: 0,
                           name: room.hostName,
@@ -722,6 +723,7 @@ class _NewEpisodesGrid extends ConsumerWidget {
                         ? episodeArtwork
                         : entry.podcast.cover,
                     title: entry.episode.title,
+                    description: entry.episode.description,
                     subtitle: entry.podcast.id == 0
                         ? entry.podcast.creator
                         : entry.podcast.title,

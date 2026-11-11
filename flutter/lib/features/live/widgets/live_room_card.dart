@@ -17,7 +17,7 @@ const Color _purple = Color(0xFF9B68F4);
 class LiveRoomCardMetrics {
   static const double width = 274;
   static const double artworkHeight = 274;
-  static const double metadataHeight = 96;
+  static const double metadataHeight = 136;
   static const double height = artworkHeight + metadataHeight;
   static const double radius = 18;
   static const double padding = 12;
@@ -174,6 +174,19 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                               color: Color(0xFFF5F5F8),
                             ),
                           ),
+                          if (room.description.trim().isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              room.description.trim(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                height: 1.25,
+                                color: Color(0xFFB0B5C4),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 4),
                           Row(
                             children: [

@@ -562,6 +562,18 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) return null;
 
+    // No recording chosen by the host -> End Live must only end the session.
+    // The server records Egress metadata only after an explicit Record tap.
+    // An already-finalized draft is reviewed separately, never recreated.
+    final roomRecording = await client
+        .from('live_audio_rooms')
+        .select('"RecordingMetadata"')
+        .eq('PublicId', roomId)
+        .maybeSingle();
+    if (!hasUnfinalizedServerRecording(roomRecording?['RecordingMetadata'])) {
+      return null;
+    }
+
     dynamic response;
     Object? stopError;
     var stopped = false;

@@ -41,6 +41,7 @@ class DiscoveryRoom {
   const DiscoveryRoom({
     required this.id,
     required this.title,
+    this.description = '',
     required this.host,
     required this.category,
     required this.listeners,
@@ -54,6 +55,7 @@ class DiscoveryRoom {
 
   final int id;
   final String title;
+  final String description;
   final Creator host;
   final String category;
   final int listeners;
@@ -70,6 +72,7 @@ class DiscoveryRoom {
   LiveRoom toLiveRoom() => LiveRoom(
         id: id,
         title: title,
+        description: description,
         host: host,
         category: category,
         listeners: listeners.toString(),

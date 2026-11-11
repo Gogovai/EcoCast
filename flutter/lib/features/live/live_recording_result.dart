@@ -23,3 +23,19 @@ String? recordingReviewPath(int? episodeId) =>
     episodeId != null && episodeId > 0
         ? '/live-recording/$episodeId'
         : null;
+
+  
+/// Only a host-initiated Egress recording is eligible for finalization.
+/// Merely starting or ending a Live Room must NEVER create an episode/podcast.
+/// A saved draft is already finalized and only needs the private editor.
+bool hasUnfinalizedServerRecording(Object? metadata) {
+  if (metadata is! Map) return false;
+  final id = metadata['egress_id'];
+  final path = metadata['egress_storage_path'];
+  final draftId = metadata['episode_public_id'];
+  final hasDraft = (draftId is int && draftId > 0) ||
+      (int.tryParse(draftId?.toString() ?? '') ?? 0) > 0;
+  return !hasDraft &&
+      id is String && id.trim().isNotEmpty &&
+      path is String && path.trim().isNotEmpty;
+}
