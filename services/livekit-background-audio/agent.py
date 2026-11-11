@@ -156,6 +156,11 @@ def _is_allowed_audio_url(value: Any) -> bool:
         return False
 
 
+def _can_reuse_audio_file(requested_url: str, current_url: str, path: str | None) -> bool:
+    """Avoid downloading a 25 MB track again on pause/resume or repeat play."""
+    return requested_url == current_url and bool(path) and os.path.isfile(path)
+
+
 async def _download_audio(url: str) -> str:
     """Download a bounded public audio object to a local file for PyAV."""
     if not _is_allowed_audio_url(url):
@@ -234,6 +239,7 @@ async def entrypoint(ctx: JobContext) -> None:
     # files on every failure path.
     initial_path: str | None = None
     current_path: str | None = None
+    current_url = initial_url
     player = None
     playback = None
     playback_task = None
@@ -268,7 +274,7 @@ async def entrypoint(ctx: JobContext) -> None:
         command_lock = asyncio.Lock()
 
         async def apply_command(packet: Any, *_: Any) -> None:
-            nonlocal playback, playback_task, current_path
+            nonlocal playback, playback_task, current_path, current_url
             # LiveKit may deliver several room-data callbacks concurrently.
             # Serialize state transitions so two play commands cannot race
             # while replacing the active track or deleting temporary files.
@@ -276,7 +282,7 @@ async def entrypoint(ctx: JobContext) -> None:
                 await _apply_command_serial(packet)
 
         async def _apply_command_serial(packet: Any) -> None:
-            nonlocal playback, playback_task, current_path
+            nonlocal playback, playback_task, current_path, current_url
             command = _decode_signed_command(packet, control_secret)
             if (
                 not command
@@ -338,7 +344,11 @@ async def entrypoint(ctx: JobContext) -> None:
                 volume = float(command.get("volume", 0.35))
                 if not 0.0 <= volume <= 1.0:
                     return
-                new_path = await _download_audio(url)
+                new_path = (
+                    current_path
+                    if _can_reuse_audio_file(url, current_url, current_path)
+                    else await _download_audio(url)
+                )
             except Exception:
                 logger.exception("Could not load requested background audio")
                 await _set_publisher_state(ctx.room, "error", command_id)
@@ -353,16 +363,18 @@ async def entrypoint(ctx: JobContext) -> None:
             )
             await asyncio.sleep(0.75)
             if playback_task.done():
-                try:
-                    os.unlink(new_path)
-                except OSError:
-                    pass
+                if new_path != current_path:
+                    try:
+                        os.unlink(new_path)
+                    except OSError:
+                        pass
                 await _set_publisher_state(ctx.room, "error", command_id)
                 logger.error("Requested background audio failed during startup")
                 return
             await _set_publisher_state(ctx.room, "playing", command_id)
             old_path = current_path
             current_path = new_path
+            current_url = url
             if old_path != new_path:
                 try:
                     os.unlink(old_path)

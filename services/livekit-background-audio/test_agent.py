@@ -5,8 +5,10 @@ import inspect
 import json
 import unittest
 import time
+import os
+import tempfile
 
-from agent import _announce_audio_publisher, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _publisher_metadata, _wrap_async_data_handler
+from agent import _announce_audio_publisher, _can_reuse_audio_file, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _publisher_metadata, _wrap_async_data_handler
 
 
 class _FakeLocalParticipant:
@@ -82,6 +84,20 @@ class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
                 "ecocast_audio_state": "paused",
             },
         )
+
+
+class CachedTrackTests(unittest.TestCase):
+    def test_resume_and_repeat_play_reuse_existing_valid_audio_file(self):
+        fd, path = tempfile.mkstemp(suffix=".mp3")
+        os.close(fd)
+        try:
+            url = "https://rxhtbajuimtfnjbqhfji.supabase.co/storage/v1/object/public/audio/test/song.mp3"
+            self.assertTrue(_can_reuse_audio_file(url, url, path))
+            self.assertFalse(_can_reuse_audio_file(url + "?another", url, path))
+            self.assertFalse(_can_reuse_audio_file(url, url, path + ".missing"))
+            self.assertFalse(_can_reuse_audio_file(url, url, None))
+        finally:
+            os.unlink(path)
 
 
 class DecodePacketTests(unittest.TestCase):
