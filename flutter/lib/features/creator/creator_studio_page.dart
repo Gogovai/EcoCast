@@ -14,6 +14,9 @@ import '../../core/widgets/live_badge.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../repositories/studio_repository.dart';
 import '../../repositories/podcast_repository.dart';
+import '../../repositories/offline_cache_repository.dart';
+import '../home/home_provider.dart' as home;
+import '../discover/discover_provider.dart' as discover;
 import '../../data/ecocast.dart' show playEpisodeAndOpen;
 import '../../screens/main_shell.dart';
 import 'studio_data.dart';
@@ -145,7 +148,39 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
     try {
       final deleted =
           await ref.read(studioRepositoryProvider).deleteEpisode(episode.id);
-      ref.read(studioProvider.notifier).loadAll(showLoader: false);
+      if (deleted) {
+        // A successful database DELETE is authoritative. Previously only the
+        // Studio list refreshed, leaving a cached Discover/New Episodes list
+        // showing already-removed episodes for the rest of the app session.
+        // Clear cached collections, never users' downloaded media or history.
+        final cache = ref.read(offlineCacheRepositoryProvider);
+        try {
+          await Future.wait([
+            cache.remove(CacheArea.home, CacheArea.singleKey),
+            cache.remove(CacheArea.discover, 'discover'),
+            cache.clearArea(CacheArea.episodes),
+          ]);
+        } catch (error) {
+          debugPrint('[studio] stale cache cleanup failed: $error');
+        }
+
+        // The creator may navigate away while asynchronous cache eviction
+        // is in progress. Do not access a disposed Riverpod WidgetRef.
+        if (!mounted) return;
+        // Refresh every affected UI section, including the active Discover
+        // screen; avoid a full app restart to make a deletion visible.
+        ref.invalidate(home.homeCacheProvider);
+        ref.invalidate(discover.discoverCacheProvider);
+        ref.invalidate(home.newEpisodesProvider);
+        ref.invalidate(home.continueListeningProvider);
+        ref.invalidate(home.recentlyPlayedProvider);
+        ref.invalidate(home.recommendationsProvider);
+        ref.invalidate(home.homeHeroProvider);
+        ref.invalidate(discover.discoverShelvesProvider);
+        ref.invalidate(discover.trendingProvider);
+        ref.invalidate(discover.personalFeedProvider);
+      }
+      await ref.read(studioProvider.notifier).loadAll(showLoader: false);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

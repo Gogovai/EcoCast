@@ -269,15 +269,26 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                 fontWeight: FontWeight.w500,
                               ),
                               decoration: InputDecoration(
+                                // Prevent the app-wide InputDecorationTheme from
+                                // painting a second rectangular focus outline
+                                // or filled surface inside the pill itself.
+                                filled: false,
+                                fillColor: Colors.transparent,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                errorBorder: InputBorder.none,
+                                focusedErrorBorder: InputBorder.none,
                                 hintText: widget.roomJoined
                                     ? 'Say something...'
                                     : 'Joining room...',
                                 hintStyle: const TextStyle(
                                   fontFamily: AppTypography.fontFamily,
-                                  fontSize: 14,
-                                  color: Color(0xFFECDDDB),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w400,
+                                  color: Color(0xFF969696),
                                 ),
-                                border: InputBorder.none,
                                 isDense: true,
                                 counterText: '',
                                 contentPadding: const EdgeInsets.symmetric(
