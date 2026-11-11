@@ -22,8 +22,16 @@ class EcoCastAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   final ja.AudioPlayer _player = ja.AudioPlayer();
+  bool _liveRoomActive = false;
 
   ja.AudioPlayer get player => _player;
+
+  /// The Live Room takes exclusive audible focus. A media button or pending
+  /// episode load must not restart podcast audio over a voice conversation.
+  void setLiveRoomActive(bool active) {
+    _liveRoomActive = active;
+    if (active) unawaited(_player.pause());
+  }
 
   /// Whether the engine currently has a loaded sequence.
   bool get hasSequence => _player.sequenceState.sequence.isNotEmpty;
@@ -42,7 +50,7 @@ class EcoCastAudioHandler extends BaseAudioHandler with SeekHandler {
       initialIndex: safeIndex,
       initialPosition: Duration.zero,
     );
-    _player.play();
+    if (!_liveRoomActive) _player.play();
   }
 
   /// Re-applies transport settings after a fresh load.
@@ -88,7 +96,9 @@ class EcoCastAudioHandler extends BaseAudioHandler with SeekHandler {
   // ── audio_service callbacks (notification / lockscreen / headset) ────
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() => _liveRoomActive
+      ? Future<void>.value()
+      : _player.play();
 
   @override
   Future<void> pause() => _player.pause();
@@ -134,18 +144,18 @@ class EcoCastAudioHandler extends BaseAudioHandler with SeekHandler {
 
 /// App-wide audio engine facade.
 ///
-/// Initializes `audio_service` exactly once (no-op on web/test platforms
-/// where it is unavailable) and re-broadcasts the player's position /
-/// duration / playing state on simple streams the player provider listens
-/// to. When the engine is unavailable, playback remains stopped.
+/// Initializes `audio_service` once for native background playback and
+/// browser Media Session controls, re-broadcasting live player state. On
+/// browsers without Media Session support, the engine uses just_audio.
 class EcoCastAudioEngine {
   EcoCastAudioEngine._();
 
   static final EcoCastAudioEngine instance = EcoCastAudioEngine._();
 
   EcoCastAudioHandler? _handler;
-  bool _initializing = false;
   bool _initialized = false;
+  Future<void>? _initFuture;
+  bool _liveRoomActive = false;
 
   final StreamController<Duration> _position = StreamController.broadcast();
   final StreamController<Duration> _duration = StreamController.broadcast();
@@ -162,16 +172,20 @@ class EcoCastAudioEngine {
 
   EcoCastAudioHandler? get handler => _handler;
 
-  /// Initializes audio_service + the handler. Safe to call repeatedly.
-  Future<void> init() async {
-    if (_initialized || _initializing) return;
-    _initializing = true;
+  /// Initializes exactly once. All concurrent play requests await the same
+  /// startup future instead of mistaking "initializing" for "ready".
+  Future<void> init() {
+    if (_initialized) return Future<void>.value();
+    return _initFuture ??= _initialize().whenComplete(() {
+      _initFuture = null;
+    });
+  }
+
+  Future<void> _initialize() async {
     try {
-      if (kIsWeb) {
-        // Web: create the handler directly (audio_service doesn't support web).
-        _handler = EcoCastAudioHandler();
-      } else {
-        // Mobile: register with audio_service for notification/lockscreen.
+      try {
+        // audio_service supports Android, iOS and modern Web Media Session
+        // integration. Using it on Web enables browser media controls.
         _handler = await AudioService.init(
           builder: EcoCastAudioHandler.new,
           config: const AudioServiceConfig(
@@ -182,8 +196,14 @@ class EcoCastAudioEngine {
             androidNotificationIcon: 'mipmap/ic_launcher',
           ),
         );
+      } catch (error) {
+        if (!kIsWeb) rethrow;
+        // Some browsers do not expose the Media Session service. Keep
+        // foreground Web audio usable even without those optional controls.
+        debugPrint('[audio_engine] Web Media Session unavailable: $error');
+        _handler = EcoCastAudioHandler();
       }
-      // Pipe player streams to broadcast streams.
+      _handler!.setLiveRoomActive(_liveRoomActive);
       _handler!.player.positionStream.listen(_position.add);
       _handler!.player.durationStream.listen((d) {
         if (d != null) _duration.add(d);
@@ -196,10 +216,17 @@ class EcoCastAudioEngine {
     } catch (e) {
       debugPrint('[audio_engine] init failed: $e');
       _initialized = false;
-    } finally {
-      _initializing = false;
     }
   }
+
+  /// Suspend podcast audio for a Live Room without clearing the episode,
+  /// queue or listening position. Leaving live never auto-resumes playback.
+  void setLiveRoomActive(bool active) {
+    _liveRoomActive = active;
+    _handler?.setLiveRoomActive(active);
+  }
+
+  bool get liveRoomActive => _liveRoomActive;
 
   Future<void> play() async {
     if (!_initialized) await init();
