@@ -7,6 +7,7 @@ import 'package:hive/hive.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
+import 'authentication_repository.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // Offline cache repository (Hive).
@@ -232,6 +233,11 @@ abstract class OfflineCacheRepository {
 /// Hive-backed implementation. One box per [CacheArea]; values are plain
 /// JSON stored natively by Hive (no codegen adapters).
 class HiveOfflineCacheRepository implements OfflineCacheRepository {
+  HiveOfflineCacheRepository({this.namespace});
+
+  /// Account-specific boxes prevent offline fallback and dirty sync from
+  /// exposing or uploading a previous account's data after a session change.
+  final String? namespace;
   final Map<CacheArea, Box> _boxes = {};
   final StreamController<CacheChange> _changes =
       StreamController<CacheChange>.broadcast();
@@ -245,7 +251,8 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
   Future<Box> _boxFor(CacheArea area) async {
     final existing = _boxes[area];
     if (existing != null && existing.isOpen) return existing;
-    final box = await Hive.openBox<Map>(area.boxName);
+    final boxName = namespace == null ? area.boxName : '${area.boxName}_$namespace';
+    final box = await Hive.openBox<Map>(boxName);
     _boxes[area] = box;
     return box;
   }
@@ -738,7 +745,8 @@ class OfflineSyncCoordinator {
 
 /// App-wide offline cache (Hive-backed).
 final offlineCacheRepositoryProvider = Provider<OfflineCacheRepository>((ref) {
-  final repo = HiveOfflineCacheRepository();
+  final userId = ref.watch(currentUserProvider.select((user) => user?.id));
+  final repo = HiveOfflineCacheRepository(namespace: userId ?? 'signed_out');
   ref.onDispose(() => repo.close());
   return repo;
 });

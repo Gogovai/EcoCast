@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'features/player/player_provider.dart';
+import 'features/notifications/notifications_provider.dart';
+import 'features/wallet/wallet_provider.dart';
 import 'features/settings/settings_provider.dart';
 import 'repositories/authentication_repository.dart';
 import 'theme/app_theme.dart';
@@ -38,6 +40,15 @@ class _EcocastAppState extends ConsumerState<EcocastApp> {
     ref.watch(authUserProvider);
     ref.listen(currentUserProvider, (previous, next) {
       if (previous?.id != next?.id) {
+        // Session-independent providers otherwise retain the previous user's
+        // playback, financial data and notification feed in this process.
+        if (previous != null) {
+          ref.read(playerProvider.notifier).stop();
+          ref.read(playerProvider.notifier).clearQueue();
+        }
+        ref.invalidate(notificationsProvider);
+        ref.invalidate(walletProvider);
+        ref.invalidate(settingsProvider);
         ref.read(settingsProvider.notifier).load();
       }
     });

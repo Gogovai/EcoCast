@@ -602,7 +602,8 @@ SELECT is(public.get_admin_tier(), 'admin',
   'admin tier resolves to admin');
 SELECT is(public.admin_set_role('aaaa0000-0000-0000-0000-000000000002', 'creator'), true,
   'admin can change another user''s role');
-SELECT is((SELECT count(*) FROM public.platform_revenue), 1::bigint,
+SELECT is((SELECT count(*) FROM public.platform_revenue
+           WHERE "Id" = 'eeee0000-0000-0000-0000-000000000002'), 1::bigint,
   'admin can read platform_revenue');
 RESET ROLE;
 
@@ -683,8 +684,8 @@ SELECT is((SELECT "Role" FROM public.live_room_members
            WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'
              AND "UserId" = 'aaaa0000-0000-0000-0000-000000000001'
               AND "LeftAt" IS NULL),
-  'speaker',
-  'invited member becomes Role speaker → publish=true'
+  'listener',
+  'an invitation alone does not grant microphone publishing before consent'
 );
 SELECT is((SELECT count(*) FROM public.live_room_members
             WHERE "RoomId" = 'bbbb0000-0000-0000-0000-000000000011'

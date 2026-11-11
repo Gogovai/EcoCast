@@ -78,6 +78,29 @@ void main() {
   });
 
   group('HiveOfflineCacheRepository', () {
+    test('account caches isolate personal data and pending offline writes', () async {
+      final alice = HiveOfflineCacheRepository(namespace: 'alice');
+      final bob = HiveOfflineCacheRepository(namespace: 'bob');
+      final guest = HiveOfflineCacheRepository(namespace: 'signed_out');
+      addTearDown(alice.close);
+      addTearDown(bob.close);
+      addTearDown(guest.close);
+
+      await alice.write(CacheArea.settings, CacheArea.singleKey,
+          {'private_setting': 'alice'}, dirty: true);
+      await alice.write(CacheArea.notifications, CacheArea.singleKey,
+          ['Alice private notification']);
+
+      for (final other in [bob, guest]) {
+        expect(await other.readData(CacheArea.settings, CacheArea.singleKey), isNull);
+        expect(await other.readData(CacheArea.notifications, CacheArea.singleKey), isNull);
+        expect(await other.dirtyEntries(CacheArea.settings), isEmpty);
+      }
+      await bob.clearAll();
+      expect(await alice.readData(CacheArea.notifications, CacheArea.singleKey),
+          ['Alice private notification']);
+    });
+
     test('write/read round-trips JSON data', () async {
       final repo = HiveOfflineCacheRepository();
       addTearDown(repo.close);
