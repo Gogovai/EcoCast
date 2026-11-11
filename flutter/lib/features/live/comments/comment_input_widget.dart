@@ -213,8 +213,9 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
             frameworkInset: frameworkKeyboardInset,
           )
         : 0.0;
-    final webKeyboardInset =
-        browserKeyboardInset > 0 ? browserKeyboardInset : _webKeyboardInset;
+    // Recalculate from current viewport metrics; never reuse a stale browser
+    // offset after Safari closes the keyboard or Flutter resizes its canvas.
+    final webKeyboardInset = browserKeyboardInset;
     final keyboardVisible = frameworkKeyboardInset > 0 ||
         viewKeyboardInset > 0 || webKeyboardInset > 0;
     final focused = _focused || keyboardVisible;
