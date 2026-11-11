@@ -11,6 +11,7 @@ import '../features/home/home_data.dart' show Creator;
 import '../features/live/live_data.dart';
 import '../features/live/live_host_data.dart';
 import 'podcast_repository.dart' show photoIdFromUrl;
+import 'background_audio_confirmation.dart';
 
 /// Abstract interface for host/co-host live-room controls.
 ///
@@ -1013,21 +1014,53 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     try {
       // The agent is the only publisher; local just_audio playback would not
       // reach listeners and would double-play after the LiveKit track arrives.
-      final response = await _client.functions.invoke(
-        'livekit-background-audio',
-        body: {
-          'room_id': roomId,
-          'url': url,
-          'volume': volume,
-          'is_playing': shouldPlay,
-          'action': action,
-        },
-      );
-      // A 2xx response is not enough: the Edge Function may explicitly
-      // reject delivery when the LiveKit worker is unavailable.
-      if (response.data is Map && response.data['ok'] == false) {
-        throw StateError(
-          'Room audio was not delivered: ${response.data['error'] ?? 'service unavailable'}',
+      try {
+        final response = await _client.functions.invoke(
+          'livekit-background-audio',
+          body: {
+            'room_id': roomId,
+            'url': url,
+            'volume': volume,
+            'is_playing': shouldPlay,
+            'action': action,
+          },
+        );
+        // A 2xx response is not proof that an agent actually published audio.
+        if (response.data is! Map || response.data['ok'] != true) {
+          throw StateError(
+            'Room music was not confirmed by LiveKit. Try again.',
+          );
+        }
+      } on FunctionsHttpException catch (error) {
+        // Cold start may exceed one 25-second Edge request even though the
+        // worker eventually publishes. Poll the *same* signed command rather
+        // than starting a second download/dispatch or asking for a reupload.
+        // Non-retryable errors (including 401, configuration, 403 and 500)
+        // still propagate immediately and restore the prior room state.
+        final commandId = pendingBackgroundAudioCommandId(error);
+        if (commandId == null) {
+          final message = backgroundAudioFailureMessage(error);
+          if (message != null) throw StateError(message);
+          rethrow;
+        }
+        await waitForBackgroundAudioConfirmation(
+          check: () async {
+            final status = await _client.functions.invoke(
+              'livekit-background-audio',
+              body: {
+                'room_id': roomId,
+                'url': url,
+                'volume': volume,
+                'is_playing': shouldPlay,
+                'action': 'status',
+                'command_id': commandId,
+              },
+            );
+            if (status.data is! Map) {
+              throw StateError('The LiveKit audio status response was invalid.');
+            }
+            return Map<String, dynamic>.from(status.data as Map);
+          },
         );
       }
     } catch (error) {

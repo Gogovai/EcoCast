@@ -82,6 +82,44 @@ Deno.serve(async (req: Request) => {
     const roomName = String(room["Id"]);
     const serverUrl = lkUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
     const rooms = new RoomServiceClient(serverUrl, lkKey, lkSecret);
+    // Read-only confirmation endpoint for a host whose previous play request
+    // hit the 25s cold-start limit. Polling does not dispatch a second job,
+    // replace the selected track or change the worker's music state.
+    if (body.action === "status") {
+      const commandId = typeof body.command_id === "string" ? body.command_id : "";
+      if (!commandId || commandId.length > 128) {
+        return reply(400, { error: "Invalid background audio command ID." });
+      }
+      const expectedState = playing ? "playing" : "paused";
+      const current = await rooms.listParticipants(roomName);
+      const matching = current.find((participant) => {
+        try {
+          const meta = JSON.parse(participant.metadata || "{}");
+          return meta.ecocast_role === "background_audio_publisher" &&
+            meta.ecocast_command_id === commandId;
+        } catch {
+          return false;
+        }
+      });
+      if (!matching) return reply(200, { ok: true, ready: false, state: "starting" });
+      const meta = JSON.parse(matching.metadata || "{}");
+      if (meta.ecocast_audio_state === "error") {
+        return reply(200, {
+          ok: false,
+          ready: false,
+          code: "audio_worker_failed",
+          error: "The music worker could not decode or play this file. Choose another supported track or check the worker logs.",
+        });
+      }
+      const ready = meta.ecocast_audio_state === expectedState &&
+        (expectedState !== "playing" ||
+          (matching.tracks ?? []).some((track) => track.type === TrackType.AUDIO));
+      return reply(200, {
+        ok: true,
+        ready,
+        state: ready ? expectedState : "starting",
+      });
+    }
     const dispatches = new AgentDispatchClient(serverUrl, lkKey, lkSecret);
     const command = {
       type: "ecocast.background_audio",
@@ -201,21 +239,57 @@ Deno.serve(async (req: Request) => {
           }
         });
 
-      let ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
-      // Permit a worker cold start and bounded Storage download. Production
-      // previously allowed 25s but the repository only 10s, so redeploying
-      // the old file would reintroduce premature 503 failures.
+      const hasReportedDecoderFailure = (current: typeof participants) =>
+        current.some((participant) => {
+          try {
+            const meta = JSON.parse(participant.metadata || "{}");
+            return meta.ecocast_role === "background_audio_publisher" &&
+              meta.ecocast_audio_state === "error" &&
+              meta.ecocast_command_id === command.command_id;
+          } catch {
+            return false;
+          }
+        });
+      let current = await rooms.listParticipants(roomName);
+      let ready = hasAcknowledgedAudioState(current);
+      // Permit bounded worker cold-start time, but fail immediately if the
+      // worker explicitly says decoding/playing failed. A failed track is
+      // not a startup delay and must not be retried for another 40 seconds.
       for (let attempt = 0; attempt < 50 && !ready; attempt++) {
+        if (hasReportedDecoderFailure(current)) {
+          return reply(422, {
+            code: "audio_worker_failed",
+            error: "The selected audio file could not be played. Try another MP3 or WAV file, or check the LiveKit agent logs.",
+          });
+        }
         await new Promise((resolve) => setTimeout(resolve, 500));
-        ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
+        current = await rooms.listParticipants(roomName);
+        ready = hasAcknowledgedAudioState(current);
+      }
+      if (!ready && hasReportedDecoderFailure(current)) {
+        return reply(422, {
+          code: "audio_worker_failed",
+          error: "The selected audio file could not be played. Try another MP3 or WAV file, or check the LiveKit agent logs.",
+        });
       }
       if (!ready) {
+        // A 503 explicitly means confirmation timed out, not necessarily
+        // that playback failed. The caller may safely poll this exact
+        // command_id without dispatching or downloading the track again.
+        console.warn("[livekit-background-audio] confirmation_timeout", {
+          room_id: roomId,
+          action: command.action,
+          publisher_connected: Boolean(publisher),
+          command_id: command.command_id,
+        });
         return reply(503, {
           code: "audio_agent_not_ready",
+          command_id: command.command_id,
           retryable: true,
+          retry_after_seconds: 2,
           error: playing
-            ? "Background audio is still starting or the worker is unavailable. Retry playback or check the LiveKit agent logs."
-            : "Background audio pause was not confirmed. Retry or check the LiveKit agent.",
+            ? "Music is still starting or the LiveKit worker is unavailable. The app will check for confirmation automatically."
+            : "Music pause was not confirmed. The app will check again automatically.",
         });
       }
     }
