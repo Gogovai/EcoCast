@@ -53,7 +53,6 @@ class CreatorLiveRoomLayout extends ConsumerStatefulWidget {
 class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   Timer? _elapsedTimer;
   Duration _elapsed = Duration.zero;
-  bool _commentExpanded = false;
   bool _commentFocused = false;
   LiveComment? _replyTo;
   DateTime? _recordingStartedAt;
@@ -206,50 +205,48 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                           isHost: true,
                           onReply: (comment) => setState(() {
                             _replyTo = comment;
-                            _commentExpanded = true;
                           }),
                         ),
                       ),
                     ),
-                    // Full-width comment bar when typing (mockup style)
-                    if (_commentFocused || _commentExpanded)
-                      _CommentBar(
-                        roomId: room.id,
-                        isHost: true,
-                        replyToComment: _replyTo,
-                        onCancelReply: () => setState(() => _replyTo = null),
-                        onFocusChanged: (focused) {
-                          setState(() => _commentFocused = focused);
-                          if (!focused && !_commentExpanded) {
-                            // Keep expanded state if user tapped Comment button
-                          }
-                        },
-                        onClose: () => setState(() {
-                          _commentExpanded = false;
-                          _commentFocused = false;
-                          _replyTo = null;
-                        }),
-                      )
-                    // Footer dock (hidden when comment input is expanded/focused)
-                    else
-                      _FooterDock(
+                    // The previous modal comment bar and separate Comment
+                    // button are intentionally deleted. Creator chat uses
+                    // the same new SVG, keyboard-aware input as listeners,
+                    // without Call In / Share / Gift controls.
+                    CommentInputWidget(
+                      roomId: room.id,
+                      currentUserId: ref.watch(currentUserProvider)?.id ?? '',
+                      currentUserName:
+                          ref.watch(currentUserProvider)?.displayName ?? '',
+                      currentUserAvatar:
+                          ref.watch(currentUserProvider)?.avatarUrl ?? '',
+                      currentUserRole: CommentAuthorRole.host,
+                      replyToComment: _replyTo,
+                      onCancelReply: () => setState(() => _replyTo = null),
+                      roomJoined: true,
+                      applyBottomSafeArea: _commentFocused,
+                      onFocusChanged: (focused) {
+                        setState(() => _commentFocused = focused);
+                      },
+                    ),
+                    // Preserve essential host room operations separately;
+                    // they disappear during composition/keyboard entry.
+                    if (!_commentFocused &&
+                        MediaQuery.viewInsetsOf(context).bottom == 0 &&
+                        View.of(context).viewInsets.bottom == 0)
+                      _CreatorControlDock(
                         isMicEnabled: isMicEnabled,
-                        // Keep the control in sync with the actual local Egress
-                // lifecycle even if the host-state provider is busy or its
-                // IsRecording update is temporarily rejected.
-                isRecording: (host?.isRecording ?? false) ||
-                    _recordingStartedAt != null ||
-                    _serverRecordingActive ||
-                    LiveRecorder.instance.isRecording,
+                        isRecording: (host?.isRecording ?? false) ||
+                            _recordingStartedAt != null ||
+                            _serverRecordingActive ||
+                            LiveRecorder.instance.isRecording,
                         recordingStartedAt: _recordingStartedAt,
-                        onCommentTap: () =>
-                            setState(() => _commentExpanded = true),
-                        onMicTap: () => _toggleMic(),
+                        onMicTap: _toggleMic,
                         onBibleTap: () => _navigate(
                           context,
                           BibleVerseShieldScreen(roomId: room.id),
                         ),
-                        onRecordTap: () => _toggleRecord(),
+                        onRecordTap: _toggleRecord,
                         onEndTap: () => _endRoom(context),
                       ),
                   ],
@@ -1308,95 +1305,15 @@ class _ChatSection extends ConsumerWidget {
   }
 }
 
-// ─── Full-width comment bar (mockup style) ─────────────────
-
-class _CommentBar extends ConsumerWidget {
-  const _CommentBar({
-    required this.roomId,
-    required this.isHost,
-    required this.replyToComment,
-    required this.onCancelReply,
-    required this.onFocusChanged,
-    required this.onClose,
-  });
-
-  final int roomId;
-  final bool isHost;
-  final LiveComment? replyToComment;
-  final VoidCallback onCancelReply;
-  final ValueChanged<bool> onFocusChanged;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider);
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0 ||
-        View.of(context).viewInsets.bottom > 0;
-    return Container(
-      // Bottom safe-area: owned by CommentInputWidget (which drops it while
-      // the keyboard is open) — do not add MediaQuery's bottom inset again.
-      padding: const EdgeInsets.fromLTRB(
-        CR.sp2,
-        CR.sp1,
-        CR.sp2,
-        CR.sp1,
-      ),
-      decoration: const BoxDecoration(
-        color: CR.background,
-        border: Border(top: BorderSide(color: CR.border)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: CommentInputWidget(
-              roomId: roomId,
-              currentUserId: user?.id ?? '',
-              currentUserName: user?.displayName ?? '',
-              currentUserAvatar: user?.avatarUrl ?? '',
-              currentUserRole: isHost
-                  ? CommentAuthorRole.host
-                  : CommentAuthorRole.viewer,
-              replyToComment: replyToComment,
-              onCancelReply: onCancelReply,
-              roomJoined: true,
-              onFocusChanged: onFocusChanged,
-            ),
-          ),
-          if (!keyboardVisible) ...[
-            LiveComposerActionButtons(roomId: roomId),
-            const SizedBox(width: CR.sp2),
-            GestureDetector(
-              onTap: onClose,
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: CR.secondary,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: CR.border),
-                ),
-                child: const Icon(
-                  Icons.close,
-                  size: 16,
-                  color: CR.cardForeground,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Footer Dock ────────────────────────────────────────────
-
-class _FooterDock extends StatelessWidget {
-  const _FooterDock({
+// ─── Creator-only operational controls; NOT listener comment actions ───
+//
+// A distinct narrow row preserves mic, Bible, recording and end-room
+// functionality. Call In / Share / Gift never appear in the creator composer.
+class _CreatorControlDock extends StatelessWidget {
+  const _CreatorControlDock({
     required this.isMicEnabled,
     required this.isRecording,
     this.recordingStartedAt,
-    required this.onCommentTap,
     required this.onMicTap,
     required this.onBibleTap,
     required this.onRecordTap,
@@ -1406,7 +1323,6 @@ class _FooterDock extends StatelessWidget {
   final bool isMicEnabled;
   final bool isRecording;
   final DateTime? recordingStartedAt;
-  final VoidCallback onCommentTap;
   final VoidCallback onMicTap;
   final VoidCallback onBibleTap;
   final VoidCallback onRecordTap;
@@ -1414,68 +1330,87 @@ class _FooterDock extends StatelessWidget {
 
   String _recordingLabel() {
     if (!isRecording || recordingStartedAt == null) return 'Record';
-    final d = DateTime.now().difference(recordingStartedAt!);
-    final m = d.inMinutes.toString().padLeft(2, '0');
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
+    final duration = DateTime.now().difference(recordingStartedAt!);
+    final min = duration.inMinutes.toString().padLeft(2, '0');
+    final sec = (duration.inSeconds % 60).toString().padLeft(2, '0');
+    return min + ':' + sec;
   }
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      width: double.infinity,
+      color: const Color(0xFF111113),
       padding: EdgeInsets.fromLTRB(
-        CR.sp2,
-        CR.sp2,
-        CR.sp2,
-        CR.sp2 + MediaQuery.of(context).padding.bottom,
-      ),
-      decoration: const BoxDecoration(
-        color: CR.background,
-        border: Border(top: BorderSide(color: CR.border)),
+        14,
+        0,
+        14,
+        12 + MediaQuery.of(context).viewPadding.bottom,
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          Expanded(
-            child: _DockButton(
-              icon: Icons.message,
-              label: 'Comment',
-              onTap: onCommentTap,
-            ),
+          _CreatorAction(
+            iconName: isMicEnabled ? 'mic' : 'mic-off',
+            label: isMicEnabled ? 'Mic' : 'Muted',
+            onTap: onMicTap,
           ),
-          Expanded(
-            child: _DockButton(
-              icon: isMicEnabled ? Icons.mic : Icons.mic_off,
-              label: isMicEnabled ? 'Mic' : 'Muted',
-              isActive: isMicEnabled,
-              onTap: onMicTap,
-            ),
+          _CreatorAction(
+            iconName: 'book-open',
+            label: 'Bible',
+            onTap: onBibleTap,
           ),
-          Expanded(
-            child: _DockButton(
-              icon: Icons.menu_book,
-              label: 'Bible',
-              onTap: onBibleTap,
-            ),
+          _CreatorAction(
+            iconName: 'record',
+            label: _recordingLabel(),
+            onTap: onRecordTap,
+            active: isRecording,
           ),
-          Expanded(
-            child: _DockButton(
-              icon: Icons.circle,
-              label: _recordingLabel(),
-              iconColor: isRecording ? Colors.red : CR.primary,
-              isActive: isRecording,
-              onTap: onRecordTap,
-            ),
-          ),
-          Expanded(
-            child: _DockButton(
-              icon: Icons.power_settings_new,
-              label: 'End',
-              isDestructive: true,
-              onTap: onEndTap,
-            ),
+          _CreatorAction(
+            iconName: 'power',
+            label: 'End',
+            onTap: onEndTap,
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CreatorAction extends StatelessWidget {
+  const _CreatorAction({
+    required this.iconName,
+    required this.label,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final String iconName;
+  final String label;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LiveFooterActionButton(
+          iconName: iconName,
+          label: label,
+          onTap: onTap,
+          active: active,
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: CR.font,
+            fontSize: 10,
+            color: Color(0xFFECDDDB),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1605,64 +1540,6 @@ class _NavButton extends StatelessWidget {
       variant: CRButtonVariant.secondary,
       expand: true,
       onPressed: onTap,
-    );
-  }
-}
-
-class _DockButton extends StatelessWidget {
-  const _DockButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.isActive = false,
-    this.isDestructive = false,
-    this.iconColor,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool isActive;
-  final bool isDestructive;
-  final Color? iconColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = isDestructive || isActive ? CR.primary : CR.card;
-    final fg = isDestructive || isActive
-        ? CR.primaryForeground
-        : CR.cardForeground;
-    final ic = iconColor ?? (isActive ? CR.primaryForeground : CR.primaryText);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: CRPressable(
-        onTap: onTap,
-        semanticLabel: label,
-        tooltip: label,
-        borderRadius: CR.radiusButton,
-        color: bg,
-        borderColor: (isDestructive || isActive) ? null : CR.border,
-        minHeight: 44,
-        expand: true,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 15, color: ic),
-            const SizedBox(height: 1),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: CR.font,
-                fontSize: 9,
-                fontWeight: isDestructive ? FontWeight.w700 : FontWeight.w600,
-                color: fg,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
