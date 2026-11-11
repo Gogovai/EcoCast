@@ -99,9 +99,12 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
     );
     final counts = Map<ReactionType, int>.from(state.counts);
     counts[type] = (counts[type] ?? 0) + 1;
+    final pending = [...state.pending, reaction];
     state = state.copyWith(
       counts: counts,
-      pending: [...state.pending, reaction],
+      pending: pending.length > 40
+          ? pending.sublist(pending.length - 40)
+          : pending,
     );
 
     ref.read(reactionRepositoryProvider).sendReaction(_roomId, type).catchError(

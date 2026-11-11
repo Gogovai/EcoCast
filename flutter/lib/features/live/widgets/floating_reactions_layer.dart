@@ -88,10 +88,11 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
   @override
   void initState() {
     super.initState();
-    // The controller's only job is to repaint every frame; bubble math uses
-    // wall-clock age, so the repeating cycle never corrupts positions.
+    // No animation frames while idle. On mobile Web the previous always-
+    // running controller repainted the overlay over the room backdrop,
+    // including when no one had reacted.
     _controller = AnimationController(vsync: this, duration: widget.lifetime)
-      ..repeat();
+      ..addListener(_pruneExpired);
   }
 
   @override
@@ -140,6 +141,7 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
     if (_bubbles.length > widget.maxBubbles) {
       _bubbles.removeAt(0);
     }
+    if (!_controller.isAnimating) _controller.repeat();
   }
 
   @override
@@ -158,7 +160,6 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
               return AnimatedBuilder(
                 animation: _controller,
                 builder: (context, _) {
-                  _pruneExpired();
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [
@@ -177,6 +178,8 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
   void _pruneExpired() {
     final now = DateTime.now();
     _bubbles.removeWhere((b) => now.difference(b.spawnAt) >= widget.lifetime);
+    // Stop repainting immediately once the last floating icon disappears.
+    if (_bubbles.isEmpty && _controller.isAnimating) _controller.stop();
   }
 
   double _age(_Bubble b) {
