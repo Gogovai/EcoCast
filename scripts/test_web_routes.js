@@ -43,7 +43,7 @@ function loadWorker() {
 }
 
 test('canonical share links restore Flutter hash navigation before startup', () => {
-  for(const type of ['podcast','episode','profile','live-room','playlist','audiobooks']) {
+  for(const type of ['podcast','episode','profile','live-room','playlist','post','audiobooks']) {
     assert.equal(loadShareRoute(`https://ecocast.vercel.app/${type}/123`), `/#/${type}/123`);
   }
   assert.equal(loadShareRoute('https://ecocast.vercel.app/audiobook/5'), '/#/audiobooks/5');
