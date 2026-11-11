@@ -104,14 +104,17 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
   /// Consumes newly arrived reactions from the provider, spawning one bubble
   /// per reaction. Batches are drained by id — each bubble exactly once.
   void _consume(List<LiveReaction> pending) {
-    if (pending.isEmpty) return;
     if (!_initialized) {
-      // First sync: mark everything seen without spawning stale bubbles
-      // (e.g. when the layer remounts with leftovers in the queue).
+      // Initialize even when pending is empty: otherwise the first real
+      // reaction after mounting is mistakenly treated as stale and hidden.
       _initialized = true;
-      _seenReactionIds.addAll(pending.map((r) => r.id));
-      return;
+      if (pending.isNotEmpty) {
+        // On remount, suppress only reactions queued before this layer existed.
+        _seenReactionIds.addAll(pending.map((r) => r.id));
+        return;
+      }
     }
+    if (pending.isEmpty) return;
     for (final r in pending) {
       if (!_seenReactionIds.add(r.id)) continue;
       _spawn(r.type);
@@ -161,7 +164,7 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
                 animation: _controller,
                 builder: (context, _) {
                   return Stack(
-                    clipBehavior: Clip.none,
+                    clipBehavior: Clip.hardEdge,
                     children: [
                       for (final b in _bubbles) _buildBubble(b, w, startY),
                     ],
