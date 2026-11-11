@@ -48,6 +48,7 @@ abstract final class AppRoutes {
   static const String adMarketplace = '/ad-marketplace';
   static const String fanClub = '/fan-club';
   static const String community = '/community';
+  static const String communityPost = '/post/:id';
   static const String ambient = '/ambient';
   static const String audiobooks = '/audiobooks';
   static const String audiobookDetail = '/audiobooks/:id';

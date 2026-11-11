@@ -157,7 +157,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
                         ),
                         children: [
                           TextSpan(
-                            text: 'Echo',
+                            text: 'Eco',
                             style: TextStyle(color: AppColors.eco),
                           ),
                           TextSpan(
