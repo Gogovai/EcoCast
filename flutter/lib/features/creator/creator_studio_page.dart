@@ -990,6 +990,14 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
               items: drafts
                   .map((e) => _MiniEpisodeRow(
                         episode: e,
+                        onEdit: e.isLiveRecording
+                            ? () => context.push(
+                                  AppRoutes.liveRecordingEditor.replaceFirst(
+                                    ':id',
+                                    '${e.id}',
+                                  ),
+                                )
+                            : null,
                         onDelete: () => _confirmDeleteEpisode(e),
                       ))
                   .toList(),
@@ -1798,10 +1806,11 @@ class _ContentSection extends StatelessWidget {
 
 /// Mini episode row.
 class _MiniEpisodeRow extends StatelessWidget {
-  const _MiniEpisodeRow({required this.episode, this.onDelete});
+  const _MiniEpisodeRow({required this.episode, this.onDelete, this.onEdit});
 
   final StudioEpisode episode;
   final VoidCallback? onDelete;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -1837,6 +1846,25 @@ class _MiniEpisodeRow extends StatelessWidget {
                 color: AppColors.textTertiary,
               ),
             ),
+          if (onEdit != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            Tooltip(
+              message: 'Review live recording and choose destination',
+              child: InkWell(
+                key: ValueKey('review-live-recording-${episode.id}'),
+                onTap: onEdit,
+                borderRadius: BorderRadius.circular(AppRadius.xs),
+                child: const Padding(
+                  padding: EdgeInsets.all(3),
+                  child: Icon(
+                    Icons.edit_note_rounded,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ],
           if (onDelete != null)
             InkWell(
               onTap: onDelete,

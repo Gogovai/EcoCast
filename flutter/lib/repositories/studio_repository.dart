@@ -499,10 +499,33 @@ class SupabaseStudioRepository implements StudioRepository {
         .eq('Status', status)
         .order('"UpdatedAt"', ascending: false)
         .limit(20);
+    final recordedIds = <int>{};
+    if (status == 'draft') {
+      try {
+        // Owner-scoped live-room metadata identifies genuine saved recordings;
+        // do not offer the recording editor for unrelated episode drafts.
+        final rooms = await _client
+            .from('live_audio_rooms')
+            .select('"RecordingMetadata"')
+            .eq('HostCreatorId', _userId);
+        for (final room in rooms) {
+          final metadata = room['RecordingMetadata'];
+          if (metadata is! Map) continue;
+          final raw = metadata['episode_public_id'];
+          final id = raw is int ? raw : int.tryParse(raw?.toString() ?? '');
+          if (id != null && id > 0) recordedIds.add(id);
+        }
+      } catch (error) {
+        // A temporarily unavailable room-metadata lookup must not hide the
+        // creator's regular drafts.
+        debugPrint('[studio] saved recording lookup failed: $error');
+      }
+    }
     return rows.map((row) {
       final podcast = podcasts[row['PodcastId'] as String? ?? ''];
       return StudioEpisode(
         id: (row['PublicId'] as num).toInt(),
+        isLiveRecording: recordedIds.contains((row['PublicId'] as num).toInt()),
         title: row['Title'] as String? ?? '',
         podcast: podcast?['Title'] as String? ?? 'Standalone episode',
         plays: (row['PlayCount'] as num?)?.toInt() ?? 0,

@@ -55,6 +55,7 @@ class StudioEpisode {
     required this.publishedAt,
     this.isDraft = false,
     this.isScheduled = false,
+    this.isLiveRecording = false,
     this.scheduledFor,
     this.thumbnail,
   });
@@ -67,6 +68,8 @@ class StudioEpisode {
   final DateTime publishedAt;
   final bool isDraft;
   final bool isScheduled;
+  /// This draft is an owner-verified Live Room recording awaiting publication.
+  final bool isLiveRecording;
   final DateTime? scheduledFor;
   final String? thumbnail;
 }
