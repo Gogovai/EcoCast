@@ -53,7 +53,9 @@ void main() {
   });
 
   test('live focus prevents starting new podcast audio', () async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(overrides: [
+      podcastRepositoryProvider.overrideWithValue(_WaitingPodcastRepository()),
+    ]);
     addTearDown(() {
       EcoCastAudioEngine.instance.setLiveRoomActive(false);
       container.dispose();
