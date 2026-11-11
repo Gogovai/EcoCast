@@ -1532,7 +1532,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
         core.SharePlatform.nativeShare,
         core.ShareContent.liveRoom(
           id: widget.room.id.toString(),
-          title: 'Join ' + widget.room.title + ' on EcoCast',
+          title: 'Join ${widget.room.title} on EcoCast',
         ),
       );
     } catch (_) {
@@ -1594,7 +1594,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   ),
                 ),
                 Text(
-                  (_bgVolume * 100).round().toString() + '%',
+                  '${(_bgVolume * 100).round()}%',
                   style: const TextStyle(color: Color(0xFFECDDDB), fontSize: 12),
                 ),
               ],

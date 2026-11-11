@@ -1333,7 +1333,7 @@ class _CreatorControlDock extends StatelessWidget {
     final duration = DateTime.now().difference(recordingStartedAt!);
     final min = duration.inMinutes.toString().padLeft(2, '0');
     final sec = (duration.inSeconds % 60).toString().padLeft(2, '0');
-    return min + ':' + sec;
+    return '$min:$sec';
   }
 
   @override
