@@ -113,7 +113,12 @@ Deno.serve(async (req: Request) => {
     const participants = await rooms.listParticipants(roomName);
     const publisher = participants.find((participant) => {
       try {
-        return JSON.parse(participant.metadata || "{}").ecocast_role === "background_audio_publisher";
+        const meta = JSON.parse(participant.metadata || "{}");
+        // A worker that reported a decoder/playback failure cannot recover
+        // through room data alone when its entrypoint is shutting down.
+        // Re-dispatch it instead of addressing a failed participant.
+        return meta.ecocast_role === "background_audio_publisher" &&
+          meta.ecocast_audio_state !== "error";
       } catch {
         return false;
       }
@@ -124,23 +129,48 @@ Deno.serve(async (req: Request) => {
         destinationIdentities: [publisher.identity],
       });
     } else {
-      // Replace any pending job with the latest requested track/volume.
-      const existing = await dispatches.listDispatch(roomName);
-      for (const item of existing) {
-        if (item.agentName === "ecocast-background-audio") {
+      const existing = (await dispatches.listDispatch(roomName)).filter(
+        (item) => item.agentName === "ecocast-background-audio",
+      );
+
+      // A cold-start worker can take longer than the request's confirmation
+      // window to download and decode the track. Previously every Retry
+      // deleted its still-starting job and reset the cold start to zero.
+      // Keep a pending dispatch when the exact track/host/volume match.
+      const matching = playing ? existing.find((item) => {
+        try {
+          const meta = JSON.parse(item.metadata || "{}");
+          return meta.room_id === roomName &&
+            meta.owner_id === user.id &&
+            meta.url === trackUrl &&
+            meta.volume === volume &&
+            typeof meta.command_id === "string" &&
+            meta.command_id.length > 0;
+        } catch {
+          return false;
+        }
+      }) : undefined;
+      if (matching) {
+        // The worker's initial metadata acknowledges the original command,
+        // not a fresh request ID. Match that ID to verify real playback.
+        const meta = JSON.parse(matching.metadata || "{}");
+        command.command_id = meta.command_id;
+      } else {
+        // Changing the track, volume or host replaces the old job on purpose.
+        for (const item of existing) {
           await dispatches.deleteDispatch(item.id, roomName);
         }
-      }
-      if (playing) {
-        await dispatches.createDispatch(roomName, "ecocast-background-audio", {
-          metadata: JSON.stringify({
-            room_id: roomName,
-            url: trackUrl,
-            volume,
-            owner_id: user.id,
-            command_id: command.command_id,
-          }),
-        });
+        if (playing) {
+          await dispatches.createDispatch(roomName, "ecocast-background-audio", {
+            metadata: JSON.stringify({
+              room_id: roomName,
+              url: trackUrl,
+              volume,
+              owner_id: user.id,
+              command_id: command.command_id,
+            }),
+          });
+        }
       }
     }
 
@@ -167,15 +197,20 @@ Deno.serve(async (req: Request) => {
         });
 
       let ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
-      for (let attempt = 0; attempt < 20 && !ready; attempt++) {
+      // Permit a worker cold start and bounded Storage download. Production
+      // previously allowed 25s but the repository only 10s, so redeploying
+      // the old file would reintroduce premature 503 failures.
+      for (let attempt = 0; attempt < 50 && !ready; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 500));
         ready = hasAcknowledgedAudioState(await rooms.listParticipants(roomName));
       }
       if (!ready) {
         return reply(503, {
+          code: "audio_agent_not_ready",
+          retryable: true,
           error: playing
-            ? "Background audio playback was not confirmed. Check the LiveKit agent and selected audio file."
-            : "Background audio pause was not confirmed. Check the LiveKit agent.",
+            ? "Background audio is still starting or the worker is unavailable. Retry playback or check the LiveKit agent logs."
+            : "Background audio pause was not confirmed. Retry or check the LiveKit agent.",
         });
       }
     }
