@@ -164,6 +164,9 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
           debugPrint('[studio] stale cache cleanup failed: $error');
         }
 
+        // The creator may navigate away while asynchronous cache eviction
+        // is in progress. Do not access a disposed Riverpod WidgetRef.
+        if (!mounted) return;
         // Refresh every affected UI section, including the active Discover
         // screen; avoid a full app restart to make a deletion visible.
         ref.invalidate(home.homeCacheProvider);

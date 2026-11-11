@@ -111,6 +111,15 @@ Deno.serve(async (req: Request) => {
       type: "ecocast.background_audio_command", payload, signature,
     }));
     const participants = await rooms.listParticipants(roomName);
+    const failedPublisher = participants.some((participant) => {
+      try {
+        const meta = JSON.parse(participant.metadata || "{}");
+        return meta.ecocast_role === "background_audio_publisher" &&
+          meta.ecocast_audio_state === "error";
+      } catch {
+        return false;
+      }
+    });
     const publisher = participants.find((participant) => {
       try {
         const meta = JSON.parse(participant.metadata || "{}");
@@ -137,7 +146,7 @@ Deno.serve(async (req: Request) => {
       // window to download and decode the track. Previously every Retry
       // deleted its still-starting job and reset the cold start to zero.
       // Keep a pending dispatch when the exact track/host/volume match.
-      const matching = playing ? existing.find((item) => {
+      const matching = playing && !failedPublisher ? existing.find((item) => {
         try {
           const meta = JSON.parse(item.metadata || "{}");
           return meta.room_id === roomName &&
