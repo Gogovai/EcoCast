@@ -83,6 +83,7 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
   final List<_Bubble> _bubbles = [];
   final math.Random _rng = math.Random();
   bool _initialized = false;
+  bool _animationStartScheduled = false;
   final Set<int> _seenReactionIds = <int>{};
 
   @override
@@ -144,7 +145,18 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
     if (_bubbles.length > widget.maxBubbles) {
       _bubbles.removeAt(0);
     }
-    if (!_controller.isAnimating) _controller.repeat();
+    // Reactions arrive through Riverpod while this widget is building.
+    // Starting a ticker synchronously inside build can mark AnimatedBuilder
+    // dirty mid-frame and cause Android Web's overlay to flash.
+    if (!_controller.isAnimating && !_animationStartScheduled) {
+      _animationStartScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _animationStartScheduled = false;
+        if (mounted && _bubbles.isNotEmpty && !_controller.isAnimating) {
+          _controller.repeat();
+        }
+      });
+    }
   }
 
   @override
