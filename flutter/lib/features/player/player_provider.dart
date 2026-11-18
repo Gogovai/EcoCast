@@ -220,7 +220,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   @override
   PlayerState build() {
-    ref.watch(podcastRepositoryProvider);
+    // The player is constructed when entering a Live Room solely to pause
+    // playback. This must not eagerly instantiate a podcast repository,
+    // which can be unavailable before Supabase is configured.
+    // Episode operations read that repository only when they need it.
     ref.onDispose(() {
       _sleepTimer?.cancel();
       _posSub?.cancel();
