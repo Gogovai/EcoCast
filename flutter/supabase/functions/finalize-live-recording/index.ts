@@ -7,6 +7,7 @@
 // Returns { ok: boolean, episode_public_id?: number, error?: string }
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { findOwnedRecording, recordingGuidCandidates } from "./recording_recovery.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -160,11 +161,9 @@ Deno.serve(async (req: Request) => {
     const existingMeta = (room["RecordingMetadata"] ?? {}) as Record<string, unknown>;
     const existingEpisodeId = existingMeta["episode_public_id"];
     if (existingEpisodeId != null && existingMeta["storage_path"] === storage_path) {
-      const { data: existingEpisode } = await serviceClient
-        .from("episodes")
-        .select('"PublicId", "AudioUrl"')
-        .eq('PublicId', Number(existingEpisodeId))
-        .maybeSingle();
+      const existingEpisode = await findOwnedRecording(serviceClient, user.id, {
+        episodePublicId: Number(existingEpisodeId),
+      });
       if (existingEpisode) {
         return new Response(
           JSON.stringify({
@@ -182,11 +181,11 @@ Deno.serve(async (req: Request) => {
     // Recovery guard: metadata can fail to persist after the episode insert.
     // The storage URL is deterministic, so find an already-created episode
     // before attempting another insert for the same recording.
-    const { data: episodeByAudioUrl } = await serviceClient
-      .from("episodes")
-      .select('"PublicId", "AudioUrl"')
-      .eq('Guid', serviceClient.storage.from("audio").getPublicUrl(storage_path).data.publicUrl)
-      .maybeSingle();
+    const legacyPublicUrl = serviceClient.storage.from("audio")
+      .getPublicUrl(normalizedStoragePath).data.publicUrl;
+    const episodeByAudioUrl = await findOwnedRecording(serviceClient, user.id, {
+      guidCandidates: recordingGuidCandidates(normalizedStoragePath, legacyPublicUrl),
+    });
     if (episodeByAudioUrl) {
       await serviceClient
         .from("live_audio_rooms")
@@ -211,51 +210,63 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Verify the object exists in the expected bucket before publishing a URL.
-    const { data: storedObject, error: storageError } = await serviceClient.storage
-      .from("audio")
-      .list(user.id, { search: storage_path.slice(user.id.length + 1), limit: 100 });
-    const requestedName = storage_path.slice(user.id.length + 1);
-    if (storageError || !storedObject?.some((item) => item.name === requestedName && Number(item.metadata?.size ?? 0) > 0)) {
-      return new Response(
-        JSON.stringify({ ok: false, error: "Recording file was not found in the audio bucket" }),
-        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    // Every new recording starts as genuinely private storage, not merely
+    // a hidden database row with a publicly retrievable audio URL.
+    // Egress/local capture first writes to audio/; finalize atomically moves
+    // the file to the owner-only recording-drafts bucket. A retry after the
+    // move must work even when the public source has already disappeared.
+    const folder = normalizedStoragePath.split("/")[0];
+    const filename = normalizedStoragePath.split("/")[1];
+    const findStored = async (bucket: "audio" | "recording-drafts") => {
+      const { data, error } = await serviceClient.storage
+        .from(bucket)
+        .list(folder, { search: filename, limit: 20 });
+      if (error) throw error;
+      return data?.find((item) =>
+        item.name === filename && Number(item.metadata?.size ?? 0) > 0
+      ) ?? null;
+    };
+
+    const existingDraftFile = await findStored("recording-drafts");
+    if (!existingDraftFile) {
+      const sourceFile = await findStored("audio");
+      if (!sourceFile) {
+        return new Response(
+          JSON.stringify({ ok: false, error: "Recording file was not found in audio storage." }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      // Storage move avoids loading multi-hour recordings into Edge memory.
+      const { error: moveError } = await serviceClient.storage
+        .from("audio")
+        .move(normalizedStoragePath, normalizedStoragePath, {
+          destinationBucket: "recording-drafts",
+        });
+      if (moveError || !(await findStored("recording-drafts"))) {
+        console.error("[finalize-live] Could not move recording to private storage:", moveError);
+        return new Response(
+          JSON.stringify({ ok: false, error: "Recording could not be secured as a private draft; retry finalization." }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    } else {
+      // An interrupted earlier attempt may have copied rather than moved;
+      // remove a residual public source before returning the private draft.
+      if (await findStored("audio")) {
+        const { error: removeError } = await serviceClient.storage
+          .from("audio").remove([normalizedStoragePath]);
+        if (removeError) {
+          return new Response(
+            JSON.stringify({ ok: false, error: "Recording public copy cleanup failed." }),
+            { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      }
     }
 
-    // Verify the object exists before publishing a URL that could otherwise
-    // point to a missing file and create a broken episode.
-    const folder = normalizedStoragePath.split("/").slice(0, -1).join("/");
-    const filename = normalizedStoragePath.split("/").pop() ?? "";
-    if (!filename) {
-      return new Response(
-        JSON.stringify({ ok: false, error: "Invalid recording filename" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-    const { data: storedFiles, error: storageListError } = await serviceClient.storage
-      .from("audio")
-      .list(folder, { search: filename, limit: 10 });
-    const storedFile = storedFiles?.find((item) => item.name === filename);
-    if (storageListError || !storedFile || Number(storedFile.metadata?.size ?? 0) <= 0) {
-      return new Response(
-        JSON.stringify({ ok: false, error: "Recording file is not present in audio storage" }),
-        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Get public URL for the verified uploaded file.
-    const { data: urlData } = serviceClient.storage
-      .from("audio")
-      .getPublicUrl(normalizedStoragePath);
-
-    const audioUrl = urlData?.publicUrl;
-    if (!audioUrl) {
-      return new Response(
-        JSON.stringify({ ok: false, error: "Failed to get public URL" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    // This is a storage locator, NOT a public URL. Only the owner can SELECT
+    // from this private bucket. Publishing promotes it to the public bucket.
+    const audioUrl = `recording-drafts/${normalizedStoragePath}`;
 
     // Finalization saves a private-in-the-database draft that can later be
     // published standalone, under an owned existing podcast, or with a new
@@ -331,12 +342,10 @@ Deno.serve(async (req: Request) => {
       // A parallel retry may have inserted the same stable recording GUID
       // after the earlier lookup. Recover that winner instead of reporting a
       // duplicate-finalization failure to the creator.
-      const { data: concurrentEpisode, error: concurrentLookupError } = await serviceClient
-        .from("episodes")
-        .select('"PublicId", "AudioUrl"')
-        .eq('Guid', audioUrl)
-        .maybeSingle();
-      if (!concurrentLookupError && concurrentEpisode) {
+      const concurrentEpisode = await findOwnedRecording(serviceClient, user.id, {
+        guidCandidates: [audioUrl],
+      });
+      if (concurrentEpisode) {
         const { error: recoveryMetadataError } = await serviceClient
           .from("live_audio_rooms")
           .update({
