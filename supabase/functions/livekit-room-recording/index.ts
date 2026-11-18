@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
     const s3Secret = Deno.env.get("LIVEKIT_EGRESS_S3_SECRET") ?? "";
     const s3Endpoint = Deno.env.get("LIVEKIT_EGRESS_S3_ENDPOINT") ?? "";
     const s3Region = Deno.env.get("LIVEKIT_EGRESS_S3_REGION") ?? "";
-    const s3Bucket = Deno.env.get("LIVEKIT_EGRESS_S3_BUCKET") || "audio";
+    const s3Bucket = Deno.env.get("LIVEKIT_EGRESS_S3_BUCKET") || "recording-drafts";
     // Supabase Storage S3 can also be authenticated with a session token
     // (`access_key` = project ref, `secret` = legacy anon JWT, `session_token` =
     // a signed JWT). This avoids long-lived S3 access keys that can be deleted
@@ -148,6 +148,13 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "start") {
+      // Never make a fresh private draft temporarily accessible through the
+      // public audio bucket during a long-running LiveKit Egress recording.
+      if (s3Bucket !== "recording-drafts") {
+        return reply(503, {
+          error: "Configure LIVEKIT_EGRESS_S3_BUCKET=recording-drafts before starting a recording.",
+        });
+      }
       if (s3Mode !== "static" && s3Mode !== "session") {
         return reply(503, {
           error: "LIVEKIT_EGRESS_S3_MODE must be static or session.",
