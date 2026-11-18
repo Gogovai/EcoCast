@@ -251,7 +251,9 @@ class HiveOfflineCacheRepository implements OfflineCacheRepository {
   Future<Box> _boxFor(CacheArea area) async {
     final existing = _boxes[area];
     if (existing != null && existing.isOpen) return existing;
-    final boxName = namespace == null ? area.boxName : '${area.boxName}_$namespace';
+    final boxName = namespace == null
+        ? area.boxName
+        : '${area.boxName}_$namespace';
     final box = await Hive.openBox<Map>(boxName);
     _boxes[area] = box;
     return box;
@@ -638,9 +640,10 @@ class OfflineSyncCoordinator {
 
   /// Start watching connectivity and auto-syncing on reconnect.
   Future<void> start() async {
-    if (_started) return;
+    if (_started || _disposed) return;
     _started = true;
     await cache.init();
+    if (_disposed) return;
     _lastOnline = _network.isOnline;
     if (!_lastOnline) _setStatus(SyncStatus.offline);
     _subscription = _network.onChanged.listen(_onNetworkChanged);
@@ -665,6 +668,7 @@ class OfflineSyncCoordinator {
     var failed = false;
     var skipped = false;
     for (final area in CacheArea.values) {
+      if (_disposed) return SyncStatus.idle;
       final result = await syncArea(area);
       if (result == SyncStatus.failed) failed = true;
       if (result == SyncStatus.skipped) skipped = true;
@@ -683,18 +687,23 @@ class OfflineSyncCoordinator {
   /// Refresh one area: push its dirty entries (user-owned), then re-fetch
   /// and overwrite the cache when the source serves fresh data.
   Future<SyncStatus> syncArea(CacheArea area) async {
+    if (_disposed) return SyncStatus.idle;
     try {
       if (area.isUserOwned) {
         for (final entry in await cache.dirtyEntries(area)) {
+          if (_disposed) return SyncStatus.idle;
           final acknowledged = await source.pushDirty(area, entry);
+          if (_disposed) return SyncStatus.idle;
           if (!acknowledged) return SyncStatus.failed;
           await cache.setDirty(area, _entryKey(area, entry), dirty: false);
         }
       }
 
+      if (_disposed) return SyncStatus.idle;
       var refreshed = false;
       if (area.isCollection) {
         for (final key in await cache.keys(area)) {
+          if (_disposed) return SyncStatus.idle;
           refreshed = await _fetchAndStore(area, key) || refreshed;
         }
       } else {
@@ -707,8 +716,10 @@ class OfflineSyncCoordinator {
   }
 
   Future<bool> _fetchAndStore(CacheArea area, String key) async {
+    if (_disposed) return false;
     final fresh = await _fetch(area, key);
-    if (fresh == null) return false; // Keep the cached copy when not refreshed.
+    if (_disposed || fresh == null)
+      return false; // Keep the cached copy when not refreshed.
     await cache.write<Map<String, dynamic>>(area, key, fresh, dirty: false);
     return true;
   }
@@ -735,6 +746,7 @@ class OfflineSyncCoordinator {
       CacheArea.singleKey;
 
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
     await _subscription?.cancel();
     status.dispose();

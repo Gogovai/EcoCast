@@ -33,7 +33,7 @@ jobs:
         run: flutter test --no-pub
 
       - name: Build web release
-        run: flutter build web --release --no-tree-shake-icons
+        run: flutter build web --release --no-tree-shake-icons --dart-define=APP_ENV=production
 
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
