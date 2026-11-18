@@ -81,18 +81,23 @@ Deno.serve(async (req) => {
     );
   }
 
-  const publicId = Number.parseInt(showParam, 10);
+  // Reject malformed IDs instead of turning "1abc" into podcast 1.
+  if (!/^[0-9]+$/.test(showParam) || !Number.isSafeInteger(Number(showParam)) || Number(showParam) <= 0) {
+    return new Response('Invalid podcast public id', { status: 400, headers: { 'Content-Type': 'text/plain' } });
+  }
+  const publicId = Number(showParam);
 
   // Resolve the show (published only).
   const { data: showRow, error: showError } = await anon
     .from('podcasts')
     .select(
-      '"Id","PublicId","Title","Subtitle","Description","Author","OwnerName",' +
-        '"OwnerEmail","Language","Country","Category","IsExplicit","CoverImageUrl",' +
+      '"Id","PublicId","Title","Subtitle","Description","Author",' +
+        '"Language","Country","Category","IsExplicit","CoverImageUrl",' +
         '"Copyright","Tags","Keywords","PublishedAt","UpdatedAt"',
     )
     .eq('PublicId', publicId)
     .eq('Status', 'published')
+    .eq('IsPublic', true)
     .maybeSingle();
   const show = showRow as unknown as Record<string, unknown> | null;
 
@@ -121,12 +126,12 @@ Deno.serve(async (req) => {
     .limit(500);
 
   const showId = show['PublicId'] as number;
-  const showUrl = `${publicBaseUrl}/show/${showId}`;
+  const showUrl = `${publicBaseUrl}/podcast/${showId}`;
   const title = (show['Title'] as string) ?? 'Untitled';
   const description = (show['Description'] as string) ?? '';
-  const author = (show['Author'] as string) ?? (show['OwnerName'] as string) ?? '';
-  const ownerEmail = (show['OwnerEmail'] as string) ?? '';
-  const ownerName = (show['OwnerName'] as string) ?? '';
+  // Owner contact fields are private; RSS is an anonymous public endpoint.
+  // Apple Podcasts no longer recommends the <itunes:owner> contact tag.
+  const author = (show['Author'] as string) ?? '';
   // The UI stores display names ('English'); RSS needs an RFC 5646 code.
   const LANGUAGE_CODES: Record<string, string> = {
     English: 'en', Spanish: 'es', French: 'fr', German: 'de', Portuguese: 'pt',
@@ -185,12 +190,7 @@ Deno.serve(async (req) => {
     <itunes:explicit>${explicit}</itunes:explicit>
     <itunes:category text="${xmlEscape(category)}"/>
     ${cover ? `<itunes:image href="${xmlEscape(cover)}"/>` : ''}
-    ${ownerEmail || ownerName
-      ? `<itunes:owner>
-      ${ownerName ? `<itunes:name>${xmlEscape(ownerName)}</itunes:name>` : ''}
-      ${ownerEmail ? `<itunes:email>${xmlEscape(ownerEmail)}</itunes:email>` : ''}
-    </itunes:owner>`
-      : ''}
+
     <itunes:subtitle>${xmlEscape((show['Subtitle'] as string) ?? '')}</itunes:subtitle>
 ${items}
   </channel>
