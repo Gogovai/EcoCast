@@ -504,7 +504,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       final storagePath =
           '$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
       await client.storage
-          .from('audio')
+          .from('recording-drafts')
           .uploadBinary(
             storagePath,
             Uint8List.fromList(bytes),
