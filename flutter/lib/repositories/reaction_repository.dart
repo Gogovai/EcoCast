@@ -151,14 +151,22 @@ class SupabaseReactionRepository implements ReactionRepository {
     // The database insert succeeded even if a listener has not finished
     // subscribing yet. Do not turn a saved reaction into a false send error.
     if (channel == null) return;
-    await channel.sendBroadcastMessage(
-      event: 'reaction',
-      payload: {
-        'type': type.name,
-        'userId': _client.auth.currentUser?.id,
-        'timestamp': DateTime.now().toUtc().toIso8601String(),
-      },
-    );
+    try {
+      await channel.sendBroadcastMessage(
+        event: 'reaction',
+        payload: {
+          'type': type.name,
+          'userId': _client.auth.currentUser?.id,
+          'timestamp': DateTime.now().toUtc().toIso8601String(),
+        },
+      );
+    } catch (error) {
+      // The RPC already committed this reaction. A transient Realtime
+      // failure must not make the sender roll back a successful reaction.
+      // Other listeners can still load it from the persisted history.
+      // ignore: avoid_print
+      print('[live_reaction] saved reaction but broadcast failed: $error');
+    }
   }
 }
 
