@@ -8,6 +8,17 @@ import 'package:ecocast/features/podcast/podcast_data.dart';
 import 'package:ecocast/repositories/podcast_repository.dart';
 
 void main() {
+  test('idle player can initialize without a podcast repository', () {
+    // LiveRoomScreen pauses player audio on entry before any episode needs
+    // loading. This must work in widget tests without initialized Supabase.
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final player = container.read(playerProvider);
+    expect(player.episode, isNull);
+    expect(player.isPlaying, isFalse);
+  });
+
   test('stop cancels a pending start without restoring playback or progress', () async {
     final repository = _DelayedResumeRepository();
     final container = ProviderContainer(overrides: [

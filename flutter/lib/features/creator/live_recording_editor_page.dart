@@ -11,6 +11,7 @@ import '../../core/widgets/skeleton.dart';
 import '../discover/discover_provider.dart';
 import '../home/home_provider.dart';
 import 'recording_destination.dart';
+import 'live_recording_storage.dart';
 
 class LiveRecordingEditorPage extends ConsumerStatefulWidget {
   const LiveRecordingEditorPage({super.key, required this.episodeId});
@@ -29,6 +30,7 @@ class _LiveRecordingEditorPageState
   bool _loading = true;
   bool _saving = false;
   bool _published = false;
+  String? _originalAudioUrl;
   String? _error;
   String? _podcastsError;
   RecordingDestination _destination = RecordingDestination.standalone;
@@ -86,6 +88,16 @@ class _LiveRecordingEditorPageState
           ? tags.whereType<String>().join(', ')
           : '';
       _published = row['IsPublished'] == true || row['Status'] == 'published';
+      // Never treat a hidden database row as private when its file is public.
+      // Migrate legacy URLs to an owner-scoped private review copy before
+      // allowing the creator to publish or save the recording.
+      _originalAudioUrl = _published
+          ? audioUrl
+          : await LiveRecordingStorage(client).prepareLegacyDraft(
+              episodeId: widget.episodeId,
+              ownerId: userId,
+              audioUrl: audioUrl,
+            );
 
       // Only podcasts owned by the signed-in creator are valid destinations.
       // A missing podcast list must not block editing a standalone episode.
@@ -136,8 +148,8 @@ class _LiveRecordingEditorPageState
 
   /// Creates only a podcast owned by the current user. If the subsequent
   /// episode update fails, retain its UUID locally so retry does not create
-  /// duplicate podcasts. A new show is public immediately; the editor
-  /// describes this explicitly even when saving the episode as a draft.
+  /// duplicate podcasts. The new show starts as a private draft and is
+  /// published atomically with the recording only after explicit approval.
   Future<String> _createRecordingPodcast(
     SupabaseClient client,
     String userId,
@@ -157,13 +169,13 @@ class _LiveRecordingEditorPageState
           'Description': description,
           'Category': 'Other',
           'Language': 'en',
-          'IsPublic': true,
+          'IsPublic': false,
           'IsVerified': false,
           'FollowersCount': 0,
           'EpisodeCount': 0,
           'TotalPlays': 0,
-          'Status': 'published',
-          'PublishedAt': now,
+          'Status': 'draft',
+          'PublishedAt': null,
           'CreatedAt': now,
           'UpdatedAt': now,
         })
@@ -250,33 +262,38 @@ class _LiveRecordingEditorPageState
         userId,
         publish: publish,
       );
-      final now = DateTime.now().toUtc().toIso8601String();
-      final updates = <String, dynamic>{
-        'Title': title,
-        'Description': description,
-        'Tags': tags,
-        'PodcastId': destinationPodcastId,
-        'Status': publish ? 'published' : 'draft',
-        'IsPublished': publish,
-        'UpdatedAt': now,
-      };
-      // Preserve the original publish timestamp when editing an already
-      // public recording. A draft has no public publish timestamp.
-      if (!publish) {
-        updates['PublishedAt'] = null;
-      } else if (!_published) {
-        updates['PublishedAt'] = now;
+      // Private drafts must be promoted to public Storage before the
+      // database can mark the episode discoverable. Owner-scoped copy avoids
+      // reading large recordings into browser memory.
+      final draftPath = publish
+          ? privateRecordingPath(_originalAudioUrl ?? '', userId)
+          : null;
+      String? promotedAudioUrl;
+      if (draftPath != null) {
+        promotedAudioUrl = await LiveRecordingStorage(client)
+            .copyForPublication(draftLocator: _originalAudioUrl!, ownerId: userId);
       }
-      final saved = await client
-          .from('episodes')
-          .update(updates)
-          .eq('PublicId', widget.episodeId)
-          .eq('CreatorId', userId)
-          .select('"PublicId","Status","IsPublished","AudioUrl","PodcastId"')
-          .maybeSingle();
-      if (saved == null) {
-        throw StateError('Recording not found or you do not own it.');
+      // Postgres commits the episode and newly created podcast together.
+      // It rechecks creator ownership and refuses to publish a private audio
+      // locator as though it were a publicly accessible track.
+      final response = await client.rpc(
+        'save_live_recording_review',
+        params: {
+          'p_episode_id': widget.episodeId,
+          'p_title': title,
+          'p_description': description,
+          'p_tags': tags,
+          'p_podcast_id': destinationPodcastId,
+          'p_audio_url': promotedAudioUrl,
+          'p_publish': publish,
+          'p_publish_podcast':
+              publish && _destination == RecordingDestination.newPodcast,
+        },
+      );
+      if (response is! Map) {
+        throw StateError('Server did not confirm recording save.');
       }
+      final saved = Map<String, dynamic>.from(response);
       if (saved['PodcastId'] != destinationPodcastId) {
         throw StateError('Server did not confirm the episode destination.');
       }
@@ -288,6 +305,7 @@ class _LiveRecordingEditorPageState
           'The server did not confirm a playable public recording.',
         );
       }
+      _originalAudioUrl = saved['AudioUrl'] as String?;
       if (!mounted) return;
       // The Discover tab remains mounted inside an IndexedStack. Invalidate
       // its cached feeds so a just-published recording can be discovered.
@@ -444,9 +462,9 @@ class _LiveRecordingEditorPageState
             ),
           ),
           const Text(
-            'This creates a new public podcast with category Other and '
-            'language English when you save. You can change its artwork, '
-            'category and other details in Creator Studio.',
+            'A new podcast starts private. Press Publish publicly to publish '
+            'both the podcast and recording together; Save draft keeps them '
+            'private. You can edit details in Creator Studio.',
           ),
         ],
       ],
@@ -574,7 +592,7 @@ class _LiveRecordingEditorPageState
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
-                  onPressed: _saving ? null : () => _save(publish: false),
+                  onPressed: _saving || _published ? null : () => _save(publish: false),
                   icon: const Icon(Icons.save_outlined),
                   label: const Text('Save draft'),
                 ),
