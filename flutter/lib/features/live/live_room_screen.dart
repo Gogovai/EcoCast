@@ -907,7 +907,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       final storagePath =
           '$userId/${roomId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
       await client.storage
-          .from('audio')
+          .from('recording-drafts')
           .uploadBinary(
             storagePath,
             Uint8List.fromList(bytes),
