@@ -24,7 +24,6 @@ import 'package:ecocast/repositories/authentication_repository.dart';
 import 'package:ecocast/repositories/gift_repository.dart';
 import 'package:ecocast/repositories/live_host_repository.dart';
 import 'package:ecocast/repositories/live_repository.dart';
-import 'package:ecocast/repositories/podcast_repository.dart';
 import 'package:ecocast/repositories/reaction_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -226,14 +225,6 @@ class _StubGiftRepository implements GiftRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// LiveRoomScreen pauses the podcast player on entry. That creates
-/// PlayerNotifier, which watches podcastRepositoryProvider; the test does
-/// not initialize Supabase, so supply a deliberately inert dependency.
-class _StubPodcastRepository implements PodcastRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class _StubReactionRepository implements ReactionRepository {
   @override
   List<ReactionType> getReactionTypes() => const [];
@@ -298,7 +289,6 @@ Future<void> _pumpRoom(
       liveCommentRepositoryProvider.overrideWithValue(comments),
       reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
       giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
-      podcastRepositoryProvider.overrideWithValue(_StubPodcastRepository()),
       currentUserProvider.overrideWithValue(
         const AppUser(
           id: 'user-1',
@@ -413,7 +403,6 @@ void main() {
         liveCommentRepositoryProvider.overrideWithValue(comments),
         reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
         giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
-      podcastRepositoryProvider.overrideWithValue(_StubPodcastRepository()),
         currentUserProvider.overrideWithValue(
           const AppUser(
             id: 'user-1',
@@ -516,7 +505,6 @@ void main() {
         liveCommentRepositoryProvider.overrideWithValue(comments),
         reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
         giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
-      podcastRepositoryProvider.overrideWithValue(_StubPodcastRepository()),
         liveVoiceProvider.overrideWith(_FailedLiveVoiceNotifier.new),
         currentUserProvider.overrideWithValue(
           const AppUser(
