@@ -25,11 +25,19 @@ import 'package:ecocast/repositories/gift_repository.dart';
 import 'package:ecocast/repositories/live_host_repository.dart';
 import 'package:ecocast/repositories/live_repository.dart';
 import 'package:ecocast/repositories/reaction_repository.dart';
+import 'package:ecocast/repositories/podcast_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'test_helpers.dart';
+
+// Live entry pauses the real player; keep its repository local to this fixture.
+// No podcast methods should be called when there is no selected episode.
+class _IdlePodcastRepository implements PodcastRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// Live repository double. [ownerError] reproduces a failed ownership lookup;
 /// [ownerId] lets a test assert the non-owner path.
@@ -289,6 +297,7 @@ Future<void> _pumpRoom(
       liveCommentRepositoryProvider.overrideWithValue(comments),
       reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
       giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
+      podcastRepositoryProvider.overrideWithValue(_IdlePodcastRepository()),
       currentUserProvider.overrideWithValue(
         const AppUser(
           id: 'user-1',
@@ -403,6 +412,7 @@ void main() {
         liveCommentRepositoryProvider.overrideWithValue(comments),
         reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
         giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
+        podcastRepositoryProvider.overrideWithValue(_IdlePodcastRepository()),
         currentUserProvider.overrideWithValue(
           const AppUser(
             id: 'user-1',
@@ -505,6 +515,7 @@ void main() {
         liveCommentRepositoryProvider.overrideWithValue(comments),
         reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
         giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
+        podcastRepositoryProvider.overrideWithValue(_IdlePodcastRepository()),
         liveVoiceProvider.overrideWith(_FailedLiveVoiceNotifier.new),
         currentUserProvider.overrideWithValue(
           const AppUser(
