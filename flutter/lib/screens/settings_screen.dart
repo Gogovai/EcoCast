@@ -1089,7 +1089,7 @@ class _AboutCard extends StatelessWidget {
               color: AppColors.textDim,
             ),
             onTap: () => launchUrl(
-              Uri.parse('https://ecocast.app/terms'),
+              Uri.parse('https://ecocast.vercel.app/terms.html'),
               mode: LaunchMode.externalApplication,
             ),
           ),
@@ -1102,7 +1102,7 @@ class _AboutCard extends StatelessWidget {
               color: AppColors.textDim,
             ),
             onTap: () => launchUrl(
-              Uri.parse('https://ecocast.app/privacy'),
+              Uri.parse('https://ecocast.vercel.app/privacy.html'),
               mode: LaunchMode.externalApplication,
             ),
           ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/link.dart';
 
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_spacing.dart';
@@ -87,10 +88,34 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         onPressed: _signInWithGoogle,
                       ),
                       const SizedBox(height: AppSpacing.l),
-                      const Text(
-                        "By continuing, you agree to EcoCast's Terms and Privacy Policy.",
-                        textAlign: TextAlign.center,
-                        style: AuthT.caption,
+                      const Center(
+                        child: Text(
+                          'By continuing, you agree to the EcoCast policies below.',
+                          textAlign: TextAlign.center,
+                          style: AuthT.caption,
+                        ),
+                      ),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: AppSpacing.s,
+                        children: [
+                          Link(
+                            uri: Uri.https('ecocast.vercel.app', '/terms.html'),
+                            target: LinkTarget.blank,
+                            builder: (context, followLink) => TextButton(
+                              onPressed: followLink,
+                              child: const Text('Terms of Service'),
+                            ),
+                          ),
+                          Link(
+                            uri: Uri.https('ecocast.vercel.app', '/privacy.html'),
+                            target: LinkTarget.blank,
+                            builder: (context, followLink) => TextButton(
+                              onPressed: followLink,
+                              child: const Text('Privacy Policy'),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
