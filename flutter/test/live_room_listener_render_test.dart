@@ -488,10 +488,10 @@ void main() {
     await _unmount(tester);
   });
 
-  testWidgets('listener room stays visible when live audio cannot connect', (
+  testWidgets('desktop room reports when live audio cannot connect', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -537,6 +537,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Retry audio'), findsOneWidget);
+    expect(find.text('Audio unavailable'), findsOneWidget);
+    expect(find.text('Audio connected'), findsNothing);
     expect(find.text('Could not join this live room'), findsNothing);
     expect(tester.takeException(), isNull);
 

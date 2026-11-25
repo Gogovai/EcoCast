@@ -1083,6 +1083,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                     room: room,
                     isHost: false,
                     onExitRequest: _handleExitRequest,
+                    audioUnavailable: _voiceFailureMessage != null,
                   ),
           ),
         ),
