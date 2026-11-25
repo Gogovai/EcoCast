@@ -295,8 +295,13 @@ class _LiveRoomSettingsScreenState
         .read(liveHostProvider.notifier)
         .setBackgroundAudio(url: url, volume: volume, isPlaying: isPlaying);
     if (!mounted) return;
-    final error = ref.read(liveHostProvider).error;
-    if (error != null) _showMessage('Could not update room volume: $error');
+    final latest = ref.read(liveHostProvider);
+    final error = latest.error;
+    if (error != null) {
+      final savedVolume = latest.host?.backgroundAudioVolume;
+      if (savedVolume != null) setState(() => _bgVolume = savedVolume);
+      _showMessage('Could not update room volume: $error');
+    }
   }
 
   void _showMessage(String message) {
@@ -1175,6 +1180,8 @@ class _LiveRoomSettingsScreenState
                                             Expanded(
                                               child: Slider(
                                                 value: _bgVolume,
+                                                semanticFormatterCallback: (v) =>
+                                                    'Background music volume ${(v * 100).round()} percent',
                                                 label:
                                                     '${(_bgVolume * 100).round()}%',
                                                 onChanged: hostState.busy
@@ -1415,7 +1422,7 @@ class _LiveRoomSettingsScreenState
                                       : 'Speaker · connected',
                                   isHost: speaker.isHost,
                                   isMuted: speaker.isMuted,
-                                  micVolume: _micVolumes[speaker.id] ?? 0.8,
+                                  micVolume: _micVolumes[speaker.id] ?? 1,
                                   volumeEnabled: kIsWeb,
                                   onMuteToggle: hostState.busy
                                       ? null
@@ -1991,6 +1998,8 @@ class _SpeakerCard extends StatelessWidget {
                       Expanded(
                         child: Slider(
                           value: micVolume,
+                          semanticFormatterCallback: (v) =>
+                              '$name playback volume ${(v * 100).round()} percent',
                           onChanged: volumeEnabled ? onVolumeChanged : null,
                           activeColor: CR.primary,
                           inactiveColor: CR.secondary,

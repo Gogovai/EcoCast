@@ -985,12 +985,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
 
-    // Preserve the canonical values so a rejected server-side publish does
-    // not leave Realtime showing music as active when no track was published.
     final previous = await _client
         .from('live_audio_rooms')
         .select(
-          '"BackgroundAudioUrl","BackgroundAudioVolume","BackgroundAudioPlaying"',
+          '"BackgroundAudioUrl","BackgroundAudioPlaying"',
         )
         .eq('Id', uuid)
         .maybeSingle();
@@ -1005,13 +1003,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         ? 'play'
         : 'pause';
 
-    await _patchRoom(roomId, {
-      'BackgroundAudioUrl': url,
-      'BackgroundAudioVolume': volume,
-      'BackgroundAudioPlaying': shouldPlay,
-    });
-
-    try {
+    // With no selected track there is no worker playback to change.
+    if (url != null || previousUrl != null || previousPlaying) {
       // The agent is the only publisher; local just_audio playback would not
       // reach listeners and would double-play after the LiveKit track arrives.
       try {
@@ -1036,7 +1029,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         // worker eventually publishes. Poll the *same* signed command rather
         // than starting a second download/dispatch or asking for a reupload.
         // Non-retryable errors (including 401, configuration, 403 and 500)
-        // still propagate immediately and restore the prior room state.
+        // propagate without changing the saved room state.
         final commandId = pendingBackgroundAudioCommandId(error);
         if (commandId == null) {
           final message = backgroundAudioFailureMessage(error);
@@ -1063,25 +1056,14 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           },
         );
       }
-    } catch (error) {
-      if (previous != null) {
-        try {
-          await _patchRoom(roomId, {
-            'BackgroundAudioUrl': previous['BackgroundAudioUrl'],
-            'BackgroundAudioVolume': previous['BackgroundAudioVolume'],
-            'BackgroundAudioPlaying': previous['BackgroundAudioPlaying'],
-          });
-        } catch (rollbackError) {
-          // Keep the original publish error as the surfaced failure.
-          debugPrint(
-            '[live_host_repository] background audio rollback failed: $rollbackError',
-          );
-        }
-      }
-      rethrow;
     }
 
-    return _fetchHostState(roomId, uuid);
+    // Realtime should see only the state acknowledged by the audio worker.
+    return _patchRoom(roomId, {
+      'BackgroundAudioUrl': url,
+      'BackgroundAudioVolume': volume,
+      'BackgroundAudioPlaying': shouldPlay,
+    });
   }
 
   /// Stream of the current user's stage state, rebuilt from their membership

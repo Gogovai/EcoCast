@@ -244,6 +244,12 @@ async def entrypoint(ctx: JobContext) -> None:
     playback = None
     playback_task = None
     command_tasks: set[asyncio.Task[None]] = set()
+    disconnected = asyncio.Event()
+
+    def on_disconnected(_: rtc.DisconnectReason) -> None:
+        disconnected.set()
+
+    ctx.room.on("disconnected", on_disconnected)
     try:
         await ctx.connect()
         try:
@@ -389,8 +395,9 @@ async def entrypoint(ctx: JobContext) -> None:
             _wrap_async_data_handler(apply_command, command_tasks),
             initial_command_id,
         )
-        await ctx.wait_for_disconnect()
+        await disconnected.wait()
     finally:
+        ctx.room.off("disconnected", on_disconnected)
         # Cancel in-flight signed commands before tearing down the player and
         # unlinking temporary audio files. Otherwise late callbacks can race
         # with cleanup and publish stale state.
