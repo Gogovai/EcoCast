@@ -48,10 +48,12 @@ class PodbeanLiveRoomLayout extends ConsumerStatefulWidget {
     required this.room,
     required this.isHost,
     required this.onExitRequest,
+    this.audioUnavailable = false,
   });
   final LiveRoom room;
   final bool isHost;
   final VoidCallback onExitRequest;
+  final bool audioUnavailable;
   @override
   ConsumerState<PodbeanLiveRoomLayout> createState() =>
       _PodbeanLiveRoomLayoutState();
@@ -175,7 +177,10 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     // fabricated statistics.
     final stats = telemetry.stats;
     final stage = ref.watch(liveStageStatusProvider(widget.room.id)).value;
-    final voice = ref.watch(liveVoiceProvider);
+    final voiceState = ref.watch(liveVoiceProvider);
+    final voice = widget.audioUnavailable
+        ? voiceState.copyWith(status: LiveVoiceStatus.error)
+        : voiceState;
     final currentCoverUrl = hostState.host == null
         ? (_hasRefreshedCover ? _refreshedCoverUrl : widget.room.coverUrl)
         : hostState.host!.coverImageUrl;
@@ -856,6 +861,7 @@ class _DesktopRoom extends StatelessWidget {
                     speakers: speakers,
                     stats: stats,
                     hostState: hostState,
+                    voiceStatus: voice.status,
                   ),
                 ),
               ),
@@ -873,11 +879,13 @@ class _DesktopSidePanel extends StatelessWidget {
     required this.speakers,
     required this.stats,
     required this.hostState,
+    required this.voiceStatus,
   });
   final LiveRoom room;
   final List<LiveSpeaker>? speakers;
   final LiveRoomStats? stats;
   final LiveHostState? hostState;
+  final LiveVoiceStatus voiceStatus;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -919,9 +927,22 @@ class _DesktopSidePanel extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            const Icon(Icons.wifi, size: 15, color: _Live.red),
+            Icon(
+              voiceStatus == LiveVoiceStatus.error
+                  ? Icons.wifi_off
+                  : Icons.wifi,
+              size: 15,
+              color: _Live.red,
+            ),
             const SizedBox(width: 6),
-            const Text('Connected', style: _T.muted),
+            Flexible(
+              child: Text(switch (voiceStatus) {
+                LiveVoiceStatus.idle => 'Audio disconnected',
+                LiveVoiceStatus.connecting => 'Connecting audio…',
+                LiveVoiceStatus.connected => 'Audio connected',
+                LiveVoiceStatus.error => 'Audio unavailable',
+              }, style: _T.muted),
+            ),
             const Spacer(),
             Text(
               '${stats?.listeners ?? parseListeners(room.listeners)} listeners',

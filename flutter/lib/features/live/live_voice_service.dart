@@ -551,28 +551,28 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         'identity=${user.id} canPublish=$canPublish',
       );
 
-      final room = Room(
-        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
-      );
-      _room = room;
-      _cancelEvents = room.events.listen(_onRoomEvent);
-
-      await room.connect(token.$1, token.$2);
-      if (stale()) {
-        room.disconnect();
-        room.dispose();
-        return;
+      late final Room room;
+      try {
+        room = await _openVoiceRoom(token);
+      } on MediaConnectException {
+        if (stale()) return;
+        _log('Media connection failed; retrying through the LiveKit relay.');
+        room = await _openVoiceRoom(
+          token,
+          options: const ConnectOptions(
+            rtcConfiguration: RTCConfiguration(
+              iceTransportPolicy: RTCIceTransportPolicy.relay,
+            ),
+          ),
+        );
       }
+      if (stale()) return;
 
       // Enumerate the device's microphones before publishing so a chosen
       // device (if any) is applied to the published track.
       await refreshInputDevices();
       final selected = state.selectedInputDevice;
-      if (stale()) {
-        room.disconnect();
-        room.dispose();
-        return;
-      }
+      if (stale()) return;
 
       // Publish the local microphone when allowed. The browser permission
       // prompt fires inside setMicrophoneEnabled on web; a denial throws and
@@ -602,8 +602,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
                       'and try again.',
             canPublish: canPublish,
           );
-          await room.disconnect();
-          room.dispose();
+          await _closeVoiceRoom(room);
           return;
         }
       }
@@ -616,6 +615,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       if (hasRemoteAudio && !room.canPlaybackAudio) {
         await room.startAudio();
       }
+      if (stale()) return;
 
       state = LiveVoiceState(
         status: LiveVoiceStatus.connected,
@@ -667,7 +667,34 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     }
   }
 
+  Future<Room> _openVoiceRoom(
+    (String, String) token, {
+    ConnectOptions options = const ConnectOptions(),
+  }) async {
+    final room = Room(
+      roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
+    );
+    _room = room;
+    var joined = false;
+    _cancelEvents = room.events.listen((event) {
+      if (!identical(_room, room)) return;
+      if (event is RoomDisconnectedEvent && !joined) return;
+      _onRoomEvent(event);
+    });
+    try {
+      await room.connect(token.$1, token.$2, connectOptions: options);
+      joined = true;
+      return room;
+    } catch (_) {
+      await _closeVoiceRoom(room);
+      rethrow;
+    }
+  }
+
   String _voiceErrorMessage(Object error) {
+    if (error is MediaConnectException) {
+      return 'Could not connect to live audio. Check your network and try again.';
+    }
     final message = error.toString().replaceFirst('Exception: ', '').trim();
     if (message.isEmpty) return 'Unable to connect to the live audio service.';
     return 'Live audio failed: $message';
@@ -809,6 +836,19 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// Leaves the current voice room and resets state.
   Future<void> disconnect() => _disconnectCurrent(invalidatePending: true);
 
+  Future<void> _closeVoiceRoom(Room room) async {
+    if (!identical(_room, room)) return;
+    _room = null;
+    _cancelEvents?.call();
+    _cancelEvents = null;
+    try {
+      await room.disconnect();
+    } catch (_) {
+      // The transport may already be gone.
+    }
+    await room.dispose();
+  }
+
   Future<void> _disconnectCurrent({
     required bool invalidatePending,
     int? expectedGeneration,
@@ -819,32 +859,17 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       _pendingConnectRoomId = null;
       _pendingConnectCanPublish = null;
     }
-    _cancelEvents?.call();
-    _cancelEvents = null;
+    final disconnectGeneration = expectedGeneration ?? _connectGeneration;
     _fallbackSub?.cancel();
     _fallbackSub = null;
     final room = _room;
-    _room = null;
-    if (room != null) {
-      try {
-        await room.disconnect();
-      } catch (_) {
-        // Best effort — the transport may already be gone.
-      }
-      room.dispose();
-    }
+    if (room != null) await _closeVoiceRoom(room);
     // A newer connection may have started while this transport was closing.
     // Never let an older disconnect reset the newer room's state.
-    if (expectedGeneration != null &&
-        expectedGeneration != _connectGeneration) {
-      return;
-    }
+    if (disconnectGeneration != _connectGeneration) return;
     // Stop background audio on disconnect
     await _bgAudioPublisher?.stopPlaying();
-    if (expectedGeneration != null &&
-        expectedGeneration != _connectGeneration) {
-      return;
-    }
+    if (disconnectGeneration != _connectGeneration) return;
     _roomId = 0;
     _userMicEnabled = true;
     // Only write state when there was something to tear down — this keeps
