@@ -47,6 +47,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   bool _usernameAvailable = true;
   bool _checkingUsername = false;
   String? _usernameError;
+  int _usernameCheck = 0;
 
   /// Snapshot of the settings when the page opened, used for dirty checking.
   CreatorProfileSettings _original = const CreatorProfileSettings(
@@ -59,9 +60,12 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
 
   /// Whether any field has changed since the page opened.
   bool get _socialLinksChanged =>
-      _facebookController.text.trim() != _findSocialUrl(_original, 'Facebook') ||
-      _twitterController.text.trim() != _findSocialUrl(_original, 'X (Twitter)') ||
-      _instagramController.text.trim() != _findSocialUrl(_original, 'Instagram');
+      _facebookController.text.trim() !=
+          _findSocialUrl(_original, 'Facebook') ||
+      _twitterController.text.trim() !=
+          _findSocialUrl(_original, 'X (Twitter)') ||
+      _instagramController.text.trim() !=
+          _findSocialUrl(_original, 'Instagram');
 
   bool get _hasChanges {
     final nameChanged = _nameController.text.trim() != _original.displayName;
@@ -147,9 +151,11 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   // ── Username validation ──────────────────────────────────────────
 
   Future<void> _checkUsername() async {
+    final check = ++_usernameCheck;
     final value = _usernameController.text.trim();
-    if (value.isEmpty || value == _original.username) {
+    if (value == _original.username || !_validUsername.hasMatch(value)) {
       setState(() {
+        _checkingUsername = false;
         _usernameAvailable = true;
         _usernameError = null;
       });
@@ -160,7 +166,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       final available = await ref
           .read(creatorProfileRepositoryProvider)
           .isUsernameAvailable(value);
-      if (mounted) {
+      if (mounted && check == _usernameCheck) {
         setState(() {
           _usernameAvailable = available;
           _usernameError = available
@@ -169,14 +175,16 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && check == _usernameCheck) {
         setState(() {
           _usernameAvailable = true;
           _usernameError = null;
         });
       }
     } finally {
-      if (mounted) setState(() => _checkingUsername = false);
+      if (mounted && check == _usernameCheck) {
+        setState(() => _checkingUsername = false);
+      }
     }
   }
 
@@ -212,17 +220,17 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     }
   }
 
-
   // ── Save ────────────────────────────────────────────────────────
 
+  static final _validUsername = RegExp(r'^[a-zA-Z0-9_.]{3,30}$');
+
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _checkingUsername) return;
 
     // Validate username if changed.
     final username = _usernameController.text.trim();
-    if (username.isNotEmpty && username != _original.username) {
-      final valid = RegExp(r'^[a-zA-Z0-9_.]{3,30}$').hasMatch(username);
-      if (!valid) {
+    if (username != _original.username) {
+      if (!_validUsername.hasMatch(username)) {
         setState(
           () =>
               _usernameError = 'Username must be 3–30 letters, numbers, _ or .',
@@ -237,6 +245,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       }
     }
 
+    FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     try {
       final repo = ref.read(creatorProfileRepositoryProvider);
@@ -265,49 +274,34 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       // 3. Update social links only if the user actually changed them.
       // Avatar-only edits must not create or overwrite creator profile data.
       if (_socialLinksChanged) {
-        final platforms = await repo.getSocialPlatforms();
-        final links = <SocialLink>[];
-        if (_facebookController.text.trim().isNotEmpty) {
-          final fb = platforms.firstWhere(
-            (p) => p.name == 'Facebook',
-            orElse: () => platforms.first,
-          );
+        final editedLinks = {
+          'Facebook': _facebookController.text.trim(),
+          'X (Twitter)': _twitterController.text.trim(),
+          'Instagram': _instagramController.text.trim(),
+        };
+        final platforms = {
+          for (final platform in await repo.getSocialPlatforms())
+            platform.name: platform,
+        };
+        final links = [
+          for (final link in _original.socialLinks)
+            if (!editedLinks.containsKey(link.platform.name)) link,
+        ];
+        for (final entry in editedLinks.entries) {
+          if (entry.value.isEmpty) continue;
+          final platform = platforms[entry.key];
+          if (platform == null) {
+            throw StateError('${entry.key} is unavailable. Try again later.');
+          }
           links.add(
             SocialLink(
-              platform: fb,
-              handle: _facebookController.text.trim(),
-              url: _facebookController.text.trim(),
-            ),
-          );
-        }
-        if (_twitterController.text.trim().isNotEmpty) {
-          final tw = platforms.firstWhere(
-            (p) => p.name == 'X (Twitter)',
-            orElse: () => platforms.first,
-          );
-          links.add(
-            SocialLink(
-              platform: tw,
-              handle: _twitterController.text.trim(),
-              url: _twitterController.text.trim(),
-            ),
-          );
-        }
-        if (_instagramController.text.trim().isNotEmpty) {
-          final ig = platforms.firstWhere(
-            (p) => p.name == 'Instagram',
-            orElse: () => platforms.first,
-          );
-          links.add(
-            SocialLink(
-              platform: ig,
-              handle: _instagramController.text.trim(),
-              url: _instagramController.text.trim(),
+              platform: platform,
+              handle: entry.value,
+              url: entry.value,
             ),
           );
         }
         await repo.updateSocialLinks(links);
-
       }
 
       // 4. Upload only the approved square crop, never the uncropped
@@ -315,10 +309,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
       if (_avatarChanged && _avatarCropBytes != null) {
         final crop = _avatarCropBytes!;
         if (mounted) setState(() => _avatarUploading = true);
-        final imageUrl = await repo.uploadAvatarImage(
-          crop,
-          'jpg',
-        );
+        final imageUrl = await repo.uploadAvatarImage(crop, 'jpg');
         await repo.changeAvatar(imageUrl);
         _avatarPreview = imageUrl;
         _avatarCropBytes = null;
@@ -431,7 +422,9 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
         centerTitle: true,
         actions: [
           TextButton(
-            onPressed: _hasChanges && !_saving ? _save : null,
+            onPressed: _hasChanges && !_saving && !_checkingUsername
+                ? _save
+                : null,
             child: _saving
                 ? const SizedBox(
                     width: 18,
@@ -453,9 +446,10 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
           ),
         ],
       ),
-      body: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus(),
+      body: AbsorbPointer(
+        absorbing: _saving,
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           children: [
@@ -534,11 +528,11 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                         fit: BoxFit.cover,
                       )
                     : _avatarPreview.isNotEmpty
-                        ? DecorationImage(
-                            image: NetworkImage(_avatarPreview),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
+                    ? DecorationImage(
+                        image: NetworkImage(_avatarPreview),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
               ),
               child: _avatarCropBytes == null && _avatarPreview.isEmpty
                   ? const Icon(
