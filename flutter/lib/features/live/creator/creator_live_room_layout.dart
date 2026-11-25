@@ -111,9 +111,14 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     final stageSpeakers = allStage.where((s) => !s.isHost).toList();
     final requests = hostState.requests;
     final room = widget.room;
-    final displayedRoom = host?.title.isNotEmpty == true
-        ? room.copyWith(title: host!.title)
-        : room;
+    final user = ref.watch(currentUserProvider);
+    final hostAvatar =
+        stats?.speakers.where((speaker) => speaker.isHost).firstOrNull?.avatar ??
+        allStage.where((speaker) => speaker.isHost).firstOrNull?.avatar;
+    final displayedRoom = room.copyWith(
+      title: host?.title.isNotEmpty == true ? host!.title : null,
+      hostAvatar: hostAvatar,
+    );
 
     return Scaffold(
       backgroundColor: CR.background,
@@ -141,7 +146,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                     _HostHeader(
                       room: displayedRoom,
                       hostName: room.host.name,
-                      hostAvatar: room.host.avatar,
+                      hostAvatar: displayedRoom.host.avatar,
                       requestsCount: requests.length,
                       hearts: hearts,
                       onInboxTap: () =>
@@ -167,7 +172,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                       ),
                       child: _StageGridCard(
                         hostName: room.host.name.split(' ').first,
-                        hostAvatar: room.host.avatar,
+                        hostAvatar: displayedRoom.host.avatar,
                         speakers: stageSpeakers,
                         onCallInTap: () =>
                             _navigate(context, const CallInRequestsScreen()),
@@ -218,8 +223,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                       currentUserId: ref.watch(currentUserProvider)?.id ?? '',
                       currentUserName:
                           ref.watch(currentUserProvider)?.displayName ?? '',
-                      currentUserAvatar:
-                          ref.watch(currentUserProvider)?.avatarUrl ?? '',
+                      currentUserAvatar: user?.avatarUrl ?? '',
                       currentUserRole: CommentAuthorRole.host,
                       replyToComment: _replyTo,
                       onCancelReply: () => setState(() => _replyTo = null),

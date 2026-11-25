@@ -8,11 +8,28 @@ class LiveRoom {
   /// Room summary supplied by the creator during Go Live setup.
   final String description;
 
-  LiveRoom copyWith({String? title, String? category, String? coverUrl, String? description}) =>
+  LiveRoom copyWith({
+    String? title,
+    String? category,
+    String? coverUrl,
+    String? description,
+    String? hostAvatar,
+  }) =>
       LiveRoom(
         id: id,
         title: title ?? this.title,
-        host: host,
+        host: hostAvatar == null || hostAvatar == host.avatar
+            ? host
+            : Creator(
+                id: host.id,
+                name: host.name,
+                handle: host.handle,
+                avatar: hostAvatar,
+                followers: host.followers,
+                category: host.category,
+                verified: host.verified,
+                podcasts: host.podcasts,
+              ),
         category: category ?? this.category,
         listeners: listeners,
         pinnedMessage: pinnedMessage,

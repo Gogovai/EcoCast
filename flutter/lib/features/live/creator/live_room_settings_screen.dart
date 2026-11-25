@@ -472,6 +472,12 @@ class _LiveRoomSettingsScreenState
     final requests = hostState.requests;
     final listeners = telemetry.stats?.listeners ?? 0;
     final stage = host?.stage ?? [];
+    final hostAvatar = telemetry.stats?.speakers
+            .where((speaker) => speaker.isHost)
+            .firstOrNull
+            ?.avatar ??
+        stage.where((speaker) => speaker.isHost).firstOrNull?.avatar ??
+        widget.room.host.avatar;
     final audioUrl = host?.backgroundAudioUrl;
     final musicPlaying = host?.backgroundAudioPlaying ?? false;
     final audioName =
@@ -619,7 +625,7 @@ class _LiveRoomSettingsScreenState
                                     ),
                                     child: ClipOval(
                                       child: Avatar(
-                                        photoId: room.host.avatar,
+                                        photoId: hostAvatar,
                                         size: 48,
                                       ),
                                     ),
