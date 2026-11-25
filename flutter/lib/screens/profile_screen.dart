@@ -34,16 +34,16 @@ final _followedProfilesProvider =
     });
 
 /// Playlists the signed-in user follows (Saved Playlists rail).
-final _followedPlaylistsProvider = FutureProvider<List<Playlist>>((ref) {
-  return ref.watch(playlistRepositoryProvider).getFollowedPlaylists();
-});
+final _followedPlaylistsProvider = FutureProvider.autoDispose
+    .family<List<Playlist>, String>(
+      (ref, _) => ref.watch(playlistRepositoryProvider).getFollowedPlaylists(),
+    );
 
 /// Real listening history (Recent Activity timeline).
-final _profileHistoryProvider = FutureProvider<List<LibraryHistoryEntry>>((
-  ref,
-) {
-  return ref.watch(podcastRepositoryProvider).getHistoryEntries();
-});
+final _profileHistoryProvider = FutureProvider.autoDispose
+    .family<List<LibraryHistoryEntry>, String>(
+      (ref, _) => ref.watch(podcastRepositoryProvider).getHistoryEntries(),
+    );
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key, this.onBackToHome});
@@ -62,19 +62,23 @@ class ProfileScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ResponsiveFrame(
-          child: Column(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 150),
             children: [
               _ProfileHeader(
                 onBack: onBackToHome ?? () => Navigator.of(context).pop(),
                 onSettings: () => context.push(AppRoutes.settings),
                 onEditProfile: () => _editProfile(context, ref, user),
                 onShareProfile: () {
-                  final username = user?.username?.trim().replaceFirst('@', '') ?? '';
+                  final username =
+                      user?.username?.trim().replaceFirst('@', '') ?? '';
                   if (username.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text(
-                        'Set a public username before sharing your profile.',
-                      )),
+                      const SnackBar(
+                        content: Text(
+                          'Set a public username before sharing your profile.',
+                        ),
+                      ),
                     );
                     return;
                   }
@@ -96,27 +100,20 @@ class ProfileScreen extends ConsumerWidget {
                 followers: stats == null ? '—' : compactCount(stats.followers),
                 following: stats == null ? '—' : compactCount(stats.following),
               ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 150),
-                  children: [
-                    // Creator dashboard — creators only (listeners keep the
-                    // plain profile: edit profile, playlists, activity).
-                    if (isCreator)
-                      _CreatorDashboardCard(
-                        onOpen: () => context.push(AppRoutes.dashboard),
-                      ),
-                    const _FollowedCreators(),
-                    const _SavedPlaylists(),
-                    const _RecentActivity(),
-                    _LogoutSection(
-                      onLogout: () async {
-                        await ref.read(authUserProvider.notifier).signOut();
-                        if (context.mounted) context.go(AppRoutes.login);
-                      },
-                    ),
-                  ],
+              // Creator dashboard — creators only (listeners keep the
+              // plain profile: edit profile, playlists, activity).
+              if (isCreator)
+                _CreatorDashboardCard(
+                  onOpen: () => context.push(AppRoutes.dashboard),
                 ),
+              const _FollowedCreators(),
+              const _SavedPlaylists(),
+              const _RecentActivity(),
+              _LogoutSection(
+                onLogout: () async {
+                  await ref.read(authUserProvider.notifier).signOut();
+                  if (context.mounted) context.go(AppRoutes.login);
+                },
               ),
             ],
           ),
@@ -162,6 +159,7 @@ class _ProfileHeader extends StatelessWidget {
             children: [
               GlassIconButton(
                 icon: Icons.chevron_left,
+                tooltip: 'Back',
                 iconSize: 24,
                 color: AppColors.textSecondary,
                 onTap: onBack,
@@ -199,7 +197,6 @@ class _ProfileHeader extends StatelessWidget {
                 ),
                 child: Avatar(photoId: avatar, size: 112),
               ),
-
             ],
           ),
           const SizedBox(height: 16),
@@ -244,24 +241,19 @@ class _ProfileHeader extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
-                  onTap: onEditProfile,
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
+                child: FilledButton(
+                  onPressed: onEditProfile,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Center(
-                      child: Text(
-                        'Edit Profile',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.black,
-                        ),
-                      ),
-                    ),
+                  ),
+                  child: const Text(
+                    'Edit Profile',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -366,6 +358,7 @@ Future<void> _editProfile(
   if (user == null) return;
   await Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => const ProfileEditPage()));
+  if (!context.mounted) return;
   try {
     await ref.read(authUserProvider.notifier).refreshCurrentUser();
   } catch (_) {}
@@ -706,7 +699,11 @@ class _SavedPlaylists extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final playlists = ref.watch(_followedPlaylistsProvider).value ?? const [];
+    final userId = ref.watch(currentUserProvider.select((user) => user?.id));
+    final playlists = userId == null
+        ? const <Playlist>[]
+        : ref.watch(_followedPlaylistsProvider(userId)).value ??
+              const <Playlist>[];
     if (playlists.isEmpty) return const SizedBox.shrink();
 
     return Padding(
@@ -817,7 +814,11 @@ class _RecentActivity extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final entries = ref.watch(_profileHistoryProvider).value ?? const [];
+    final userId = ref.watch(currentUserProvider.select((user) => user?.id));
+    final entries = userId == null
+        ? const <LibraryHistoryEntry>[]
+        : ref.watch(_profileHistoryProvider(userId)).value ??
+              const <LibraryHistoryEntry>[];
     if (entries.isEmpty) return const SizedBox.shrink();
 
     return Padding(
