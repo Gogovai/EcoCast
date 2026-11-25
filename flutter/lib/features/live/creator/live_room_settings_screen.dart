@@ -1109,6 +1109,12 @@ class _LiveRoomSettingsScreenState
                                           ),
                                           const SizedBox(height: CR.sp2),
                                           TextButton.icon(
+                                            style: TextButton.styleFrom(
+                                              foregroundColor: const Color(
+                                                0xFFFF777C,
+                                              ),
+                                              minimumSize: const Size(44, 44),
+                                            ),
                                             onPressed: _musicUploading
                                                 ? null
                                                 : _retryUploadedMusic,
@@ -1140,7 +1146,7 @@ class _LiveRoomSettingsScreenState
                                                   CrossAxisAlignment.start,
                                               children: [
                                                 const Text(
-                                                  'Room volume',
+                                                  'Background music volume',
                                                   style: TextStyle(
                                                     fontFamily: CR.font,
                                                     fontSize: 12,
