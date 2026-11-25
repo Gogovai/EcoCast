@@ -13,6 +13,7 @@
 import 'dart:async';
 
 import 'package:ecocast/core/services/app_user.dart';
+import 'package:ecocast/core/widgets/avatar.dart';
 import 'package:ecocast/features/home/home_data.dart';
 import 'package:ecocast/features/live/comments/comment_repository.dart';
 import 'package:ecocast/features/live/live_data.dart';
@@ -38,10 +39,12 @@ class _FakeLiveRepository implements LiveRepository {
     this.ownerError = true,
     this.ownerId,
     this.authorizationError,
+    this.stats,
   });
   final bool ownerError;
   final String? ownerId;
   final Object? authorizationError;
+  final LiveRoomStats? stats;
 
   @override
   Future<String?> hostUserId(int roomId) async {
@@ -60,6 +63,9 @@ class _FakeLiveRepository implements LiveRepository {
   Future<void> joinRoom(int roomId) async {}
 
   @override
+  Future<void> heartbeatRoom(int roomId) async {}
+
+  @override
   Future<void> leaveRoom(int roomId) async {}
 
   @override
@@ -73,8 +79,12 @@ class _FakeLiveRepository implements LiveRepository {
   Future<LiveRoom?> getActiveHostedRoom() async => null;
 
   @override
-  Stream<LiveRoomStats> liveStatsStream(int roomId) =>
-      const Stream<LiveRoomStats>.empty();
+  Stream<LiveRoomStats> liveStatsStream(int roomId) {
+    final roomStats = stats;
+    return roomStats == null
+        ? const Stream<LiveRoomStats>.empty()
+        : Stream.value(roomStats);
+  }
 
   @override
   Stream<LiveViewerEvent> liveViewerEvents(int roomId) =>
@@ -275,6 +285,7 @@ Future<void> _pumpRoom(
   WidgetTester tester, {
   required LiveRepository repo,
   int? roomId,
+  LiveRoom? room,
   Size viewport = const Size(390, 844),
 }) async {
   tester.view.physicalSize = viewport;
@@ -308,7 +319,7 @@ Future<void> _pumpRoom(
       container: container,
       child: MaterialApp(
         home: roomId == null
-            ? LiveRoomScreen(room: _room())
+            ? LiveRoomScreen(room: room ?? _room())
             : LiveRoomScreen(roomId: roomId),
       ),
     ),
@@ -326,6 +337,57 @@ Future<void> _unmount(WidgetTester tester) async {
 }
 
 void main() {
+  const staleAvatar = 'stale-google-avatar';
+  const profileAvatar = 'current-ecocast-avatar';
+  Finder avatar(String id) => find.byWidgetPredicate(
+    (widget) => widget is Avatar && widget.photoId == id,
+  );
+  LiveRoomStats stageWithHost(String avatarUrl) => LiveRoomStats(
+    listeners: 1,
+    peakListeners: 1,
+    online: 2,
+    startedAt: DateTime.utc(2026),
+    network: NetworkQuality.good,
+    hostSpeaking: false,
+    speakers: [
+      LiveSpeaker(id: 'host-id', name: 'Aya', avatar: avatarUrl, isHost: true),
+    ],
+  );
+
+  testWidgets('host header and stage refresh a stale room photo', (
+    tester,
+  ) async {
+    await _pumpRoom(
+      tester,
+      repo: _FakeLiveRepository(
+        ownerError: false,
+        ownerId: 'user-1',
+        stats: stageWithHost(profileAvatar),
+      ),
+      room: _room().copyWith(hostAvatar: staleAvatar),
+    );
+    expect(avatar(staleAvatar), findsNothing);
+    expect(avatar(profileAvatar), findsAtLeastNWidgets(2));
+    await _unmount(tester);
+  });
+
+  testWidgets('listener header and stage use the latest host photo', (
+    tester,
+  ) async {
+    await _pumpRoom(
+      tester,
+      room: _room().copyWith(hostAvatar: staleAvatar),
+      repo: _FakeLiveRepository(
+        ownerError: false,
+        ownerId: 'host-id',
+        stats: stageWithHost(profileAvatar),
+      ),
+    );
+    expect(avatar(staleAvatar), findsNothing);
+    expect(avatar(profileAvatar), findsAtLeastNWidgets(2));
+    await _unmount(tester);
+  });
+
   testWidgets('listener room keeps controls visible in a short viewport', (
     tester,
   ) async {

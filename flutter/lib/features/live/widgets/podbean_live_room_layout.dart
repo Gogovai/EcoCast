@@ -184,9 +184,15 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     final currentCoverUrl = hostState.host == null
         ? (_hasRefreshedCover ? _refreshedCoverUrl : widget.room.coverUrl)
         : hostState.host!.coverImageUrl;
-    final displayedRoom = hostState.host?.title.isNotEmpty == true
-        ? widget.room.copyWith(title: hostState.host!.title)
-        : widget.room;
+    final displayedRoom = widget.room.copyWith(
+      title: hostState.host?.title.isNotEmpty == true
+          ? hostState.host!.title
+          : null,
+      hostAvatar: stats?.speakers
+          .where((speaker) => speaker.isHost)
+          .firstOrNull
+          ?.avatar,
+    );
     if (widget.isHost)
       _watchHostRequests(hostState.requests);
     else

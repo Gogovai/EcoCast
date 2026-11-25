@@ -340,16 +340,32 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     }
     final publicId = (result['public_id'] as num).toInt();
 
+    // Room creation has already succeeded. A temporary profile read failure
+    // must still let the host enter, with a placeholder until the UI refreshes.
+    Map<String, dynamic>? profile;
+    try {
+      profile = await _client
+          .from('profiles')
+          .select('display_name,avatar_url')
+          .eq('id', user.id)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 3));
+    } catch (error) {
+      debugPrint('[live_host_repository] Host profile lookup failed: $error');
+    }
+
     return LiveRoom(
       id: publicId,
       title: title,
       host: Creator(
         id: 0,
         name:
-            user.userMetadata?['full_name'] as String? ?? user.email ?? 'Host',
+            profile?['display_name'] as String? ??
+            user.userMetadata?['full_name'] as String? ??
+            'Host',
         handle: '@host',
         avatar: photoIdFromUrl(
-          user.userMetadata?['avatar_url'] as String? ?? '',
+          profile?['avatar_url'] as String? ?? '',
         ),
         followers: '',
         category: category,
