@@ -7,8 +7,10 @@ import unittest
 import time
 import os
 import tempfile
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 
-from agent import _announce_audio_publisher, _can_reuse_audio_file, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _publisher_metadata, _wrap_async_data_handler
+from agent import _announce_audio_publisher, _can_reuse_audio_file, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _publisher_metadata, _wrap_async_data_handler, entrypoint
 
 
 class _FakeLocalParticipant:
@@ -30,8 +32,64 @@ class _FakeRoom:
             raise ValueError("Cannot register an async callback with .on()")
         self.events.append(("handler", event_name, handler))
 
+    def off(self, event_name, handler):
+        self.events.append(("unregistered", event_name, handler))
+
 
 class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_publisher_stays_running_until_room_disconnects(self):
+        events = []
+        room = _FakeRoom(events)
+        metadata = {
+            "url": "https://rxhtbajuimtfnjbqhfji.supabase.co/storage/v1/object/public/audio/test/song.mp3",
+            "owner_id": "test-owner",
+            "room_id": "test-room",
+            "command_id": "test-command",
+        }
+        context = SimpleNamespace(
+            room=room,
+            job=SimpleNamespace(metadata=json.dumps(metadata)),
+            connect=AsyncMock(),
+        )
+        started = asyncio.Event()
+        pending_playback = asyncio.get_running_loop().create_future()
+        pending_playback.stop = Mock()
+        player = SimpleNamespace(
+            start=AsyncMock(),
+            aclose=AsyncMock(),
+            play=Mock(return_value=pending_playback),
+        )
+        announce = _announce_audio_publisher
+
+        async def announce_started(*args):
+            await announce(*args)
+            started.set()
+
+        with tempfile.TemporaryDirectory() as directory:
+            track = os.path.join(directory, "song.mp3")
+            with open(track, "wb"):
+                pass
+            with (
+                patch.dict(os.environ, {"LIVEKIT_API_SECRET": "test-secret"}),
+                patch("agent._download_audio", new=AsyncMock(return_value=track)),
+                patch("agent.BackgroundAudioPlayer", return_value=player),
+                patch("agent._announce_audio_publisher", new=announce_started),
+            ):
+                session = asyncio.create_task(entrypoint(context))
+                try:
+                    await asyncio.wait_for(started.wait(), timeout=3)
+                    self.assertFalse(session.done())
+                    disconnect = next(event[2] for event in events if event[:2] == ("handler", "disconnected"))
+                    disconnect(None)
+                    await asyncio.wait_for(session, timeout=3)
+                finally:
+                    if not session.done():
+                        session.cancel()
+                        await asyncio.gather(session, return_exceptions=True)
+            self.assertFalse(os.path.exists(track))
+        self.assertIn(("unregistered", "disconnected", disconnect), events)
+        player.aclose.assert_awaited_once()
+
     async def test_command_handler_is_registered_before_publisher_is_advertised(self):
         events = []
         room = _FakeRoom(events)
