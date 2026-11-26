@@ -10,6 +10,7 @@ import '../core/router/app_routes.dart';
 import '../core/services/fcm_service.dart';
 import '../core/services/app_user.dart';
 import '../data/ecocast.dart';
+import '../features/admin/admin_provider.dart';
 import '../features/settings/settings_provider.dart';
 import '../repositories/authentication_repository.dart';
 import '../repositories/offline_cache_repository.dart';
@@ -116,6 +117,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final adminAccess = ref.watch(adminTierProvider);
+    final showAdmin = !adminAccess.isLoading &&
+        !adminAccess.hasError &&
+        AdminTier.fromDatabase(adminAccess.value) != null;
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -173,6 +178,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ? ''
                                 : (_user!.avatarUrl ?? ''),
                           ),
+                          if (showAdmin) ...[
+                            const SizedBox(height: 12),
+                            GlassPanel(
+                              radius: 24,
+                              child: _SettingRow(
+                                title: 'Admin Panel',
+                                subtitle: 'Manage EcoCast',
+                                trailing: const Icon(Icons.admin_panel_settings_outlined),
+                                onTap: () => context.push(AppRoutes.admin),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 20),
                           _SectionLabel('Privacy & Security'),
                           _PrivacyCard(

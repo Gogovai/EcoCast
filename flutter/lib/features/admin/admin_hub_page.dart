@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_routes.dart';
@@ -11,80 +10,24 @@ import '../../core/widgets/detail_scaffold.dart';
 import 'admin_provider.dart';
 
 /// Administration hub — role-gated, section cards into each console.
-class AdminHubPage extends ConsumerWidget {
-  const AdminHubPage({super.key});
+class AdminHubPage extends StatelessWidget {
+  const AdminHubPage({super.key, required this.tier});
+  final AdminTier tier;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Gate on moderator-or-above: super_admin ⊇ admin ⊇ moderator.
-    final moderatorAsync = ref.watch(isModeratorProvider);
-    final tierAsync = ref.watch(adminTierProvider);
-
-    final allowed = moderatorAsync.value ?? false;
-    final tier = tierAsync.value;
-
-    return DetailScaffold(
-      title: 'Admin Panel',
-      child: !allowed
-          ? _ForbiddenState(isDark: isDark)
-          : _HubBody(isDark: isDark, tier: tier),
-    );
-  }
-}
-
-class _ForbiddenState extends StatelessWidget {
-  const _ForbiddenState({required this.isDark});
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.admin_panel_settings_outlined,
-              size: 48,
-              color: AppColors.textSecondary,
-            ),
-            const SizedBox(height: AppSpacing.m),
-            Text(
-              'You do not have admin access',
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.titleS,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => DetailScaffold(
+    title: 'Admin Panel',
+    child: _HubBody(
+      isDark: Theme.of(context).brightness == Brightness.dark,
+      tier: tier,
+    ),
+  );
 }
 
 class _HubBody extends StatelessWidget {
   const _HubBody({required this.isDark, required this.tier});
   final bool isDark;
-  final String? tier;
-
-  /// Whether the signed-in tier can use a section requiring [requiredTier].
-  bool _can(String requiredTier) {
-    switch (tier) {
-      case 'super_admin':
-        return true;
-      case 'admin':
-        return requiredTier != 'super_admin';
-      case 'moderator':
-        return requiredTier == 'moderator';
-      default:
-        return false;
-    }
-  }
+  final AdminTier tier;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +56,7 @@ class _HubBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        if (_can('moderator'))
+        if (tier.allows(AdminTier.moderator))
           _AdminSectionCard(
             icon: Icons.shield_rounded,
             color: AppColors.coral,
@@ -122,7 +65,7 @@ class _HubBody extends StatelessWidget {
             onTap: () => context.push(AppRoutes.adminModeration),
             isDark: isDark,
           ),
-        if (_can('admin'))
+        if (tier.allows(AdminTier.admin))
           _AdminSectionCard(
             icon: Icons.dashboard_rounded,
             color: AppColors.eco,
@@ -131,7 +74,7 @@ class _HubBody extends StatelessWidget {
             onTap: () => context.push(AppRoutes.adminDashboard),
             isDark: isDark,
           ),
-        if (_can('admin'))
+        if (tier.allows(AdminTier.admin))
           _AdminSectionCard(
             icon: Icons.people_alt_rounded,
             color: AppColors.indigo,
@@ -140,7 +83,7 @@ class _HubBody extends StatelessWidget {
             onTap: () => context.push(AppRoutes.adminUsers),
             isDark: isDark,
           ),
-        if (_can('admin'))
+        if (tier.allows(AdminTier.moderator))
           _AdminSectionCard(
             icon: Icons.assignment_turned_in_rounded,
             color: AppColors.coral,
@@ -149,7 +92,7 @@ class _HubBody extends StatelessWidget {
             onTap: () => context.push(AppRoutes.adminCreatorApplications),
             isDark: isDark,
           ),
-        if (_can('admin'))
+        if (tier.allows(AdminTier.admin))
           _AdminSectionCard(
             icon: Icons.account_balance_wallet_rounded,
             color: AppColors.amber,
@@ -158,7 +101,7 @@ class _HubBody extends StatelessWidget {
             onTap: () => context.push(AppRoutes.adminFinancials),
             isDark: isDark,
           ),
-        if (_can('super_admin'))
+        if (tier.allows(AdminTier.superAdmin))
           _AdminSectionCard(
             icon: Icons.campaign_rounded,
             color: AppColors.violet,

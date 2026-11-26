@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/admin_access_gate.dart';
 import '../../features/admin/admin_broadcast_page.dart';
+import '../../features/admin/admin_provider.dart';
 import '../../features/admin/creator_applications/creator_applications_admin_page.dart';
 import '../../features/admin/admin_dashboard_page.dart';
 import '../../features/admin/admin_financials_page.dart';
 import '../../features/admin/admin_hub_page.dart';
 import '../../features/admin/admin_moderation_hub.dart';
+import '../../features/admin/admin_moderation_page.dart';
 import '../../features/admin/admin_users_page.dart';
 import '../../features/auth/forgot_password_page.dart';
 import '../../features/auth/oauth_callback_page.dart';
@@ -56,10 +59,22 @@ import '../widgets/detail_scaffold.dart';
 import 'app_routes.dart';
 import 'app_transitions.dart';
 
+GoRoute _adminRoute(
+  String path,
+  String title,
+  AdminTier minimum,
+  Widget Function(AdminTier) builder,
+) => GoRoute(
+  path: path,
+  pageBuilder: (_, state) => AppPageTransitions.slideRight(
+    AdminAccessGate(title: title, minimum: minimum, builder: builder),
+    state.uri.toString(),
+  ),
+);
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   var isAuthenticated = ref.read(authUserProvider).value != null;
   var isCreator = ref.read(authUserProvider).value?.isCreator ?? false;
-  var isStaff = ref.read(authUserProvider).value?.isStaff ?? false;
   String? pendingRedirectPath;
   final recoveryRefresh = ValueNotifier<bool>(ref.read(passwordRecoveryProvider));
   final authRefresh = ValueNotifier<bool>(false);
@@ -67,11 +82,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     final user = next.value;
     final nowAuthenticated = user != null;
     final nowCreator = user?.isCreator ?? false;
-    final nowStaff = user?.isStaff ?? false;
-    if (nowAuthenticated != isAuthenticated || nowCreator != isCreator || nowStaff != isStaff) {
+    if (nowAuthenticated != isAuthenticated || nowCreator != isCreator) {
       isAuthenticated = nowAuthenticated;
       isCreator = nowCreator;
-      isStaff = nowStaff;
       authRefresh.value = !authRefresh.value;
     }
   });
@@ -126,16 +139,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         AppRoutes.fanClub,
       };
       if (creatorOnly.contains(location) && !isCreator) return AppRoutes.home;
-      const adminOnly = {
-        AppRoutes.admin,
-        AppRoutes.adminDashboard,
-        AppRoutes.adminUsers,
-        AppRoutes.adminCreatorApplications,
-        AppRoutes.adminModeration,
-        AppRoutes.adminFinancials,
-        AppRoutes.adminBroadcast,
-      };
-      if (adminOnly.contains(location) && !isStaff) return AppRoutes.home;
       return null;
     },
     routes: [
@@ -219,13 +222,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.creatorFollowers, pageBuilder: (_, state) => AppPageTransitions.slideRight(const CreatorFollowersPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.patronProgram, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Patron Program', child: PatronProgramPage()), state.uri.toString())),
       GoRoute(path: AppRoutes.adMarketplace, pageBuilder: (_, state) => AppPageTransitions.slideRight(const DetailScaffold(title: 'Ad Marketplace', child: AdMarketplacePage()), state.uri.toString())),
-      GoRoute(path: AppRoutes.admin, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminHubPage(), state.uri.toString())),
-      GoRoute(path: AppRoutes.adminDashboard, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminDashboardPage(), state.uri.toString())),
-      GoRoute(path: AppRoutes.adminUsers, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminUsersPage(), state.uri.toString())),
-      GoRoute(path: AppRoutes.adminCreatorApplications, pageBuilder: (_, state) => AppPageTransitions.slideRight(const CreatorApplicationsAdminPage(), state.uri.toString())),
-      GoRoute(path: AppRoutes.adminModeration, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminModerationHub(), state.uri.toString())),
-      GoRoute(path: AppRoutes.adminFinancials, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminFinancialsPage(), state.uri.toString())),
-      GoRoute(path: AppRoutes.adminBroadcast, pageBuilder: (_, state) => AppPageTransitions.slideRight(const AdminBroadcastPage(), state.uri.toString())),
+      _adminRoute(AppRoutes.admin, 'Admin Panel', AdminTier.moderator, (tier) => AdminHubPage(tier: tier)),
+      _adminRoute(AppRoutes.adminDashboard, 'Dashboard', AdminTier.admin, (_) => const AdminDashboardPage()),
+      _adminRoute(AppRoutes.adminUsers, 'Users', AdminTier.admin, (_) => const AdminUsersPage()),
+      _adminRoute(AppRoutes.adminCreatorApplications, 'Creator Applications', AdminTier.moderator, (_) => const CreatorApplicationsAdminPage()),
+      _adminRoute(AppRoutes.adminModeration, 'Moderation', AdminTier.moderator, (tier) =>
+          tier.allows(AdminTier.admin) ? const AdminModerationHub() : const AdminModerationPage()),
+      _adminRoute(AppRoutes.adminFinancials, 'Financials', AdminTier.admin, (_) => const AdminFinancialsPage()),
+      _adminRoute(AppRoutes.adminBroadcast, 'Broadcast', AdminTier.superAdmin, (_) => const AdminBroadcastPage()),
     ],
   );
 });
