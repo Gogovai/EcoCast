@@ -10,7 +10,9 @@ import tempfile
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-from agent import _announce_audio_publisher, _can_reuse_audio_file, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _publisher_metadata, _wrap_async_data_handler, entrypoint
+from livekit import rtc
+
+from agent import PlaybackSettings, _announce_audio_publisher, _can_reuse_audio_file, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _music_frames, _publisher_metadata, _wrap_async_data_handler, entrypoint
 
 
 class _FakeLocalParticipant:
@@ -142,6 +144,42 @@ class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
                 "ecocast_audio_state": "paused",
             },
         )
+
+
+class MusicFrameTests(unittest.IsolatedAsyncioTestCase):
+    async def test_volume_scales_current_decoder_without_restarting_track(self):
+        decodes = []
+
+        async def decode(path):
+            decodes.append(path)
+            for level in (1200, 2000, 3000):
+                yield rtc.AudioFrame(level.to_bytes(2, "little", signed=True), 48000, 1, 1)
+
+        settings = PlaybackSettings(1.0, "initial")
+        with patch("agent.audio_frames_from_file", decode):
+            frames = _music_frames("track.wav", settings)
+            try:
+                self.assertEqual(list((await anext(frames)).data), [1200])
+                settings.volume = 0.5
+                self.assertEqual(list((await anext(frames)).data), [1000])
+                settings.volume = 0.0
+                self.assertEqual(list((await anext(frames)).data), [0])
+                self.assertEqual(decodes, ["track.wav"])
+                settings.volume = 1.0
+                self.assertEqual(list((await anext(frames)).data), [1200])
+                self.assertEqual(decodes, ["track.wav", "track.wav"])
+            finally:
+                await frames.aclose()
+
+    async def test_empty_decoder_fails_without_looping(self):
+        async def decode(_path):
+            for frame in ():
+                yield frame
+
+        with patch("agent.audio_frames_from_file", decode):
+            frames = _music_frames("invalid.mp3", PlaybackSettings(1.0, None))
+            with self.assertRaisesRegex(ValueError, "no decodable audio"):
+                await anext(frames)
 
 
 class CachedTrackTests(unittest.TestCase):
