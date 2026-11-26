@@ -11,7 +11,7 @@ import '../../core/config/supabase_config.dart';
 import '../../core/services/app_user.dart';
 import '../../repositories/live_repository.dart';
 import '_live_audio_volume_native.dart'
-    if (dart.library.js) '_live_audio_volume_web.dart'
+    if (dart.library.js_interop) '_live_audio_volume_web.dart'
     as audio_volume;
 import 'live_background_audio_publisher.dart';
 import 'live_data.dart';
@@ -122,13 +122,19 @@ class LiveVoiceState {
   /// microphone track is enabled and published. Real rooms must have a live
   /// local audio publication before stage synchronization can be considered
   /// complete. Simulated test/demo sessions have no physical track by design.
-  bool isReadyForPublishRole(bool enabled, {required bool hasRoom}) {
+  bool isReadyForPublishRole(
+    bool enabled, {
+    required bool hasRoom,
+    bool microphoneRequested = true,
+  }) {
     if (status != LiveVoiceStatus.connected || canPublish != enabled) {
       return false;
     }
     if (isSimulated) return true;
     if (!hasRoom) return false;
-    return enabled ? micEnabled && localAudioPublished : !micEnabled;
+    return enabled && microphoneRequested
+        ? micEnabled && localAudioPublished
+        : !micEnabled;
   }
 
   /// Sentinel for [copyWith] to explicitly clear [selectedInputDevice] back
@@ -228,6 +234,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   StreamSubscription<List<MediaDevice>>? _deviceSub;
   Timer? _micHealthTimer;
   int _roomId = 0;
+  int _speakerVolumeRoomId = 0;
+  final Map<String, double> _speakerVolumes = {};
   bool _canPublish = false;
   AppUser? _lastUser;
   bool _disposed = false;
@@ -376,7 +384,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     _reduceDistantVoices = enabled;
     final room = _room;
     final local = room?.localParticipant;
-    if (room == null || local == null || !state.canPublish || !state.micEnabled) {
+    if (room == null ||
+        local == null ||
+        !state.canPublish ||
+        !state.micEnabled) {
       state = state.copyWith(error: LiveVoiceState.clearError);
       return;
     }
@@ -389,7 +400,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       );
       final published = _localAudioPublished(room, state.canPublish);
       if (!published) {
-        throw StateError('Microphone did not re-publish after changing audio profile.');
+        throw StateError(
+          'Microphone did not re-publish after changing audio profile.',
+        );
       }
       state = state.copyWith(
         micEnabled: published,
@@ -442,6 +455,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     }
 
     final generation = ++_connectGeneration;
+    if (_speakerVolumeRoomId != roomId) {
+      _speakerVolumeRoomId = roomId;
+      _speakerVolumes.clear();
+    }
     _pendingConnectRoomId = roomId;
     _pendingConnectCanPublish = canPublish;
     late final Future<void> future;
@@ -630,6 +647,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         needsAudioUnlock: hasRemoteAudio && !room.canPlaybackAudio,
       );
       _userMicEnabled = canPublish;
+      for (final entry in _speakerVolumes.entries) {
+        _applySpeakerVolume(room, entry.key, entry.value);
+      }
       _log(
         'connected room=$uuid publish=$_localAudioPublished(room, canPublish) '
         'remoteAudio=$hasRemoteAudio playback=${room.canPlaybackAudio} '
@@ -806,6 +826,12 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// When enabling publish, we always re-enter the connection flow so the
   /// microphone permission check runs (a listener promoted to speaker may
   /// not yet have granted microphone access).
+  bool isReadyForPublishRole(bool enabled) => state.isReadyForPublishRole(
+    enabled,
+    hasRoom: _room != null,
+    microphoneRequested: _userMicEnabled,
+  );
+
   Future<void> setPublishEnabled(bool enabled) async {
     final user = _lastUser;
     if (user == null || _roomId == 0) return;
@@ -813,7 +839,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     // though no LiveKit room or microphone track is active. Only skip this
     // operation when the transport is genuinely connected in the requested
     // role; otherwise allow the stage transition to retry the connection.
-    if (state.isReadyForPublishRole(enabled, hasRoom: _room != null)) {
+    if (isReadyForPublishRole(enabled)) {
       return;
     }
     if (enabled) {
@@ -836,9 +862,18 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   /// Leaves the current voice room and resets state.
   Future<void> disconnect() => _disconnectCurrent(invalidatePending: true);
 
+  Future<void> disconnectRoom(int roomId) {
+    if (!ref.mounted || (_pendingConnectRoomId ?? _roomId) != roomId) {
+      return Future<void>.value();
+    }
+    return disconnect();
+  }
+
   Future<void> _closeVoiceRoom(Room room) async {
     if (!identical(_room, room)) return;
     _room = null;
+    _micHealthTimer?.cancel();
+    _micHealthTimer = null;
     _cancelEvents?.call();
     _cancelEvents = null;
     try {
@@ -855,6 +890,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }) async {
     if (invalidatePending) {
       _connectGeneration++;
+      _speakerVolumes.clear();
+      _speakerVolumeRoomId = 0;
       _connectFuture = null;
       _pendingConnectRoomId = null;
       _pendingConnectCanPublish = null;
@@ -953,39 +990,25 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       _bgAudioPublisher?.stateStream ??
       const Stream<BackgroundAudioState>.empty();
 
-  /// Sets the playback volume (0.0–1.0) for a remote speaker's audio track.
-  /// Called by the host to independently control each speaker's volume.
-  ///
-  /// On web this sets the HTML `<audio>` element's volume property via the
-  /// SDK-managed audio layer. Native callers should use mute controls because
-  /// the LiveKit/native public API does not expose per-track volume control.
+  bool get speakerVolumeSupported => audio_volume.speakerVolumeSupported;
+
+  /// Changes a speaker's level (0.0–1.0) in the current device's playback mix.
   void setSpeakerVolume(String identity, double volume) {
-    final room = _room;
-    if (room == null) return;
+    if (!volume.isFinite || _speakerVolumeRoomId == 0) return;
     final clamped = volume.clamp(0.0, 1.0);
-    for (final pub in room.remoteParticipants.values) {
-      if (pub.identity == identity) {
-        for (final audioPub in pub.audioTrackPublications) {
-          final track = audioPub.track;
-          if (track != null) {
-            final cid = _trackCid(track);
-            if (cid != null) {
-              audio_volume.setAudioTrackVolume(cid, clamped);
-            }
-          }
-        }
-      }
-    }
+    _speakerVolumes[identity] = clamped;
+    final room = _room;
+    if (room != null) _applySpeakerVolume(room, identity, clamped);
   }
 
-  /// Extracts the track CID (content id) used by LiveKit to name its
-  /// internal audio elements.
-  String? _trackCid(covariant Object track) {
-    try {
-      // Track.getCid() returns the SDK-assigned content identifier.
-      return (track as dynamic).getCid() as String?;
-    } catch (_) {
-      return null;
+  double speakerVolume(String identity) => _speakerVolumes[identity] ?? 1;
+
+  void _applySpeakerVolume(Room room, String identity, double volume) {
+    final participant = room.remoteParticipants[identity];
+    if (participant == null) return;
+    for (final publication in participant.audioTrackPublications) {
+      final track = publication.track;
+      if (track != null) audio_volume.setAudioTrackVolume(track, volume);
     }
   }
 
@@ -1213,6 +1236,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         // playing (autoplay may still be blocked) and surfacing real
         // subscription failures instead of a silently dead room.
         if (e.track.kind == TrackType.AUDIO) {
+          final volume = _speakerVolumes[e.participant.identity];
+          if (volume != null) audio_volume.setAudioTrackVolume(e.track, volume);
           final room = _room;
           final hasRemote = room != null && _hasRemoteAudioTrack(room);
           // Check if this is the background audio track from the agent

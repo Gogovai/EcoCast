@@ -95,6 +95,7 @@ class SupabaseLiveRepository implements LiveRepository {
       listeners: (r['ListenerCount'] as num? ?? 0).toInt().toString(),
       pinnedMessage: '',
       coverUrl: r['CoverImageUrl'] as String?,
+      startedAt: dbDateTime(r['StartedAt']),
     );
   }
 
@@ -125,7 +126,7 @@ class SupabaseLiveRepository implements LiveRepository {
       var q = _client
           .from('live_audio_rooms')
           .select(
-            '"PublicId","HostCreatorId","Title","Category","CoverImageUrl","ListenerCount","Description","Language"',
+            '"PublicId","HostCreatorId","Title","Category","CoverImageUrl","ListenerCount","Description","Language","StartedAt"',
           )
           .eq('Status', 'live');
       if (category != null && category != 'All') q = q.eq('Category', category);
@@ -590,12 +591,13 @@ class SupabaseLiveRepository implements LiveRepository {
     // presence feed is missing listener rows (for example during a realtime
     // reconnect), fall back to active listener memberships rather than stale
     // analytics counters. Always exclude the host and stage participants.
-    final onlineIds = presenceRows
-        .map((row) => row['UserId'] as String?)
-        .whereType<String>()
-        .toSet()
-      ..remove(hostId)
-      ..removeAll(stageIds);
+    final onlineIds =
+        presenceRows
+            .map((row) => row['UserId'] as String?)
+            .whereType<String>()
+            .toSet()
+          ..remove(hostId)
+          ..removeAll(stageIds);
     final activeListenerIds = memberList
         .where((m) => m['Role'] == 'listener')
         .map((m) => m['UserId'] as String?)

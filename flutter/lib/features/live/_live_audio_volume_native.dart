@@ -1,5 +1,18 @@
-/// No-op on native platforms — LiveKit's native audio engine does not expose
-/// per-track volume control through the public API. The volume value is stored
-/// and reflected in the UI, but the slider is disabled on native platforms.
-/// On web, this sets the HTML `<audio>` element's volume property.
-void setAudioTrackVolume(String cid, double volume) {}
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:livekit_client/livekit_client.dart';
+
+bool get speakerVolumeSupported =>
+    defaultTargetPlatform != TargetPlatform.fuchsia;
+
+void setAudioTrackVolume(Track track, double volume) {
+  if (!speakerVolumeSupported || track is! RemoteAudioTrack) return;
+  unawaited(
+    Helper.setVolume(volume, track.mediaStreamTrack).catchError(
+      (Object error) =>
+          debugPrint('[live_voice] Could not set speaker volume: $error'),
+    ),
+  );
+}

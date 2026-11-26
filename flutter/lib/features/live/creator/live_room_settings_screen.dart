@@ -1,5 +1,4 @@
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +8,7 @@ import '../../../core/config/supabase_config.dart';
 import '../../../core/widgets/avatar.dart';
 import '../live_data.dart';
 import '../live_host_provider.dart';
+import '../live_music_file.dart';
 import '../live_room_telemetry_provider.dart';
 import '../live_voice_service.dart';
 import '../creator/design_tokens.dart';
@@ -27,6 +27,7 @@ class LiveRoomSettingsScreen extends ConsumerStatefulWidget {
 
   final LiveRoom room;
   final VoidCallback? onExitRequest;
+
   /// Finalize Egress, end room in Supabase, then disconnect LiveKit.
   final Future<void> Function()? onEndRequest;
 
@@ -53,11 +54,6 @@ class _LiveRoomSettingsScreenState
   bool _musicUploading = false;
   String? _musicName;
   String? _pendingUploadedMusicUrl;
-
-  static const XTypeGroup _audioTypes = XTypeGroup(
-    label: 'Background music',
-    extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg'],
-  );
 
   @override
   void initState() {
@@ -132,20 +128,20 @@ class _LiveRoomSettingsScreenState
     if (_musicUploading || ref.read(liveHostProvider).busy) return;
     setState(() => _musicUploading = true);
     try {
-      final file = await openFile(acceptedTypeGroups: const [_audioTypes]);
+      final file = await openFile(
+        acceptedTypeGroups: const [liveMusicFileTypes],
+      );
       if (file == null) return;
       if (!mounted) return;
+      if (await file.length() > liveMusicMaxBytes) {
+        throw StateError('Audio file is too large. Maximum 25 MB.');
+      }
       final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) throw StateError('The selected background music file is empty.');
-      if (bytes.length > 25 * 1024 * 1024) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Audio file is too large. Maximum 25 MB.'),
-            ),
-          );
-        }
-        return;
+      if (!mounted) return;
+      if (bytes.isEmpty)
+        throw StateError('The selected background music file is empty.');
+      if (bytes.length > liveMusicMaxBytes) {
+        throw StateError('Audio file is too large. Maximum 25 MB.');
       }
       final client = SupabaseConfig.tryResolveClient();
       if (client == null)
@@ -175,10 +171,11 @@ class _LiveRoomSettingsScreenState
           .from('audio')
           .uploadBinary(
             path,
-            Uint8List.fromList(bytes),
+            bytes,
             fileOptions: FileOptions(contentType: contentType),
           );
       final url = client.storage.from('audio').getPublicUrl(path);
+      if (!mounted) return;
       // A successful upload must not be discarded if the independent
       // LiveKit worker cannot acknowledge room playback.
       if (mounted) {
@@ -201,10 +198,12 @@ class _LiveRoomSettingsScreenState
     } catch (e) {
       if (mounted) {
         final message = e.toString().replaceFirst('Bad state: ', '');
-        _showMessage(_pendingUploadedMusicUrl != null
-            ? 'Music uploaded, but room playback was not confirmed: '
-                '$message. Use Retry playback without uploading again.'
-            : 'Could not upload music: $message');
+        _showMessage(
+          _pendingUploadedMusicUrl != null
+              ? 'Music uploaded, but room playback was not confirmed: '
+                    '$message. Use Retry playback without uploading again.'
+              : 'Could not upload music: $message',
+        );
       }
     } finally {
       if (mounted) setState(() => _musicUploading = false);
@@ -215,15 +214,18 @@ class _LiveRoomSettingsScreenState
     // Host controls use a single-flight guard; a busy request can otherwise
     // be skipped silently and mistaken for successful room playback.
     for (var i = 0; i < 100; i++) {
+      if (!mounted) return;
       if (!ref.read(liveHostProvider).busy) break;
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
+    if (!mounted) return;
     if (ref.read(liveHostProvider).busy) {
       throw StateError('A room control is busy. Retry playback shortly.');
     }
     await ref
         .read(liveHostProvider.notifier)
         .setBackgroundAudio(url: url, volume: _bgVolume, isPlaying: true);
+    if (!mounted) return;
     final latest = ref.read(liveHostProvider);
     final error = latest.error;
     if (error != null) throw StateError(error);
@@ -305,9 +307,8 @@ class _LiveRoomSettingsScreenState
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   String _audioTrackName(String url) {
@@ -472,7 +473,8 @@ class _LiveRoomSettingsScreenState
     final requests = hostState.requests;
     final listeners = telemetry.stats?.listeners ?? 0;
     final stage = host?.stage ?? [];
-    final hostAvatar = telemetry.stats?.speakers
+    final hostAvatar =
+        telemetry.stats?.speakers
             .where((speaker) => speaker.isHost)
             .firstOrNull
             ?.avatar ??
@@ -1098,7 +1100,8 @@ class _LiveRoomSettingsScreenState
                                       padding: const EdgeInsets.all(CR.sp3),
                                       decoration: _settingsCardDec(),
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           const Text(
                                             'Track uploaded — playback not confirmed',
@@ -1111,7 +1114,9 @@ class _LiveRoomSettingsScreenState
                                           const Text(
                                             'LiveKit has not confirmed that listeners can hear this track. '
                                             'Retry without uploading it again.',
-                                            style: TextStyle(color: Color(0xFFB8B8BC)),
+                                            style: TextStyle(
+                                              color: Color(0xFFB8B8BC),
+                                            ),
                                           ),
                                           const SizedBox(height: CR.sp2),
                                           TextButton.icon(
@@ -1124,7 +1129,9 @@ class _LiveRoomSettingsScreenState
                                             onPressed: _musicUploading
                                                 ? null
                                                 : _retryUploadedMusic,
-                                            icon: const Icon(Icons.refresh_rounded),
+                                            icon: const Icon(
+                                              Icons.refresh_rounded,
+                                            ),
                                             label: const Text('Retry playback'),
                                           ),
                                         ],
@@ -1426,7 +1433,9 @@ class _LiveRoomSettingsScreenState
                                   name: speaker.name,
                                   avatar: speaker.avatar,
                                   role: speaker.isHost
-                                      ? 'Host · speaking'
+                                      ? (speaker.isMuted
+                                            ? 'Host · muted'
+                                            : 'Host')
                                       : speaker.isForceMuted
                                       ? 'Muted by host'
                                       : speaker.isMuted
@@ -1434,8 +1443,14 @@ class _LiveRoomSettingsScreenState
                                       : 'Speaker · connected',
                                   isHost: speaker.isHost,
                                   isMuted: speaker.isMuted,
-                                  micVolume: _micVolumes[speaker.id] ?? 1,
-                                  volumeEnabled: kIsWeb,
+                                  micVolume:
+                                      _micVolumes[speaker.id] ??
+                                      ref
+                                          .read(liveVoiceProvider.notifier)
+                                          .speakerVolume(speaker.id),
+                                  volumeEnabled: ref
+                                      .read(liveVoiceProvider.notifier)
+                                      .speakerVolumeSupported,
                                   onMuteToggle: hostState.busy
                                       ? null
                                       : () => _toggleSpeakerMute(speaker),
@@ -1538,7 +1553,8 @@ class _LiveRoomSettingsScreenState
                                         ),
                                         _ToggleSwitch(
                                           value: _callInsEnabled,
-                                          semanticLabel: 'Allow listener call-ins',
+                                          semanticLabel:
+                                              'Allow listener call-ins',
                                           onChanged: (v) => setState(
                                             () => _callInsEnabled = v,
                                           ),
@@ -1989,7 +2005,7 @@ class _SpeakerCard extends StatelessWidget {
                       Text(
                         volumeEnabled
                             ? '${(micVolume * 100).round()}%'
-                            : 'Web only',
+                            : 'Unavailable',
                         style: const TextStyle(
                           fontFamily: CR.font,
                           fontSize: 12,

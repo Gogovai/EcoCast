@@ -593,7 +593,7 @@ class CommentContextMenu extends StatelessWidget {
           if (isHost) ...[
             _MenuAction(
               icon: Icons.block_rounded,
-              label: 'Block User',
+              label: 'Block from room',
               color: AppColors.coralHot,
               onTap: () { Navigator.of(context).pop(); onBlock(); },
             ),

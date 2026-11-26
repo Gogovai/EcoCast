@@ -9,6 +9,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/sheet_chrome.dart';
 import '../../../repositories/comment_repository.dart';
 import '../live_data.dart' show LiveViewerEvent;
+import '../live_host_provider.dart';
 import '../live_room_telemetry_provider.dart';
 import 'comment_models.dart';
 import 'comment_provider.dart';
@@ -36,6 +37,7 @@ class LiveCommentOverlay extends ConsumerStatefulWidget {
     this.bottomOffset = 60,
     this.onReplyToComment,
     this.replyToComment,
+    this.manageSubscription = true,
   });
 
   final int roomId;
@@ -51,6 +53,7 @@ class LiveCommentOverlay extends ConsumerStatefulWidget {
 
   /// The comment currently being replied to (null if not replying).
   final LiveComment? replyToComment;
+  final bool manageSubscription;
 
   @override
   ConsumerState<LiveCommentOverlay> createState() => _LiveCommentOverlayState();
@@ -84,9 +87,11 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     _commentNotifier = ref.read(liveCommentProvider.notifier);
     // Start the comment provider for this room. Deferred: startListening
     // resets provider state, which Riverpod 3 forbids inside initState.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _commentNotifier.startListening(widget.roomId);
-    });
+    if (widget.manageSubscription) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _commentNotifier.startListening(widget.roomId);
+      });
+    }
 
     // Comments persist — no auto-cleanup timer.
     // Listeners scroll up to see history; newest always at bottom.
@@ -99,9 +104,12 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     // it open for the app's lifetime. Deferred post-frame: the notifier
     // writes provider state, which Riverpod 3 forbids inside dispose.
     final commentNotifier = _commentNotifier;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      commentNotifier.stopListening();
-    });
+    final roomId = widget.roomId;
+    if (widget.manageSubscription) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        commentNotifier.stopListening(roomId: roomId);
+      });
+    }
     super.dispose();
   }
 
@@ -309,15 +317,29 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
         isHost: widget.isHost,
         isModerator: widget.isModerator,
         isDark: isDark,
-        onPin: () =>
-            ref.read(liveCommentProvider.notifier).pinComment(comment.id),
-        onUnpin: () => ref.read(liveCommentProvider.notifier).unpinComment(),
-        onDelete: () =>
-            ref.read(liveCommentProvider.notifier).deleteComment(comment.id),
-        onMute: () =>
-            ref.read(liveCommentProvider.notifier).muteUser(comment.authorId),
-        onBlock: () =>
-            ref.read(liveCommentProvider.notifier).blockUser(comment.authorId),
+        onPin: () => _runModeration(
+          'pin comment',
+          () => _commentNotifier.pinComment(comment.id),
+        ),
+        onUnpin: () =>
+            _runModeration('unpin comment', _commentNotifier.unpinComment),
+        onDelete: () => _runModeration(
+          'delete comment',
+          () => _commentNotifier.deleteComment(comment.id),
+        ),
+        onMute: () => _runModeration(
+          'mute user',
+          () => _commentNotifier.muteUser(comment.authorId),
+        ),
+        onBlock: () => _runModeration('block user from the room', () async {
+          if (ref.read(liveHostProvider).busy) {
+            throw StateError('Another room control is in progress.');
+          }
+          await ref.read(liveHostProvider.notifier).blockUser(comment.authorId);
+          if (mounted && ref.read(liveHostProvider).error != null) {
+            throw StateError('Room block was not confirmed.');
+          }
+        }),
         onReply: () => widget.onReplyToComment?.call(comment),
         onCopy: () {
           Clipboard.setData(ClipboardData(text: comment.text));
@@ -337,6 +359,21 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
         },
       ),
     );
+  }
+
+  Future<void> _runModeration(
+    String action,
+    Future<void> Function() perform,
+  ) async {
+    try {
+      await perform();
+    } catch (error) {
+      debugPrint('[live_comment] Could not $action: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not $action. Please try again.')),
+      );
+    }
   }
 
   /// Real moderation-report flow: pick a reason, persist to the

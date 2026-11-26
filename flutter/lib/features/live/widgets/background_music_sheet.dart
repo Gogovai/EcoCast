@@ -12,6 +12,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../live_host_provider.dart'
     if (dart.library.js) '../live_host_provider.dart';
+import '../live_music_file.dart';
 import 'solid_panel.dart';
 
 /// Opens the background music control sheet for a live room host.
@@ -39,30 +40,27 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   String? _customTrackName;
   String? _pendingTrackUrl;
 
-  /// Background music is a loop, not a podcast episode — keep uploads small
-  /// enough to finish while the host is on air.
-  static const int _maxUploadBytes = 25 * 1024 * 1024;
-
-  static const XTypeGroup _audioTypes = XTypeGroup(
-    label: 'Background music',
-    extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg'],
-  );
-
   /// Uploads a track and publishes its URL and controls to the live room.
   Future<void> _uploadTrack() async {
     if (_isUploading) return;
     setState(() => _isUploading = true);
     try {
-      final file = await openFile(acceptedTypeGroups: const [_audioTypes]);
-      if (file == null) return; // Cancelled.
+      final file = await openFile(
+        acceptedTypeGroups: const [liveMusicFileTypes],
+      );
+      if (file == null || !mounted) return;
+      if (await file.length() > liveMusicMaxBytes) {
+        throw StateError('Audio file is too large. Maximum size is 25 MB.');
+      }
 
       final bytes = await file.readAsBytes();
+      if (!mounted) return;
       if (bytes.isEmpty) {
         throw StateError(
           'The selected audio file is empty. Please choose a different file.',
         );
       }
-      if (bytes.length > _maxUploadBytes) {
+      if (bytes.length > liveMusicMaxBytes) {
         throw StateError('Audio file is too large. Maximum size is 25 MB.');
       }
 
@@ -88,6 +86,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
             fileOptions: FileOptions(contentType: _contentTypeFor(extension)),
           );
       final url = client.storage.from('audio').getPublicUrl(path);
+      if (!mounted) return;
       // The object is already uploaded; preserve its URL before asking the
       // independent LiveKit worker to start broadcasting the audio.
       if (mounted) {
@@ -181,9 +180,11 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     // Other live controls use a single-flight guard. If we call while busy
     // it silently does nothing; that used to look like a successful upload.
     for (var retry = 0; retry < 100; retry++) {
+      if (!mounted) return;
       if (!ref.read(liveHostProvider).busy) break;
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
+    if (!mounted) return;
     if (ref.read(liveHostProvider).busy) {
       throw StateError(
         'Another live-room action is still running. Retry the music control.',
@@ -192,6 +193,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     await ref
         .read(liveHostProvider.notifier)
         .setBackgroundAudio(url: url, volume: volume, isPlaying: isPlaying);
+    if (!mounted) return;
     final latest = ref.read(liveHostProvider);
     final error = latest.error;
     if (error != null) throw StateError(error);
@@ -516,9 +518,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                           'The file is saved, but the LiveKit audio publisher '
                           'has not confirmed playback. Retry the same track '
                           'after the audio worker is available.',
-                          style: TextStyle(
-                            color: AppColors.onImageSecondary,
-                          ),
+                          style: TextStyle(color: AppColors.onImageSecondary),
                         ),
                         const SizedBox(height: AppSpacing.s),
                         TextButton.icon(
