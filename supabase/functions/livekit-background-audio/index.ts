@@ -130,7 +130,7 @@ Deno.serve(async (req: Request) => {
       requested_by: user.id,
       room_name: roomName,
       issued_at: Math.floor(Date.now() / 1000),
-      command_id: crypto.randomUUID(),
+      command_id: String(crypto.randomUUID()),
     };
     // Room data packets can be published by any participant with data rights.
     // Use a shared control key because LiveKit Cloud can provision worker
