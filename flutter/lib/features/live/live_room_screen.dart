@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_config.dart';
+import '../../core/router/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/live_host_repository.dart';
@@ -73,6 +74,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   bool _membershipAttemptInProgress = false;
   bool _membershipMayExist = false;
   bool _roomEnded = false;
+  bool _endingRoom = false;
+  VoidCallback? _stopRoomSubscriptions;
   bool _effectiveIsHost = false;
   bool _stageCanPublish = false;
   int? _stageStatusSyncRoomId;
@@ -86,6 +89,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   Timer? _sessionWarningTimer;
   Timer? _sessionEndTimer;
   bool _sessionWarningShown = false;
+  DateTime? _sessionStartedAt;
   late final LiveVoiceNotifier _voice;
   late final LiveRepository _repo;
   LiveRoom? get _room => widget.room ?? _resolvedRoom;
@@ -103,6 +107,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   }
 
   Future<void> _resolveAndEnter() async {
+    if (!mounted) return;
     final generation = ++_entryGeneration;
     _stageCanPublish = false;
     _stageAudioSyncGeneration++;
@@ -119,7 +124,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       }
       final liveRoom = room;
       if (liveRoom == null || liveRoom.id == 0) {
-        if (mounted)
+        if (mounted && generation == _entryGeneration)
           setState(() {
             _failed = true;
             _resolving = false;
@@ -163,8 +168,13 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
       if (_effectiveIsHost) {
         setState(() => _membershipPending = false);
+        _sessionStartedAt ??= liveRoom.startedAt ?? DateTime.now();
         _heartbeat?.cancel();
-        await _repo.heartbeatRoom(liveRoom.id);
+        unawaited(
+          _repo.heartbeatRoom(liveRoom.id).catchError((Object error) {
+            debugPrint('[live_room] initial heartbeat failed: $error');
+          }),
+        );
         _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
           if (mounted && !_roomEnded) {
             _repo.heartbeatRoom(liveRoom.id).catchError((_) {});
@@ -180,7 +190,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       await _connectVoice(liveRoom);
     } catch (e) {
       debugPrint('[live_room] entry failed: $e');
-      if (mounted)
+      if (mounted && generation == _entryGeneration)
         setState(() {
           _failed = true;
           _resolving = false;
@@ -299,10 +309,20 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   }
 
   void _startRoomSubscriptions(LiveRoom room) {
-    ref.read(liveCommentProvider.notifier).startListening(room.id);
-    ref.read(liveReactionProvider.notifier).startListening(room.id);
-    ref.read(liveHostProvider.notifier).startListening(room.id);
-    ref.read(liveRoomTelemetryProvider.notifier).startListening(room.id);
+    final comments = ref.read(liveCommentProvider.notifier);
+    final reactions = ref.read(liveReactionProvider.notifier);
+    final host = ref.read(liveHostProvider.notifier);
+    final telemetry = ref.read(liveRoomTelemetryProvider.notifier);
+    _stopRoomSubscriptions = () {
+      comments.stopListening(roomId: room.id);
+      reactions.stopListening(roomId: room.id);
+      host.stopListening(roomId: room.id);
+      telemetry.stopListening(roomId: room.id);
+    };
+    comments.startListening(room.id);
+    reactions.startListening(room.id);
+    host.startListening(room.id);
+    telemetry.startListening(room.id);
   }
 
   Future<void> _leaveRoomSafely(int roomId) async {
@@ -376,19 +396,12 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   /// participant connected as a listener until unmuted.
   Future<void> _syncStageAudio(LiveStageStatus stage) async {
     _stageCanPublish = stage.isOnStage && !stage.isMuted;
-    if (!mounted ||
-        !_roomVisible ||
-        !_membershipJoined ||
-        _effectiveIsHost) {
+    if (!mounted || !_roomVisible || !_membershipJoined || _effectiveIsHost) {
       return;
     }
 
-    final current = ref.read(liveVoiceProvider);
     final target = _stageCanPublish;
-    // Do not skip stage recovery just because the participant has a
-    // publish grant. A real speaker must also have an enabled, published mic
-    // track; otherwise setPublishEnabled must reconnect and publish it.
-    if (current.isReadyForPublishRole(target, hasRoom: _voice.room != null)) {
+    if (_voice.isReadyForPublishRole(target)) {
       return;
     }
 
@@ -399,7 +412,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       final next = ref.read(liveVoiceProvider);
       if (next.status == LiveVoiceStatus.error) {
         setState(() {
-          _voiceFailureMessage = next.error ??
+          _voiceFailureMessage =
+              next.error ??
               (target
                   ? 'Stage microphone could not be enabled. Please retry audio.'
                   : 'Stage audio permissions could not be updated. Please retry audio.');
@@ -433,19 +447,31 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     _sessionWarningTimer?.cancel();
     _sessionEndTimer?.cancel();
 
-    _sessionWarningTimer = Timer(const Duration(minutes: 115), () {
-      if (mounted && !_roomEnded) {
-        setState(() => _sessionWarningShown = true);
-        _toast('5 minutes remaining in this live session');
-      }
-    });
+    final startedAt = _sessionStartedAt ??= DateTime.now();
+    final remaining = startedAt
+        .add(const Duration(hours: 2))
+        .difference(DateTime.now());
+    final warningDelay = remaining - const Duration(minutes: 5);
+    if (warningDelay > Duration.zero) {
+      _sessionWarningTimer = Timer(warningDelay, () {
+        if (mounted && !_roomEnded) {
+          setState(() => _sessionWarningShown = true);
+          _toast('5 minutes remaining in this live session');
+        }
+      });
+    } else if (remaining > Duration.zero && !_sessionWarningShown) {
+      setState(() => _sessionWarningShown = true);
+    }
 
-    _sessionEndTimer = Timer(const Duration(minutes: 120), () {
-      if (mounted && !_roomEnded) {
-        _toast('The 2-hour live session limit has been reached.');
-        unawaited(_endHostRoom(automatic: true));
-      }
-    });
+    _sessionEndTimer = Timer(
+      remaining.isNegative ? Duration.zero : remaining,
+      () {
+        if (mounted && !_roomEnded) {
+          _toast('The 2-hour live session limit has been reached.');
+          unawaited(_endHostRoom(automatic: true));
+        }
+      },
+    );
   }
 
   @override
@@ -459,31 +485,20 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     _sessionWarningTimer?.cancel();
     _sessionEndTimer?.cancel();
     final roomId = _room?.id;
+    final stopRoomSubscriptions = _stopRoomSubscriptions;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      try {
-        _voice.disconnect();
-      } catch (_) {}
-      try {
-        ref.read(liveCommentProvider.notifier).stopListening();
-      } catch (_) {}
-      try {
-        ref.read(liveReactionProvider.notifier).stopListening();
-      } catch (_) {}
-      try {
-        ref.read(liveHostProvider.notifier).stopListening();
-      } catch (_) {}
-      try {
-        ref.read(liveRoomTelemetryProvider.notifier).stopListening();
-      } catch (_) {}
-      if (roomId != null && roomId != 0 && _membershipMayExist)
-        unawaited(_leaveRoomSafely(roomId));
+      stopRoomSubscriptions?.call();
+      if (roomId != null && roomId != 0) {
+        unawaited(_voice.disconnectRoom(roomId));
+        if (_membershipMayExist) unawaited(_leaveRoomSafely(roomId));
+      }
     });
     super.dispose();
   }
 
   Future<void> _handleExitRequest() async {
     if (!_effectiveIsHost) {
-      Navigator.of(context).pop();
+      _leaveRoomView();
       return;
     }
 
@@ -532,7 +547,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
     if (!mounted || action == null) return;
     if (action == 'leave') {
-      Navigator.of(context).pop();
+      _leaveRoomView();
       return;
     }
 
@@ -562,6 +577,15 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
     );
     if (!mounted || confirmed != true) return;
     await _endHostRoom();
+  }
+
+  void _leaveRoomView() {
+    final navigator = Navigator.of(context);
+    if (ModalRoute.of(context)?.isCurrent == true && navigator.canPop()) {
+      navigator.pop();
+    } else {
+      GoRouter.maybeOf(context)?.go(AppRoutes.live);
+    }
   }
 
   /// Stops server-side Egress and finalizes its mixed audio before the room is
@@ -620,7 +644,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       }
     }
     if (!stopped) {
-      throw StateError('Server recording stop failed after retries: $stopError');
+      throw StateError(
+        'Server recording stop failed after retries: $stopError',
+      );
     }
 
     final data = response.data;
@@ -762,8 +788,17 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
   Future<void> _endHostRoom({bool automatic = false}) async {
     final roomId = _room?.id ?? widget.roomId;
-    if (roomId == null || _roomEnded) return;
+    if (roomId == null || !_effectiveIsHost || _roomEnded || _endingRoom)
+      return;
+    _endingRoom = true;
+    try {
+      await _finishHostRoom(roomId, automatic: automatic);
+    } finally {
+      _endingRoom = false;
+    }
+  }
 
+  Future<void> _finishHostRoom(int roomId, {required bool automatic}) async {
     int? reviewEpisodeId;
     var serverRecordingRecoveryNeeded = false;
     try {
@@ -833,7 +868,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
             _repo.heartbeatRoom(activeRoomId).catchError((_) {});
         }
       });
-      if (automatic) {
+      final start = _sessionStartedAt;
+      if (automatic ||
+          (start != null &&
+              DateTime.now().difference(start) >= const Duration(hours: 2))) {
         _sessionEndTimer = Timer(const Duration(seconds: 30), () {
           if (mounted && !_roomEnded) unawaited(_endHostRoom(automatic: true));
         });
@@ -880,7 +918,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       // opening the editor previously dismissed the editor itself.
       context.pushReplacement(reviewPath);
     } else {
-      Navigator.of(context).pop();
+      _leaveRoomView();
     }
   }
 
@@ -988,7 +1026,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                   child: const Text('Retry'),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: _leaveRoomView,
                   child: const Text('Go Back'),
                 ),
               ],
@@ -1058,9 +1096,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
       ) {
         if (!mounted) return;
         next.whenData((status) {
-          if (status == 'ended' || status == 'ended_by_host') {
+          if (!_roomEnded && (status == 'ended' || status == 'ended_by_host')) {
+            _roomEnded = true;
             _toast('The host has ended the live room.');
-            Navigator.of(context).pop();
+            _leaveRoomView();
           }
         });
       });

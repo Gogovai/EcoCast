@@ -318,6 +318,24 @@ void main() {
     );
   });
 
+  test('an intentionally muted speaker keeps the current connection', () {
+    const mutedSpeaker = LiveVoiceState(
+      status: LiveVoiceStatus.connected,
+      canPublish: true,
+      micEnabled: false,
+    );
+    expect(
+      mutedSpeaker.isReadyForPublishRole(
+        true,
+        hasRoom: true,
+        microphoneRequested: false,
+      ),
+      isTrue,
+    );
+    expect(mutedSpeaker.isReadyForPublishRole(true, hasRoom: true), isFalse);
+    expect(mutedSpeaker.isReadyForPublishRole(false, hasRoom: true), isFalse);
+  });
+
   test('copyWith remote-audio flags update independently', () async {
     const state = LiveVoiceState();
     expect(state.remoteAudioPlaying, isFalse);

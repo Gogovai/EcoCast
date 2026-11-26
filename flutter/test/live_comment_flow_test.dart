@@ -33,6 +33,7 @@ class _ServerEchoCommentRepository implements LiveCommentRepository {
 
   /// When true, sends fail (simulating an RPC / room-rule rejection).
   bool failSends = false;
+  Completer<void>? nextSend;
 
   // Plain broadcast stream (like [SupabaseLiveCommentRepository]) — an
   // `async*` wrapper would attach its listener a microtask late and drop an
@@ -53,6 +54,9 @@ class _ServerEchoCommentRepository implements LiveCommentRepository {
 
   @override
   Future<void> sendComment(int roomId, LiveComment comment) async {
+    final pending = nextSend;
+    nextSend = null;
+    if (pending != null) await pending.future;
     if (failSends) throw const LiveSendException('chat_muted');
     final stored = LiveComment(
       id: 'srv-${++_seq}',
@@ -181,6 +185,51 @@ ProviderContainer _containerFor(_ServerEchoCommentRepository repo) {
 }
 
 void main() {
+  test('an old send failure leaves a new room send in progress', () async {
+    final repo = _ServerEchoCommentRepository();
+    final container = ProviderContainer(
+      overrides: [liveCommentRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(container.dispose);
+    addTearDown(repo.dispose);
+    final notifier = container.read(liveCommentProvider.notifier);
+    notifier.startListening(7);
+    final oldSend = repo.nextSend = Completer<void>();
+    final oldResult = expectLater(
+      _send(container, text: 'old room'),
+      throwsStateError,
+    );
+    notifier.startListening(8);
+    final newSend = repo.nextSend = Completer<void>();
+    final newResult = _send(container, text: 'current room');
+    oldSend.completeError(StateError('offline'));
+    await oldResult;
+    expect(container.read(liveCommentProvider).isSending, isTrue);
+    expect(
+      container.read(liveCommentProvider).comments.single.text,
+      'current room',
+    );
+    newSend.complete();
+    await newResult;
+  });
+
+  test('a remote unpin clears the room banner', () async {
+    final repo = _ServerEchoCommentRepository();
+    final container = ProviderContainer(
+      overrides: [liveCommentRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(container.dispose);
+    addTearDown(repo.dispose);
+    final notifier = container.read(liveCommentProvider.notifier);
+    notifier.startListening(7);
+    final pinned = _comment('srv-pin', 'pinned').copyWith(isPinned: true);
+    repo.pushFromOther(pinned);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(liveCommentProvider).pinnedComment?.id, 'srv-pin');
+    repo.pushFromOther(pinned.copyWith(isPinned: false));
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(liveCommentProvider).pinnedComment, isNull);
+  });
   group('Optimistic send', () {
     test(
       'a sent comment is visible immediately, before the server echo',

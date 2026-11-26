@@ -1454,6 +1454,7 @@ class _ChatSectionState extends State<_ChatSection> {
         ),
       Expanded(
         child: LiveCommentOverlay(
+          manageSubscription: false,
           roomId: widget.room.id,
           currentUserId: widget.userId,
           isHost: widget.isHost,

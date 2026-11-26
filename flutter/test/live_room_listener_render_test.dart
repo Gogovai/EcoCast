@@ -337,6 +337,37 @@ Future<void> _unmount(WidgetTester tester) async {
 }
 
 void main() {
+  for (final creator in [false, true]) {
+    for (final viewport in const [
+      Size(320, 568),
+      Size(390, 844),
+      Size(740, 360),
+      Size(768, 1024),
+      Size(1280, 720),
+    ]) {
+      testWidgets(
+        '${creator ? 'creator' : 'listener'} keeps chat visible at $viewport',
+        (tester) async {
+          await _pumpRoom(
+            tester,
+            repo: _FakeLiveRepository(
+              ownerError: false,
+              ownerId: creator ? 'user-1' : 'host-id',
+            ),
+            viewport: viewport,
+          );
+          final composer = find.text('Say something...');
+          expect(composer, findsOneWidget);
+          final rect = tester.getRect(composer);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(viewport.width));
+          expect(rect.bottom, lessThanOrEqualTo(viewport.height));
+          await _unmount(tester);
+        },
+      );
+    }
+  }
+
   const staleAvatar = 'stale-google-avatar';
   const profileAvatar = 'current-ecocast-avatar';
   Finder avatar(String id) => find.byWidgetPredicate(

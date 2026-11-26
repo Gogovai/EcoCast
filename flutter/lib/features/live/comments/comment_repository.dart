@@ -95,16 +95,24 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
   }
 
   @override
-  Stream<LiveComment> commentStream(int roomId) =>
-      _createCommentStream(roomId);
+  Stream<LiveComment> commentStream(int roomId) => _createCommentStream(roomId);
 
   @override
   Stream<LiveComment> resumeCommentStream(int roomId, {DateTime? after}) =>
       _createCommentStream(roomId, after: after);
 
   Stream<LiveComment> _createCommentStream(int roomId, {DateTime? after}) {
-    final controller = StreamController<LiveComment>.broadcast();
-    _setupCommentChannel(roomId, controller, after: after);
+    final controller = StreamController<LiveComment>();
+    controller.onListen = () {
+      unawaited(
+        _setupCommentChannel(roomId, controller, after: after).catchError((
+          Object error,
+          StackTrace stack,
+        ) {
+          if (controller.hasListener) controller.addError(error, stack);
+        }),
+      );
+    };
     return controller.stream;
   }
 
@@ -123,37 +131,81 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
     return dbDateTime(member?['JoinedAt']) ?? DateTime.now().toUtc();
   }
 
-  /// Replays this listener's room history, then subscribes to inserts and
-  /// updates. A resumed feed uses its last comment timestamp; a new feed
-  /// starts at the listener's active membership time.
+  /// Attach Realtime before fetching history. Queue incoming changes behind
+  /// the snapshot so an older fetch cannot overwrite a newer moderation event.
   Future<void> _setupCommentChannel(
     int roomId,
-    StreamController<LiveComment> controller,
-    {DateTime? after}
-  ) async {
+    StreamController<LiveComment> controller, {
+    DateTime? after,
+  }) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null || controller.isClosed) return;
+    if (uuid == null || !controller.hasListener) return;
 
     final start = after ?? await _membershipStart(uuid);
-    const pageSize = 200;
-    var offset = 0;
-    while (!controller.isClosed) {
+    if (!controller.hasListener) return;
+
+    var pending = Future<void>.value();
+    void enqueue(Future<void> Function() work) {
+      pending = pending
+          .then((_) async {
+            if (controller.hasListener) await work();
+          })
+          .catchError((Object error, StackTrace stack) {
+            if (controller.hasListener) controller.addError(error, stack);
+          });
+    }
+
+    Future<void> replay() async {
+      const columns =
+          '"Id","UserId","Message","MessageType","IsPinned","ReplyToId","CreatedAt","DeletedAt"';
       final page = await _client
           .from('live_room_messages')
-          .select(
-            '"Id","UserId","Message","MessageType","IsPinned","ReplyToId","CreatedAt","DeletedAt"',
-          )
+          .select(columns)
           .eq('RoomId', uuid)
           .gte('"CreatedAt"', start.toUtc().toIso8601String())
-          .order('"CreatedAt"', ascending: true)
-          .range(offset, offset + pageSize - 1);
-      for (final row in page) {
-        await _emitComment(roomId, uuid, controller, row);
+          .order('"CreatedAt"', ascending: false)
+          .limit(200);
+      final room = await _client
+          .from('live_audio_rooms')
+          .select('"PinnedMessageId"')
+          .eq('Id', uuid)
+          .maybeSingle();
+      final pin = room?['PinnedMessageId'] as String?;
+      final history = [
+        for (final row in page.reversed) {...row, 'IsPinned': row['Id'] == pin},
+      ];
+      if (pin != null && !history.any((row) => row['Id'] == pin)) {
+        final pinned = await _client
+            .from('live_room_messages')
+            .select(columns)
+            .eq('Id', pin)
+            .eq('RoomId', uuid)
+            .maybeSingle();
+        if (pinned != null) history.add({...pinned, 'IsPinned': true});
       }
-      if (page.length < pageSize) break;
-      offset += pageSize;
+      for (
+        var offset = 0;
+        offset < history.length && controller.hasListener;
+        offset += 10
+      ) {
+        await Future.wait(
+          history
+              .skip(offset)
+              .take(10)
+              .map((row) => _onCommentUpdated(roomId, uuid, controller, row)),
+        );
+      }
+      final removals = await _client
+          .from('live_comment_removals')
+          .select('message_id')
+          .eq('room_id', uuid)
+          .order('removed_at', ascending: false)
+          .limit(200);
+      for (final row in removals) {
+        _emitRemoval(roomId, controller, row['message_id'] as String?);
+      }
     }
-    if (controller.isClosed) return;
+
     final channel = _client
         .channel('live-comments:$roomId')
         .onPostgresChanges(
@@ -165,11 +217,19 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
             column: 'RoomId',
             value: uuid,
           ),
-          callback: (payload) async {
-            await _emitComment(roomId, uuid, controller, payload.newRecord);
+          callback: (payload) {
+            enqueue(
+              () => _onCommentUpdated(
+                roomId,
+                uuid,
+                controller,
+                payload.newRecord,
+              ),
+            );
           },
         )
-        // UPDATE events handle soft-delete (DeletedAt changes) and pin changes.
+        // Pin changes arrive on the message stream. Removals have a separate
+        // feed because the deleted row is no longer readable.
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
           schema: 'public',
@@ -179,19 +239,58 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
             column: 'RoomId',
             value: uuid,
           ),
-          callback: (payload) async {
-            await _onCommentUpdated(
-              roomId,
-              uuid,
-              controller,
-              payload.newRecord,
+          callback: (payload) {
+            enqueue(
+              () => _onCommentUpdated(
+                roomId,
+                uuid,
+                controller,
+                payload.newRecord,
+              ),
             );
           },
         )
-        .subscribe();
-    controller.onCancel = () {
-      _client.removeChannel(channel);
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'live_comment_removals',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: uuid,
+          ),
+          callback: (payload) {
+            enqueue(
+              () async => _emitRemoval(
+                roomId,
+                controller,
+                payload.newRecord['message_id'] as String?,
+              ),
+            );
+          },
+        )
+        .onSystemEvents((payload) {
+          if (payload is! Map) return;
+          final system = RealtimeSystemPayload.fromJson(
+            Map<String, dynamic>.from(payload),
+          );
+          if (system.extension != 'postgres_changes') return;
+          // A channel join reply precedes actual Postgres registration.
+          // Fetch only once the server confirms it can deliver updates.
+          if (system.status == 'ok') enqueue(replay);
+          if (system.status == 'error' && controller.hasListener) {
+            controller.addError(StateError(system.message));
+            enqueue(replay);
+          }
+        });
+    controller.onCancel = () async {
+      await _client.removeChannel(channel);
     };
+    channel.subscribe((status, error) {
+      if (error != null && controller.hasListener) {
+        controller.addError(error);
+      }
+    });
   }
 
   /// Handles UPDATE events — soft-deletes (DeletedAt != null) and
@@ -206,63 +305,31 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
     if (!controller.hasListener || controller.isClosed) return;
     final deletedAt = record['DeletedAt'];
     if (deletedAt != null) {
-      // Emit a sentinel comment with isLeave=true to signal deletion.
-      controller.add(
-        LiveComment(
-          id: record['Id'] as String? ?? '',
-          roomId: roomId,
-          authorId: '',
-          authorName: '',
-          authorAvatar: '',
-          authorRole: CommentAuthorRole.system,
-          text: '',
-          timestamp: DateTime.now(),
-          isLeave: true, // Sentinel: signals deletion to the provider.
-        ),
-      );
+      _emitRemoval(roomId, controller, record['Id'] as String?);
       return;
     }
-    // Pin state change — re-emit the comment with updated pin flag so
-    // other clients see the pin/unpin without requiring a room re-entry.
-    final isPinned = record['IsPinned'] as bool? ?? false;
-    final userId = record['UserId'] as String?;
-    if (userId == null) return;
-    try {
-      final profile = await _client
-          .from('profiles')
-          .select('display_name,avatar_url')
-          .eq('id', userId)
-          .maybeSingle();
-      final member = await _client
-          .from('live_room_members')
-          .select('"Role"')
-          .eq('RoomId', roomUuid)
-          .eq('UserId', userId)
-          .isFilter('"LeftAt"', null)
-          .limit(1)
-          .maybeSingle();
-      final role = member?['Role'] as String?;
-      controller.add(
-        LiveComment(
-          id: record['Id'] as String? ?? '',
-          roomId: roomId,
-          authorId: userId,
-          authorName: profile?['display_name'] as String? ?? 'Listener',
-          authorAvatar: photoIdFromUrl(profile?['avatar_url'] as String? ?? ''),
-          authorRole: switch (role) {
-            'host' || 'co_host' => CommentAuthorRole.host,
-            'moderator' => CommentAuthorRole.moderator,
-            _ => CommentAuthorRole.viewer,
-          },
-          text: record['Message'] as String? ?? '',
-          timestamp: dbDateTime(record['CreatedAt']) ?? DateTime.now(),
-          isPinned: isPinned,
-          replyToId: record['ReplyToId'] as String?,
-        ),
-      );
-    } catch (_) {
-      // A failed lookup must never break the comment stream.
-    }
+    await _emitComment(roomId, roomUuid, controller, record);
+  }
+
+  void _emitRemoval(
+    int roomId,
+    StreamController<LiveComment> controller,
+    String? id,
+  ) {
+    if (id == null || !controller.hasListener) return;
+    controller.add(
+      LiveComment(
+        id: id,
+        roomId: roomId,
+        authorId: '',
+        authorName: '',
+        authorAvatar: '',
+        authorRole: CommentAuthorRole.system,
+        text: '',
+        timestamp: DateTime.now(),
+        isLeave: true,
+      ),
+    );
   }
 
   Future<void> _emitComment(
@@ -313,6 +380,7 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
           }
         }
       }
+      if (!controller.hasListener) return;
       controller.add(
         LiveComment(
           id: record['Id'] as String? ?? '',
@@ -384,25 +452,25 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
   @override
   Future<void> setPinned(int roomId, String commentId, bool pinned) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
-    await _client
-        .from('live_room_messages')
-        .update({'IsPinned': pinned})
-        .eq('"Id"', commentId);
-    await _client
-        .from('live_audio_rooms')
-        .update({'PinnedMessageId': pinned ? commentId : null})
-        .eq('"Id"', uuid);
+    if (uuid == null) throw const LiveSendException('room_not_found');
+    await _client.rpc(
+      'set_live_comment_pin',
+      params: {
+        'p_room_id': uuid,
+        'p_message_id': commentId,
+        'p_pinned': pinned,
+      },
+    );
   }
 
   @override
   Future<void> deleteComment(int roomId, String commentId) async {
-    // Soft delete: RLS reads already filter `DeletedAt IS NULL`, and the
-    // realtime publication won't rebroadcast the row once deleted.
-    await _client
-        .from('live_room_messages')
-        .update({'DeletedAt': DateTime.now().toUtc()})
-        .eq('"Id"', commentId);
+    final uuid = await _roomUuidByPublicId(roomId);
+    if (uuid == null) throw const LiveSendException('room_not_found');
+    await _client.rpc(
+      'remove_live_comment',
+      params: {'p_room_id': uuid, 'p_message_id': commentId},
+    );
   }
 
   @override
@@ -523,17 +591,16 @@ class LiveSendException implements Exception {
     'room_not_found' => 'This live room no longer exists.',
     'not_live' => 'The live room is no longer active.',
     'not_member' => 'You must join the room before sending messages.',
+    'send_in_progress' => 'Your previous message is still sending.',
     'banned' => 'You have been banned from this room.',
     'muted' => 'The host has muted you in this room.',
     'chat_muted' => 'Chat is muted by the host.',
     'slow_mode' =>
       'Slow mode is active. Please wait before sending another message.',
-    'chat_restricted' =>
-      'You cannot send messages in this chat mode.',
+    'chat_restricted' => 'You cannot send messages in this chat mode.',
     'followers_only' =>
       'This room is followers-only. Follow the host to send messages.',
-    'subscribers_only' =>
-      'This room is subscribers-only. Subscribe to the creator to send messages.',
+    'subscribers_only' => 'This room is subscribers-only. Subscribe to the creator to send messages.',
     'reply_cross_room' => 'The message you are replying to was not found.',
     _ => 'Could not send: $reason',
   };

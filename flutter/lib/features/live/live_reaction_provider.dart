@@ -38,12 +38,15 @@ class LiveReactionState {
 class LiveReactionNotifier extends Notifier<LiveReactionState> {
   StreamSubscription<List<LiveReaction>>? _sub;
   int _roomId = 0;
+  int _session = 0;
 
   @override
   LiveReactionState build() {
     // Riverpod 3 Notifiers have no dispose hook — guarantee cleanup if this
     // notifier is ever recreated/invalidated.
     ref.onDispose(() {
+      _session++;
+      _roomId = 0;
       _sub?.cancel();
       _sub = null;
     });
@@ -55,22 +58,29 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
     if (_sub != null && _roomId == roomId) return;
     stopListening();
     _roomId = roomId;
+    final session = _session;
     _sub = ref
         .read(reactionRepositoryProvider)
         .reactionStream(roomId)
-        .listen(_onBatch);
+        .listen(
+          (batch) {
+            if (ref.mounted && session == _session) _onBatch(batch);
+          },
+          onError: (Object error, StackTrace stack) {
+            debugPrint('[live_reaction] stream failed: $error');
+          },
+        );
   }
 
   /// Cancel the subscription and reset state (e.g. when leaving the room).
-  void stopListening() {
+  void stopListening({int? roomId}) {
+    if (roomId != null && roomId != _roomId) return;
+    _session++;
+    _roomId = 0;
     _sub?.cancel();
     _sub = null;
-    try {
-      if (state.counts.isNotEmpty || state.pending.isNotEmpty) {
-        state = const LiveReactionState();
-      }
-    } catch (_) {
-      // Provider already disposed — subscription is cancelled, nothing to do.
+    if (ref.mounted && (state.counts.isNotEmpty || state.pending.isNotEmpty)) {
+      state = const LiveReactionState();
     }
   }
 
@@ -88,10 +98,10 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
     );
   }
 
-  /// Send one reaction of [type] (fires on the repository, returns via the
-  /// stream — no optimistic UI state to desync).
+  /// Show local feedback immediately and undo it if persistence fails.
   void send(ReactionType type) {
-    if (_roomId == 0) return;
+    if (!ref.mounted || _roomId == 0) return;
+    final session = _session;
     final reaction = LiveReaction(
       id: DateTime.now().microsecondsSinceEpoch,
       type: type,
@@ -109,7 +119,8 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
 
     ref.read(reactionRepositoryProvider).sendReaction(_roomId, type).catchError(
       (Object error, StackTrace stack) {
-        debugPrint('[live_reaction] send failed: $error\n$stack');
+        debugPrint('[live_reaction] send failed: $error');
+        if (!ref.mounted || session != _session) return;
         final updatedCounts = Map<ReactionType, int>.from(state.counts);
         final current = updatedCounts[type] ?? 0;
         if (current <= 1) {
@@ -117,7 +128,12 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
         } else {
           updatedCounts[type] = current - 1;
         }
-        state = state.copyWith(counts: updatedCounts);
+        state = state.copyWith(
+          counts: updatedCounts,
+          pending: state.pending
+              .where((item) => !identical(item, reaction))
+              .toList(),
+        );
       },
     );
   }
