@@ -16,12 +16,16 @@ The worker requires these **server-side** environment variables:
 - `LIVEKIT_URL`
 - `LIVEKIT_API_KEY`
 - `LIVEKIT_API_SECRET`
+- `ECOCAST_AUDIO_CONTROL_SECRET`
 
 The worker accepts only HMAC-signed control envelopes from EcoCast's
 `livekit-background-audio` Edge Function. It verifies the signature, issue
 time, command ID, room name, and owner identity; accepts audio URLs only from
 the project's public `audio` bucket; rejects redirects; and caps downloads
-at 25 MB. The worker and Edge Function must use the same LiveKit API secret.
+at 25 MB. Set the same `ECOCAST_AUDIO_CONTROL_SECRET` in LiveKit Cloud and
+Supabase. This is a separate signing key shared only by the worker and the
+Edge Function. LiveKit Cloud can provision different API credentials for the
+worker, even when both services use the same project.
 Do not place secrets in Flutter configuration, commit them to Git, or paste
 them into chat.
 
@@ -61,6 +65,7 @@ The `livekit-background-audio` function requires:
 - `LIVEKIT_URL`
 - `LIVEKIT_API_KEY`
 - `LIVEKIT_API_SECRET`
+- `ECOCAST_AUDIO_CONTROL_SECRET`
 
 Deploy this function **only after** the matching signed-command worker is
 deployed and healthy. The currently deployed function version must not be

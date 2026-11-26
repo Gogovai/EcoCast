@@ -72,7 +72,7 @@ class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
             with open(track, "wb"):
                 pass
             with (
-                patch.dict(os.environ, {"LIVEKIT_API_SECRET": "test-secret"}),
+                patch.dict(os.environ, {"ECOCAST_AUDIO_CONTROL_SECRET": "test-secret", "LIVEKIT_API_SECRET": "different-livekit-secret"}),
                 patch("agent._download_audio", new=AsyncMock(return_value=track)),
                 patch("agent.BackgroundAudioPlayer", return_value=player),
                 patch("agent._announce_audio_publisher", new=announce_started),
@@ -81,6 +81,25 @@ class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
                 try:
                     await asyncio.wait_for(started.wait(), timeout=3)
                     self.assertFalse(session.done())
+                    handler = next(event[2] for event in events if event[:2] == ("handler", "data_received"))
+                    payload = json.dumps({
+                        "type": "ecocast.background_audio",
+                        "action": "volume",
+                        "url": metadata["url"],
+                        "volume": 0.2,
+                        "requested_by": metadata["owner_id"],
+                        "room_name": metadata["room_id"],
+                        "issued_at": int(time.time()),
+                        "command_id": "test-volume",
+                    })
+                    handler(json.dumps({
+                        "type": "ecocast.background_audio_command",
+                        "payload": payload,
+                        "signature": hmac.new(b"test-secret", payload.encode(), hashlib.sha256).hexdigest(),
+                    }).encode())
+                    await asyncio.sleep(0)
+                    self.assertIn(("metadata", _publisher_metadata("playing", "test-volume")), events)
+                    player.play.assert_called_once()
                     disconnect = next(event[2] for event in events if event[:2] == ("handler", "disconnected"))
                     disconnect(None)
                     await asyncio.wait_for(session, timeout=3)

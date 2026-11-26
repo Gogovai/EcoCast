@@ -246,7 +246,7 @@ async def entrypoint(ctx: JobContext) -> None:
     initial_command_id = metadata.get("command_id")
     if not isinstance(initial_command_id, str) or not initial_command_id:
         initial_command_id = None
-    control_secret = os.environ.get("LIVEKIT_API_SECRET", "")
+    control_secret = os.environ.get("ECOCAST_AUDIO_CONTROL_SECRET") or os.environ.get("LIVEKIT_API_SECRET", "")
     try:
         initial_volume = float(metadata.get("volume", 0.35))
     except (TypeError, ValueError):
@@ -261,7 +261,7 @@ async def entrypoint(ctx: JobContext) -> None:
         logger.error("Refusing background audio dispatch without a room name")
         return
     if not control_secret:
-        logger.error("LIVEKIT_API_SECRET is unavailable; refusing unsigned room controls")
+        logger.error("Background audio signing key is unavailable; refusing unsigned room controls")
         return
 
     # Join the room before network I/O. A slow Storage download must not leave
