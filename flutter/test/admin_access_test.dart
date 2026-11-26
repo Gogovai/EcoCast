@@ -19,7 +19,9 @@ const _creator = AppUser(
 
 class _Auth extends AuthUserNotifier {
   @override
-  Stream<AppUser?> build() => Stream.value(_creator);
+  Stream<AppUser?> build() => const Stream.empty();
+
+  void signIn() => state = const AsyncData(_creator);
 }
 
 class _Admin extends Fake implements AdminRepository {
@@ -44,7 +46,8 @@ Future<void> _open(WidgetTester tester, _Admin admin, String path) async {
     ],
   );
   addTearDown(container.dispose);
-  await tester.runAsync(() => container.read(authUserProvider.future));
+  (container.read(authUserProvider.notifier) as _Auth).signIn();
+  expect(container.read(authUserProvider).value, _creator);
   final router = container.read(appRouterProvider);
   router.go(path);
   await tester.pumpWidget(
@@ -63,6 +66,7 @@ void main() {
     await _open(tester, _Admin(), AppRoutes.admin);
     await tester.pumpAndSettle();
     expect(find.text('Platform Administration'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Broadcast'), 180);
     expect(find.text('Broadcast'), findsOneWidget);
   });
 
