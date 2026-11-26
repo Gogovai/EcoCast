@@ -10,7 +10,9 @@ import tempfile
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-from agent import _announce_audio_publisher, _can_reuse_audio_file, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _publisher_metadata, _wrap_async_data_handler, entrypoint
+from livekit import rtc
+
+from agent import PlaybackSettings, _announce_audio_publisher, _can_reuse_audio_file, _decode_packet, _decode_signed_command, _is_allowed_audio_url, _music_frames, _publisher_metadata, _wrap_async_data_handler, entrypoint
 
 
 class _FakeLocalParticipant:
@@ -70,7 +72,7 @@ class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
             with open(track, "wb"):
                 pass
             with (
-                patch.dict(os.environ, {"LIVEKIT_API_SECRET": "test-secret"}),
+                patch.dict(os.environ, {"ECOCAST_AUDIO_CONTROL_SECRET": "test-secret", "LIVEKIT_API_SECRET": "different-livekit-secret"}),
                 patch("agent._download_audio", new=AsyncMock(return_value=track)),
                 patch("agent.BackgroundAudioPlayer", return_value=player),
                 patch("agent._announce_audio_publisher", new=announce_started),
@@ -79,6 +81,25 @@ class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
                 try:
                     await asyncio.wait_for(started.wait(), timeout=3)
                     self.assertFalse(session.done())
+                    handler = next(event[2] for event in events if event[:2] == ("handler", "data_received"))
+                    payload = json.dumps({
+                        "type": "ecocast.background_audio",
+                        "action": "volume",
+                        "url": metadata["url"],
+                        "volume": 0.2,
+                        "requested_by": metadata["owner_id"],
+                        "room_name": metadata["room_id"],
+                        "issued_at": int(time.time()),
+                        "command_id": "test-volume",
+                    })
+                    handler(json.dumps({
+                        "type": "ecocast.background_audio_command",
+                        "payload": payload,
+                        "signature": hmac.new(b"test-secret", payload.encode(), hashlib.sha256).hexdigest(),
+                    }).encode())
+                    await asyncio.sleep(0)
+                    self.assertIn(("metadata", _publisher_metadata("playing", "test-volume")), events)
+                    player.play.assert_called_once()
                     disconnect = next(event[2] for event in events if event[:2] == ("handler", "disconnected"))
                     disconnect(None)
                     await asyncio.wait_for(session, timeout=3)
@@ -142,6 +163,42 @@ class PublisherStartupTests(unittest.IsolatedAsyncioTestCase):
                 "ecocast_audio_state": "paused",
             },
         )
+
+
+class MusicFrameTests(unittest.IsolatedAsyncioTestCase):
+    async def test_volume_scales_current_decoder_without_restarting_track(self):
+        decodes = []
+
+        async def decode(path):
+            decodes.append(path)
+            for level in (1200, 2000, 3000):
+                yield rtc.AudioFrame(level.to_bytes(2, "little", signed=True), 48000, 1, 1)
+
+        settings = PlaybackSettings(1.0, "initial")
+        with patch("agent.audio_frames_from_file", decode):
+            frames = _music_frames("track.wav", settings)
+            try:
+                self.assertEqual(list((await anext(frames)).data), [1200])
+                settings.volume = 0.5
+                self.assertEqual(list((await anext(frames)).data), [1000])
+                settings.volume = 0.0
+                self.assertEqual(list((await anext(frames)).data), [0])
+                self.assertEqual(decodes, ["track.wav"])
+                settings.volume = 1.0
+                self.assertEqual(list((await anext(frames)).data), [1200])
+                self.assertEqual(decodes, ["track.wav", "track.wav"])
+            finally:
+                await frames.aclose()
+
+    async def test_empty_decoder_fails_without_looping(self):
+        async def decode(_path):
+            for frame in ():
+                yield frame
+
+        with patch("agent.audio_frames_from_file", decode):
+            frames = _music_frames("invalid.mp3", PlaybackSettings(1.0, None))
+            with self.assertRaisesRegex(ValueError, "no decodable audio"):
+                await anext(frames)
 
 
 class CachedTrackTests(unittest.TestCase):

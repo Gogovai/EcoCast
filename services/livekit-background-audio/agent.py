@@ -13,13 +13,18 @@ import math
 import os
 import tempfile
 import time
+from collections.abc import AsyncIterator
+from contextlib import aclosing
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 from urllib.parse import unquote, urlsplit
 
 import httpx
-from livekit import agents, rtc
-from livekit.agents import AgentServer, JobContext, cli, BackgroundAudioPlayer, AudioConfig
+import numpy as np
+from livekit import rtc
+from livekit.agents import AgentServer, JobContext, cli, BackgroundAudioPlayer
+from livekit.agents.utils.audio import audio_frames_from_file
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("ecocast-background-audio")
@@ -130,7 +135,7 @@ def _decode_signed_command(packet: Any, secret: str) -> dict[str, Any] | None:
             return None
         if not math.isfinite(volume) or not 0.0 <= volume <= 1.0:
             return None
-    if action == "play" and not _is_allowed_audio_url(command.get("url")):
+    if action in {"play", "volume"} and not _is_allowed_audio_url(command.get("url")):
         return None
     return command
 
@@ -202,6 +207,32 @@ async def _download_audio(url: str) -> str:
         except OSError:
             pass
         raise
+
+@dataclass
+class PlaybackSettings:
+    volume: float
+    command_id: str | None
+
+
+async def _music_frames(path: str, settings: PlaybackSettings) -> AsyncIterator[rtc.AudioFrame]:
+    while True:
+        decoded_audio = False
+        async with aclosing(audio_frames_from_file(path)) as frames:
+            async for frame in frames:
+                decoded_audio = True
+                volume = settings.volume
+                if volume == 1:
+                    yield frame
+                    continue
+                samples = (np.asarray(frame.data) * volume).astype(np.int16)
+                yield rtc.AudioFrame(
+                    samples.tobytes(), frame.sample_rate, frame.num_channels,
+                    frame.samples_per_channel,
+                )
+        if not decoded_audio:
+            raise ValueError("The background music file contains no decodable audio")
+
+
 @server.rtc_session(agent_name="ecocast-background-audio")
 async def entrypoint(ctx: JobContext) -> None:
     try:
@@ -215,7 +246,7 @@ async def entrypoint(ctx: JobContext) -> None:
     initial_command_id = metadata.get("command_id")
     if not isinstance(initial_command_id, str) or not initial_command_id:
         initial_command_id = None
-    control_secret = os.environ.get("LIVEKIT_API_SECRET", "")
+    control_secret = os.environ.get("ECOCAST_AUDIO_CONTROL_SECRET") or os.environ.get("LIVEKIT_API_SECRET", "")
     try:
         initial_volume = float(metadata.get("volume", 0.35))
     except (TypeError, ValueError):
@@ -230,7 +261,7 @@ async def entrypoint(ctx: JobContext) -> None:
         logger.error("Refusing background audio dispatch without a room name")
         return
     if not control_secret:
-        logger.error("LIVEKIT_API_SECRET is unavailable; refusing unsigned room controls")
+        logger.error("Background audio signing key is unavailable; refusing unsigned room controls")
         return
 
     # Join the room before network I/O. A slow Storage download must not leave
@@ -262,12 +293,10 @@ async def entrypoint(ctx: JobContext) -> None:
 
         player = BackgroundAudioPlayer()
         await player.start(room=ctx.room)
-        playback = player.play(
-            AudioConfig(initial_path, volume=max(0.0, min(1.0, initial_volume))),
-            loop=True,
-        )
+        settings = PlaybackSettings(max(0.0, min(1.0, initial_volume)), initial_command_id)
+        playback = player.play(_music_frames(initial_path, settings))
         playback_task = asyncio.create_task(
-            _wait_for_playback(playback, ctx.room, initial_command_id)
+            _wait_for_playback(playback, ctx.room, settings)
         )
         # Give the decoder a short window to fail before the Edge Function
         # receives a "playing" acknowledgement. A published track alone is
@@ -280,7 +309,6 @@ async def entrypoint(ctx: JobContext) -> None:
         command_lock = asyncio.Lock()
 
         async def apply_command(packet: Any, *_: Any) -> None:
-            nonlocal playback, playback_task, current_path, current_url
             # LiveKit may deliver several room-data callbacks concurrently.
             # Serialize state transitions so two play commands cannot race
             # while replacing the active track or deleting temporary files.
@@ -288,7 +316,7 @@ async def entrypoint(ctx: JobContext) -> None:
                 await _apply_command_serial(packet)
 
         async def _apply_command_serial(packet: Any) -> None:
-            nonlocal playback, playback_task, current_path, current_url
+            nonlocal playback, playback_task, current_path, current_url, settings
             command = _decode_signed_command(packet, control_secret)
             if (
                 not command
@@ -313,43 +341,21 @@ async def entrypoint(ctx: JobContext) -> None:
                 await _set_publisher_state(ctx.room, "paused", command_id)
                 logger.info("Background audio paused")
                 return
-            if action == "volume":
-                # Reuse the already downloaded file. Re-downloading and decoding
-                # the entire song on every slider movement caused audible gaps
-                # and made the volume control feel unresponsive.
-                if playback is None or not current_path or not os.path.isfile(current_path):
-                    await _set_publisher_state(ctx.room, "error", command_id)
-                    logger.error("Cannot update background audio volume without an active track")
-                    return
-                try:
-                    volume = float(command.get("volume", 0.35))
-                except (TypeError, ValueError):
-                    return
-                if not 0.0 <= volume <= 1.0:
-                    return
-                if playback_task is not None:
-                    playback_task.cancel()
-                    await asyncio.gather(playback_task, return_exceptions=True)
-                playback.stop()
-                playback = player.play(AudioConfig(current_path, volume=volume), loop=True)
-                playback_task = asyncio.create_task(
-                    _wait_for_playback(playback, ctx.room, command_id)
-                )
-                await asyncio.sleep(0.25)
-                if playback_task.done():
-                    await _set_publisher_state(ctx.room, "error", command_id)
-                    logger.error("Background audio volume update failed during restart")
-                    return
+            url = command["url"]
+            volume = float(command["volume"])
+            if (
+                action == "volume" and url == current_url
+                and playback_task is not None and not playback_task.done()
+            ):
+                # Scale subsequent frames on the current track without seeking.
+                settings.volume = volume
+                settings.command_id = command_id
                 await _set_publisher_state(ctx.room, "playing", command_id)
                 logger.info("Background audio volume updated")
                 return
-            if action != "play":
-                return
-            url = command.get("url")
+            # The saved room state can lag the worker after a disconnect. A
+            # volume command for a paused or different track restores playback.
             try:
-                volume = float(command.get("volume", 0.35))
-                if not 0.0 <= volume <= 1.0:
-                    return
                 new_path = (
                     current_path
                     if _can_reuse_audio_file(url, current_url, current_path)
@@ -363,9 +369,10 @@ async def entrypoint(ctx: JobContext) -> None:
                 playback_task.cancel()
                 await asyncio.gather(playback_task, return_exceptions=True)
             playback.stop()
-            playback = player.play(AudioConfig(new_path, volume=volume), loop=True)
+            settings = PlaybackSettings(volume, command_id)
+            playback = player.play(_music_frames(new_path, settings))
             playback_task = asyncio.create_task(
-                _wait_for_playback(playback, ctx.room, command_id)
+                _wait_for_playback(playback, ctx.room, settings)
             )
             await asyncio.sleep(0.75)
             if playback_task.done():
@@ -419,7 +426,7 @@ async def entrypoint(ctx: JobContext) -> None:
                 pass
 
 async def _wait_for_playback(
-    handle: Any, room: Any, command_id: str | None
+    handle: Any, room: Any, settings: PlaybackSettings
 ) -> None:
     try:
         await handle
@@ -428,14 +435,14 @@ async def _wait_for_playback(
     except Exception:
         logger.exception("Background audio playback failed")
         try:
-            await _set_publisher_state(room, "error", command_id)
+            await _set_publisher_state(room, "error", settings.command_id)
         except Exception:
             logger.exception("Could not report background audio playback failure")
     else:
         # Looping playback should not end unless it was intentionally stopped.
         logger.error("Background audio playback ended unexpectedly")
         try:
-            await _set_publisher_state(room, "error", command_id)
+            await _set_publisher_state(room, "error", settings.command_id)
         except Exception:
             logger.exception("Could not report ended background audio playback")
 

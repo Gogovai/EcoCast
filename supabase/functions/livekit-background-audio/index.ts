@@ -23,6 +23,7 @@ Deno.serve(async (req: Request) => {
     const lkUrl = Deno.env.get("LIVEKIT_URL") ?? "";
     const lkKey = Deno.env.get("LIVEKIT_API_KEY") ?? "";
     const lkSecret = Deno.env.get("LIVEKIT_API_SECRET") ?? "";
+    const controlSecret = Deno.env.get("ECOCAST_AUDIO_CONTROL_SECRET") || lkSecret;
     if (!url || !anon || !service || !lkUrl || !lkKey || !lkSecret) {
       return reply(503, { error: "Server audio integration is not configured." });
     }
@@ -129,15 +130,15 @@ Deno.serve(async (req: Request) => {
       requested_by: user.id,
       room_name: roomName,
       issued_at: Math.floor(Date.now() / 1000),
-      command_id: crypto.randomUUID(),
+      command_id: String(crypto.randomUUID()),
     };
     // Room data packets can be published by any participant with data rights.
-    // Sign the exact payload with the LiveKit API secret so only this trusted
-    // Edge Function can control the background-audio agent.
+    // Use a shared control key because LiveKit Cloud can provision worker
+    // credentials that differ from the Edge Function's LiveKit API key pair.
     const payload = JSON.stringify(command);
     const signingKey = await crypto.subtle.importKey(
       "raw",
-      new TextEncoder().encode(lkSecret),
+      new TextEncoder().encode(controlSecret),
       { name: "HMAC", hash: "SHA-256" },
       false,
       ["sign"],
