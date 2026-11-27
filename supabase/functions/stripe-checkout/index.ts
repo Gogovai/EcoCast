@@ -34,7 +34,8 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: corsHeaders });
 const text = (body: string, status: number) => new Response(body, { status, headers: corsHeaders });
 const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '';
-const appUrl = Deno.env.get('APP_URL') ?? 'https://ecocast.app';
+const appUrl = (Deno.env.get('APP_URL')?.trim() || 'https://ecocast.vercel.app').replace(/\/+$/, '');
+const webhookCrypto = Stripe.createSubtleCryptoProvider();
 
 let stripeClient: Stripe | null = null;
 function getStripe(): Stripe {
@@ -78,36 +79,28 @@ async function createCheckoutSession(
 ): Promise<{ url: string }> {
   const mode = body.mode;
   const stripe = getStripe();
-  const successUrl = `${appUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}`;
-  const cancelUrl = `${appUrl}/payment/cancel`;
+  // The app reloads the account state on return. Fulfillment is webhook-only.
+  const returnUrl = `${appUrl}/#/${mode === 'premium' ? 'profile' : 'wallet'}`;
 
   if (mode === 'coins') {
     const coins = Number(body.coins ?? 0);
-    if (coins <= 0) {
+    if (!Number.isSafeInteger(coins) || coins <= 0) {
       throw new Error('Invalid coin amount');
     }
     const country = String(body.country_code ?? 'US').toUpperCase();
-    // Authoritative price from `coin_packages` + `coin_package_prices` —
-    // never trust the client's amount, otherwise a caller could underpay.
-    const { data: pkg } = await serviceClient
-      .from('coin_packages')
-      .select('"Id","PriceAmount"')
-      .eq('"CoinAmount"', coins)
-      .maybeSingle();
+    // Use the same active offers and regional prices as the wallet.
+    const { data: pkg, error } = await serviceClient
+      .rpc('get_coin_packages', { p_country: country })
+      .eq('CoinAmount', coins)
+      .maybeSingle<{ price: number; currency: string }>();
+    if (error) throw new Error('Coin prices are temporarily unavailable');
     if (!pkg) {
       throw new Error('Unknown coin package');
     }
-    // Native regional price (GHS/NGN/KES/…), falling back to USD.
-    const { data: native } = await serviceClient
-      .from('coin_package_prices')
-      .select('price, currency')
-      .eq('package_id', pkg['Id'])
-      .eq('country_code', country)
-      .maybeSingle();
-    const price = native ? Number(native.price) : Number(pkg['PriceAmount']);
-    const currency = native ? String(native.currency).toLowerCase() : 'usd';
+    const price = Number(pkg.price);
+    const currency = String(pkg.currency).toLowerCase();
     const amountCents = Math.round(price * 100);
-    if (amountCents <= 0) {
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
       throw new Error('Invalid coin package price');
     }
     const session = await stripe.checkout.sessions.create({
@@ -122,8 +115,8 @@ async function createCheckoutSession(
           product_data: { name: `${coins} EcoCast Coins`, description: `Top up ${coins} coins for gifts and tips.` },
         },
       }],
-      success_url: successUrl,
-      cancel_url: cancelUrl,
+      success_url: returnUrl,
+      cancel_url: returnUrl,
     });
     return { url: session.url ?? '' };
   }
@@ -146,8 +139,8 @@ async function createCheckoutSession(
       subscription_data: {
         metadata: { mode: 'premium', yearly: String(yearly), user_id: userId },
       },
-      success_url: successUrl,
-      cancel_url: cancelUrl,
+      success_url: returnUrl,
+      cancel_url: returnUrl,
     });
     return { url: session.url ?? '' };
   }
@@ -271,9 +264,9 @@ Deno.serve(async (req) => {
     let event: Stripe.Event;
     try {
       const payload = await req.text();
-      event = getStripe().webhooks.constructEvent(payload, signature, webhookSecret);
-    } catch (err) {
-      return text(`Webhook signature verification failed: ${(err as Error).message}`, 400);
+      event = await getStripe().webhooks.constructEventAsync(payload, signature, webhookSecret, undefined, webhookCrypto);
+    } catch {
+      return text('Webhook signature verification failed', 400);
     }
     try {
       const result = await handleWebhookEvent(event);
@@ -288,7 +281,7 @@ Deno.serve(async (req) => {
     const token = req.headers.get('authorization')?.replace('Bearer ', '') ?? null;
     const user = await userFromToken(token);
     if (!user) {
-      return Response.json({ error: 'Not authenticated' }, { status: 401 });
+      return json({ error: 'Not authenticated' }, 401);
     }
     if (!stripeSecret) return json({ error: 'Payments are not configured yet.' }, 503);
     const body = await req.json();

@@ -2,14 +2,14 @@
 set -e
 
 # Install Flutter
-git clone https://github.com/flutter/flutter.git -b stable --depth 1 /tmp/flutter
+git clone https://github.com/flutter/flutter.git -b 3.47.2 --depth 1 /tmp/flutter
 export PATH="/tmp/flutter/bin:$PATH"
 
 # Disable analytics
 flutter config --no-analytics
 
 # Get dependencies
-flutter pub get
+flutter pub get --enforce-lockfile
 
 # Credentials: fall back to the EcoCast production project when the Vercel
 # environment variables are unset OR empty. Baking an EMPTY define here

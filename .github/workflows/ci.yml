@@ -170,7 +170,7 @@ jobs:
       - name: Verify mirrored Supabase functions stay identical
         run: |
           set -euo pipefail
-          for name in push-notify stripe-checkout mobile-money-checkout livekit-token livekit-room-recording livekit-background-audio finalize-live-recording livekit-sync-participant-role; do
+          for name in push-notify stripe-checkout mobile-money-checkout livekit-token livekit-room-recording livekit-background-audio finalize-live-recording livekit-sync-participant-role rss-feed; do
             cmp "supabase/functions/$name/index.ts" "flutter/supabase/functions/$name/index.ts"
           done
           # Mirror the shared retry policy too. A missing helper breaks the
@@ -179,6 +179,8 @@ jobs:
               "flutter/supabase/functions/livekit-background-audio/dispatch_retry_policy.mjs"
       - name: Type-check APNs push notification handler
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/push-notify/index.ts
+      - name: Exercise checkout and public RSS handlers
+        run: deno test --allow-env --no-lock --node-modules-dir=auto scripts/test_checkout_and_feed.ts
       - name: Type-check Paystack checkout and webhook
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/mobile-money-checkout/index.ts
       - name: Type-check Stripe checkout and webhook
