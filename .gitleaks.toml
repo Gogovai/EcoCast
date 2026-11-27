@@ -1,0 +1,25 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Exact published Firebase client identifiers and EcoCast Supabase anonymous client key"
+regexTarget = "secret"
+regexes = [
+  '^AIzaSyAmjdLezlCaPgl3glmO08X7N5rA6BQ0WiE$',
+  '^AIzaSyCQ014ZUWsZmTRlT-RSNUNXqzUabjiRCN4$',
+  '^AIzaSyDu_PxdBvMfgJHQq89KLQvn2Pq25l394LI$',
+  '^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ4aHRiYWp1aW10Zm5qYnFoZmppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1Njg0MDgsImV4cCI6MjEwMTE0NDQwOH0\.DDUX42kUvnnFxsWotV5qr1eP6Vc5gXJhF3_EDHeQwio$',
+]
+
+[[rules]]
+id = "uxmagic-api-key"
+description = "UXMagic editor API key assigned directly in configuration"
+keywords = ["uxmagic_api_key"]
+regex = '''(?i)uxmagic_api_key["']?\s*[:=]\s*["']?([a-z0-9_./+=-]{20,})'''
+secretGroup = 1
+
+[[rules]]
+id = "uxmagic-prefixed-key"
+description = "UXMagic credential under any variable name"
+keywords = ["uxm_"]
+regex = '''\buxm_[A-Za-z0-9_-]{25,}'''

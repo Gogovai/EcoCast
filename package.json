@@ -7,7 +7,7 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "node --test scripts/test_web_routes.js scripts/test_audio_dispatch_retry_policy.test.mjs"
+    "test": "node --test scripts/test_web_routes.js scripts/test_audio_dispatch_retry_policy.test.mjs flutter/scripts/check_web_release.test.mjs tools/serve_web.test.js"
   },
   "repository": {
     "type": "git",

@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 
+node scripts/check_web_release.mjs --check-config
+
 # Install Flutter
 git clone https://github.com/flutter/flutter.git -b stable --depth 1 /tmp/flutter
 export PATH="/tmp/flutter/bin:$PATH"
@@ -53,3 +55,4 @@ fi
 flutter build web --release \
   --no-tree-shake-icons \
   "${DEFINES[@]}"
+node scripts/check_web_release.mjs --prepare build/web

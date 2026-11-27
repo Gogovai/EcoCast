@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 
+node flutter/scripts/check_web_release.mjs --check-config
+
 # Install Flutter
 # Keep the local build toolchain aligned with .github/workflows/ci.yml.
 git clone https://github.com/flutter/flutter.git -b 3.47.2 --depth 1 /tmp/flutter
@@ -50,3 +52,4 @@ fi
 flutter build web --release \
   --no-tree-shake-icons \
   "${DEFINES[@]}"
+node scripts/check_web_release.mjs --prepare build/web

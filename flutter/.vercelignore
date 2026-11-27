@@ -22,3 +22,25 @@ coverage
 # Build artifacts other than the web output
 build/*
 !build/web
+
+# Machine-local credentials, sessions and developer tooling
+**/.*
+**/.*/**
+**/*.env
+**/*.pem
+**/*.key
+**/*.p8
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/key.properties
+**/serviceAccount*.json
+**/service-account*.json
+**/*-firebase-adminsdk-*.json
+**/client_secret*.json
+**/application_default_credentials.json
+**/session_*.json
+**/chrome_profile_*/
+**/edge_profile_*/
+**/tmp/
