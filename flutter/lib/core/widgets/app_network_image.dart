@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -41,10 +43,13 @@ class AppNetworkImage extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cacheWidth = constraints.hasBoundedWidth &&
-                constraints.maxWidth > 0
-            ? (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
-                .round()
+        final cacheWidth =
+            constraints.hasBoundedWidth && constraints.maxWidth > 0
+            ? math.max(
+                1,
+                (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
+                    .round(),
+              )
             : null;
 
         return Image.network(
@@ -56,7 +61,10 @@ class AppNetworkImage extends StatelessWidget {
             if (progress == null) return child;
             return const _ImagePlaceholder();
           },
-          errorBuilder: (context, error, stackTrace) => const _ImagePlaceholder(),
+          errorBuilder: (context, error, stackTrace) => ColoredBox(
+            color: AppColors.imagePlaceholder,
+            child: const Center(child: _PlaceholderIcon()),
+          ),
         );
       },
     );
@@ -76,6 +84,12 @@ class _ImagePlaceholderState extends State<_ImagePlaceholder>
     vsync: this,
     duration: const Duration(milliseconds: 1400),
   )..repeat(reverse: true);
+  late final Animation<double> _opacity = _pulse.drive(
+    Tween<double>(
+      begin: 0.35,
+      end: 0.75,
+    ).chain(CurveTween(curve: Curves.easeInOut)),
+  );
 
   @override
   void dispose() {
@@ -89,16 +103,21 @@ class _ImagePlaceholderState extends State<_ImagePlaceholder>
       color: AppColors.imagePlaceholder,
       child: Center(
         child: FadeTransition(
-          opacity: Tween<double>(begin: 0.35, end: 0.75).animate(
-            CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
-          ),
-          child: Icon(
-            Icons.graphic_eq_rounded,
-            color: Colors.white.withValues(alpha: 0.5),
-            size: 28,
-          ),
+          opacity: _opacity,
+          child: const _PlaceholderIcon(),
         ),
       ),
     );
   }
+}
+
+class _PlaceholderIcon extends StatelessWidget {
+  const _PlaceholderIcon();
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    Icons.graphic_eq_rounded,
+    color: Colors.white.withValues(alpha: 0.5),
+    size: 28,
+  );
 }

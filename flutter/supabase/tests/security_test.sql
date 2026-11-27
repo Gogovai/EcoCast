@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(130);
+SELECT plan(134);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -285,6 +285,15 @@ SELECT is(
   1350,
   'paystack: balance unchanged after amount mismatch'
 );
+
+SELECT is(public.complete_paystack_charge('ref_pay_2', NULL) ->> 'reason', 'amount_mismatch',
+  'a missing webhook amount cannot credit coins');
+SELECT is(public.complete_paystack_charge('ref_pay_2', 0) ->> 'reason', 'amount_mismatch',
+  'a zero webhook amount cannot credit coins');
+SELECT is((public.refund_paystack_charge('ref_pay_2') ->> 'coins_reversed')::integer, 0,
+  'refunding a pending purchase closes it without debiting the wallet');
+SELECT is((public.complete_paystack_charge('ref_pay_2', 700) ->> 'already')::boolean, true,
+  'a delayed successful charge cannot credit a refunded purchase');
 
 -- ═════════════════════════════════════════════════════════════════════
 -- D. PAYMENTS — refunds (exactly-once, clamped at zero)

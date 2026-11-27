@@ -50,7 +50,7 @@ supabase secrets set \
   STRIPE_WEBHOOK_SECRET=whsec_... \
   STRIPE_PRICE_PREMIUM_MONTHLY=price_... \
   STRIPE_PRICE_PREMIUM_YEARLY=price_... \
-  APP_URL=https://ecocast.app
+  APP_URL=https://ecocast.vercel.app
 ```
 
 Create the two recurring **Price** objects in the Stripe dashboard for
@@ -84,7 +84,7 @@ In the Stripe dashboard → Developers → Webhooks, add an endpoint:
 https://<project-ref>.supabase.co/functions/v1/stripe-checkout
 ```
 
-Subscribe to **`checkout.session.completed`**, **`charge.refunded`**, **`customer.subscription.created`**, **`customer.subscription.updated`**, and **`customer.subscription.deleted`**, and
+Subscribe to **`checkout.session.completed`**, **`checkout.session.async_payment_succeeded`**, **`charge.refunded`**, **`customer.subscription.created`**, **`customer.subscription.updated`**, and **`customer.subscription.deleted`**, and
 copy the signing secret (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`.
 
 - `checkout.session.completed` → credits coins via
@@ -99,7 +99,8 @@ copy the signing secret (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`.
 
 - Wallet / verification page calls `PaymentRepository.createCoinCheckout` /
   `createPremiumCheckout` → Edge Function returns `{ url }` → opened in the
-  OS browser → Stripe redirects to `APP_URL/payment/success?...`.
+  OS browser. Stripe returns coin purchases to `APP_URL/#/wallet` and
+  premium purchases to `APP_URL/#/profile`.
 - The webhook credits coins or grants Premium on completion; the wallet
   snapshot updates via Realtime.
 - If the function or secrets aren't deployed, the app surfaces
@@ -115,15 +116,15 @@ copy the signing secret (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`.
 ```bash
 supabase secrets set \
   PAYSTACK_SECRET_KEY=sk_live_... \
-  PAYSTACK_WEBHOOK_SECRET=whsec_... \
-  PAYSTACK_FX_GHS=15.2
+  PAYSTACK_FX_GHS="$PAYSTACK_FX_GHS"
 ```
 
 - `PAYSTACK_SECRET_KEY` — the Paystack secret key (also used to sign
   webhooks when `PAYSTACK_WEBHOOK_SECRET` is unset).
 - `PAYSTACK_WEBHOOK_SECRET` — optional; falls back to `PAYSTACK_SECRET_KEY`.
 - `PAYSTACK_FX_GHS` — USD→GHS fallback rate, used **only** when a package
-  has no native price row for the caller's country or GH (default `15.2`).
+  has no GHS price row for the caller's country or Ghana. Configure the rate
+  before offering USD-priced packages through mobile money.
 
 **GHS pricing is resolved server-side too.** The client sends `coins`,
 `provider` (`mtn` | `vodafone` | `tigo`), `phone`, and `country_code` — the
@@ -164,12 +165,14 @@ Events handled:
   amount against the pending `coin_purchases` ledger row (amount mismatch is
   rejected; the charge stays pending) and credits coins **exactly once**
   (already-completed rows are no-ops on replay).
-- `refund.processed` → `refund_paystack_charge` — reverses the credit.
+- A full `refund.processed` reverses the credit or closes a pending purchase.
+  Partial refunds produce a reconciliation warning. The operator must reconcile
+  the coin balance for those refunds.
 
 ### 3.5 Client flow (already implemented)
 
 - Wallet page → `PaymentRepository.createMobileMoneyCheckout` → the function
-  initiates the Paystack charge and writes the pending ledger row, returning
+  writes the pending ledger row and initiates the Paystack charge, returning
   `{ reference }`; the user confirms on the USSD/STK push.
 - The app polls `{ mode: 'status', reference }` (ownership-scoped to the
   initiating user) until success/failure.

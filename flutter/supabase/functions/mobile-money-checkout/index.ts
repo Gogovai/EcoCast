@@ -9,8 +9,8 @@
 //      phone, country_code } with the user's JWT. The GHS price is resolved
 //      from `coin_package_prices` — the native price row for the caller's
 //      country (falling back to the GH row, then USD→FX) — never the
-//      client's amount. A Paystack charge is initiated and a *pending* row
-//      is written to `coin_purchases` so the webhook can verify the amount
+//      client's amount. The pending row is written to `coin_purchases`
+//      before starting the charge so the webhook can verify the amount
 //      and credit exactly-once. Returns { reference } — the user confirms
 //      by entering their PIN on the USSD/STK push.
 //   2. STATUS  — POST { mode:'status', reference } with the user's JWT.
@@ -20,14 +20,14 @@
 //   3. WEBHOOK — Paystack POSTs signed events (no JWT). On `charge.success`
 //      the pending purchase is completed (coins credited) via the
 //      service-role-only `complete_paystack_charge` RPC; on
-//      `refund.processed` the credit is reversed via `refund_paystack_charge`.
+//      full refunds the credit is reversed via `refund_paystack_charge`.
 //
 // Environment secrets (set via `supabase secrets set`):
 //   PAYSTACK_SECRET_KEY        — Paystack secret key (also signs webhooks)
 //   PAYSTACK_WEBHOOK_SECRET    — optional; falls back to PAYSTACK_SECRET_KEY
 //   PAYSTACK_FX_GHS            — USD → GHS fallback rate, used ONLY when a
 //                                package has no native price row for the
-//                                caller's country or GH (default 15.2)
+//                                caller's country or GH
 // ============================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -41,7 +41,7 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: corsHeaders });
 const text = (body: string, status: number) => new Response(body, { status, headers: corsHeaders });
 const webhookSecret = Deno.env.get('PAYSTACK_WEBHOOK_SECRET') ?? paystackSecret;
-const fxGhs = Number(Deno.env.get('PAYSTACK_FX_GHS') ?? '15.2');
+const fxGhs = Number(Deno.env.get('PAYSTACK_FX_GHS'));
 const paystackBase = 'https://api.paystack.co';
 
 const serviceClient = createClient(
@@ -86,35 +86,6 @@ async function paystackJson(path: string, init?: RequestInit) {
   return json;
 }
 
-/// Resolves the GHS price for a coin package. Native regional pricing
-/// (GHS rows in `coin_package_prices`) is preferred: the caller's country
-/// row first, then the GH row, then the USD→FX fallback. Returns GHS
-/// minor units (pesewas).
-async function ghsPriceMinorFor(
-  packageId: string,
-  countryCode: string,
-  usd: number,
-): Promise<number> {
-  const { data: rows } = await serviceClient
-    .from('coin_package_prices')
-    .select('country_code, price')
-    .eq('package_id', packageId)
-    .in('country_code', [countryCode, 'GH']);
-  if (!rows || rows.length === 0) {
-    if (fxGhs <= 0) throw new Error('Paystack FX rate is not configured');
-    return Math.round(usd * fxGhs * 100);
-  }
-  // Prefer the caller's own country row, then Ghana's.
-  const own = rows.find((r) => r.country_code === countryCode);
-  const gh = rows.find((r) => r.country_code === 'GH');
-  const native = Number((own ?? gh)?.price ?? 0);
-  if (native <= 0) {
-    if (fxGhs <= 0) throw new Error('Paystack FX rate is not configured');
-    return Math.round(usd * fxGhs * 100);
-  }
-  return Math.round(native * 100);
-}
-
 /// Creates a pending mobile-money charge. The price is resolved server-side
 /// from `coin_package_prices` (native GHS for the caller's country) with a
 /// USD → GHS FX fallback.
@@ -127,40 +98,26 @@ async function createCharge(
   const provider = String(body.provider ?? '').toLowerCase();
   const phone = String(body.phone ?? '').trim();
   const countryCode = String(body.country_code ?? 'GH').toUpperCase();
-  if (coins <= 0) throw new Error('Invalid coin amount');
+  if (countryCode !== 'GH') throw new Error('Mobile money is available in Ghana only');
+  if (!Number.isSafeInteger(coins) || coins <= 0) throw new Error('Invalid coin amount');
   const paystackProvider = PROVIDER_CODES[provider];
   if (!paystackProvider) throw new Error('Unsupported mobile money provider');
   if (!phone) throw new Error('Phone number is required');
 
-  const { data: pkg } = await serviceClient
-    .from('coin_packages')
-    .select('"Id","PriceAmount"')
-    .eq('"CoinAmount"', coins)
-    .maybeSingle();
+  const { data: pkg, error: priceError } = await serviceClient
+    .rpc('get_coin_packages', { p_country: countryCode })
+    .eq('CoinAmount', coins)
+    .maybeSingle<{ price: number; currency: string }>();
+  if (priceError) throw new Error('Mobile-money prices are temporarily unavailable');
   if (!pkg) throw new Error('Unknown coin package');
+  if (pkg.currency !== 'GHS' && pkg.currency !== 'USD') throw new Error('Unsupported mobile-money price currency');
+  if (pkg.currency === 'USD' && (!Number.isFinite(fxGhs) || fxGhs <= 0)) {
+    throw new Error('Paystack FX rate is not configured');
+  }
+  const amountMinor = Math.round(pkg.price * (pkg.currency === 'USD' ? fxGhs : 1) * 100);
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 100) throw new Error('Invalid mobile-money charge amount');
 
-  const usd = Number(pkg['PriceAmount']);
-  if (usd <= 0) throw new Error('Invalid coin package price');
-  // Minor units of GHS (pesewas). Paystack enforces a 1-unit minimum charge.
-  const amountMinor = await ghsPriceMinorFor(String(pkg['Id']), countryCode, usd);
-  if (amountMinor < 100) throw new Error('Amount is below the minimum charge');
-
-  const charge = await paystackJson('/charge', {
-    method: 'POST',
-    body: JSON.stringify({
-      email,
-      amount: amountMinor,
-      currency: 'GHS',
-      mobile_money: { provider: paystackProvider, phone },
-      metadata: { mode: 'coins', coins, user_id: userId, provider, phone },
-    }),
-  });
-
-  const reference = charge.data?.reference as string | undefined;
-  if (!reference) throw new Error('Paystack did not return a reference');
-
-  // Pending ledger row — the webhook verifies the amount against this before
-  // crediting, and status lookups are scoped to the owning user.
+  const reference = crypto.randomUUID();
   const { data: ledgerResult, error: ledgerError } = await serviceClient.rpc('record_paystack_charge', {
     p_user_id: userId,
     p_coin_amount: coins,
@@ -168,8 +125,22 @@ async function createCharge(
     p_amount_cents: amountMinor,
   });
   if (ledgerError || ledgerResult?.ok !== true) {
-    throw new Error(`Could not safely record the Paystack charge: ${ledgerError?.message ?? ledgerResult?.reason ?? 'unknown ledger error'}`);
+    throw new Error('Could not record the pending mobile-money charge');
   }
+
+  const charge = await paystackJson('/charge', {
+    method: 'POST',
+    body: JSON.stringify({
+      email,
+      reference,
+      amount: amountMinor,
+      currency: 'GHS',
+      mobile_money: { provider: paystackProvider, phone },
+      metadata: { mode: 'coins', coins, user_id: userId, provider, phone },
+    }),
+  });
+
+  if (charge.data?.reference !== reference) throw new Error('Unexpected mobile-money charge reference');
 
   return {
     reference,
@@ -195,6 +166,9 @@ async function handleWebhook(event: { event: string; data: Record<string, unknow
     const reference = data.reference as string | undefined;
     const amount = Number(data.amount ?? 0);
     if (!reference) return { received: true, skipped: 'no_reference' };
+    if (data.currency !== 'GHS' || !Number.isSafeInteger(amount) || amount <= 0) {
+      throw new Error('Unexpected charge currency or amount');
+    }
     const { data: completion, error } = await serviceClient.rpc('complete_paystack_charge', {
       p_reference: reference,
       p_amount_cents: amount,
@@ -205,8 +179,21 @@ async function handleWebhook(event: { event: string; data: Record<string, unknow
 
   if (event.event === 'refund.processed') {
     const tx = data.transaction as Record<string, unknown> | undefined;
-    const reference = (tx?.reference as string | undefined) ?? (data.reference as string | undefined);
-    if (!reference) return { received: true, skipped: 'no_reference' };
+    const reference = data.transaction_reference ?? tx?.reference ?? data.reference;
+    if (typeof reference !== 'string' || !reference) throw new Error('Missing refund transaction reference');
+    const { data: purchase, error: lookupError } = await serviceClient.from('coin_purchases')
+      .select('amount_cents').eq('session_id', reference).eq('provider', 'paystack').maybeSingle();
+    if (lookupError || !purchase) throw new Error('Refund purchase could not be verified');
+    const amount = Number(data.amount);
+    if (data.currency !== 'GHS' || !Number.isSafeInteger(amount) || amount <= 0 || amount > purchase.amount_cents) {
+      throw new Error('Unexpected refund currency or amount');
+    }
+    // The ledger reverses whole coin packs. Preserve the balance for manual
+    // reconciliation when the merchant issues a partial monetary refund.
+    if (amount < purchase.amount_cents) {
+      console.warn('Partial Paystack refund requires reconciliation', reference);
+      return { received: true, skipped: 'partial_refund' };
+    }
     const { data: refund, error } = await serviceClient.rpc('refund_paystack_charge', { p_reference: reference });
     if (error || refund?.ok !== true) throw new Error(`Paystack refund was not recorded: ${error?.message ?? refund?.reason ?? 'unknown ledger error'}`);
     return { received: true };

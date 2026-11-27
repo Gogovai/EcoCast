@@ -71,6 +71,9 @@ function rfc822(d: string | null | undefined): string {
 }
 
 Deno.serve(async (req) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
   const url = new URL(req.url);
   const showParam = url.searchParams.get('show')?.trim() ?? '';
 
@@ -102,7 +105,8 @@ Deno.serve(async (req) => {
   const show = showRow as unknown as Record<string, unknown> | null;
 
   if (showError) {
-    return new Response(`Feed error: ${showError.message}`, { status: 500 });
+    console.error('RSS podcast query failed', showError.code);
+    return new Response('Feed temporarily unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
   if (!show) {
     return new Response('Podcast not found or not published', { status: 404 });
@@ -110,6 +114,7 @@ Deno.serve(async (req) => {
 
   const {
     data: episodes,
+    error: episodesError,
   } = await anon
     .from('episodes')
     .select(
@@ -124,6 +129,11 @@ Deno.serve(async (req) => {
     .not('AudioUrl', 'is', null)
     .order('PublishedAt', { ascending: false })
     .limit(500);
+
+  if (episodesError) {
+    console.error('RSS episode query failed', episodesError.code);
+    return new Response('Feed temporarily unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   const showId = show['PublicId'] as number;
   const showUrl = `${publicBaseUrl}/podcast/${showId}`;
@@ -196,7 +206,7 @@ ${items}
   </channel>
 </rss>`;
 
-  return new Response(xml, {
+  return new Response(req.method === 'HEAD' ? null : xml, {
     status: 200,
     headers: {
       'Content-Type': 'application/rss+xml; charset=UTF-8',

@@ -11,7 +11,7 @@ flutter config --no-analytics
 
 # Get dependencies in flutter subdirectory
 cd flutter
-flutter pub get
+flutter pub get --enforce-lockfile
 
 # Credentials: fall back to the EcoCast production project when the
 # environment variables are unset OR empty. A empty SUPABASE_URL baked into
