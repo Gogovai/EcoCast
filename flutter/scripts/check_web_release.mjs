@@ -51,6 +51,12 @@ export async function checkRelease(root, { prepare = false, env = process.env } 
       const file = path.join(dir, name);
       const location = path.relative(root, file);
       const stat = await lstat(file);
+      // Flutter's Linux toolchain can emit source maps for generated web entry points.
+      if (prepare && stat.isFile() && ['flutter.js.map', 'flutter_bootstrap.js.map', 'main.dart.js.map'].includes(location)
+          && (await lstat(file.slice(0, -4))).isFile()) {
+        await unlink(file);
+        continue;
+      }
       if (prepare && location === '.last_build_id' && stat.isFile() && stat.size <= 64 &&
           /^[a-f0-9]{32}\s*$/i.test(await readFile(file, 'utf8'))) {
         await unlink(file);

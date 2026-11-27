@@ -30,7 +30,7 @@ test('accepts public keys and rejects a privileged value under the public name',
   }
 });
 
-test('prepares only the Flutter build marker and verifies an ordinary release', async t => {
+test('prepares the Flutter build marker and verifies an ordinary release', async t => {
   const root = await fixture(t);
   await writeFile(path.join(root, '.last_build_id'), 'a'.repeat(32));
   await assert.rejects(checkRelease(root), /Forbidden release entry/);
@@ -61,4 +61,17 @@ test('rejects a linked directory in the public artifact', async t => {
   const outside = await fixture(t);
   await symlink(outside, path.join(root, 'linked-assets'), process.platform === 'win32' ? 'junction' : 'dir');
   await assert.rejects(checkRelease(root), /Forbidden release entry/);
+});
+
+test('omits generated Flutter entry point maps from deployment and rejects unexpected maps', async t => {
+  const root = await fixture(t);
+  for (const name of ['flutter.js', 'flutter_bootstrap.js', 'main.dart.js']) {
+    await writeFile(path.join(root, name), 'void 0;');
+    await writeFile(path.join(root, name + '.map'), '{"version":3}');
+  }
+  await assert.rejects(checkRelease(root), /Forbidden release entry/);
+  assert.equal(await checkRelease(root, { prepare: true }), 4);
+  assert.equal(await checkRelease(root), 4);
+  await writeFile(path.join(root, 'unknown.js.map'), '{}');
+  await assert.rejects(checkRelease(root, { prepare: true }), /Forbidden release entry/);
 });
