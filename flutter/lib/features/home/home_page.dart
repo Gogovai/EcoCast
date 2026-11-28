@@ -666,11 +666,12 @@ class _HomePageState extends ConsumerState<HomePage> {
               ),
               HorizontalScroll(
                 children: [
-                  for (final p in state.items)
+                  for (var i = 0; i < state.items.length; i++)
                     PodcastCard(
-                      podcast: p,
-                      onTap: () => _openPodcast(p.id),
-                      onPlay: () => _onCardPlay(p),
+                      podcast: state.items[i],
+                      rank: i + 1,
+                      onTap: () => _openPodcast(state.items[i].id),
+                      onPlay: () => _onCardPlay(state.items[i]),
                     ),
                 ],
               ),
@@ -1263,107 +1264,191 @@ class _LiveRoomCard extends StatelessWidget {
   final bool isDark;
   final VoidCallback onTap;
 
+  static const double _width = 274;
+  static const double _artworkSize = 274;
+  static const double _radius = 20;
+  static const Color _cardBackground = Color(0xFF191B24);
+  static const Color _cardBorder = Color(0xFF49303B);
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Watch ${room.title} live',
+      label: 'Listen to ${room.title} live, hosted by ${room.hostName}',
       button: true,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          width: 200,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
+      child: SizedBox(
+        width: _width,
+        child: Material(
+          color: _cardBackground,
+          borderRadius: BorderRadius.circular(_radius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(_radius),
+                border: Border.all(color: _cardBorder, width: 1.4),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.l),
-                    child: SizedBox(
-                      width: 200,
-                      height: 120,
-                      child: room.hostAvatar.isNotEmpty
-                          ? AppNetworkImage(url: room.hostAvatar)
-                          : ColoredBox(
-                              color: isDark
-                                  ? AppColors.darkSurface
-                                  : Colors.black.withValues(alpha: 0.05),
-                              child: const Icon(
-                                Icons.mic_rounded,
-                                color: AppColors.coral,
-                                size: 40,
+                  SizedBox(
+                    width: _width,
+                    height: _artworkSize,
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(_radius - 1),
+                      ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (room.coverUrl?.isNotEmpty == true)
+                            AppNetworkImage(
+                              url: room.coverUrl!,
+                              fit: BoxFit.cover,
+                            )
+                          else if (room.hostAvatar.isNotEmpty)
+                            AppNetworkImage(
+                              url: room.hostAvatar,
+                              fit: BoxFit.cover,
+                            )
+                          else
+                            const ColoredBox(
+                              color: Color(0xFF292B36),
+                              child: Center(
+                                child: Icon(
+                                  Icons.mic_rounded,
+                                  color: Color(0xFFB17AF4),
+                                  size: 52,
+                                ),
                               ),
                             ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppRadius.l),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Color(0xCC000000)],
-                        ),
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0x12000000),
+                                  Colors.transparent,
+                                  Color(0xB8000000),
+                                ],
+                                stops: [0, .48, 1],
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: 12,
+                            left: 12,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE73342),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Text(
+                                'LIVE',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  letterSpacing: .8,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            bottom: 12,
+                            left: 12,
+                            child: Container(
+                              constraints: const BoxConstraints(maxWidth: 180),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xE6101117),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: .12),
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                room.category.toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  letterSpacing: .7,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  const Positioned(top: 10, left: 10, child: LiveBadge()),
-                  Positioned(
-                    bottom: 10,
-                    left: AppSpacing.m,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 16, 18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const PlatformIcon(
-                          icon: AppIcon(
-                            Icons.people_outline_rounded,
-                            cupertino: CupertinoIcons.person_2,
-                          ),
-                          size: 12,
-                          color: AppColors.onImageSecondary,
-                        ),
-                        const SizedBox(width: 4),
                         Text(
-                          _formatListeners(room.listeners),
+                          room.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontFamily: AppTypography.fontFamily,
-                            fontSize: AppTypography.caption,
-                            color: AppColors.onImageSecondary,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w750,
+                            height: 1.25,
+                            color: Color(0xFFF3F3F7),
                           ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                room.hostName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF9298AA),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.people_alt_rounded,
+                              size: 14,
+                              color: Color(0xFF9298AA),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _formatListeners(room.listeners),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF9298AA),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sPlus),
-              Text(
-                room.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.cardTitle,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              Text(
-                '${room.hostName} · ${room.category}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.caption,
-                  fontWeight: FontWeight.w500,
-                  color: isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1372,9 +1457,9 @@ class _LiveRoomCard extends StatelessWidget {
 
   static String _formatListeners(int count) {
     if (count >= 1000) {
-      return '${(count / 1000).toStringAsFixed(count >= 10000 ? 0 : 1)}K listening';
+      return '${(count / 1000).toStringAsFixed(count >= 10000 ? 0 : 1)}K';
     }
-    return '$count listening';
+    return '$count';
   }
 }
 
