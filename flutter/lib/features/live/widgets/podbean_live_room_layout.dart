@@ -27,7 +27,6 @@ import '../share_provider.dart';
 import 'live_room_background_audio.dart';
 import 'creator_live_control_panel.dart';
 import 'gift_sheet.dart';
-import 'floating_reactions_layer.dart';
 import '../creator/design_tokens.dart';
 
 // ── Design tokens from the UI reference ────────────────────────────────────
@@ -285,19 +284,6 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
                           onCancelStage: _cancelStage,
                           onToggleMic: _toggleMic,
                         ),
-                ),
-              ),
-              // Isolate the animation to a small right-hand painting layer.
-              // Full-screen repainting during reaction frames caused visible
-              // flashes on some Android Chrome GPUs.
-              Positioned(
-                right: 10,
-                bottom: 86,
-                width: 164,
-                height: 280,
-                child: FloatingReactionsLayer(
-                  roomId: widget.room.id,
-                  maxBubbles: 12,
                 ),
               ),
               if (voice.needsAudioUnlock)
