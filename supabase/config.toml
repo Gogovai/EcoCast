@@ -10,6 +10,7 @@
 project_id = "rxhtbajuimtfnjbqhfji"
 
 [auth]
+minimum_password_length = 15
 # Public origin of the web app (used for email links and OAuth redirects).
 site_url = "https://ecocast.vercel.app"
 # Exact URLs Auth is allowed to redirect back to after OAuth (app-side — not
@@ -43,3 +44,6 @@ secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 redirect_uri = ""
 # Supabase's own nonce check is enough for the hosted flow.
 skip_nonce_check = false
+
+[auth.email]
+secure_password_change = true

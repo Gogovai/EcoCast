@@ -1,3 +1,4 @@
+import 'package:ecocast/core/utils/password_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -245,7 +246,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     ),
                     validator: (v) {
                       if (v == null || v.isEmpty) return 'Password is required';
-                      if (v.length < 6) return 'Must be at least 6 characters';
+                      if (!meetsPasswordLength(v)) return passwordLengthError;
                       return null;
                     },
                   ),

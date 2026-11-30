@@ -34,14 +34,19 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Select agent operation
         id: operation
         shell: bash
+        env:
+          REQUESTED_OPERATION: ${{ inputs.operation }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            echo "operation=${{ inputs.operation }}" >> "$GITHUB_OUTPUT"
+            case "$REQUESTED_OPERATION" in
+              create|deploy|status) echo "operation=$REQUESTED_OPERATION" >> "$GITHUB_OUTPUT" ;;
+              *) echo "Unknown agent operation" >&2; exit 1 ;;
+            esac
           elif [[ -f services/livekit-background-audio/livekit.toml ]]; then
             echo "operation=deploy" >> "$GITHUB_OUTPUT"
           else
@@ -50,7 +55,7 @@ jobs:
 
       - name: Create or deploy LiveKit Cloud agent
         id: livekit
-        uses: livekit/deploy-action@v2.12.2
+        uses: livekit/deploy-action@48cc4d2614132f7d67d04d38c62b47ba29c027e0 # v2.12.2
         env:
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
           LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
@@ -66,7 +71,7 @@ jobs:
       # the agent ID. This step is a no-op when the file has not changed.
       - name: Open PR for generated LiveKit agent config
         if: steps.operation.outputs.operation == 'create'
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           add-paths: services/livekit-background-audio/livekit.toml
@@ -81,13 +86,13 @@ jobs:
       # the livekit.toml created above.
       - name: Check out generated agent config
         if: steps.operation.outputs.operation == 'create'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: livekit-agent-config-${{ github.run_id }}
 
       - name: Wait for LiveKit agent readiness
         if: steps.operation.outputs.operation == 'create'
-        uses: livekit/deploy-action@v2.12.2
+        uses: livekit/deploy-action@48cc4d2614132f7d67d04d38c62b47ba29c027e0 # v2.12.2
         env:
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
           LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}

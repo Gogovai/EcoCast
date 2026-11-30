@@ -1,3 +1,4 @@
+import 'package:ecocast/core/utils/password_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -173,7 +174,7 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
               controller: next,
               obscureText: true,
               decoration: const InputDecoration(
-                labelText: 'New password (min 8 characters)',
+                labelText: 'New password (min $minimumPasswordLength characters)',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -191,6 +192,8 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
         ],
       ),
     );
+    final currentPassword = current.text;
+    final newPassword = next.text;
     current.dispose();
     next.dispose();
     if (confirmed != true || !mounted) return;
@@ -198,7 +201,7 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
     setState(() => _busy = true);
     final result = await ref
         .read(settingsProvider.notifier)
-        .changePassword(current.text, next.text);
+        .changePassword(currentPassword, newPassword);
     if (!mounted) return;
     setState(() => _busy = false);
     _toast(context, result.success

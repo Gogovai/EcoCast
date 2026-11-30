@@ -179,7 +179,7 @@ class FcmService {
         if (vapidKey.isEmpty) {
           debugPrint(
             'FcmService: FCM_VAPID_KEY is empty; configure the Firebase Web '
-            'Push public key with --dart-define=FCM_VAPID_KEY=...',
+            'Push public key in the FCM_VAPID_KEY build setting.',
           );
         }
         return await messaging.getToken(

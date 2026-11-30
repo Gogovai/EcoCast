@@ -23,48 +23,94 @@ const MIME = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.wasm': 'application/wasm',
-  '.map': 'application/json; charset=utf-8',
+
   '.webp': 'image/webp',
   '.mp3': 'audio/mpeg',
 };
 
-const server = http.createServer((req, res) => {
-  const urlPath = decodeURIComponent(req.url.split('?')[0]);
-  let filePath = path.join(ROOT, urlPath);
+function isInside(root, candidate) {
+  const relative = path.relative(root, candidate);
+  return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}
 
-  // Contain traversal.
-  if (!filePath.startsWith(ROOT)) {
-    res.writeHead(403);
-    return res.end('Forbidden');
+async function createPreviewServer(directory) {
+  const { privateFileName } = await import('../flutter/scripts/check_web_release.mjs');
+  const root = await fs.promises.realpath(directory);
+
+  async function publishedFile(candidate) {
+    const real = await fs.promises.realpath(candidate);
+    if (!isInside(root, real) || path.relative(root, real).split(path.sep).some(privateFileName)) {
+      throw new Error('Unpublished file');
+    }
+    return real;
   }
 
-  let stat = null;
-  try {
-    stat = fs.statSync(filePath);
-  } catch {
-    stat = null;
-  }
-  if (stat && stat.isDirectory()) filePath = path.join(filePath, 'index.html');
-
-  if (!stat || !fs.existsSync(filePath)) {
-    // SPA fallback.
-    filePath = path.join(ROOT, 'index.html');
-  }
-
-  const ext = path.extname(filePath).toLowerCase();
-  const type = MIME[ext] || 'application/octet-stream';
-  const buf = fs.readFileSync(filePath);
-  res.writeHead(200, {
-    'Content-Type': type,
-    'Content-Length': buf.length,
-    'Cache-Control': 'no-store',
-    // Needed so getUserMedia / LiveKit work from localhost origins.
-    'Cross-Origin-Opener-Policy': 'same-origin',
-    'Cross-Origin-Embedder-Policy': 'credentialless',
+  return http.createServer(async (req, res) => {
+    if (!['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(405, { Allow: 'GET, HEAD' }).end();
+      return;
+    }
+    let urlPath;
+    try {
+      urlPath = decodeURIComponent(req.url.split('?')[0]);
+    } catch {
+      res.writeHead(400).end();
+      return;
+    }
+    const parts = urlPath.split('/').filter(Boolean);
+    if (!urlPath.startsWith('/') || /[\\:\x00-\x1f]/.test(urlPath) || parts.some(privateFileName)) {
+      res.writeHead(404).end();
+      return;
+    }
+    let handle;
+    try {
+      let candidate = path.resolve(root, ...parts);
+      if (!isInside(root, candidate)) throw new Error('Unpublished file');
+      try {
+        candidate = await publishedFile(candidate);
+        if ((await fs.promises.stat(candidate)).isDirectory()) {
+          candidate = await publishedFile(path.join(candidate, 'index.html'));
+        }
+      } catch (error) {
+        if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+        candidate = await publishedFile(path.join(root, 'index.html'));
+      }
+      handle = await fs.promises.open(candidate, 'r');
+      const stat = await handle.stat();
+      if (!stat.isFile()) throw new Error('Unpublished file');
+      res.writeHead(200, {
+        'Content-Type': MIME[path.extname(candidate).toLowerCase()] || 'application/octet-stream',
+        'Content-Length': stat.size,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Embedder-Policy': 'credentialless',
+      });
+      if (req.method === 'HEAD') {
+        await handle.close();
+        res.end();
+      } else {
+        const stream = handle.createReadStream();
+        stream.on('error', () => res.destroy());
+        res.on('close', () => stream.destroy());
+        stream.pipe(res);
+      }
+    } catch {
+      if (handle) await handle.close().catch(() => {});
+      if (res.headersSent) res.destroy();
+      else res.writeHead(404).end();
+    }
   });
-  res.end(buf);
-});
+}
 
-server.listen(PORT, () => {
-  console.log(`serving ${ROOT} at http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  const host = process.env.HOST || '127.0.0.1';
+  createPreviewServer(ROOT).then(server => {
+    server.listen(PORT, host, () => console.log('Serving EcoCast preview on ' + host + ':' + PORT));
+  }).catch(() => {
+    console.error('The Flutter web output directory could not be opened.');
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { createPreviewServer };

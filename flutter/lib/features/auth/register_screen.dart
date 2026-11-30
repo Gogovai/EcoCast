@@ -1,3 +1,4 @@
+import 'package:ecocast/core/utils/password_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -49,9 +50,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       );
       return;
     }
-    if (password.length < 8) {
+    if (!meetsPasswordLength(password)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password must be at least 8 characters')),
+        const SnackBar(content: Text(passwordLengthError)),
       );
       return;
     }
@@ -128,7 +129,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 controller: _passwordController,
                 obscureText: _obscurePassword,
                 style: AuthT.inputText,
-                decoration: AuthT.inputDec(hint: 'At least 8 characters').copyWith(
+                decoration: AuthT.inputDec(hint: passwordLengthHint).copyWith(
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscurePassword ? Icons.visibility_off : Icons.visibility,

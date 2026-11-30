@@ -148,3 +148,21 @@ tool/
 /*.xml
 flutter/schema_dump.sql
 analysis_output.txt
+
+# Additional local credentials and QA profiles
+*.p8
+.npmrc
+.netrc
+_netrc
+.pypirc
+.aws/
+.ssh/
+.gnupg/
+client_secret*.json
+application_default_credentials.json
+service-account*.json
+*-firebase-adminsdk-*.json
+.venv*/
+.freebuff/
+chrome_profile_*/
+edge_profile_*/

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(21);
+SELECT plan(24);
 
 SELECT ok(
   CASE WHEN to_regclass('public."__EFMigrationsHistory"') IS NULL THEN true ELSE NOT (
@@ -259,6 +259,31 @@ SELECT ok(
       AND with_check = 'false'
   ) END,
   'user_roles has an explicit deny-all client policy'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM (VALUES ('anon'), ('authenticated')) AS client(role_name)
+    WHERE has_any_column_privilege(role_name, 'public.bible_scripture_cache', 'INSERT, UPDATE')
+      OR has_table_privilege(role_name, 'public.bible_scripture_cache', 'DELETE, TRUNCATE')
+  ),
+  'clients cannot modify shared scripture cache entries'
+);
+
+SELECT ok(
+  has_table_privilege('anon', 'public.bible_scripture_cache', 'SELECT')
+  AND has_table_privilege('authenticated', 'public.bible_scripture_cache', 'SELECT')
+  AND has_table_privilege('service_role', 'public.bible_scripture_cache', 'INSERT'),
+  'shared cache reads and backend population remain available'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'bible_scripture_cache'
+      AND cmd = 'INSERT' AND roles = ARRAY['service_role']::name[]
+  ),
+  'shared cache insert policy is restricted to the backend'
 );
 
 SELECT * FROM finish();

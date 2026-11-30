@@ -34,7 +34,7 @@ void main() {
     expect(find.text('Enter a valid email address'), findsOneWidget);
   });
 
-  testWidgets('registration rejects passwords shorter than eight characters', (
+  testWidgets('registration rejects passwords shorter than fifteen characters', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -42,12 +42,12 @@ void main() {
     );
     await tester.enterText(find.byType(TextField).at(0), 'Ada Kofi');
     await tester.enterText(find.byType(TextField).at(1), 'ada@example.com');
-    await tester.enterText(find.byType(TextField).at(2), 'short');
+    await tester.enterText(find.byType(TextField).at(2), 'fourteen-chars');
     await tester.ensureVisible(find.text('Create account'));
     await tester.tap(find.text('Create account'));
     await tester.pump();
     expect(
-      find.text('Password must be at least 8 characters'),
+      find.text('Password must be at least 15 characters'),
       findsOneWidget,
     );
   });

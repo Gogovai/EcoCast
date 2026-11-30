@@ -1,3 +1,4 @@
+import 'package:ecocast/core/utils/password_policy.dart';
 /// Shared auth error mapping — used by all auth screens to display
 /// human-readable error messages.
 abstract final class AuthErrors {
@@ -18,7 +19,7 @@ abstract final class AuthErrors {
       return 'Please check your inbox and confirm your email.';
     }
     if (msg.contains('Password should be at least')) {
-      return 'Password must be at least 6 characters.';
+      return '$passwordLengthError.';
     }
     if (msg.contains('New password should be different')) {
       return 'Your new password must be different from the current one.';
