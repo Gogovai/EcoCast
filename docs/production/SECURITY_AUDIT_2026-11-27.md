@@ -24,3 +24,12 @@
 ## Limits
 
 This review examined source, configuration, known public assets and effective database privileges. It cannot establish that an account or computer was never compromised. Provider-side revocation of the removed editor key, historical access attribution, all privileged database function paths, mobile release artifacts and end-to-end Firebase delivery remain unverified. Restricting access protects future reads but cannot invalidate an earlier copy of a credential.
+
+## November 30 follow-up
+
+- Google Cloud now limits the iOS key to the registered EcoCast bundle, the Android key to the verified development package and signing certificate, and the browser key to ten exact web origins including local development. The existing API target restrictions were preserved. Register the Play signing certificate before the first Play release. New preview origins need explicit approval to use this browser key.
+- Supabase now enforces a 15-character minimum for new passwords and recent authentication for password changes. The app validates new passwords consistently and allows existing users to sign in using their original passwords. Hosted leaked-password screening requires Pro.
+- Eight saved-search, search history, listening history and notification routines now execute under the caller's row policies. The hosted RLS event trigger retains its attachment while ordinary client roles have lost direct execution rights. Production reports 109 signed-in-callable and 19 anonymous-callable owner-privileged functions. Those counts overlap. Full behavioral coverage for these routines remains open.
+- The hosted pg_net extension is non-relocatable and owned by Supabase. The project database administrator lacks grant options on its network schema and routines. The repository exposes only public and graphql_public through the Data API. A trusted push-notification function uses the network extension. Changing the provider-owned grants requires provider assistance.
+- Both subscriptions remain on their existing plans. GitHub private branch enforcement and Supabase's hosted breached-password screening are outstanding. Google key restrictions have been verified through the management API. Push delivery on physical devices and UXMagic account-side revocation remain unverified.
+- Scanned all four previously excluded media blobs (823,231,260 bytes) for recognizable private-key and credential markers. No markers matched. The follow-up test run passed all 19 targeted Flutter tests and 18 Node tests.

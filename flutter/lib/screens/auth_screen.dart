@@ -1,3 +1,4 @@
+import 'package:ecocast/core/utils/password_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,7 +21,7 @@ import '../widgets/brand_logo.dart';
 /// Fixes from previous version:
 /// - Social buttons: #282828 bg, 52px height, pill radius (26px)
 /// - Primary CTA: #F5A623 amber, 52px height, pill radius
-/// - Password min length: 8 characters
+/// - New passwords use the shared password policy.
 /// - Password requirements checklist (live)
 /// - Name helper text: "Name shown to others"
 /// - Terms checkbox (required for create account)
@@ -86,7 +87,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           : (!_emailRe.hasMatch(email) ? 'Enter a valid email address' : null);
       _passwordError = password.isEmpty
           ? 'Password is required'
-          : (password.length < 8 ? 'Password must be at least 8 characters' : null);
+          : (isSignUp && !meetsPasswordLength(password) ? passwordLengthError : null);
       _confirmError = isSignUp
           ? (confirm.isEmpty
               ? 'Please confirm your password'
@@ -530,14 +531,14 @@ class _PasswordRequirements extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasMinLength = password.length >= 8;
+    final hasMinLength = meetsPasswordLength(password);
     final hasNumber = RegExp(r'[0-9]').hasMatch(password);
     final hasUppercase = RegExp(r'[A-Z]').hasMatch(password);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _RequirementRow(met: hasMinLength, text: 'At least 8 characters'),
+        _RequirementRow(met: hasMinLength, text: passwordLengthHint),
         const SizedBox(height: 4),
         _RequirementRow(met: hasNumber, text: 'Contains a number'),
         const SizedBox(height: 4),

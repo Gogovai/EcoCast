@@ -1,3 +1,4 @@
+import 'package:ecocast/core/utils/password_policy.dart';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -739,6 +740,9 @@ class SupabaseSettingsRepository implements SettingsRepository {
     String currentPassword,
     String newPassword,
   ) async {
+    if (!meetsPasswordLength(newPassword)) {
+      return const SettingsActionResult(success: false, message: passwordLengthError);
+    }
     if (!await reauthenticate(currentPassword)) {
       return const SettingsActionResult(
         success: false,
