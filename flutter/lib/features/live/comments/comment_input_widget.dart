@@ -239,7 +239,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
         border: Border(top: BorderSide(color: Color(0xFF474747), width: 1)),
       ),
       padding: EdgeInsets.fromLTRB(
-        compact ? 10 : 14, 10, compact ? 10 : 14, 10 + safeBottom,
+        compact ? 8 : 12, 5, compact ? 8 : 12, 5 + safeBottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -283,7 +283,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
             children: [
               Expanded(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 46),
+                  constraints: const BoxConstraints(minHeight: 44),
                   // Send is in the TextField's tap region so tapping it
                   // does not dismiss the device keyboard while composing.
                   child: TextFieldTapRegion(
@@ -404,7 +404,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                   ),
                 ),
               ),
-              if (!focused && widget.idleActions != null) ...[
+              if ((!focused || (media.size.width >= 900 && !keyboardVisible)) && widget.idleActions != null) ...[
                 SizedBox(width: compact ? 5 : 8),
                 widget.idleActions!,
               ],
@@ -446,8 +446,9 @@ class LiveFooterActionButton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Container(
-            width: MediaQuery.sizeOf(context).width < 400 ? 44 : 48,
-            height: MediaQuery.sizeOf(context).width < 400 ? 44 : 48,
+            width: 44,
+            height: 44,
+            padding: const EdgeInsets.all(4),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: active ? const Color(0xFF343436) : const Color(0xFF262627),
@@ -456,8 +457,8 @@ class LiveFooterActionButton extends StatelessWidget {
             ),
             child: SvgPicture.asset(
               'assets/icons/live/$iconName.svg',
-              width: 22,
-              height: 22,
+              width: 18,
+              height: 18,
               colorFilter: const ColorFilter.mode(
                 Color(0xFFFFFFFF),
                 BlendMode.srcIn,

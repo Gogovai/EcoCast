@@ -147,7 +147,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final composing =
-                        _commentFocused ||
+                        (_commentFocused && MediaQuery.sizeOf(context).width < 900) ||
                         MediaQuery.viewInsetsOf(context).bottom > 0 ||
                         View.of(context).viewInsets.bottom > 0;
                     final compactComposer =

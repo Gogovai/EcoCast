@@ -14,7 +14,7 @@ class LiveReactionState {
   final Map<ReactionType, int> counts;
 
   /// Recently arrived reactions (newest last, capped). The floating layer
-  /// consumes these by id — each entry becomes one animated bubble.
+  /// consumes these by id â€” each entry becomes one animated bubble.
   final List<LiveReaction> pending;
 
   int get total => counts.values.fold(0, (sum, c) => sum + c);
@@ -32,8 +32,8 @@ class LiveReactionState {
 
 /// Notifier that owns the reaction subscription for one room at a time.
 ///
-/// All reactions — local taps and (later) remote ones from Supabase
-/// Realtime — arrive through the repository's batched [reactionStream], so
+/// All reactions â€” local taps and (later) remote ones from Supabase
+/// Realtime â€” arrive through the repository's batched [reactionStream], so
 /// the UI is a pure projection of that feed.
 class LiveReactionNotifier extends Notifier<LiveReactionState> {
   StreamSubscription<List<LiveReaction>>? _sub;
@@ -42,7 +42,7 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
 
   @override
   LiveReactionState build() {
-    // Riverpod 3 Notifiers have no dispose hook — guarantee cleanup if this
+    // Riverpod 3 Notifiers have no dispose hook â€” guarantee cleanup if this
     // notifier is ever recreated/invalidated.
     ref.onDispose(() {
       _session++;
@@ -89,13 +89,8 @@ class LiveReactionNotifier extends Notifier<LiveReactionState> {
     for (final reaction in batch) {
       counts[reaction.type] = (counts[reaction.type] ?? 0) + 1;
     }
-    final pending = [...state.pending, ...batch];
-    state = state.copyWith(
-      counts: counts,
-      pending: pending.length > 40
-          ? pending.sublist(pending.length - 40)
-          : pending,
-    );
+    // Remote taps contribute to the room total. Only the sender animates a tap.
+    state = state.copyWith(counts: counts);
   }
 
   /// Show local feedback immediately and undo it if persistence fails.
