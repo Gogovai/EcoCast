@@ -86,6 +86,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
             fileOptions: FileOptions(contentType: _contentTypeFor(extension)),
           );
       final url = client.storage.from('audio').getPublicUrl(path);
+      rememberLiveMusicName(url, file.name);
       if (!mounted) return;
       // The object is already uploaded; preserve its URL before asking the
       // independent LiveKit worker to start broadcasting the audio.
@@ -255,7 +256,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     final currentTrack = host?.backgroundAudioUrl;
     final isPlaying = host?.backgroundAudioPlaying ?? false;
     final volume = _volume ?? host?.backgroundAudioVolume ?? 0.35;
-    final trackName = _customTrackName ?? _trackName(currentTrack);
+    final trackName = _customTrackName ?? liveMusicDisplayName(currentTrack);
     return DraggableScrollableSheet(
       initialChildSize: 0.55,
       minChildSize: 0.3,
@@ -492,7 +493,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                     ),
                   ),
                 ),
-                if (_pendingTrackUrl != null) ...[
+                if (_pendingTrackUrl != null && !_isUploading) ...[
                   const SizedBox(height: AppSpacing.m),
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.m),
@@ -560,10 +561,4 @@ class _GlassCard extends StatelessWidget {
       ),
     );
   }
-}
-
-String? _trackName(String? url) {
-  final segments = Uri.tryParse(url ?? '')?.pathSegments;
-  if (segments == null || segments.isEmpty) return null;
-  return Uri.decodeComponent(segments.last);
 }
