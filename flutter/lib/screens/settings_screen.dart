@@ -178,6 +178,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ? ''
                                 : (_user!.avatarUrl ?? ''),
                           ),
+                          if (showAdmin && AdminTier.fromDatabase(adminAccess.value)!.allows(AdminTier.admin)) ...[
+                            const SizedBox(height: 12),
+                            GlassPanel(
+                              radius: 24,
+                              child: _SettingRow(
+                                title: 'Admin dashboard',
+                                subtitle: 'View platform activity',
+                                trailing: const Icon(Icons.dashboard_outlined),
+                                onTap: () => context.push(AppRoutes.adminDashboard),
+                              ),
+                            ),
+                          ],
                           if (showAdmin) ...[
                             const SizedBox(height: 12),
                             GlassPanel(

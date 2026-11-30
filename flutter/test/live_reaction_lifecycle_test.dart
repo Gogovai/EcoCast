@@ -98,5 +98,8 @@ void main() {
     ]);
     await Future<void>.delayed(Duration.zero);
     expect(container.read(liveReactionProvider).total, 1);
+    expect(container.read(liveReactionProvider).pending, isEmpty);
+    notifier.send(ReactionType.heart);
+    expect(container.read(liveReactionProvider).pending, hasLength(1));
   });
 }

@@ -175,6 +175,7 @@ class _LiveRoomSettingsScreenState
             fileOptions: FileOptions(contentType: contentType),
           );
       final url = client.storage.from('audio').getPublicUrl(path);
+      rememberLiveMusicName(url, file.name);
       if (!mounted) return;
       // A successful upload must not be discarded if the independent
       // LiveKit worker cannot acknowledge room playback.
@@ -309,12 +310,6 @@ class _LiveRoomSettingsScreenState
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  String _audioTrackName(String url) {
-    final segments = Uri.tryParse(url)?.pathSegments;
-    if (segments == null || segments.isEmpty) return 'Background audio';
-    return Uri.decodeComponent(segments.last);
   }
 
   Future<void> _editRoomDetails(String title, String category) async {
@@ -486,7 +481,7 @@ class _LiveRoomSettingsScreenState
         _musicName ??
         (audioUrl == null
             ? 'No background sound playing'
-            : _audioTrackName(audioUrl));
+            : liveMusicDisplayName(audioUrl) ?? 'Background audio');
     final room = widget.room;
     final roomTitle = host?.title.isNotEmpty == true ? host!.title : room.title;
     if (host != null && !_settingsInitialized) {
@@ -507,7 +502,7 @@ class _LiveRoomSettingsScreenState
           _bgVolume = currentHost.backgroundAudioVolume;
           _musicName = currentHost.backgroundAudioUrl == null
               ? null
-              : _audioTrackName(currentHost.backgroundAudioUrl!);
+              : liveMusicDisplayName(currentHost.backgroundAudioUrl!);
         });
       });
     }
@@ -1031,7 +1026,10 @@ class _LiveRoomSettingsScreenState
                                                 const SizedBox(width: 4),
                                                 Text(
                                                   _musicUploading
-                                                      ? 'Uploading…'
+                                                      ? (_pendingUploadedMusicUrl ==
+                                                                null
+                                                            ? 'Uploading…'
+                                                            : 'Starting playback…')
                                                       : audioUrl == null
                                                       ? 'Choose track'
                                                       : musicPlaying
@@ -1094,7 +1092,8 @@ class _LiveRoomSettingsScreenState
                                       ),
                                     ],
                                   ),
-                                  if (_pendingUploadedMusicUrl != null) ...[
+                                  if (_pendingUploadedMusicUrl != null &&
+                                      !_musicUploading) ...[
                                     const SizedBox(height: CR.sp2),
                                     Container(
                                       padding: const EdgeInsets.all(CR.sp3),

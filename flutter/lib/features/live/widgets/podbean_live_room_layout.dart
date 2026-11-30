@@ -796,6 +796,11 @@ class _DesktopRoom extends StatelessWidget {
                 child: _GlassPanel(
                   child: Column(
                     children: [
+                      Flexible(
+                        fit: FlexFit.loose,
+                        child: SingleChildScrollView(
+                          primary: false,
+                          child: Column(children: [
                       _Header(
                         room: room,
                         stats: stats,
@@ -825,6 +830,9 @@ class _DesktopRoom extends StatelessWidget {
                           userName: userName,
                           onDismiss: onDismissGreeting,
                         ),
+                          ]),
+                        ),
+                      ),
                       if (chatVisible)
                         Expanded(
                           child: _ChatSection(
