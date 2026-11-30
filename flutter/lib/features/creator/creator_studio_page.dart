@@ -17,6 +17,7 @@ import '../../repositories/podcast_repository.dart';
 import '../../repositories/offline_cache_repository.dart';
 import '../home/home_provider.dart' as home;
 import '../discover/discover_provider.dart' as discover;
+import '../live/live_page.dart' show showGoLiveSetup;
 import '../../data/ecocast.dart' show playEpisodeAndOpen;
 import '../../screens/main_shell.dart';
 import 'studio_data.dart';
@@ -626,7 +627,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                     icon: Icons.live_tv_rounded,
                     label: 'Go\nLive',
                     color: AppColors.coralHot,
-                    onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(1),
+                    onTap: () => showGoLiveSetup(this.context, ref),
                   ),
                   _ActionTile(
                     icon: Icons.library_music_rounded,
