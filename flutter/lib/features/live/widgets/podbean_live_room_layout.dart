@@ -1675,20 +1675,20 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                         ? null
                         : widget.onToggleMic,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 2),
                   LiveFooterActionButton(
                     iconName: 'phone-off',
                     label: 'Leave stage',
                     onTap: widget.onLeaveStage,
                   ),
                 ],
-                const SizedBox(width: 6),
+                const SizedBox(width: 2),
                 LiveFooterActionButton(
                   iconName: 'share-2',
                   label: 'Share live room',
                   onTap: _shareRoom,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 2),
                 LiveFooterActionButton(
                   iconName: 'gift',
                   label: 'Send a gift',

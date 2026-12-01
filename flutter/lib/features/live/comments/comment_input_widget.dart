@@ -390,10 +390,10 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                 ? _send
                                 : null,
                             child: Padding(
-                              padding: const EdgeInsets.all(2),
+                              padding: const EdgeInsets.all(7),
                               child: Container(
-                                width: 40,
-                                height: 40,
+                                width: 30,
+                                height: 30,
                                 decoration: const BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: Color(0xFFED1C24),
@@ -412,8 +412,8 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                         opacity: _hasText ? 1 : .48,
                                         child: SvgPicture.asset(
                                           'assets/icons/live/send.svg',
-                                          width: 16,
-                                          height: 16,
+                                          width: 14,
+                                          height: 14,
                                           colorFilter: const ColorFilter.mode(
                                             Color(0xFF0B0A0A),
                                             BlendMode.srcIn,
@@ -429,7 +429,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                     if ((!focused ||
                             (media.size.width >= 900 && !keyboardVisible)) &&
                         widget.idleActions != null) ...[
-                      SizedBox(width: compact ? 5 : 8),
+                      const SizedBox(width: 2),
                       widget.idleActions!,
                     ],
                   ],
@@ -472,10 +472,10 @@ class LiveFooterActionButton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.all(7),
             child: Container(
-              width: 32,
-              height: 32,
+              width: 30,
+              height: 30,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: active
@@ -486,8 +486,8 @@ class LiveFooterActionButton extends StatelessWidget {
               ),
               child: SvgPicture.asset(
                 'assets/icons/live/$iconName.svg',
-                width: 16,
-                height: 16,
+                width: 14,
+                height: 14,
                 colorFilter: const ColorFilter.mode(
                   Color(0xFFFFFFFF),
                   BlendMode.srcIn,

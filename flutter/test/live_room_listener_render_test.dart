@@ -362,6 +362,16 @@ void main() {
           final idleSize = tester.getSize(surface);
           expect(idleSize.height, lessThanOrEqualTo(40));
           expect(idleSize.width, lessThanOrEqualTo(560));
+          if (!creator) {
+            final share = find.byTooltip('Share live room');
+            final gift = find.byTooltip('Send a gift');
+            final shareRect = tester.getRect(share);
+            final giftRect = tester.getRect(gift);
+            expect(shareRect.size, const Size(44, 44));
+            expect(shareRect.center.dy, closeTo(tester.getCenter(surface).dy, 1));
+            expect(giftRect.center.dy, shareRect.center.dy);
+            expect(giftRect.left - shareRect.right, 2);
+          }
           final rect = tester.getRect(composer);
           expect(rect.left, greaterThanOrEqualTo(0));
           expect(rect.right, lessThanOrEqualTo(viewport.width));
