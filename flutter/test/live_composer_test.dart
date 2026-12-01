@@ -427,8 +427,9 @@ void main() {
   });
 
   group('UXMagic native SVG footer actions', () {
-    testWidgets('Call In / Share / Gift stay beside idle comment field',
-        (tester) async {
+    testWidgets('Call In / Share / Gift stay beside idle comment field', (
+      tester,
+    ) async {
       await _pumpComposer(
         tester,
         viewport: const Size(427, 680),
@@ -463,7 +464,10 @@ void main() {
 
       await tester.tap(find.byType(TextField));
       await tester.pump();
-      await tester.enterText(find.byType(TextField), 'I love this conversation');
+      await tester.enterText(
+        find.byType(TextField),
+        'I love this conversation',
+      );
       await tester.pump();
 
       expect(find.bySemanticsLabel('Call in'), findsNothing);
@@ -473,8 +477,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('creator composer contains none of the listener actions',
-        (tester) async {
+    testWidgets('creator composer contains none of the listener actions', (
+      tester,
+    ) async {
       await _pumpComposer(
         tester,
         role: CommentAuthorRole.host,
@@ -515,32 +520,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     });
 
-    testWidgets('stage controls are provided by the room footer, not the field', (
-      tester,
-    ) async {
-      // The comment field itself owns only text entry and send.
-      await _pumpComposer(
-        tester,
-        role: CommentAuthorRole.viewer,
-        viewport: const Size(360, 640),
-      );
-      expect(find.bySemanticsLabel('Request to speak'), findsNothing);
-      expect(find.bySemanticsLabel('Mute microphone'), findsNothing);
-      expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
+    testWidgets(
+      'stage controls are provided by the room footer, not the field',
+      (tester) async {
+        // The comment field itself owns only text entry and send.
+        await _pumpComposer(
+          tester,
+          role: CommentAuthorRole.viewer,
+          viewport: const Size(360, 640),
+        );
+        expect(find.bySemanticsLabel('Request to speak'), findsNothing);
+        expect(find.bySemanticsLabel('Mute microphone'), findsNothing);
+        expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
 
-      // Host and speaker controls remain siblings in the room footer.
-      await _pumpComposer(
-        tester,
-        role: CommentAuthorRole.host,
-        viewport: const Size(360, 640),
-      );
-      expect(find.bySemanticsLabel('Request to speak'), findsNothing);
-      // No microphone button is rendered inside the composer.
-      expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
+        // Host and speaker controls remain siblings in the room footer.
+        await _pumpComposer(
+          tester,
+          role: CommentAuthorRole.host,
+          viewport: const Size(360, 640),
+        );
+        expect(find.bySemanticsLabel('Request to speak'), findsNothing);
+        // No microphone button is rendered inside the composer.
+        expect(find.bySemanticsLabel('Unmute microphone'), findsNothing);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 50));
-    });
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
 
     testWidgets(
       'composer stays above the on-screen keyboard on a small device',
@@ -655,36 +661,37 @@ void main() {
     testWidgets(
       'long text grows the input to its max height, then scrolls internally',
       (tester) async {
-        // Wide (non-compact) viewport so the composer renders unconstrained.
-        await _pumpComposer(tester, viewport: const Size(760, 800));
-
-        await tester.enterText(_field, 'short draft');
+        await _pumpComposer(tester, viewport: const Size(390, 844));
+        await tester.enterText(_field, 'Hi');
         await tester.pump();
-        final singleLine = tester.getRect(_field).height;
+        final singleLine = tester.getSize(_field).height;
 
-        await tester.enterText(
-          _field,
-          List.generate(6, (i) => 'message line ${i + 1}').join('\n'),
+        // Ordinary typing wraps at the edge without an explicit newline.
+        const words = 'Please turn the background music down a little.';
+        await tester.enterText(_field, words);
+        await tester.pump();
+        final wrapped = tester.getSize(_field).height;
+        expect(wrapped, greaterThan(singleLine));
+
+        final longDraft = List.filled(16, words).join(' ');
+        await tester.enterText(_field, longDraft);
+        await tester.pump();
+        final fieldRect = tester.getRect(_field);
+        final send = find.byKey(const ValueKey('composer-send'));
+        expect(tester.getRect(send).bottom, closeTo(fieldRect.bottom, 1));
+        expect(fieldRect.height, greaterThanOrEqualTo(wrapped));
+
+        await tester.enterText(_field, '$longDraft $longDraft');
+        await tester.pump();
+        expect(tester.getSize(_field).height, closeTo(fieldRect.height, 1));
+        expect(
+          tester.widget<TextField>(_field).controller!.text,
+          '$longDraft $longDraft',
         );
+
+        await tester.enterText(_field, 'Hi');
         await tester.pump();
-        final fourLines = tester.getRect(_field).height;
-
-        // Growth: several wrapped lines take more room than one.
-        expect(fourLines, greaterThan(singleLine));
-
-        // Cap: far more content must NOT keep growing the composer — the
-        // input switches to internal scrolling at its maximum height.
-        await tester.enterText(
-          _field,
-          List.generate(
-            30,
-            (i) => 'an extra long message line ${i + 1}',
-          ).join('\n'),
-        );
-        await tester.pump();
-        final capped = tester.getRect(_field).height;
-        expect(capped, closeTo(fourLines, 1.0));
-
+        expect(tester.getSize(_field).height, singleLine);
         // No layout overflow while growing.
         expect(tester.takeException(), isNull);
       },
