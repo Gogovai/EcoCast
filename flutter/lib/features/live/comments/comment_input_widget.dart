@@ -326,7 +326,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                   left: compact ? 10 : 12,
                                 ),
                                 child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Expanded(
                                       child: TextField(
@@ -362,6 +362,9 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                           disabledBorder: InputBorder.none,
                                           errorBorder: InputBorder.none,
                                           focusedErrorBorder: InputBorder.none,
+                                          constraints: const BoxConstraints(
+                                            minHeight: 44,
+                                          ),
                                           hintMaxLines: 1,
                                           hintText: widget.roomJoined
                                               ? 'Say something...'
