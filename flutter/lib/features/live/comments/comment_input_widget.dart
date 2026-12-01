@@ -63,6 +63,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
   bool _sending = false;
   bool _focused = false;
   String? _sendError;
+  ({String text, LiveComment? reply})? _failedDraft;
 
   @override
   void initState() {
@@ -123,16 +124,17 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
 
   void _onTextChanged() {
     final hasText = _controller.text.trim().isNotEmpty;
-    if (hasText != _hasText || _sendError != null) {
+    if (hasText != _hasText) {
       setState(() {
         _hasText = hasText;
-        _sendError = null;
       });
     }
   }
 
-  Future<void> _send() async {
-    final text = _controller.text.trim();
+  Future<void> _send({bool retry = false}) async {
+    final failed = retry ? _failedDraft : null;
+    final text = failed?.text ?? _controller.text.trim();
+    final reply = failed == null ? widget.replyToComment : failed.reply;
     if (text.isEmpty || _sending || !widget.roomJoined) return;
 
     final mentionedIds = <String>[];
@@ -144,7 +146,24 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     setState(() {
       _sending = true;
       _sendError = null;
+      _failedDraft = null;
     });
+    if (failed == null || _controller.text.trim() == text) _controller.clear();
+    void reportFailure(String message) {
+      if (!mounted) return;
+      if (_controller.text.isEmpty) {
+        _controller.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        );
+      }
+      setState(() {
+        _failedDraft = (text: text, reply: reply);
+        _sendError = message;
+      });
+      widget.onSendError?.call(message);
+    }
+
     try {
       await ref
           .read(liveCommentProvider.notifier)
@@ -155,8 +174,8 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
             authorAvatar: widget.currentUserAvatar,
             authorRole: widget.currentUserRole,
             text: text,
-            replyToId: widget.replyToComment?.id,
-            replyToName: widget.replyToComment?.authorName,
+            replyToId: reply?.id,
+            replyToName: reply?.authorName,
             mentionedUserIds: mentionedIds,
             // Fan-club members pass the "members only" chat gate (§14).
             isSubscribed:
@@ -164,21 +183,15 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                 false,
           );
       if (!mounted) return;
-      // A slow network send must not erase text the user typed meanwhile.
-      // Keep the keyboard open for consecutive live-room messages.
-      if (_controller.text.trim() == text) {
-        _controller.clear();
+      if (reply != null &&
+          widget.replyToComment?.id == reply.id &&
+          _controller.text.isEmpty) {
         widget.onCancelReply?.call();
       }
     } on LiveSendException catch (e) {
-      if (!mounted) return;
-      setState(() => _sendError = e.message);
-      widget.onSendError?.call(e.message);
+      reportFailure(e.message);
     } catch (_) {
-      if (!mounted) return;
-      const message = 'Couldn\'t send. Check your connection and try again.';
-      setState(() => _sendError = message);
-      widget.onSendError?.call(message);
+      reportFailure("Couldn't send. Check your connection and try again.");
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -272,12 +285,15 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                           key: const ValueKey('composer-retry'),
                           label: 'Retry',
                           iconAsset: 'assets/icons/live/rotate-cw.svg',
-                          onTap: _send,
+                          onTap: () => _send(retry: true),
                         ),
                         _ChipAction(
                           label: 'Dismiss error',
                           iconAsset: 'assets/icons/live/x.svg',
-                          onTap: () => setState(() => _sendError = null),
+                          onTap: () => setState(() {
+                            _sendError = null;
+                            _failedDraft = null;
+                          }),
                         ),
                       ],
                     ),
@@ -399,27 +415,18 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                   color: Color(0xFFED1C24),
                                 ),
                                 alignment: Alignment.center,
-                                child: _sending
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Color(0xFF0B0A0A),
-                                        ),
-                                      )
-                                    : Opacity(
-                                        opacity: _hasText ? 1 : .48,
-                                        child: SvgPicture.asset(
-                                          'assets/icons/live/send.svg',
-                                          width: 14,
-                                          height: 14,
-                                          colorFilter: const ColorFilter.mode(
-                                            Color(0xFF0B0A0A),
-                                            BlendMode.srcIn,
-                                          ),
-                                        ),
-                                      ),
+                                child: Opacity(
+                                  opacity: _hasText ? 1 : .48,
+                                  child: SvgPicture.asset(
+                                    'assets/icons/live/send.svg',
+                                    width: 14,
+                                    height: 14,
+                                    colorFilter: const ColorFilter.mode(
+                                      Color(0xFF0B0A0A),
+                                      BlendMode.srcIn,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),

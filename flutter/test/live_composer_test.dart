@@ -265,67 +265,65 @@ void main() {
       },
     );
 
-    testWidgets(
-      'draft survives the in-flight window and duplicate taps are blocked',
-      (tester) async {
-        final repo = _RecordingLiveCommentRepository();
-        final container = await _pumpComposer(tester, repository: repo);
+    testWidgets('comment appears immediately and duplicate taps are blocked', (
+      tester,
+    ) async {
+      final repo = _RecordingLiveCommentRepository();
+      final container = await _pumpComposer(tester, repository: repo);
 
-        // Start the comment notifier for the room so the mock echoes the
-        // accepted message back through the stream.
-        container.read(liveCommentProvider.notifier).startListening(1);
+      // Start the comment notifier for the room so the mock echoes the
+      // accepted message back through the stream.
+      container.read(liveCommentProvider.notifier).startListening(1);
 
-        final gate = Completer<void>();
-        repo.gate = gate;
-        await tester.enterText(_field, 'still in flight');
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 200));
+      final gate = Completer<void>();
+      repo.gate = gate;
+      await tester.enterText(_field, 'still in flight');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
-        await tester.tap(_sendButton);
-        await tester.pump();
+      await tester.tap(_sendButton);
+      await tester.pump();
 
-        // In flight: the draft must NOT be cleared yet, a progress indicator
-        // is shown, and a second tap cannot duplicate the send.
-        expect(
-          tester.widget<TextField>(_field).controller!.text,
-          'still in flight',
-        );
-        expect(
-          find.descendant(
-            of: _sendButton,
-            matching: find.byType(CircularProgressIndicator),
-          ),
-          findsOneWidget,
-        );
-        await tester.tap(_sendButton, warnIfMissed: false);
-        await tester.pump();
-        expect(repo.sendCalls, 1);
+      expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+      expect(
+        container.read(liveCommentProvider).comments.single.text,
+        'still in flight',
+      );
+      expect(
+        find.descendant(
+          of: _sendButton,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsNothing,
+      );
+      await tester.tap(_sendButton, warnIfMissed: false);
+      await tester.pump();
+      expect(repo.sendCalls, 1);
 
-        // Backend accepts → draft cleared, spinner gone.
-        gate.complete();
-        repo.gate = null;
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 180));
-        await tester.pump();
-        expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
-        expect(
-          find.descendant(
-            of: _sendButton,
-            matching: find.byType(CircularProgressIndicator),
-          ),
-          findsNothing,
-        );
-        expect(repo.sent.single.text, 'still in flight');
-        // The message also arrived back through the realtime echo.
-        expect(
-          container
-              .read(liveCommentProvider)
-              .comments
-              .any((c) => c.text == 'still in flight'),
-          isTrue,
-        );
-      },
-    );
+      // Backend accepts → draft cleared, spinner gone.
+      gate.complete();
+      repo.gate = null;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 180));
+      await tester.pump();
+      expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+      expect(
+        find.descendant(
+          of: _sendButton,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsNothing,
+      );
+      expect(repo.sent.single.text, 'still in flight');
+      // The message also arrived back through the realtime echo.
+      expect(
+        container
+            .read(liveCommentProvider)
+            .comments
+            .any((c) => c.text == 'still in flight'),
+        isTrue,
+      );
+    });
 
     testWidgets(
       'failed send keeps the draft, shows an error chip and Retry resends',
