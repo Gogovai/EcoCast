@@ -248,10 +248,6 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                             ),
                           ),
                         ),
-                        // The previous modal comment bar and separate Comment
-                        // button are intentionally deleted. Creator chat uses
-                        // the same new SVG, keyboard-aware input as listeners,
-                        // without Call In / Share / Gift controls.
                         CommentInputWidget(
                           key: ValueKey(room.id),
                           roomId: room.id,
@@ -264,15 +260,10 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                           replyToComment: _replyTo,
                           onCancelReply: () => setState(() => _replyTo = null),
                           roomJoined: true,
-                          applyBottomSafeArea: _commentFocused,
                           onFocusChanged: (focused) {
                             setState(() => _commentFocused = focused);
                           },
-                        ),
-                        // Preserve essential host room operations separately;
-                        // they disappear during composition/keyboard entry.
-                        if (!composing)
-                          _CreatorControlDock(
+                          idleActions: _CreatorControlDock(
                             isMicEnabled: isMicEnabled,
                             isRecording:
                                 (host?.isRecording ?? false) ||
@@ -288,6 +279,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                             onRecordTap: _toggleRecord,
                             onEndTap: () => _endRoom(context),
                           ),
+                        ),
                       ],
                     );
                   },
@@ -1361,10 +1353,6 @@ class _ChatSection extends ConsumerWidget {
   }
 }
 
-// ─── Creator-only operational controls; NOT listener comment actions ───
-//
-// A distinct narrow row preserves mic, Bible, recording and end-room
-// functionality. Call In / Share / Gift never appear in the creator composer.
 class _CreatorControlDock extends StatelessWidget {
   const _CreatorControlDock({
     required this.isMicEnabled,
@@ -1394,79 +1382,48 @@ class _CreatorControlDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      color: const Color(0xFF111113),
-      padding: EdgeInsets.fromLTRB(
-        14,
-        0,
-        14,
-        6 + MediaQuery.of(context).viewPadding.bottom,
-      ),
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _CreatorAction(
-                iconName: isMicEnabled ? 'mic' : 'mic-off',
-                label: isMicEnabled ? 'Mic' : 'Muted',
-                onTap: onMicTap,
-              ),
-              _CreatorAction(
-                iconName: 'book-open',
-                label: 'Bible',
-                onTap: onBibleTap,
-              ),
-              _CreatorAction(
-                iconName: 'record',
-                label: _recordingLabel(),
-                onTap: onRecordTap,
-                active: isRecording,
-              ),
-              _CreatorAction(iconName: 'power', label: 'End', onTap: onEndTap),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CreatorAction extends StatelessWidget {
-  const _CreatorAction({
-    required this.iconName,
-    required this.label,
-    required this.onTap,
-    this.active = false,
-  });
-
-  final String iconName;
-  final String label;
-  final VoidCallback onTap;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
+    return Row(
       mainAxisSize: MainAxisSize.min,
+      spacing: 2,
       children: [
         LiveFooterActionButton(
-          iconName: iconName,
-          label: label,
-          onTap: onTap,
-          active: active,
+          iconName: isMicEnabled ? 'mic' : 'mic-off',
+          label: isMicEnabled ? 'Mute microphone' : 'Turn microphone on',
+          onTap: onMicTap,
         ),
-        const SizedBox(height: 3),
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: CR.font,
-            fontSize: 10,
-            color: Color(0xFFECDDDB),
+        LiveFooterActionButton(
+          iconName: 'book-open',
+          label: 'Bible',
+          onTap: onBibleTap,
+        ),
+        if (isRecording && recordingStartedAt != null)
+          Tooltip(
+            message: 'Stop recording',
+            child: TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: const Color(0xFFFF9094),
+              ),
+              onPressed: onRecordTap,
+              child: Text(
+                _recordingLabel(),
+                semanticsLabel: 'Stop recording, ${_recordingLabel()}',
+              ),
+            ),
+          )
+        else
+          LiveFooterActionButton(
+            iconName: 'record',
+            label: isRecording ? 'Stop recording' : 'Record',
+            active: isRecording,
+            onTap: onRecordTap,
           ),
+        LiveFooterActionButton(
+          iconName: 'power',
+          label: 'End live room',
+          onTap: onEndTap,
         ),
       ],
     );
