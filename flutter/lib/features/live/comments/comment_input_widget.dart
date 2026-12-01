@@ -405,8 +405,8 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                             onTap: _hasText && !_sending && widget.roomJoined
                                 ? _send
                                 : null,
-                            child: Padding(
-                              padding: const EdgeInsets.all(7),
+                            child: _CaptionedAction(
+                              caption: 'Send',
                               child: Container(
                                 width: 30,
                                 height: 30,
@@ -459,12 +459,14 @@ class LiveFooterActionButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.active = false,
+    this.caption,
   });
 
   final String iconName;
   final String label;
   final VoidCallback? onTap;
   final bool active;
+  final String? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -478,8 +480,8 @@ class LiveFooterActionButton extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(7),
+          child: _CaptionedAction(
+            caption: caption ?? label,
             child: Container(
               width: 30,
               height: 30,
@@ -503,6 +505,45 @@ class LiveFooterActionButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CaptionedAction extends StatelessWidget {
+  const _CaptionedAction({required this.caption, required this.child});
+  final String caption;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: 44,
+        minWidth: 44,
+        maxWidth: 44,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          child,
+          ExcludeSemantics(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                caption,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.2,
+                  color: Color(0xFFECDDDB),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

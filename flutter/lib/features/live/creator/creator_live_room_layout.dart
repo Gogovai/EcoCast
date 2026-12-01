@@ -880,59 +880,67 @@ class _LiveStatusRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp2, CR.sp3, 0),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: CR.sp1,
-        runSpacing: CR.sp1,
+      child: Row(
         children: [
-          // Top Fans pill
-          _PillButton(
-            semanticLabel: 'Top fans',
-            onPressed: onTopFansTap,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+          Expanded(
+            child: Wrap(
+              spacing: CR.sp1,
+              runSpacing: CR.sp1,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
-                  '♛',
-                  style: TextStyle(fontSize: 12, color: CR.primaryText),
+                // Top Fans pill
+                _PillButton(
+                  semanticLabel: 'Top fans',
+                  onPressed: onTopFansTap,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.emoji_events_outlined,
+                        size: 13,
+                        color: CR.primaryText,
+                      ),
+                      const SizedBox(width: 3),
+                      const Text(
+                        'Top Fans',
+                        style: TextStyle(
+                          fontFamily: CR.font,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: CR.cardForeground,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 3),
-                const Text(
-                  'Top Fans',
-                  style: TextStyle(
-                    fontFamily: CR.font,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: CR.cardForeground,
+                // Listener count pill
+                _PillButton(
+                  semanticLabel: 'Listeners in the room',
+                  onPressed: onListenersTap,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.people, size: 13, color: CR.primaryText),
+                      const SizedBox(width: 3),
+                      Text(
+                        formatCount(listeners),
+                        style: const TextStyle(
+                          fontFamily: CR.font,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: CR.cardForeground,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          // Listener count pill
-          _PillButton(
-            semanticLabel: 'Listeners in the room',
-            onPressed: onListenersTap,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.people, size: 13, color: CR.primaryText),
-                const SizedBox(width: 3),
-                Text(
-                  formatCount(listeners),
-                  style: const TextStyle(
-                    fontFamily: CR.font,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: CR.cardForeground,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          const SizedBox(width: CR.sp2),
           // Timer
           Row(
+            key: const ValueKey('live-elapsed-time'),
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
@@ -1389,6 +1397,7 @@ class _CreatorControlDock extends StatelessWidget {
         LiveFooterActionButton(
           iconName: isMicEnabled ? 'mic' : 'mic-off',
           label: isMicEnabled ? 'Mute microphone' : 'Turn microphone on',
+          caption: isMicEnabled ? 'Mute' : 'Unmute',
           onTap: onMicTap,
         ),
         LiveFooterActionButton(
@@ -1417,12 +1426,14 @@ class _CreatorControlDock extends StatelessWidget {
           LiveFooterActionButton(
             iconName: 'record',
             label: isRecording ? 'Stop recording' : 'Record',
+            caption: isRecording ? 'Stop' : 'Record',
             active: isRecording,
             onTap: onRecordTap,
           ),
         LiveFooterActionButton(
           iconName: 'power',
           label: 'End live room',
+          caption: 'End',
           onTap: onEndTap,
         ),
       ],
