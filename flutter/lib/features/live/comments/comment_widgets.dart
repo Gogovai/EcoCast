@@ -45,33 +45,6 @@ class CommentBubble extends StatelessWidget {
         CommentAuthorRole.viewer => Colors.white,
       };
 
-  Color get _bgColor {
-    if (comment.isSystem) return Colors.transparent;
-    if (comment.isGift) return const Color(0xFFE63946).withValues(alpha: 0x14 / 255);
-    if (comment.isJoin) return Colors.transparent;
-    if (comment.isHighlighted) return const Color(0xFFE63946).withValues(alpha: 0x10 / 255);
-    if (comment.authorRole == CommentAuthorRole.host) {
-      return const Color(0xFFE63946).withValues(alpha: 0x10 / 255);
-    }
-    if (comment.authorRole == CommentAuthorRole.moderator) {
-      return AppColors.violet.withValues(alpha: 0x10 / 255);
-    }
-    return Colors.white.withValues(alpha: 0.08);
-  }
-
-  Color get _borderColor {
-    if (comment.isPinned) return const Color(0xFFE63946).withValues(alpha: 0.5);
-    if (comment.isHighlighted) return const Color(0xFFE63946).withValues(alpha: 0.3);
-    if (comment.isGift) return const Color(0xFFE63946).withValues(alpha: 0.3);
-    if (comment.authorRole == CommentAuthorRole.host) {
-      return const Color(0xFFE63946).withValues(alpha: 0.25);
-    }
-    if (comment.authorRole == CommentAuthorRole.moderator) {
-      return AppColors.violet.withValues(alpha: 0.25);
-    }
-    return Colors.transparent;
-  }
-
   @override
   Widget build(BuildContext context) {
     // ── System messages ──────────────────────────────────────────
@@ -107,16 +80,6 @@ class CommentBubble extends StatelessWidget {
           AppSpacing.xs,
           AppSpacing.s,
           AppSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: comment.authorRole == CommentAuthorRole.viewer
-              ? Colors.black.withValues(alpha: 0.28)
-              : _bgColor,
-          borderRadius: BorderRadius.circular(AppRadius.l),
-          border: Border.all(
-            color: _borderColor,
-            width: comment.isPinned ? 1.5 : 1,
-          ),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

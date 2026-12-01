@@ -70,8 +70,9 @@ Future<void> _pumpComposer(WidgetTester tester, _CommentRepository repo) async {
 }
 
 void main() {
-  testWidgets('keyboard opens with send action, preserves draft on dismissal',
-      (tester) async {
+  testWidgets('keyboard opens with send action, preserves draft on dismissal', (
+    tester,
+  ) async {
     final repo = _CommentRepository();
     await _pumpComposer(tester, repo);
     expect(find.text('Say something...'), findsOneWidget);
@@ -93,8 +94,9 @@ void main() {
     tester.view.resetViewInsets();
   });
 
-  testWidgets('blank input cannot send and Return submits exactly once',
-      (tester) async {
+  testWidgets('blank input cannot send and Return submits exactly once', (
+    tester,
+  ) async {
     final repo = _CommentRepository();
     await _pumpComposer(tester, repo);
     await tester.tap(find.byType(TextField));
@@ -111,8 +113,9 @@ void main() {
     expect(find.text('A real comment'), findsNothing);
   });
 
-  testWidgets('failed sends keep draft; pending sends cannot duplicate',
-      (tester) async {
+  testWidgets('failed sends keep draft; pending sends cannot duplicate', (
+    tester,
+  ) async {
     final repo = _CommentRepository()..reject = true;
     await _pumpComposer(tester, repo);
     await tester.tap(find.byType(TextField));
@@ -136,8 +139,32 @@ void main() {
     expect(find.text('Keep my message'), findsNothing);
   });
 
-  testWidgets('editing during a pending send does not erase new draft',
-      (tester) async {
+  testWidgets('retry sends the failed comment while preserving a newer draft', (
+    tester,
+  ) async {
+    final repo = _CommentRepository()
+      ..pending = Completer<void>()
+      ..reject = true;
+    await _pumpComposer(tester, repo);
+    final field = find.byType(TextField);
+    await tester.enterText(field, 'First comment');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('composer-send')));
+    await tester.pump();
+    await tester.enterText(field, 'Next comment');
+    repo.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, 'Next comment');
+    repo.reject = false;
+    await tester.tap(find.byKey(const ValueKey('composer-retry')));
+    await tester.pumpAndSettle();
+    expect(repo.sent, ['First comment', 'First comment']);
+    expect(tester.widget<TextField>(field).controller!.text, 'Next comment');
+  });
+
+  testWidgets('editing during a pending send does not erase new draft', (
+    tester,
+  ) async {
     final repo = _CommentRepository()..pending = Completer<void>();
     await _pumpComposer(tester, repo);
     await tester.tap(find.byType(TextField));
