@@ -7,7 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/detail_scaffold.dart';
+import 'admin_page_frame.dart';
 import '../../core/widgets/skeleton.dart';
 import 'admin_data.dart';
 import 'admin_provider.dart';
@@ -35,7 +35,9 @@ class _AdminUsersPageState extends ConsumerState<AdminUsersPage> {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
       if (!mounted) return;
-      setState(() {}); // re-read _search.text so build watches the new query key
+      setState(
+        () {},
+      ); // re-read _search.text so build watches the new query key
       ref.invalidate(adminUsersProvider(value.trim()));
     });
   }
@@ -64,7 +66,7 @@ class _AdminUsersPageState extends ConsumerState<AdminUsersPage> {
     final usersAsync = ref.watch(adminUsersProvider(query));
     final verificationAsync = ref.watch(adminVerificationQueueProvider);
 
-    return DetailScaffold(
+    return AdminPageFrame(
       title: 'Users',
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.xl),
@@ -192,13 +194,19 @@ class _AdminUsersPageState extends ConsumerState<AdminUsersPage> {
                             query,
                             () => ref
                                 .read(adminRepositoryProvider)
-                                .setUserRole(u.id, u.role == 'creator' ? 'listener' : 'creator'),
+                                .setUserRole(
+                                  u.id,
+                                  u.role == 'creator' ? 'listener' : 'creator',
+                                ),
                           ),
                           onSuspend: () => _run(
                             query,
                             () => ref
                                 .read(adminRepositoryProvider)
-                                .setUserStatus(u.id, u.status == 'active' ? 'suspended' : 'active'),
+                                .setUserStatus(
+                                  u.id,
+                                  u.status == 'active' ? 'suspended' : 'active',
+                                ),
                           ),
                         ),
                     ],
@@ -257,14 +265,16 @@ class _UserCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.s),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.l),
         border: Border.all(
           color: suspended
               ? AppColors.coral.withValues(alpha: 0.5)
               : isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.05),
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.05),
         ),
       ),
       child: Column(
@@ -299,7 +309,9 @@ class _UserCard extends StatelessWidget {
               ),
               _Chip(
                 label: user.role,
-                color: user.role == 'creator' ? AppColors.eco : AppColors.indigo,
+                color: user.role == 'creator'
+                    ? AppColors.eco
+                    : AppColors.indigo,
                 isDark: isDark,
               ),
             ],
@@ -312,7 +324,11 @@ class _UserCard extends StatelessWidget {
               if (user.isVerified)
                 _Chip(label: 'Verified', color: AppColors.sky, isDark: isDark),
               if (user.isAdmin)
-                _Chip(label: user.adminTier!, color: AppColors.violet, isDark: isDark),
+                _Chip(
+                  label: user.adminTier!,
+                  color: AppColors.violet,
+                  isDark: isDark,
+                ),
               _Chip(
                 label: suspended ? user.status : 'Active',
                 color: suspended ? AppColors.coral : AppColors.eco,
@@ -321,27 +337,27 @@ class _UserCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.s),
-          Row(
+          AdminActionGroup(
             children: [
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: onPromote,
-                  icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                  label: Text(user.role == 'creator' ? 'Make listener' : 'Make creator'),
+              TextButton.icon(
+                onPressed: onPromote,
+                icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                label: Text(
+                  user.role == 'creator' ? 'Make listener' : 'Make creator',
                 ),
               ),
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: onSuspend,
-                  style: TextButton.styleFrom(
-                    foregroundColor: suspended ? AppColors.eco : AppColors.coral,
-                  ),
-                  icon: Icon(
-                    suspended ? Icons.restore_rounded : Icons.pause_circle_outline_rounded,
-                    size: 16,
-                  ),
-                  label: Text(suspended ? 'Restore' : 'Suspend'),
+              TextButton.icon(
+                onPressed: onSuspend,
+                style: TextButton.styleFrom(
+                  foregroundColor: suspended ? AppColors.eco : AppColors.coral,
                 ),
+                icon: Icon(
+                  suspended
+                      ? Icons.restore_rounded
+                      : Icons.pause_circle_outline_rounded,
+                  size: 16,
+                ),
+                label: Text(suspended ? 'Restore' : 'Suspend'),
               ),
             ],
           ),

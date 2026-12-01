@@ -7,7 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/detail_scaffold.dart';
+import 'admin_page_frame.dart';
 import 'admin_data.dart';
 import 'admin_provider.dart';
 
@@ -20,36 +20,39 @@ class AdminDashboardPage extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final metricsAsync = ref.watch(adminMetricsProvider);
 
-    return DetailScaffold(
+    return AdminPageFrame(
       title: 'Dashboard',
       child: RefreshIndicator(
         onRefresh: () => ref.refresh(adminMetricsProvider.future),
         child: switch (metricsAsync) {
           AsyncValue(:final error?) => _ErrorState(
-              error: error,
-              isDark: isDark,
-              onRetry: () => ref.invalidate(adminMetricsProvider),
-            ),
-          AsyncValue(:final value?) => _MetricsView(metrics: value, isDark: isDark),
+            error: error,
+            isDark: isDark,
+            onRetry: () => ref.invalidate(adminMetricsProvider),
+          ),
+          AsyncValue(:final value?) => _MetricsView(
+            metrics: value,
+            isDark: isDark,
+          ),
           _ => ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              children: [
-                for (var i = 0; i < 4; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.m),
-                    child: Container(
-                      height: 96,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.05)
-                            : AppColors.lightSurface,
-                        borderRadius: BorderRadius.circular(AppRadius.group),
-                      ),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            children: [
+              for (var i = 0; i < 4; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.m),
+                  child: Container(
+                    height: 96,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : AppColors.lightSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.group),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
+          ),
         },
       ),
     );
@@ -172,24 +175,19 @@ class _KpiRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return AdminMetricPair(
       children: [
-        Expanded(
-          child: _KpiCard(
-            label: 'DAU',
-            value: '${metrics.dau}',
-            color: AppColors.eco,
-            isDark: isDark,
-          ),
+        _KpiCard(
+          label: 'DAU',
+          value: '${metrics.dau}',
+          color: AppColors.eco,
+          isDark: isDark,
         ),
-        const SizedBox(width: AppSpacing.m),
-        Expanded(
-          child: _KpiCard(
-            label: 'New (7d)',
-            value: '${metrics.newUsers7d}',
-            color: AppColors.indigo,
-            isDark: isDark,
-          ),
+        _KpiCard(
+          label: 'New (7d)',
+          value: '${metrics.newUsers7d}',
+          color: AppColors.indigo,
+          isDark: isDark,
         ),
       ],
     );
@@ -309,12 +307,9 @@ class _GrowthChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxV = math.max(
-      1,
-      points.map((p) => p.newUsers).reduce(math.max),
-    );
+    final maxV = math.max(1, points.map((p) => p.newUsers).reduce(math.max));
     return SizedBox(
-      height: 120,
+      height: 100 + MediaQuery.textScalerOf(context).scale(20),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -329,13 +324,16 @@ class _GrowthChart extends StatelessWidget {
                       height: (p.newUsers / maxV) * 86,
                       decoration: BoxDecoration(
                         color: AppColors.eco.withValues(alpha: 0.85),
-                        borderRadius:
-                            const BorderRadius.vertical(top: Radius.circular(3)),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(3),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '${p.day.day}',
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.micro,

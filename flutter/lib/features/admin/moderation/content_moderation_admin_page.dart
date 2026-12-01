@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/detail_scaffold.dart';
-import '../../../../core/widgets/skeleton.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_typography.dart';
+import '../admin_page_frame.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../admin_provider.dart' show adminContentModerationQueueProvider;
 import '../../../repositories/moderation_repository.dart';
 
 /// Content Moderation admin page
 class ContentModerationAdminPage extends ConsumerStatefulWidget {
-  const ContentModerationAdminPage({super.key});
+  const ContentModerationAdminPage({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   ConsumerState<ContentModerationAdminPage> createState() =>
@@ -40,7 +41,8 @@ class _ContentModerationAdminPageState
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return DetailScaffold(
+    return AdminPageFrame(
+      embedded: widget.embedded,
       title: 'Content Moderation',
       child: Column(
         children: [
@@ -52,32 +54,47 @@ class _ContentModerationAdminPageState
               final stats = snapshot.data!;
               return Container(
                 padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Row(
-                  children: [
-                    _StatChip(
-                      label: 'Total',
-                      value: stats.total.toString(),
-                      color: AppColors.info,
-                    ),
-                    const SizedBox(width: AppSpacing.s),
-                    _StatChip(
-                      label: 'Pending',
-                      value: stats.pendingCount.toString(),
-                      color: AppColors.warning,
-                    ),
-                    const SizedBox(width: AppSpacing.s),
-                    _StatChip(
-                      label: 'Flagged',
-                      value: stats.flaggedCount.toString(),
-                      color: AppColors.coral,
-                    ),
-                    const SizedBox(width: AppSpacing.s),
-                    _StatChip(
-                      label: 'Review',
-                      value: stats.underReviewCount.toString(),
-                      color: AppColors.info,
-                    ),
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns =
+                        constraints.maxWidth >=
+                            MediaQuery.textScalerOf(context).scale(360)
+                        ? 4
+                        : 2;
+                    final width =
+                        (constraints.maxWidth - (columns - 1) * AppSpacing.s) /
+                        columns;
+                    final statsCards = [
+                      _StatChip(
+                        label: 'Total',
+                        value: stats.total.toString(),
+                        color: AppColors.info,
+                      ),
+                      _StatChip(
+                        label: 'Pending',
+                        value: stats.pendingCount.toString(),
+                        color: AppColors.warning,
+                      ),
+                      _StatChip(
+                        label: 'Flagged',
+                        value: stats.flaggedCount.toString(),
+                        color: AppColors.coral,
+                      ),
+                      _StatChip(
+                        label: 'Review',
+                        value: stats.underReviewCount.toString(),
+                        color: AppColors.info,
+                      ),
+                    ];
+                    return Wrap(
+                      spacing: AppSpacing.s,
+                      runSpacing: AppSpacing.s,
+                      children: [
+                        for (final card in statsCards)
+                          SizedBox(width: width, child: card),
+                      ],
+                    );
+                  },
                 ),
               );
             },
@@ -154,38 +171,36 @@ class _StatChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(AppRadius.l),
-          border: Border.all(color: color.withValues(alpha: 0.3)),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.titleS,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(AppRadius.l),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.titleS,
+              fontWeight: FontWeight.w800,
+              color: color,
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.meta,
-                color: isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.lightTextSecondary,
-              ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: AppTypography.meta,
+              color: isDark
+                  ? AppColors.darkTextSecondary
+                  : AppColors.lightTextSecondary,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -246,7 +261,7 @@ class _ContentModerationList extends ConsumerWidget {
     padding: const EdgeInsets.all(AppSpacing.xl),
     physics: const AlwaysScrollableScrollPhysics(),
     children: [
-      _StatChip(label: 'Total', value: '—', color: AppColors.info),
+      const SkeletonBlock(height: 52, radius: AppRadius.l),
       const SizedBox(height: AppSpacing.m),
       for (var i = 0; i < 3; i++)
         const Padding(
@@ -336,7 +351,10 @@ class _ModerationItemCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           item.title,
@@ -347,13 +365,13 @@ class _ModerationItemCard extends ConsumerWidget {
                             color: text,
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.s),
+
                         _ModerationStatusChip(status: item.status),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${item.contentType.name} • ${item.creatorId.substring(0, 8)}…',
+                      '${item.contentType.name} • ${item.creatorId.split('-').first}…',
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.meta,
@@ -432,53 +450,45 @@ class _ModerationItemCard extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.s),
           ],
-          Row(
+          AdminActionGroup(
             children: [
               if (item.status == ModerationStatus.pending ||
                   item.status == ModerationStatus.underReview) ...[
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => _claimAndApprove(ref, item),
-                    icon: const Icon(Icons.check_rounded, size: 16),
-                    label: const Text('Approve'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.success,
-                    ),
+                FilledButton.icon(
+                  onPressed: () => _claimAndApprove(ref, item),
+                  icon: const Icon(Icons.check_rounded, size: 16),
+                  label: const Text('Approve'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.success,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.s),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _reject(ref, item),
-                    icon: const Icon(Icons.close_rounded, size: 16),
-                    label: const Text('Reject'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.coral,
-                    ),
+
+                OutlinedButton.icon(
+                  onPressed: () => _reject(ref, item),
+                  icon: const Icon(Icons.close_rounded, size: 16),
+                  label: const Text('Reject'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.coral,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.s),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _requireChanges(ref, item),
-                    icon: const Icon(Icons.edit_rounded, size: 16),
-                    label: const Text('Changes'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.warning,
-                    ),
+
+                OutlinedButton.icon(
+                  onPressed: () => _requireChanges(ref, item),
+                  icon: const Icon(Icons.edit_rounded, size: 16),
+                  label: const Text('Changes'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.warning,
                   ),
                 ),
               ] else if (item.status == ModerationStatus.underReview &&
                   item.assignedTo != null) ...[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _unclaim(ref, item),
-                    icon: const Icon(Icons.assignment_return_rounded, size: 16),
-                    label: const Text('Unclaim'),
-                  ),
+                OutlinedButton.icon(
+                  onPressed: () => _unclaim(ref, item),
+                  icon: const Icon(Icons.assignment_return_rounded, size: 16),
+                  label: const Text('Unclaim'),
                 ),
               ],
-              const SizedBox(width: AppSpacing.s),
+
               OutlinedButton.icon(
                 onPressed: () => _viewDetails(context, item),
                 icon: const Icon(Icons.open_in_new_rounded, size: 16),
@@ -507,9 +517,8 @@ class _ModerationItemCard extends ConsumerWidget {
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -533,9 +542,8 @@ class _ModerationItemCard extends ConsumerWidget {
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -559,9 +567,8 @@ class _ModerationItemCard extends ConsumerWidget {
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -579,9 +586,8 @@ class _ModerationItemCard extends ConsumerWidget {
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -795,25 +801,25 @@ class _ModerationDetailSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.l),
-            _DetailRow('Queue ID', item.queueId),
-            _DetailRow('Content Type', item.contentType.name),
-            _DetailRow('Content ID', item.contentId),
-            _DetailRow('Creator ID', item.creatorId),
-            _DetailRow('Title', item.title),
-            _DetailRow('Status', item.status.name),
-            _DetailRow('Priority', item.priority.name),
-            _DetailRow('Auto-Screening', item.autoScreeningStatus.name),
-            _DetailRow('Submitted', item.submittedAt.toString()),
+            AdminDetailRow('Queue ID', item.queueId),
+            AdminDetailRow('Content Type', item.contentType.name),
+            AdminDetailRow('Content ID', item.contentId),
+            AdminDetailRow('Creator ID', item.creatorId),
+            AdminDetailRow('Title', item.title),
+            AdminDetailRow('Status', item.status.name),
+            AdminDetailRow('Priority', item.priority.name),
+            AdminDetailRow('Auto-Screening', item.autoScreeningStatus.name),
+            AdminDetailRow('Submitted', item.submittedAt.toString()),
             if (item.autoScreenedAt != null)
-              _DetailRow('Auto-Screened', item.autoScreenedAt.toString()),
+              AdminDetailRow('Auto-Screened', item.autoScreenedAt.toString()),
             if (item.reviewedAt != null)
-              _DetailRow('Reviewed', item.reviewedAt.toString()),
+              AdminDetailRow('Reviewed', item.reviewedAt.toString()),
             if (item.reviewedBy != null)
-              _DetailRow('Reviewed By', item.reviewedBy!),
+              AdminDetailRow('Reviewed By', item.reviewedBy!),
             if (item.decision != null)
-              _DetailRow('Decision', item.decision!.name),
+              AdminDetailRow('Decision', item.decision!.name),
             if (item.decisionReason != null)
-              _DetailRow('Reason', item.decisionReason!),
+              AdminDetailRow('Reason', item.decisionReason!),
             const SizedBox(height: AppSpacing.l),
             Text(
               'Submission Data',
@@ -853,49 +859,6 @@ class _ModerationDetailSheet extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow(this.label, this.value);
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.s),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 140,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: isDark
-                    ? AppColors.textTertiary
-                    : AppColors.textSecondary,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -6,7 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/detail_scaffold.dart';
+import 'admin_page_frame.dart';
 import 'admin_provider.dart';
 
 /// Administration hub — role-gated, section cards into each console.
@@ -15,7 +15,7 @@ class AdminHubPage extends StatelessWidget {
   final AdminTier tier;
 
   @override
-  Widget build(BuildContext context) => DetailScaffold(
+  Widget build(BuildContext context) => AdminPageFrame(
     title: 'Admin Panel',
     child: _HubBody(
       isDark: Theme.of(context).brightness == Brightness.dark,
@@ -56,60 +56,76 @@ class _HubBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        if (tier.allows(AdminTier.moderator))
-          _AdminSectionCard(
-            icon: Icons.shield_rounded,
-            color: AppColors.coral,
-            title: 'Moderation',
-            subtitle: 'Reports queue and content removal',
-            onTap: () => context.push(AppRoutes.adminModeration),
-            isDark: isDark,
-          ),
-        if (tier.allows(AdminTier.admin))
-          _AdminSectionCard(
-            icon: Icons.dashboard_rounded,
-            color: AppColors.eco,
-            title: 'Dashboard',
-            subtitle: 'KPIs, growth and platform health',
-            onTap: () => context.push(AppRoutes.adminDashboard),
-            isDark: isDark,
-          ),
-        if (tier.allows(AdminTier.admin))
-          _AdminSectionCard(
-            icon: Icons.people_alt_rounded,
-            color: AppColors.indigo,
-            title: 'Users',
-            subtitle: 'Search, roles, suspensions and verification',
-            onTap: () => context.push(AppRoutes.adminUsers),
-            isDark: isDark,
-          ),
-        if (tier.allows(AdminTier.moderator))
-          _AdminSectionCard(
-            icon: Icons.assignment_turned_in_rounded,
-            color: AppColors.coral,
-            title: 'Creator Applications',
-            subtitle: 'Review and approve creator applications',
-            onTap: () => context.push(AppRoutes.adminCreatorApplications),
-            isDark: isDark,
-          ),
-        if (tier.allows(AdminTier.admin))
-          _AdminSectionCard(
-            icon: Icons.account_balance_wallet_rounded,
-            color: AppColors.amber,
-            title: 'Financials',
-            subtitle: 'Revenue, coin sales and withdrawals',
-            onTap: () => context.push(AppRoutes.adminFinancials),
-            isDark: isDark,
-          ),
-        if (tier.allows(AdminTier.superAdmin))
-          _AdminSectionCard(
-            icon: Icons.campaign_rounded,
-            color: AppColors.violet,
-            title: 'Broadcast',
-            subtitle: 'Announcements and banners',
-            onTap: () => context.push(AppRoutes.adminBroadcast),
-            isDark: isDark,
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final sections = <Widget>[
+              if (tier.allows(AdminTier.moderator))
+                _AdminSectionCard(
+                  icon: Icons.shield_rounded,
+                  color: AppColors.coral,
+                  title: 'Moderation',
+                  subtitle: 'Reports queue and content removal',
+                  onTap: () => context.push(AppRoutes.adminModeration),
+                  isDark: isDark,
+                ),
+              if (tier.allows(AdminTier.admin))
+                _AdminSectionCard(
+                  icon: Icons.dashboard_rounded,
+                  color: AppColors.eco,
+                  title: 'Dashboard',
+                  subtitle: 'KPIs, growth and platform health',
+                  onTap: () => context.push(AppRoutes.adminDashboard),
+                  isDark: isDark,
+                ),
+              if (tier.allows(AdminTier.admin))
+                _AdminSectionCard(
+                  icon: Icons.people_alt_rounded,
+                  color: AppColors.indigo,
+                  title: 'Users',
+                  subtitle: 'Search, roles, suspensions and verification',
+                  onTap: () => context.push(AppRoutes.adminUsers),
+                  isDark: isDark,
+                ),
+              if (tier.allows(AdminTier.moderator))
+                _AdminSectionCard(
+                  icon: Icons.assignment_turned_in_rounded,
+                  color: AppColors.coral,
+                  title: 'Creator Applications',
+                  subtitle: 'Review and approve creator applications',
+                  onTap: () => context.push(AppRoutes.adminCreatorApplications),
+                  isDark: isDark,
+                ),
+              if (tier.allows(AdminTier.admin))
+                _AdminSectionCard(
+                  icon: Icons.account_balance_wallet_rounded,
+                  color: AppColors.amber,
+                  title: 'Financials',
+                  subtitle: 'Revenue, coin sales and withdrawals',
+                  onTap: () => context.push(AppRoutes.adminFinancials),
+                  isDark: isDark,
+                ),
+              if (tier.allows(AdminTier.superAdmin))
+                _AdminSectionCard(
+                  icon: Icons.campaign_rounded,
+                  color: AppColors.violet,
+                  title: 'Broadcast',
+                  subtitle: 'Announcements and banners',
+                  onTap: () => context.push(AppRoutes.adminBroadcast),
+                  isDark: isDark,
+                ),
+            ];
+            final width = constraints.maxWidth >= 640
+                ? (constraints.maxWidth - AppSpacing.m) / 2
+                : constraints.maxWidth;
+            return Wrap(
+              spacing: AppSpacing.m,
+              children: [
+                for (final section in sections)
+                  SizedBox(width: width, child: section),
+              ],
+            );
+          },
+        ),
       ],
     );
   }

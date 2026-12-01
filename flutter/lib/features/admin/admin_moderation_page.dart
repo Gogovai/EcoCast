@@ -5,7 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/detail_scaffold.dart';
+import 'admin_page_frame.dart';
 import '../../core/widgets/skeleton.dart';
 import 'admin_data.dart';
 import 'admin_provider.dart';
@@ -41,22 +41,20 @@ class AdminModerationPage extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final queueAsync = ref.watch(adminModerationQueueProvider);
 
-    return DetailScaffold(
+    return AdminPageFrame(
       title: 'Moderation',
       child: RefreshIndicator(
         onRefresh: () => ref.refresh(adminModerationQueueProvider.future),
         child: queueAsync.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              children: [
-                SkeletonBlock(height: 100, radius: AppRadius.l),
-                SizedBox(height: 12),
-                SkeletonBlock(height: 100, radius: AppRadius.l),
-                SizedBox(height: 12),
-                SkeletonBlock(height: 100, radius: AppRadius.l),
-              ],
-            ),
+          loading: () => ListView(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            children: const [
+              SkeletonBlock(height: 100, radius: AppRadius.l),
+              SizedBox(height: 12),
+              SkeletonBlock(height: 100, radius: AppRadius.l),
+              SizedBox(height: 12),
+              SkeletonBlock(height: 100, radius: AppRadius.l),
+            ],
           ),
           error: (_, _) => ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -161,7 +159,9 @@ class _ReportCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.m),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -175,7 +175,9 @@ class _ReportCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                isUser ? Icons.person_off_rounded : Icons.chat_bubble_outline_rounded,
+                isUser
+                    ? Icons.person_off_rounded
+                    : Icons.chat_bubble_outline_rounded,
                 size: 18,
                 color: AppColors.coral,
               ),
@@ -212,7 +214,8 @@ class _ReportCard extends StatelessWidget {
               color: text,
             ),
           ),
-          if (item.contentPreview != null && item.contentPreview!.isNotEmpty) ...[
+          if (item.contentPreview != null &&
+              item.contentPreview!.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.s),
             Container(
               width: double.infinity,
@@ -235,30 +238,24 @@ class _ReportCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.s),
-          Row(
+          AdminActionGroup(
             children: [
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: onDismiss,
-                  icon: const Icon(Icons.clear_rounded, size: 16),
-                  label: const Text('Dismiss'),
-                ),
+              TextButton.icon(
+                onPressed: onDismiss,
+                icon: const Icon(Icons.clear_rounded, size: 16),
+                label: const Text('Dismiss'),
               ),
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: onResolve,
-                  icon: const Icon(Icons.check_rounded, size: 16),
-                  label: const Text('Resolve'),
-                ),
+              TextButton.icon(
+                onPressed: onResolve,
+                icon: const Icon(Icons.check_rounded, size: 16),
+                label: const Text('Resolve'),
               ),
               if (!isUser)
-                Expanded(
-                  child: TextButton.icon(
-                    onPressed: onRemove,
-                    style: TextButton.styleFrom(foregroundColor: AppColors.coral),
-                    icon: const Icon(Icons.delete_rounded, size: 16),
-                    label: const Text('Remove'),
-                  ),
+                TextButton.icon(
+                  onPressed: onRemove,
+                  style: TextButton.styleFrom(foregroundColor: AppColors.coral),
+                  icon: const Icon(Icons.delete_rounded, size: 16),
+                  label: const Text('Remove'),
                 ),
             ],
           ),

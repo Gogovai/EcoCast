@@ -5,7 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/detail_scaffold.dart';
+import 'admin_page_frame.dart';
 import '../../core/widgets/skeleton.dart';
 import 'admin_data.dart';
 import 'admin_provider.dart';
@@ -29,7 +29,11 @@ class AdminFinancialsPage extends ConsumerWidget {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text(approve ? 'Withdrawal approved' : 'Withdrawal rejected')),
+          SnackBar(
+            content: Text(
+              approve ? 'Withdrawal approved' : 'Withdrawal rejected',
+            ),
+          ),
         );
     } catch (e) {
       messenger
@@ -43,7 +47,7 @@ class AdminFinancialsPage extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final financialsAsync = ref.watch(adminFinancialsProvider);
 
-    return DetailScaffold(
+    return AdminPageFrame(
       title: 'Financials',
       child: RefreshIndicator(
         onRefresh: () => ref.refresh(adminFinancialsProvider.future),
@@ -68,30 +72,30 @@ class AdminFinancialsPage extends ConsumerWidget {
                       onPressed: () => ref.invalidate(adminFinancialsProvider),
                       icon: const Icon(Icons.refresh_rounded, size: 18),
                       label: const Text('Retry'),
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.eco),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.eco,
+                      ),
                     ),
                   ),
                 ],
               )
             : financialsAsync.isLoading
-                ? const Padding(
-                    padding: EdgeInsets.all(AppSpacing.xl),
-                    child: Column(
-                      children: [
-                        SkeletonBlock(height: 80, radius: AppRadius.l),
-                        SizedBox(height: 12),
-                        SkeletonBlock(height: 80, radius: AppRadius.l),
-                        SizedBox(height: 12),
-                        SkeletonBlock(height: 80, radius: AppRadius.l),
-                      ],
-                    ),
-                  )
-                : _FinancialsView(
-                    financials: financialsAsync.value ?? const AdminFinancials(),
-                    isDark: isDark,
-                    onApprove: (w) => _review(context, ref, w, true),
-                    onReject: (w) => _review(context, ref, w, false),
-                  ),
+            ? ListView(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                children: const [
+                  SkeletonBlock(height: 80, radius: AppRadius.l),
+                  SizedBox(height: 12),
+                  SkeletonBlock(height: 80, radius: AppRadius.l),
+                  SizedBox(height: 12),
+                  SkeletonBlock(height: 80, radius: AppRadius.l),
+                ],
+              )
+            : _FinancialsView(
+                financials: financialsAsync.value ?? const AdminFinancials(),
+                isDark: isDark,
+                onApprove: (w) => _review(context, ref, w, true),
+                onReject: (w) => _review(context, ref, w, false),
+              ),
       ),
     );
   }
@@ -113,8 +117,9 @@ class _FinancialsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = AppColors.textPrimary;
-    final pending =
-        financials.withdrawals.where((w) => w.status == 'Pending').toList();
+    final pending = financials.withdrawals
+        .where((w) => w.status == 'Pending')
+        .toList();
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -129,46 +134,36 @@ class _FinancialsView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.m),
-        Row(
+        AdminMetricPair(
           children: [
-            Expanded(
-              child: _MoneyCard(
-                label: 'Gross revenue',
-                value: '\$${financials.grossRevenue.toStringAsFixed(2)}',
-                color: AppColors.eco,
-                isDark: isDark,
-              ),
+            _MoneyCard(
+              label: 'Gross revenue',
+              value: '\$${financials.grossRevenue.toStringAsFixed(2)}',
+              color: AppColors.eco,
+              isDark: isDark,
             ),
-            const SizedBox(width: AppSpacing.m),
-            Expanded(
-              child: _MoneyCard(
-                label: 'Coin sales',
-                value: '\$${financials.coinSales.toStringAsFixed(2)}',
-                color: AppColors.indigo,
-                isDark: isDark,
-              ),
+            _MoneyCard(
+              label: 'Coin sales',
+              value: '\$${financials.coinSales.toStringAsFixed(2)}',
+              color: AppColors.indigo,
+              isDark: isDark,
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.m),
-        Row(
+        AdminMetricPair(
           children: [
-            Expanded(
-              child: _MoneyCard(
-                label: 'Gift volume',
-                value: '${financials.giftVolume.toInt()} coins',
-                color: AppColors.violet,
-                isDark: isDark,
-              ),
+            _MoneyCard(
+              label: 'Gift volume',
+              value: '${financials.giftVolume.toInt()} coins',
+              color: AppColors.violet,
+              isDark: isDark,
             ),
-            const SizedBox(width: AppSpacing.m),
-            Expanded(
-              child: _MoneyCard(
-                label: 'Platform cut',
-                value: '\$${financials.platformCut.toStringAsFixed(2)}',
-                color: AppColors.amber,
-                isDark: isDark,
-              ),
+            _MoneyCard(
+              label: 'Platform cut',
+              value: '\$${financials.platformCut.toStringAsFixed(2)}',
+              color: AppColors.amber,
+              isDark: isDark,
             ),
           ],
         ),

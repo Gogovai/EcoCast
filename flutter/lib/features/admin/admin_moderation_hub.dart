@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_radius.dart';
-import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/detail_scaffold.dart';
-import '../../../core/widgets/skeleton.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radius.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_typography.dart';
+import 'admin_page_frame.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../repositories/moderation_repository.dart' as moderation;
 import 'admin_provider.dart';
 import 'dmca/dmca_admin_page.dart';
@@ -41,7 +41,7 @@ class _AdminModerationHubState extends ConsumerState<AdminModerationHub>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return DetailScaffold(
+    return AdminPageFrame(
       title: 'Moderation Hub',
       child: Column(
         children: [
@@ -217,7 +217,9 @@ class _ReportCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.m),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -230,11 +232,7 @@ class _ReportCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.report_rounded,
-                size: 18,
-                color: AppColors.coral,
-              ),
+              Icon(Icons.report_rounded, size: 18, color: AppColors.coral),
               const SizedBox(width: AppSpacing.s),
               Expanded(
                 child: Text(
@@ -282,31 +280,27 @@ class _ReportCard extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.s),
-          Row(
+          AdminActionGroup(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _dismiss(ref, item),
-                  icon: const Icon(Icons.clear_rounded, size: 16),
-                  label: const Text('Dismiss'),
-                ),
+              OutlinedButton.icon(
+                onPressed: () => _dismiss(ref, item),
+                icon: const Icon(Icons.clear_rounded, size: 16),
+                label: const Text('Dismiss'),
               ),
-              const SizedBox(width: AppSpacing.s),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _resolve(ref, item),
-                  icon: const Icon(Icons.check_rounded, size: 16),
-                  label: const Text('Resolve'),
-                ),
+
+              FilledButton.icon(
+                onPressed: () => _resolve(ref, item),
+                icon: const Icon(Icons.check_rounded, size: 16),
+                label: const Text('Resolve'),
               ),
-              const SizedBox(width: AppSpacing.s),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _escalate(ref, item),
-                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.coral),
-                  icon: const Icon(Icons.flag_rounded, size: 16),
-                  label: const Text('Escalate'),
+
+              OutlinedButton.icon(
+                onPressed: () => _escalate(ref, item),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.coral,
                 ),
+                icon: const Icon(Icons.flag_rounded, size: 16),
+                label: const Text('Escalate'),
               ),
             ],
           ),
@@ -317,54 +311,57 @@ class _ReportCard extends ConsumerWidget {
 
   Future<void> _dismiss(WidgetRef ref, moderation.ModerationItem item) async {
     try {
-      await ref.read(moderationRepositoryProvider).decideItem(
-        queueId: item.queueId,
-        decision: moderation.ModerationDecision.reject,
-        reason: 'Dismissed by admin',
-        reviewedBy: 'admin',
-      );
+      await ref
+          .read(moderationRepositoryProvider)
+          .decideItem(
+            queueId: item.queueId,
+            decision: moderation.ModerationDecision.reject,
+            reason: 'Dismissed by admin',
+            reviewedBy: 'admin',
+          );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
 
   Future<void> _resolve(WidgetRef ref, moderation.ModerationItem item) async {
     try {
-      await ref.read(moderationRepositoryProvider).decideItem(
-        queueId: item.queueId,
-        decision: moderation.ModerationDecision.approve,
-        reason: 'Resolved by admin',
-        reviewedBy: 'admin',
-      );
+      await ref
+          .read(moderationRepositoryProvider)
+          .decideItem(
+            queueId: item.queueId,
+            decision: moderation.ModerationDecision.approve,
+            reason: 'Resolved by admin',
+            reviewedBy: 'admin',
+          );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
 
   Future<void> _escalate(WidgetRef ref, moderation.ModerationItem item) async {
     try {
-      await ref.read(moderationRepositoryProvider).decideItem(
-        queueId: item.queueId,
-        decision: moderation.ModerationDecision.requireChanges,
-        reason: 'Escalated for review',
-        reviewedBy: 'admin',
-      );
+      await ref
+          .read(moderationRepositoryProvider)
+          .decideItem(
+            queueId: item.queueId,
+            decision: moderation.ModerationDecision.requireChanges,
+            reason: 'Escalated for review',
+            reviewedBy: 'admin',
+          );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context).showSnackBar(
-          SnackBar(content: Text('Failed: $e')),
-        );
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -415,7 +412,7 @@ class _DMCAAdminTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return const DMCAAdminPage();
+    return const DMCAAdminPage(embedded: true);
   }
 }
 
@@ -428,7 +425,7 @@ class _CreatorApplicationsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return const CreatorApplicationsAdminPage();
+    return const CreatorApplicationsAdminPage(embedded: true);
   }
 }
 
@@ -441,7 +438,7 @@ class _ContentModerationTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return const ContentModerationAdminPage();
+    return const ContentModerationAdminPage(embedded: true);
   }
 }
 
