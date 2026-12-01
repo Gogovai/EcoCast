@@ -358,10 +358,19 @@ void main() {
           );
           final composer = find.text('Say something...');
           expect(composer, findsOneWidget);
+          final surface = find.byKey(const ValueKey('live-comment-surface'));
+          final idleSize = tester.getSize(surface);
+          expect(idleSize.height, lessThanOrEqualTo(40));
+          expect(idleSize.width, lessThanOrEqualTo(640));
           final rect = tester.getRect(composer);
           expect(rect.left, greaterThanOrEqualTo(0));
           expect(rect.right, lessThanOrEqualTo(viewport.width));
           expect(rect.bottom, lessThanOrEqualTo(viewport.height));
+          await tester.tap(find.byType(TextField));
+          await tester.pump();
+          final send = find.byKey(const ValueKey('composer-send'));
+          expect(tester.getSize(send), const Size(44, 44));
+          expect(tester.getSize(surface).height, lessThanOrEqualTo(40));
           await _unmount(tester);
         },
       );
