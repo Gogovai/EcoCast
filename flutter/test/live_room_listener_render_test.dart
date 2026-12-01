@@ -362,13 +362,26 @@ void main() {
           final idleSize = tester.getSize(surface);
           expect(idleSize.height, lessThanOrEqualTo(40));
           expect(idleSize.width, lessThanOrEqualTo(560));
-          if (!creator) {
+          if (creator) {
+            final bible = tester.getRect(find.byTooltip('Bible'));
+            final record = tester.getRect(find.byTooltip('Record'));
+            expect(bible.size, const Size(44, 44));
+            expect(bible.center.dy, closeTo(tester.getCenter(surface).dy, 1));
+            expect(record.left - bible.right, 2);
+            expect(
+              tester.getRect(find.byTooltip('End live room')).right,
+              lessThanOrEqualTo(viewport.width),
+            );
+          } else {
             final share = find.byTooltip('Share live room');
             final gift = find.byTooltip('Send a gift');
             final shareRect = tester.getRect(share);
             final giftRect = tester.getRect(gift);
             expect(shareRect.size, const Size(44, 44));
-            expect(shareRect.center.dy, closeTo(tester.getCenter(surface).dy, 1));
+            expect(
+              shareRect.center.dy,
+              closeTo(tester.getCenter(surface).dy, 1),
+            );
             expect(giftRect.center.dy, shareRect.center.dy);
             expect(giftRect.left - shareRect.right, 2);
           }
@@ -379,6 +392,18 @@ void main() {
           await tester.tap(find.byType(TextField));
           await tester.pump();
           final send = find.byKey(const ValueKey('composer-send'));
+          if (creator) {
+            expect(
+              find.byTooltip('Bible'),
+              viewport.width >= 900 ? findsOneWidget : findsNothing,
+            );
+            if (viewport.width >= 900) {
+              expect(
+                tester.getCenter(find.byTooltip('Bible')).dy,
+                tester.getCenter(send).dy,
+              );
+            }
+          }
           expect(tester.getSize(send), const Size(44, 44));
           expect(
             tester.getRect(send).left,

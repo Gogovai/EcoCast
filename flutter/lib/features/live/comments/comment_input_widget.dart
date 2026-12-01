@@ -43,7 +43,7 @@ class CommentInputWidget extends ConsumerStatefulWidget {
   final bool roomJoined;
   final ValueChanged<bool>? onFocusChanged;
 
-  /// Listener-only SVG controls. Hidden while the input is focused.
+  /// Room controls displayed beside the field when space permits.
   final Widget? idleActions;
 
   /// Set false when a separate creator-control dock owns the bottom inset.
