@@ -147,7 +147,8 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final composing =
-                        (_commentFocused && MediaQuery.sizeOf(context).width < 900) ||
+                        (_commentFocused &&
+                            MediaQuery.sizeOf(context).width < 900) ||
                         MediaQuery.viewInsetsOf(context).bottom > 0 ||
                         View.of(context).viewInsets.bottom > 0;
                     final compactComposer =
@@ -252,6 +253,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                         // the same new SVG, keyboard-aware input as listeners,
                         // without Call In / Share / Gift controls.
                         CommentInputWidget(
+                          key: ValueKey(room.id),
                           roomId: room.id,
                           currentUserId:
                               ref.watch(currentUserProvider)?.id ?? '',
@@ -1399,29 +1401,35 @@ class _CreatorControlDock extends StatelessWidget {
         14,
         0,
         14,
-        12 + MediaQuery.of(context).viewPadding.bottom,
+        6 + MediaQuery.of(context).viewPadding.bottom,
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _CreatorAction(
-            iconName: isMicEnabled ? 'mic' : 'mic-off',
-            label: isMicEnabled ? 'Mic' : 'Muted',
-            onTap: onMicTap,
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _CreatorAction(
+                iconName: isMicEnabled ? 'mic' : 'mic-off',
+                label: isMicEnabled ? 'Mic' : 'Muted',
+                onTap: onMicTap,
+              ),
+              _CreatorAction(
+                iconName: 'book-open',
+                label: 'Bible',
+                onTap: onBibleTap,
+              ),
+              _CreatorAction(
+                iconName: 'record',
+                label: _recordingLabel(),
+                onTap: onRecordTap,
+                active: isRecording,
+              ),
+              _CreatorAction(iconName: 'power', label: 'End', onTap: onEndTap),
+            ],
           ),
-          _CreatorAction(
-            iconName: 'book-open',
-            label: 'Bible',
-            onTap: onBibleTap,
-          ),
-          _CreatorAction(
-            iconName: 'record',
-            label: _recordingLabel(),
-            onTap: onRecordTap,
-            active: isRecording,
-          ),
-          _CreatorAction(iconName: 'power', label: 'End', onTap: onEndTap),
-        ],
+        ),
       ),
     );
   }
