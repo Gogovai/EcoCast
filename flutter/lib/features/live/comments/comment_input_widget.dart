@@ -256,7 +256,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
+            constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -298,162 +298,134 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        // Send is in the TextField's tap region so tapping it
-                        // does not dismiss the device keyboard while composing.
-                        child: TextFieldTapRegion(
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Positioned.fill(
-                                top: 4,
-                                bottom: 4,
-                                child: DecoratedBox(
-                                  key: const ValueKey('live-comment-surface'),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF262627),
-                                    borderRadius: BorderRadius.circular(26),
-                                    border: Border.all(
-                                      color: const Color(0xFF474747),
-                                      width: 1,
-                                    ),
-                                  ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Positioned.fill(
+                            top: 2,
+                            bottom: 2,
+                            child: DecoratedBox(
+                              key: const ValueKey('live-comment-surface'),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF262627),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: const Color(0xFF474747),
+                                  width: 1,
                                 ),
                               ),
-                              Padding(
-                                padding: EdgeInsets.only(
-                                  left: compact ? 10 : 12,
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: TextField(
+                              controller: _controller,
+                              focusNode: _focusNode,
+                              enabled: widget.roomJoined,
+                              keyboardType: TextInputType.multiline,
+                              textInputAction: TextInputAction.send,
+                              minLines: 1,
+                              maxLines: 4,
+                              maxLength: 2000,
+                              maxLengthEnforcement:
+                                  MaxLengthEnforcement.enforced,
+                              onSubmitted: widget.roomJoined
+                                  ? (_) => _send()
+                                  : null,
+                              cursorColor: const Color(0xFFED1C24),
+                              style: const TextStyle(
+                                fontFamily: AppTypography.fontFamily,
+                                fontSize: kIsWeb ? 16 : 14,
+                                color: Color(0xFFFFFFFF),
+                                fontWeight: FontWeight.w400,
+                              ),
+                              decoration: InputDecoration(
+                                // Prevent the app-wide InputDecorationTheme from
+                                // painting a second rectangular focus outline
+                                // or filled surface inside the pill itself.
+                                filled: false,
+                                fillColor: Colors.transparent,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                errorBorder: InputBorder.none,
+                                focusedErrorBorder: InputBorder.none,
+                                constraints: const BoxConstraints(
+                                  minHeight: 44,
                                 ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _controller,
-                                        focusNode: _focusNode,
-                                        enabled: widget.roomJoined,
-                                        keyboardType: TextInputType.multiline,
-                                        textInputAction: TextInputAction.send,
-                                        minLines: 1,
-                                        maxLines: 4,
-                                        maxLength: 2000,
-                                        maxLengthEnforcement:
-                                            MaxLengthEnforcement.enforced,
-                                        onSubmitted: widget.roomJoined
-                                            ? (_) => _send()
-                                            : null,
-                                        cursorColor: const Color(0xFFED1C24),
-                                        style: const TextStyle(
-                                          fontFamily: AppTypography.fontFamily,
-                                          fontSize: kIsWeb ? 16 : 14,
-                                          color: Color(0xFFFFFFFF),
-                                          fontWeight: FontWeight.w400,
+                                hintMaxLines: 1,
+                                hintText: widget.roomJoined
+                                    ? 'Say something...'
+                                    : 'Joining room...',
+                                hintStyle: const TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w400,
+                                  color: Color(0xFF969696),
+                                ),
+                                isDense: true,
+                                counterText: '',
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                  horizontal: 0,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (focused) ...[
+                      const SizedBox(width: 2),
+                      TextFieldTapRegion(
+                        child: Semantics(
+                          label: 'Send comment',
+                          button: true,
+                          enabled: _hasText && !_sending && widget.roomJoined,
+                          child: GestureDetector(
+                            key: const ValueKey('composer-send'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _hasText && !_sending && widget.roomJoined
+                                ? _send
+                                : null,
+                            child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(0xFFED1C24),
+                                ),
+                                alignment: Alignment.center,
+                                child: _sending
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Color(0xFF0B0A0A),
                                         ),
-                                        decoration: InputDecoration(
-                                          // Prevent the app-wide InputDecorationTheme from
-                                          // painting a second rectangular focus outline
-                                          // or filled surface inside the pill itself.
-                                          filled: false,
-                                          fillColor: Colors.transparent,
-                                          border: InputBorder.none,
-                                          enabledBorder: InputBorder.none,
-                                          focusedBorder: InputBorder.none,
-                                          disabledBorder: InputBorder.none,
-                                          errorBorder: InputBorder.none,
-                                          focusedErrorBorder: InputBorder.none,
-                                          constraints: const BoxConstraints(
-                                            minHeight: 44,
-                                          ),
-                                          hintMaxLines: 1,
-                                          hintText: widget.roomJoined
-                                              ? 'Say something...'
-                                              : 'Joining room...',
-                                          hintStyle: const TextStyle(
-                                            fontFamily:
-                                                AppTypography.fontFamily,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w400,
-                                            color: Color(0xFF969696),
-                                          ),
-                                          isDense: true,
-                                          counterText: '',
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                vertical: 10,
-                                                horizontal: 0,
-                                              ),
-                                        ),
-                                      ),
-                                    ),
-                                    if (focused) ...[
-                                      const SizedBox(width: 6),
-                                      Semantics(
-                                        label: 'Send comment',
-                                        button: true,
-                                        enabled:
-                                            _hasText &&
-                                            !_sending &&
-                                            widget.roomJoined,
-                                        child: GestureDetector(
-                                          key: const ValueKey('composer-send'),
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap:
-                                              _hasText &&
-                                                  !_sending &&
-                                                  widget.roomJoined
-                                              ? _send
-                                              : null,
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(8),
-                                            child: Container(
-                                              width: 28,
-                                              height: 28,
-                                              decoration: const BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color: Color(0xFFED1C24),
-                                              ),
-                                              alignment: Alignment.center,
-                                              child: _sending
-                                                  ? const SizedBox(
-                                                      width: 18,
-                                                      height: 18,
-                                                      child:
-                                                          CircularProgressIndicator(
-                                                            strokeWidth: 2,
-                                                            color: Color(
-                                                              0xFF0B0A0A,
-                                                            ),
-                                                          ),
-                                                    )
-                                                  : Opacity(
-                                                      opacity: _hasText
-                                                          ? 1
-                                                          : .48,
-                                                      child: SvgPicture.asset(
-                                                        'assets/icons/live/send.svg',
-                                                        width: 16,
-                                                        height: 16,
-                                                        colorFilter:
-                                                            const ColorFilter.mode(
-                                                              Color(0xFF0B0A0A),
-                                                              BlendMode.srcIn,
-                                                            ),
-                                                      ),
-                                                    ),
-                                            ),
+                                      )
+                                    : Opacity(
+                                        opacity: _hasText ? 1 : .48,
+                                        child: SvgPicture.asset(
+                                          'assets/icons/live/send.svg',
+                                          width: 16,
+                                          height: 16,
+                                          colorFilter: const ColorFilter.mode(
+                                            Color(0xFF0B0A0A),
+                                            BlendMode.srcIn,
                                           ),
                                         ),
                                       ),
-                                    ],
-                                  ],
-                                ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                     if ((!focused ||
                             (media.size.width >= 900 && !keyboardVisible)) &&
                         widget.idleActions != null) ...[
