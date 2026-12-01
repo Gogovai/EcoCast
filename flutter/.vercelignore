@@ -22,3 +22,20 @@ coverage
 # Build artifacts other than the web output
 build/*
 !build/web
+# Local credentials, browser sessions and signing material
+**/.env*
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/key.properties
+**/*service-account*.json
+**/*firebase-adminsdk*.json
+**/chrome_profile_*/
+**/edge_profile_*/
+**/.e2e_fresh_profile/
+**/session_*.json
+**/.venv*/
+**/tmp/
+**/Video Edits/

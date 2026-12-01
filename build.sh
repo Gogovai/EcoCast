@@ -17,6 +17,7 @@ flutter pub get
 # environment variables are unset OR empty. A empty SUPABASE_URL baked into
 # the build makes the auth client point at the app's own origin (sign-in then
 # POSTs to the SPA catch-all rewrite and fails with 405).
+node scripts/check-public-auth-key.cjs
 USE_SUPABASE_OVERRIDES=false
 if [[ -n "${SUPABASE_URL:-}" || -n "${SUPABASE_ANON_KEY:-}" ]]; then
   if [[ -z "${SUPABASE_URL:-}" || -z "${SUPABASE_ANON_KEY:-}" ]]; then

@@ -1136,16 +1136,18 @@ class _AboutCard extends StatelessWidget {
             ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              'Contact Support',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.evergreenBright.withValues(alpha: 0.9),
-              ),
+          _SettingRow(
+            title: 'Request account deletion',
+            trailing: const Icon(Icons.open_in_new, size: 16),
+            onTap: () => launchUrl(
+              Uri.parse('https://ecocast.vercel.app/privacy.html#delete-account'),
+              mode: LaunchMode.externalApplication,
             ),
+          ),
+          _SettingRow(
+            title: 'Contact Support',
+            trailing: const Icon(Icons.email_outlined, size: 16),
+            onTap: () => launchUrl(Uri.parse('mailto:gogovisamuel622@gmail.com')),
           ),
         ],
       ),

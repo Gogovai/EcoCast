@@ -2,7 +2,7 @@
 set -e
 
 # Install Flutter
-git clone https://github.com/flutter/flutter.git -b stable --depth 1 /tmp/flutter
+git clone https://github.com/flutter/flutter.git -b 3.47.2 --depth 1 /tmp/flutter
 export PATH="/tmp/flutter/bin:$PATH"
 
 # Disable analytics
@@ -17,6 +17,7 @@ flutter pub get
 # applies when the define is absent) and previously produced a build whose
 # auth client pointed at the app's own origin — sign-in then POSTed to the
 # SPA catch-all rewrite and failed with `405 Method Not Allowed`.
+node scripts/check-public-auth-key.cjs
 USE_SUPABASE_OVERRIDES=false
 if [[ -n "${SUPABASE_URL:-}" || -n "${SUPABASE_ANON_KEY:-}" ]]; then
   if [[ -z "${SUPABASE_URL:-}" || -z "${SUPABASE_ANON_KEY:-}" ]]; then

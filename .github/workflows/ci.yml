@@ -48,6 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           DEFINES=(--dart-define=APP_ENV=production)
+          node scripts/check-public-auth-key.cjs
           if [[ -n "${SUPABASE_URL}" || -n "${SUPABASE_ANON_KEY}" ]]; then
             if [[ -z "${SUPABASE_URL}" || -z "${SUPABASE_ANON_KEY}" ]]; then
               echo "SUPABASE_URL and SUPABASE_ANON_KEY must both be set." >&2
@@ -70,6 +71,7 @@ jobs:
         run: |
           set -euo pipefail
           DEFINES=(--dart-define=APP_ENV=production)
+          node scripts/check-public-auth-key.cjs
           if [[ -n "${SUPABASE_URL}" || -n "${SUPABASE_ANON_KEY}" ]]; then
             if [[ -z "${SUPABASE_URL}" || -z "${SUPABASE_ANON_KEY}" ]]; then
               echo "SUPABASE_URL and SUPABASE_ANON_KEY must both be set." >&2

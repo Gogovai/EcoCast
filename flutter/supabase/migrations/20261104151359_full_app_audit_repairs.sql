@@ -490,6 +490,31 @@ CREATE INDEX IF NOT EXISTS idx_listening_queue_episode_id
   ON public.listening_queue (episode_id);
 CREATE INDEX IF NOT EXISTS idx_live_callin_slots_member_user_id
   ON public.live_callin_slots (member_user_id);
+-- Production already had this table when the index was introduced. A fresh
+-- database needs its access policies and foreign keys before the index.
+CREATE TABLE IF NOT EXISTS public.live_room_shares (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  room_id uuid NOT NULL REFERENCES public.live_audio_rooms("Id") ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  platform text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.live_room_shares ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.live_room_shares FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON public.live_room_shares TO authenticated;
+GRANT ALL ON public.live_room_shares TO service_role;
+DROP POLICY IF EXISTS live_room_shares_select_live ON public.live_room_shares;
+CREATE POLICY live_room_shares_select_live ON public.live_room_shares
+  FOR SELECT TO authenticated USING (EXISTS (
+    SELECT 1 FROM public.live_audio_rooms r
+    WHERE r."Id" = live_room_shares.room_id AND r."Status" = 'live'
+  ));
+DROP POLICY IF EXISTS live_room_shares_insert_self ON public.live_room_shares;
+CREATE POLICY live_room_shares_insert_self ON public.live_room_shares
+  FOR INSERT TO authenticated WITH CHECK (user_id = (SELECT auth.uid()) AND EXISTS (
+    SELECT 1 FROM public.live_audio_rooms r
+    WHERE r."Id" = live_room_shares.room_id AND r."Status" = 'live'
+  ));
 CREATE INDEX IF NOT EXISTS idx_live_room_shares_user_id
   ON public.live_room_shares (user_id);
 CREATE INDEX IF NOT EXISTS idx_moderation_queue_assigned_to

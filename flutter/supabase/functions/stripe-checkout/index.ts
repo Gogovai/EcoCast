@@ -34,7 +34,8 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: corsHeaders });
 const text = (body: string, status: number) => new Response(body, { status, headers: corsHeaders });
 const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '';
-const appUrl = Deno.env.get('APP_URL') ?? 'https://ecocast.app';
+const appUrl = new URL(Deno.env.get('APP_URL') || 'https://ecocast.vercel.app').origin;
+const cryptoProvider = Stripe.createSubtleCryptoProvider();
 
 let stripeClient: Stripe | null = null;
 function getStripe(): Stripe {
@@ -68,7 +69,7 @@ async function userFromToken(token: string | null) {
       global: { headers: { Authorization: `Bearer ${token}` } },
     },
   );
-  const { data, error } = await client.auth.getUser();
+  const { data, error } = await client.auth.getUser(token);
   return error ? null : data.user;
 }
 
@@ -78,12 +79,13 @@ async function createCheckoutSession(
 ): Promise<{ url: string }> {
   const mode = body.mode;
   const stripe = getStripe();
-  const successUrl = `${appUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}`;
-  const cancelUrl = `${appUrl}/payment/cancel`;
+  const returnRoute = mode === 'premium' ? 'profile' : 'wallet';
+  const successUrl = `${appUrl}/#/${returnRoute}`;
+  const cancelUrl = successUrl;
 
   if (mode === 'coins') {
     const coins = Number(body.coins ?? 0);
-    if (coins <= 0) {
+    if (!Number.isSafeInteger(coins) || coins <= 0) {
       throw new Error('Invalid coin amount');
     }
     const country = String(body.country_code ?? 'US').toUpperCase();
@@ -92,7 +94,7 @@ async function createCheckoutSession(
     const { data: pkg } = await serviceClient
       .from('coin_packages')
       .select('"Id","PriceAmount"')
-      .eq('"CoinAmount"', coins)
+      .eq('CoinAmount', coins)
       .maybeSingle();
     if (!pkg) {
       throw new Error('Unknown coin package');
@@ -107,7 +109,7 @@ async function createCheckoutSession(
     const price = native ? Number(native.price) : Number(pkg['PriceAmount']);
     const currency = native ? String(native.currency).toLowerCase() : 'usd';
     const amountCents = Math.round(price * 100);
-    if (amountCents <= 0) {
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
       throw new Error('Invalid coin package price');
     }
     const session = await stripe.checkout.sessions.create({
@@ -271,9 +273,11 @@ Deno.serve(async (req) => {
     let event: Stripe.Event;
     try {
       const payload = await req.text();
-      event = getStripe().webhooks.constructEvent(payload, signature, webhookSecret);
-    } catch (err) {
-      return text(`Webhook signature verification failed: ${(err as Error).message}`, 400);
+      event = await getStripe().webhooks.constructEventAsync(
+        payload, signature, webhookSecret, undefined, cryptoProvider,
+      );
+    } catch {
+      return text('Invalid webhook signature', 400);
     }
     try {
       const result = await handleWebhookEvent(event);
