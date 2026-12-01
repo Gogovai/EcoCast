@@ -1646,6 +1646,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                 LiveFooterActionButton(
                   iconName: 'sliders-horizontal',
                   label: 'Live controls',
+                  caption: 'Controls',
                   onTap: () => showCreatorLiveControlPanel(context, room: widget.room),
                 )
               else ...[
@@ -1653,6 +1654,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   LiveFooterActionButton(
                     iconName: 'x',
                     label: 'Cancel your request to speak',
+                  caption: 'Cancel',
                     onTap: widget.onLeaveStage,
                   )
                 else if (!isOnStage)
@@ -1666,6 +1668,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                     iconName: (widget.voice.micEnabled && widget.stage?.isMuted != true)
                         ? 'mic'
                         : 'mic-off',
+                    caption: widget.stage?.isMuted == true ? 'Muted' : widget.voice.micEnabled ? 'Mute' : 'Unmute',
                     label: widget.stage?.isMuted == true
                         ? 'Microphone muted by host'
                         : widget.voice.micEnabled
@@ -1679,6 +1682,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   LiveFooterActionButton(
                     iconName: 'phone-off',
                     label: 'Leave stage',
+                  caption: 'Leave',
                     onTap: widget.onLeaveStage,
                   ),
                 ],
@@ -1686,12 +1690,14 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                 LiveFooterActionButton(
                   iconName: 'share-2',
                   label: 'Share live room',
+                  caption: 'Share',
                   onTap: _shareRoom,
                 ),
                 const SizedBox(width: 2),
                 LiveFooterActionButton(
                   iconName: 'gift',
                   label: 'Send a gift',
+                  caption: 'Gift',
                   onTap: widget.canGift
                       ? () => showGiftSheet(context, roomId: widget.room.id)
                       : null,

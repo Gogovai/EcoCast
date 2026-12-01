@@ -363,6 +363,19 @@ void main() {
           expect(idleSize.height, lessThanOrEqualTo(40));
           expect(idleSize.width, lessThanOrEqualTo(560));
           if (creator) {
+            expect(find.text('Bible'), findsOneWidget);
+            expect(find.text('Record'), findsOneWidget);
+            expect(find.text('End'), findsOneWidget);
+            final fans = tester.getRect(find.text('Top Fans'));
+            final count = tester.getRect(
+              find.byIcon(Icons.people),
+            );
+            final time = tester.getRect(
+              find.byKey(const ValueKey('live-elapsed-time')),
+            );
+            expect(count.left - fans.right, lessThan(32));
+            expect(time.left, greaterThan(count.right));
+            expect(time.right, greaterThan(tester.getRect(surface).right));
             final bible = tester.getRect(find.byTooltip('Bible'));
             final record = tester.getRect(find.byTooltip('Record'));
             expect(bible.size, const Size(44, 44));
@@ -373,6 +386,8 @@ void main() {
               lessThanOrEqualTo(viewport.width),
             );
           } else {
+            expect(find.text('Share'), findsOneWidget);
+            expect(find.text('Gift'), findsOneWidget);
             final share = find.byTooltip('Share live room');
             final gift = find.byTooltip('Send a gift');
             final shareRect = tester.getRect(share);
