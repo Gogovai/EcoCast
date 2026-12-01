@@ -6,17 +6,17 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/detail_scaffold.dart';
+import '../admin_page_frame.dart';
 import '../../../core/widgets/skeleton.dart';
-import '../admin_provider.dart'
-    show adminCreatorApplicationsProvider;
+import '../admin_provider.dart' show adminCreatorApplicationsProvider;
 import '../../../core/config/supabase_config.dart';
 import '../../../repositories/authentication_repository.dart';
 import '../../../repositories/creator_application_repository.dart';
 
 /// Creator Applications admin page
 class CreatorApplicationsAdminPage extends ConsumerStatefulWidget {
-  const CreatorApplicationsAdminPage({super.key});
+  const CreatorApplicationsAdminPage({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   ConsumerState<CreatorApplicationsAdminPage> createState() =>
@@ -34,35 +34,33 @@ class _CreatorApplicationsAdminPageState
       adminCreatorApplicationsProvider.future,
     );
 
-    return DetailScaffold(
+    return AdminPageFrame(
+      embedded: widget.embedded,
       title: 'Creator Applications',
       child: Column(
         children: [
           // Filter row
           Container(
             padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _StatusFilterChip(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: AppSpacing.s,
+                children: [
+                  _StatusFilterChip(
                     label: 'All',
                     selected: _statusFilter == null,
                     onTap: () => setState(() => _statusFilter = null),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.s),
-                for (final status in ApplicationStatus.values)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: AppSpacing.s),
-                      child: _StatusFilterChip(
-                        label: _formatAppStatus(status),
-                        selected: _statusFilter == status,
-                        onTap: () => setState(() => _statusFilter = status),
-                      ),
+
+                  for (final status in ApplicationStatus.values)
+                    _StatusFilterChip(
+                      label: _formatAppStatus(status),
+                      selected: _statusFilter == status,
+                      onTap: () => setState(() => _statusFilter = status),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
 
@@ -284,20 +282,22 @@ class _ApplicationCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: Text(
-                            app.displayName,
-                            style: TextStyle(
-                              fontFamily: AppTypography.fontFamily,
-                              fontSize: AppTypography.body,
-                              fontWeight: FontWeight.w800,
-                              color: text,
-                            ),
+                        Text(
+                          app.displayName,
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: AppTypography.body,
+                            fontWeight: FontWeight.w800,
+                            color: text,
                           ),
                         ),
                         _AppStatusChip(status: app.status),
+                        _VerificationStatusChip(status: app.verificationStatus),
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -312,11 +312,13 @@ class _ApplicationCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              _VerificationStatusChip(status: app.verificationStatus),
             ],
           ),
           const SizedBox(height: AppSpacing.s),
-          Row(
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Icon(Icons.category_rounded, size: 14, color: muted),
               const SizedBox(width: AppSpacing.xxs),
@@ -472,9 +474,7 @@ class _ApplicationActions extends ConsumerWidget {
         app.status == ApplicationStatus.submitted ||
         app.status == ApplicationStatus.underReview;
 
-    return Wrap(
-      spacing: AppSpacing.s,
-      runSpacing: AppSpacing.s,
+    return AdminActionGroup(
       children: [
         if (canApprove)
           FilledButton.icon(
@@ -532,9 +532,8 @@ class _ApplicationActions extends ConsumerWidget {
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -550,13 +549,12 @@ class _ApplicationActions extends ConsumerWidget {
             applicationId: app.applicationId,
             status: ApplicationStatus.rejected,
             rejectionReason: reason,
-                      );
+          );
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -577,9 +575,8 @@ class _ApplicationActions extends ConsumerWidget {
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -596,9 +593,8 @@ class _ApplicationActions extends ConsumerWidget {
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -619,9 +615,8 @@ class _ApplicationActions extends ConsumerWidget {
       ref.invalidate(adminCreatorApplicationsProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -652,7 +647,11 @@ class _ApplicationActions extends ConsumerWidget {
                 } catch (error) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Could not open verification file: $error')),
+                      SnackBar(
+                        content: Text(
+                          'Could not open verification file: $error',
+                        ),
+                      ),
                     );
                   }
                 }
@@ -738,17 +737,17 @@ class _ApplicationDetailSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.l),
-            _DetailRow('Application ID', app.applicationId),
-            _DetailRow('User ID', app.userId),
-            _DetailRow('Legal Name', app.legalName),
-            _DetailRow('Display Name', app.displayName),
-            _DetailRow('Category', app.category),
-            _DetailRow('Bio', app.bio ?? '—'),
-            _DetailRow('Website', app.websiteUrl ?? '—'),
-            _DetailRow('Status', app.displayStatus),
-            _DetailRow('Verification', app.verificationStatus.name),
+            AdminDetailRow('Application ID', app.applicationId),
+            AdminDetailRow('User ID', app.userId),
+            AdminDetailRow('Legal Name', app.legalName),
+            AdminDetailRow('Display Name', app.displayName),
+            AdminDetailRow('Category', app.category),
+            AdminDetailRow('Bio', app.bio ?? '—'),
+            AdminDetailRow('Website', app.websiteUrl ?? '—'),
+            AdminDetailRow('Status', app.displayStatus),
+            AdminDetailRow('Verification', app.verificationStatus.name),
             if (app.verificationDocumentUrl != null) ...[
-              _DetailRow('Verification Doc', 'Private uploaded file'),
+              AdminDetailRow('Verification Doc', 'Private uploaded file'),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -758,26 +757,26 @@ class _ApplicationDetailSheet extends StatelessWidget {
                 ),
               ),
             ],
-            _DetailRow(
+            AdminDetailRow(
               'Creator Agreement',
               app.creatorAgreementAccepted
                   ? 'Accepted v${app.creatorAgreementVersion}'
                   : 'Not Accepted',
             ),
-            _DetailRow(
+            AdminDetailRow(
               'Terms of Service',
               app.tosAccepted ? 'Accepted v${app.tosVersion}' : 'Not Accepted',
             ),
-            _DetailRow(
+            AdminDetailRow(
               'Privacy Policy',
               app.privacyPolicyAccepted
                   ? 'Accepted v${app.privacyPolicyVersion}'
                   : 'Not Accepted',
             ),
             if (app.rejectionReason != null)
-              _DetailRow('Rejection Reason', app.rejectionReason!),
-            _DetailRow('Created', app.createdAt.toString()),
-            _DetailRow('Updated', app.updatedAt.toString()),
+              AdminDetailRow('Rejection Reason', app.rejectionReason!),
+            AdminDetailRow('Created', app.createdAt.toString()),
+            AdminDetailRow('Updated', app.updatedAt.toString()),
             const SizedBox(height: AppSpacing.xl),
             SizedBox(
               width: double.infinity,
@@ -788,49 +787,6 @@ class _ApplicationDetailSheet extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow(this.label, this.value);
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.s),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 140,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: isDark
-                    ? AppColors.textTertiary
-                    : AppColors.textSecondary,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

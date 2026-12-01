@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/widgets/detail_scaffold.dart';
+import 'admin_page_frame.dart';
 import '../../repositories/authentication_repository.dart';
 import 'admin_provider.dart';
 
@@ -25,13 +25,13 @@ class AdminAccessGate extends ConsumerWidget {
     final tier = AdminTier.fromDatabase(permission.value);
 
     if (accountId == null) {
-      return DetailScaffold(
+      return AdminPageFrame(
         title: title,
         child: const Center(child: Text('Sign in to access administration.')),
       );
     }
     if (permission.isLoading) {
-      return DetailScaffold(
+      return AdminPageFrame(
         title: title,
         child: const Center(
           child: CircularProgressIndicator(
@@ -41,7 +41,7 @@ class AdminAccessGate extends ConsumerWidget {
       );
     }
     if (permission.hasError) {
-      return DetailScaffold(
+      return AdminPageFrame(
         title: title,
         child: Center(
           child: Padding(
@@ -65,7 +65,7 @@ class AdminAccessGate extends ConsumerWidget {
       );
     }
     if (tier == null || !tier.allows(minimum)) {
-      return DetailScaffold(
+      return AdminPageFrame(
         title: title,
         child: const Center(
           child: Text('You do not have access to this admin page.'),

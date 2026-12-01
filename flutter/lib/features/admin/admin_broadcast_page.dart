@@ -5,7 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/detail_scaffold.dart';
+import 'admin_page_frame.dart';
 import 'admin_data.dart';
 import 'admin_provider.dart';
 
@@ -41,7 +41,7 @@ class AdminBroadcastPage extends ConsumerWidget {
     final announcementsAsync = ref.watch(adminAnnouncementsProvider);
     final bannersAsync = ref.watch(adminBannersProvider);
 
-    return DetailScaffold(
+    return AdminPageFrame(
       title: 'Broadcast',
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.xl),
@@ -99,7 +99,8 @@ class AdminBroadcastPage extends ConsumerWidget {
           else
             Column(
               children: [
-                for (final a in announcementsAsync.value ?? const <Announcement>[])
+                for (final a
+                    in announcementsAsync.value ?? const <Announcement>[])
                   _AnnouncementCard(announcement: a, isDark: isDark),
               ],
             ),
@@ -146,7 +147,9 @@ class AdminBroadcastPage extends ConsumerWidget {
                     banner: b,
                     isDark: isDark,
                     onDelete: () async {
-                      await ref.read(adminRepositoryProvider).deleteBanner(b.id);
+                      await ref
+                          .read(adminRepositoryProvider)
+                          .deleteBanner(b.id);
                       ref.invalidate(adminBannersProvider);
                     },
                   ),

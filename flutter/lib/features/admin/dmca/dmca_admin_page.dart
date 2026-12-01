@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/detail_scaffold.dart';
-import '../../../../core/widgets/skeleton.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_typography.dart';
+import '../admin_page_frame.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../admin_provider.dart' show adminDmcaNoticesProvider;
 import '../../../repositories/dmca_repository.dart';
 
 /// DMCA Notices admin page
 class DMCAAdminPage extends ConsumerStatefulWidget {
-  const DMCAAdminPage({super.key});
+  const DMCAAdminPage({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   ConsumerState<DMCAAdminPage> createState() => _DMCAAdminPageState();
@@ -40,7 +41,8 @@ class _DMCAAdminPageState extends ConsumerState<DMCAAdminPage>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final noticesFuture = ref.watch(adminDmcaNoticesProvider.future);
 
-    return DetailScaffold(
+    return AdminPageFrame(
+      embedded: widget.embedded,
       title: 'DMCA Notices',
       child: Column(
         children: [
@@ -272,14 +274,16 @@ class _DMCACard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: AppSpacing.s,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Icon(
                           Icons.copyright_rounded,
                           size: 18,
                           color: AppColors.coral,
                         ),
-                        const SizedBox(width: AppSpacing.s),
+
                         Text(
                           'DMCA Notice',
                           style: TextStyle(
@@ -398,9 +402,7 @@ class _DMCAActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Wrap(
-      spacing: AppSpacing.s,
-      runSpacing: AppSpacing.s,
+    return AdminActionGroup(
       children: [
         if (notice.status == DmcaStatus.received ||
             notice.status == DmcaStatus.underReview) ...[
@@ -461,9 +463,8 @@ class _DMCAActions extends ConsumerWidget {
       ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -484,9 +485,8 @@ class _DMCAActions extends ConsumerWidget {
       ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -521,9 +521,8 @@ class _DMCAActions extends ConsumerWidget {
       ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -540,9 +539,8 @@ class _DMCAActions extends ConsumerWidget {
       ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(
-          ref.context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(ref.context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
     }
   }
@@ -566,8 +564,7 @@ class _DMCAActions extends ConsumerWidget {
           controller: controller,
           maxLines: 3,
           decoration: const InputDecoration(
-            hintText:
-                'Describe action taken (e.g., removed episode, muted track, disabled account)',
+            hintText: 'Describe action taken (e.g., removed episode, muted track, disabled account)',
           ),
         ),
         actions: [
@@ -632,29 +629,29 @@ class _DMCADetailSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.l),
-            _DetailRow('Notice ID', notice.noticeId),
-            _DetailRow('Status', notice.status.name),
-            _DetailRow(
+            AdminDetailRow('Notice ID', notice.noticeId),
+            AdminDetailRow('Status', notice.status.name),
+            AdminDetailRow(
               'Claimant',
               '${notice.claimantName} (${notice.claimantEmail})',
             ),
-            _DetailRow('Received', notice.receivedAt.toString()),
+            AdminDetailRow('Received', notice.receivedAt.toString()),
             if (notice.processedAt != null)
-              _DetailRow('Processed', notice.processedAt.toString()),
-            _DetailRow('Infringed Work', notice.infringedWorkDescription),
-            _DetailRow(
+              AdminDetailRow('Processed', notice.processedAt.toString()),
+            AdminDetailRow('Infringed Work', notice.infringedWorkDescription),
+            AdminDetailRow(
               'Infringing URLs',
               notice.infringingMaterialUrls.join(', '),
             ),
-            _DetailRow(
+            AdminDetailRow(
               'Good Faith Belief',
               notice.goodFaithBelief ? 'Yes' : 'No',
             ),
-            _DetailRow(
+            AdminDetailRow(
               'Accuracy Statement',
               notice.accuracyStatement ? 'Yes' : 'No',
             ),
-            _DetailRow(
+            AdminDetailRow(
               'Perjury Statement',
               notice.perjuryStatement ? 'Yes' : 'No',
             ),
@@ -668,49 +665,6 @@ class _DMCADetailSheet extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow(this.label, this.value);
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.s),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 140,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: isDark
-                    ? AppColors.textTertiary
-                    : AppColors.textSecondary,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
