@@ -27,9 +27,7 @@ import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/surface_card.dart';
 import '../../core/widgets/waveform_bars.dart';
 import '../../repositories/creator_repository.dart';
-import '../../repositories/payment_repository.dart';
 import '../../repositories/verification_repository.dart';
-import '../subscription/subscription_provider.dart';
 import 'creator_verification_data.dart';
 
 class CreatorVerificationPage extends ConsumerStatefulWidget {
@@ -48,7 +46,6 @@ class _CreatorVerificationPageState
   List<VerificationBenefit> _benefits = const [];
   List<CreatorTier> _tiers = const [];
   VerificationLevel? _selected;
-  bool _yearly = false;
   bool _loading = true;
   bool _uploading = false;
   int _currentTierLevel = 0;
@@ -233,29 +230,9 @@ class _CreatorVerificationPageState
     }
   }
 
-  /// Same launch handling as the paywall's Get Premium: opens the Stripe
-  /// checkout through the shared [openPremiumCheckout] helper and surfaces a
-  /// graceful message when the payment backend is not deployed/configured.
-  Future<void> _subscribePremium() async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await openPremiumCheckout(ref, yearly: _yearly);
-    } on PaymentUnavailableException catch (e) {
-      if (!mounted) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(e.message),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    }
-  }
-
   String get _ctaLabel {
     final level = _selected;
-    if (level?.isPremium ?? false) return 'Upgrade to Premium';
+    if (level?.isPremium ?? false) return 'Subscriptions currently unavailable';
     return switch (_verification?.status) {
       VerificationStatus.submitted => 'Under Review',
       VerificationStatus.approved => 'Verified ✓',
@@ -368,8 +345,8 @@ class _CreatorVerificationPageState
             _buildIdentity(text, muted), text, muted),
         const SizedBox(height: AppSpacing.section),
 
-        _section('Premium subscription', 'Unlock the full badge experience',
-            _buildPremium(isDark, text, muted), text, muted),
+        _section('Premium subscription', 'New subscriptions are currently unavailable.',
+            const SizedBox.shrink(), text, muted),
         const SizedBox(height: AppSpacing.section),
 
         _section('Verification benefits', 'Why every creator gets verified',
@@ -1239,253 +1216,6 @@ class _CreatorVerificationPageState
 
   // ── Premium subscription ──────────────────────────────────────────
 
-  Widget _buildPremium(bool isDark, Color text, Color muted) {
-    final premiumSelected = _selected!.isPremium;
-    final price = _yearly ? '\$49.99' : '\$4.99';
-    return SurfaceCard(
-      padding: const EdgeInsets.all(AppSpacing.l),
-      shadow: premiumSelected
-          ? AppShadows.glow(AppColors.gold, alpha: 0.25, blur: 24)
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.gold.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: const Icon(
-                  Icons.diamond_rounded,
-                  size: 20,
-                  color: AppColors.gold,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.m),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'EcoCast Premium',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.body,
-                        fontWeight: FontWeight.w800,
-                        color: text,
-                      ),
-                    ),
-                    Text(
-                      'Premium Verified badge & perks',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.caption,
-                        color: muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (_yearly)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.s,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.gold.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(AppRadius.s),
-                  ),
-                  child: Text(
-                    '2 MONTHS FREE',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontFamily,
-                      fontSize: AppTypography.micro,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.gold,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.l),
-
-          // Billing toggle
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.07)
-                  : Colors.black.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(AppRadius.m),
-            ),
-            child: Row(
-              children: [
-                _buildBillingSegment('Monthly', !_yearly, isDark, () {
-                  setState(() => _yearly = false);
-                }),
-                _buildBillingSegment('Yearly', _yearly, isDark, () {
-                  setState(() => _yearly = true);
-                }),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.l),
-
-          // Price
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              AnimatedSwitcher(
-                duration: AppAnimations.withReducedMotion(
-                    context, AppAnimations.toggle),
-                child: Text(
-                  price,
-                  key: ValueKey(price),
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.headlineM,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: AppTypography.trackingTightSmall,
-                    color: AppColors.gold,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  _yearly ? '/ year' : '/ month',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.caption,
-                    color: muted,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              Flexible(
-                child: Text(
-                  'Cancel anytime',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.caption,
-                    color: muted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.l),
-
-          for (final perk in const [
-            'Premium badge with golden glow',
-            '2× payout limits & lower fees',
-            'Early access to new features',
-          ])
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Row(
-                children: [
-                  const Icon(Icons.check_circle_rounded, size: 15, color: AppColors.gold),
-                  const SizedBox(width: AppSpacing.s),
-                  Expanded(
-                    child: Text(
-                      perk,
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.body,
-                        color: text,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: AppSpacing.l),
-
-          SizedBox(
-            width: double.infinity,
-            height: AppSpacing.primaryButtonHeight,
-            child: Material(
-              color: Colors.transparent,
-              child: Ink(
-                decoration: BoxDecoration(
-                  gradient: AppGradients.premiumBadge,
-                  borderRadius: BorderRadius.circular(AppRadius.button),
-                  border: Border.all(color: AppColors.gold.withValues(alpha: 0.6)),
-                  boxShadow: AppShadows.buttonSmall(AppColors.gold),
-                ),
-                child: InkWell(
-                  onTap: _subscribePremium,
-                  borderRadius: BorderRadius.circular(AppRadius.button),
-                  child: const Center(
-                    child: Text(
-                      'Subscribe to Premium',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.button,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.black,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBillingSegment(
-    String label,
-    bool selected,
-    bool isDark,
-    VoidCallback onTap,
-  ) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: AppAnimations.press,
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sPlus),
-          decoration: BoxDecoration(
-            color: selected
-                ? (isDark
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : Colors.white)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.m - 4),
-            boxShadow: selected ? AppShadows.card : null,
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.cardTitle,
-              fontWeight: FontWeight.w700,
-              color: selected
-                  ? (AppColors.textPrimary)
-                  : AppColors.darkTextSecondary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-
-  // ── Verification benefits ────────────────────────────────────────
-
   Widget _buildBenefits(bool isDark, Color text, Color muted) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1661,7 +1391,6 @@ class _CreatorVerificationPageState
   void _onCtaPressed() {
     final level = _selected;
     if (level?.isPremium ?? false) {
-      _subscribePremium();
       return;
     }
     if (_verification?.status == VerificationStatus.approved) return;
@@ -1671,7 +1400,7 @@ class _CreatorVerificationPageState
   Widget _buildCta() {
     final level = _selected!;
     final label = _ctaLabel;
-    final disabled =
+    final disabled = level.isPremium ||
         _verification?.status == VerificationStatus.submitted ||
         _verification?.status == VerificationStatus.approved;
     return SizedBox(

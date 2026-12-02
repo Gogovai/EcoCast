@@ -362,15 +362,20 @@ class SupabaseWalletRepository implements WalletRepository {
     required String countryCode,
   }) async {
     try {
-      final result = await _client.functions.invoke('stripe-checkout', body: {
-        'mode': 'coins',
+      final result = await _client.functions.invoke('mobile-money-checkout', body: {
+        'mode': 'checkout',
         'coins': coins,
         'amount_cents': amountCents,
         'country_code': countryCode.toUpperCase(),
       });
       final data = result.data;
       if (data is Map && data['url'] is String) {
-        return CoinPurchaseResult.checkout(data['url'] as String);
+        final url = Uri.tryParse(data['url'] as String);
+        if (url == null || url.scheme != 'https' || url.host != 'checkout.paystack.com' ||
+            url.userInfo.isNotEmpty || url.port != 443) {
+          throw StateError('Invalid payment destination.');
+        }
+        return CoinPurchaseResult.checkout(url.toString());
       }
       throw StateError('Checkout session did not return a URL.');
     } catch (_) {

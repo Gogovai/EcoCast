@@ -34,7 +34,7 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: corsHeaders });
 const text = (body: string, status: number) => new Response(body, { status, headers: corsHeaders });
 const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '';
-const appUrl = Deno.env.get('APP_URL') ?? 'https://ecocast.app';
+const cryptoProvider = Stripe.createSubtleCryptoProvider();
 
 let stripeClient: Stripe | null = null;
 function getStripe(): Stripe {
@@ -56,104 +56,6 @@ const serviceClient = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   { auth: { persistSession: false } },
 );
-
-// Resolves the signed-in user from the client JWT (checkout-creation path).
-async function userFromToken(token: string | null) {
-  if (!token) return null;
-  const client = createClient(
-    Deno.env.get('SUPABASE_URL') ?? '',
-    Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-    {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    },
-  );
-  const { data, error } = await client.auth.getUser();
-  return error ? null : data.user;
-}
-
-async function createCheckoutSession(
-  body: Record<string, unknown>,
-  userId: string,
-): Promise<{ url: string }> {
-  const mode = body.mode;
-  const stripe = getStripe();
-  const successUrl = `${appUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}`;
-  const cancelUrl = `${appUrl}/payment/cancel`;
-
-  if (mode === 'coins') {
-    const coins = Number(body.coins ?? 0);
-    if (coins <= 0) {
-      throw new Error('Invalid coin amount');
-    }
-    const country = String(body.country_code ?? 'US').toUpperCase();
-    // Authoritative price from `coin_packages` + `coin_package_prices` —
-    // never trust the client's amount, otherwise a caller could underpay.
-    const { data: pkg } = await serviceClient
-      .from('coin_packages')
-      .select('"Id","PriceAmount"')
-      .eq('"CoinAmount"', coins)
-      .maybeSingle();
-    if (!pkg) {
-      throw new Error('Unknown coin package');
-    }
-    // Native regional price (GHS/NGN/KES/…), falling back to USD.
-    const { data: native } = await serviceClient
-      .from('coin_package_prices')
-      .select('price, currency')
-      .eq('package_id', pkg['Id'])
-      .eq('country_code', country)
-      .maybeSingle();
-    const price = native ? Number(native.price) : Number(pkg['PriceAmount']);
-    const currency = native ? String(native.currency).toLowerCase() : 'usd';
-    const amountCents = Math.round(price * 100);
-    if (amountCents <= 0) {
-      throw new Error('Invalid coin package price');
-    }
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      client_reference_id: userId,
-      metadata: { mode: 'coins', coins: String(coins), country_code: country },
-      line_items: [{
-        quantity: 1,
-        price_data: {
-          currency,
-          unit_amount: amountCents,
-          product_data: { name: `${coins} EcoCast Coins`, description: `Top up ${coins} coins for gifts and tips.` },
-        },
-      }],
-      success_url: successUrl,
-      cancel_url: cancelUrl,
-    });
-    return { url: session.url ?? '' };
-  }
-
-  if (mode === 'premium') {
-    const yearly = body.yearly === true;
-    const priceId = yearly
-      ? Deno.env.get('STRIPE_PRICE_PREMIUM_YEARLY') ?? ''
-      : Deno.env.get('STRIPE_PRICE_PREMIUM_MONTHLY') ?? '';
-    if (!priceId) {
-      throw new Error('Premium price is not configured');
-    }
-    const session = await stripe.checkout.sessions.create({
-      mode: 'subscription',
-      client_reference_id: userId,
-      metadata: { mode: 'premium', yearly: String(yearly) },
-      line_items: [{ price: priceId, quantity: 1 }],
-      // user_id rides on the subscription so `customer.subscription.*`
-      // webhooks can resolve the EcoCast account without a DB lookup.
-      subscription_data: {
-        metadata: { mode: 'premium', yearly: String(yearly), user_id: userId },
-      },
-      success_url: successUrl,
-      cancel_url: cancelUrl,
-    });
-    return { url: session.url ?? '' };
-  }
-
-  throw new Error('Unknown checkout mode');
-}
 
 async function handleWebhookEvent(event: Stripe.Event) {
   // Full refunds reverse the credited coins exactly-once (server-side
@@ -271,9 +173,11 @@ Deno.serve(async (req) => {
     let event: Stripe.Event;
     try {
       const payload = await req.text();
-      event = getStripe().webhooks.constructEvent(payload, signature, webhookSecret);
-    } catch (err) {
-      return text(`Webhook signature verification failed: ${(err as Error).message}`, 400);
+      event = await getStripe().webhooks.constructEventAsync(
+        payload, signature, webhookSecret, undefined, cryptoProvider,
+      );
+    } catch {
+      return text('Invalid webhook signature', 400);
     }
     try {
       const result = await handleWebhookEvent(event);
@@ -283,18 +187,6 @@ Deno.serve(async (req) => {
     }
   }
 
-  // ── Checkout creation path (signed-in app user) ──────────────────────
-  try {
-    const token = req.headers.get('authorization')?.replace('Bearer ', '') ?? null;
-    const user = await userFromToken(token);
-    if (!user) {
-      return Response.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-    if (!stripeSecret) return json({ error: 'Payments are not configured yet.' }, 503);
-    const body = await req.json();
-    const { url } = await createCheckoutSession(body, user.id);
-    return json({ url });
-  } catch (err) {
-    return json({ error: (err as Error).message }, 400);
-  }
+  // Keep signed historical webhook reconciliation available to existing customers.
+  return json({ error: 'New purchases use Paystack.' }, 410);
 });

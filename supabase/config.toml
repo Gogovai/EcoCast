@@ -43,3 +43,6 @@ secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 redirect_uri = ""
 # Supabase's own nonce check is enough for the hosted flow.
 skip_nonce_check = false
+
+[functions.upload-avatar]
+verify_jwt = true

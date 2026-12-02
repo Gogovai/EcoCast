@@ -12,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
+import '../../repositories/payment_repository.dart';
 import 'wallet_data.dart';
 import 'wallet_provider.dart';
 
@@ -565,9 +566,10 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
     return '+233$digits';
   }
 
-  bool get _buyEnabled => _selectedPack != null && (!_mobileMoney || _phoneValid);
+  bool get _buyEnabled => _momoSupported && _packFor(_selectedPack ?? 0)?.currency == 'GHS' && _selectedPack != null && (!_mobileMoney || _phoneValid);
 
   String get _buyLabel {
+    if (!_momoSupported) return 'Choose Ghana pricing';
     if (_selectedPack == null) return 'Select a pack';
     if (_mobileMoney && !_phoneValid) return 'Enter your phone number';
     return _mobileMoney
@@ -945,6 +947,11 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                 )
               else if (_momoPending)
                 _buildMomoPending(textPrimary, textSecondary)
+              else if (!(ref.watch(paystackCoinsAvailableProvider).value ?? false))
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Text('Coin purchases are currently unavailable.'),
+                )
               else ...[
                 // Pricing region — tap to override the device locale. The
                 // choice persists and re-prices the packages below.
@@ -957,7 +964,7 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                   children: [
                     Expanded(
                       child: _buildMethodChip(
-                        label: 'Card',
+                        label: 'Paystack card',
                         icon: Icons.credit_card_rounded,
                         selected: !_mobileMoney,
                         onTap: () => setState(() => _mobileMoney = false),
@@ -984,7 +991,7 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Text(
-                          'Mobile money is available in Ghana only.',
+                          'Paystack purchases currently use Ghana pricing (GHS).',
                           style: TextStyle(
                             fontFamily: AppTypography.fontFamily,
                             fontSize: AppTypography.micro,
@@ -1007,7 +1014,7 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                   width: double.infinity,
                   height: AppSpacing.primaryButtonHeight,
                   child: GestureDetector(
-                    onTap: _submitting
+                    onTap: _submitting || !_buyEnabled
                         ? null
                         : (_mobileMoney ? _purchaseMobileMoney : _purchase),
                     child: AnimatedContainer(
