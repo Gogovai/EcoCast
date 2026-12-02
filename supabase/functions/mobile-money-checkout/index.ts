@@ -100,6 +100,43 @@ async function createCharge(body: Record<string, unknown>, userId: string, email
   return { reference, url: url.href };
 }
 
+async function processedRefundTotal(reference: string, price: number, event: Record<string, unknown>) {
+  const { data: charge } = await paystackJson('/transaction/verify/' + encodeURIComponent(reference));
+  if (charge?.reference !== reference || charge.currency !== 'GHS' || charge.domain !== 'live' ||
+      Number(charge.amount) !== price || !Number.isSafeInteger(charge.id) || charge.id <= 0) {
+    throw new Error('Refund transaction mismatch');
+  }
+  const seen = new Set<number>();
+  let total = 0;
+  let matched = false;
+  for (let page = 1; ; page++) {
+    const response = await paystackJson('/refund?transaction=' + charge.id + '&currency=GHS&perPage=100&page=' + page);
+    if (!Array.isArray(response.data)) throw new Error('Invalid refund list');
+    const before = seen.size;
+    for (const row of response.data) {
+      if (Number(row.transaction?.id ?? row.transaction) !== charge.id ||
+          row.domain !== 'live' || row.currency !== 'GHS' || !Number.isSafeInteger(row.id) || row.id <= 0) {
+        throw new Error('Refund listing mismatch');
+      }
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      if (row.status !== 'processed') continue;
+      const amount = Number(row.amount);
+      if (!Number.isSafeInteger(amount) || amount <= 0 || total + amount > price) {
+        throw new Error('Invalid processed refund amount');
+      }
+      total += amount;
+      if (amount === Number(event.amount) && (event.id == null || Number(event.id) === row.id) &&
+          (!event.refund_reference || !row.reference || row.reference === event.refund_reference)) matched = true;
+    }
+    const lastPage = response.meta?.pageCount;
+    if (lastPage != null ? page >= Number(lastPage) : response.data.length < 100) break;
+    if (seen.size === before) throw new Error('Refund pagination did not advance');
+  }
+  if (!matched) throw new Error('Processed refund not visible yet');
+  return total;
+}
+
 async function handleWebhook(event: { event: string; data: Record<string, unknown> }) {
   const data = event.data ?? {};
   if (event.event === 'charge.success') {
@@ -125,11 +162,14 @@ async function handleWebhook(event: { event: string; data: Record<string, unknow
     if (lookupError) throw new Error('Refund lookup unavailable');
     if (!purchase) return { received: true, skipped: 'unknown_purchase' };
     if (purchase.status === 'pending') throw new Error('Refund arrived before settlement');
-    // A partial refund needs reconciliation; never reverse a full pack for a fraction of its price.
-    if (data.currency !== 'GHS' || Number(data.amount) !== purchase.amount_cents) {
-      throw new Error('Refund requires reconciliation');
+    if (data.currency !== 'GHS' || data.domain !== 'live' ||
+        !Number.isSafeInteger(Number(data.amount)) || Number(data.amount) <= 0) {
+      throw new Error('Invalid refund notification');
     }
-    const { data: refund, error } = await serviceClient.rpc('refund_paystack_charge', { p_reference: reference });
+    const total = await processedRefundTotal(reference, purchase.amount_cents, data);
+    const { data: refund, error } = await serviceClient.rpc('reconcile_paystack_refund', {
+      p_reference: reference, p_total_cents: total,
+    });
     if (error || refund?.ok !== true) throw new Error(`Paystack refund was not recorded: ${error?.message ?? refund?.reason ?? 'unknown ledger error'}`);
     return { received: true };
   }

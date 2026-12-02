@@ -9,6 +9,8 @@ Deno.test('coin checkout, settlement, refunds and avatar publication use server 
   const calls: string[] = [];
   let reference = '';
   let purchaseStatus = 'completed';
+  let listedRefunds = [{id:91,transaction:55,amount:10,currency:'GHS',domain:'live',status:'processed'}];
+  const totals: number[] = [];
   let storedImage = new Uint8Array();
   const json = (body: unknown) => Response.json(body);
   const call = (body: unknown, extra = {}) => handle(new Request('https://example.test/', {
@@ -30,7 +32,16 @@ Deno.test('coin checkout, settlement, refunds and avatar publication use server 
         assert(reference && reference===(await req.json()).reference,'ledger before checkout');
         return json({status:true,data:{reference,authorization_url:'https://checkout.paystack.com/fixture'}});
       }
-      if(path==='/transaction/verify/'+reference) return json({status:true,data:{reference,amount:200,currency:'GHS',domain:'live',status:'success'}});
+      if(path==='/transaction/verify/'+reference) return json({status:true,data:{id:55,reference,amount:200,currency:'GHS',domain:'live',status:'success'}});
+      if(path==='/refund'){
+        const params=new URL(req.url).searchParams;
+        assert(params.get('transaction')==='55','refund lookup scoped to verified transaction');
+        const page=Number(params.get('page'));
+        return json({status:true,data:listedRefunds.slice(page-1,page),meta:{pageCount:listedRefunds.length}});
+      }
+      if(path.endsWith('/reconcile_paystack_refund')){
+        totals.push((await req.json()).p_total_cents);return json({ok:true});
+      }
       if(path.endsWith('/coin_purchases'))return json({user_id:'user-1',amount_cents:200,status:purchaseStatus});
       if(path.endsWith('/complete_paystack_charge') || path.endsWith('/refund_paystack_charge')) return json({ok:true});
       if(path.startsWith('/storage/v1/object/avatars/user-1/')){
@@ -53,15 +64,21 @@ Deno.test('coin checkout, settlement, refunds and avatar publication use server 
     assert((await event('charge.success',{...paid,currency:'USD'})).status===500,'currency guard');
     assert((await event('charge.success',{...paid,domain:'test'})).status===500,'test isolation');
     assert((await event('charge.success',paid)).status===200,'settlement');
-    const refund={transaction_reference:reference,amount:'200',currency:'GHS'};
-    assert((await event('refund.processed',{...refund,amount:10})).status===500,'partial refund held');
+    const refund={transaction_reference:reference,amount:'10',currency:'GHS',domain:'live'};
+    assert((await event('refund.processed',refund)).status===200 && totals.at(-1)===10,'processed partial');
+    assert((await event('refund.processed',refund)).status===200 && totals.at(-1)===10,'replay sends same total');
+    listedRefunds.push({...listedRefunds[0],id:92},{...listedRefunds[0],id:93,status:'pending'});
+    assert((await event('refund.processed',refund)).status===200 && totals.at(-1)===20,'equal distinct refunds and pagination');
+    assert((await event('refund.processed',{...refund,domain:'test'})).status===500,'test refund refused');
+    assert((await event('refund.processed',{...refund,amount:180})).status===500,'unconfirmed refund refused');
     purchaseStatus='pending';
     assert((await (await call({mode:'status',reference})).json()).status==='success','delayed webhook recovery');
     assert(calls.includes('/transaction/verify/'+reference),'provider confirmed pending payment');
     assert((await event('refund.processed',refund)).status===500,'early refund retried');
     purchaseStatus='completed';
-    assert((await event('refund.processed',refund)).status===200,'full refund');
-    assert(calls.filter(s=>s.endsWith('/refund_paystack_charge')).length===1,'only full settled refund reversed');
+    listedRefunds.push({...listedRefunds[0],id:94,amount:180});
+    assert((await event('refund.processed',{...refund,amount:180})).status===200 && totals.at(-1)===200,'full cumulative refund');
+    assert(totals.length===4,'invalid and unsettled notifications never reach the wallet');
 
     await import('./upload-avatar/index.ts');
     const jpeg=(await import('npm:jpeg-js@0.4.4')).default;
