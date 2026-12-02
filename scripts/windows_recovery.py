@@ -1,0 +1,116 @@
+"""Create and verify a current-Windows-user encrypted EcoCast recovery snapshot.
+
+Run on the owner's Windows PC with an authenticated Supabase CLI, PostgreSQL
+client binaries and Python 3. No database or service credentials are saved.
+"""
+import argparse
+import ctypes
+from ctypes import wintypes
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import urllib.parse
+import urllib.request
+
+PROJECT = "rxhtbajuimtfnjbqhfji"
+
+
+class Blob(ctypes.Structure):
+    _fields_ = [("size", wintypes.DWORD), ("data", ctypes.c_void_p)]
+
+
+def protect(data, decrypt=False):
+    buf = ctypes.create_string_buffer(data)
+    source = Blob(len(data), ctypes.addressof(buf))
+    out = Blob()
+    fn = (ctypes.windll.crypt32.CryptUnprotectData if decrypt
+          else ctypes.windll.crypt32.CryptProtectData)
+    if not fn(ctypes.byref(source), None, None, None, None, 1, ctypes.byref(out)):
+        raise ctypes.WinError()
+    try:
+        return ctypes.string_at(out.data, out.size)
+    finally:
+        ctypes.windll.kernel32.LocalFree(ctypes.c_void_p(out.data))
+
+
+def verified_write(path, raw):
+    path.write_bytes(protect(raw))
+    digest = hashlib.sha256(raw).digest()
+    if hashlib.sha256(protect(path.read_bytes(), decrypt=True)).digest() != digest:
+        raise RuntimeError("Encrypted snapshot failed read-back verification")
+    return digest.hex()
+
+
+def run(args, *, env=None, data=None):
+    proc = subprocess.run(args, env=env, input=data, capture_output=True)
+    if proc.returncode:
+        # pg_dump diagnostics can include private row values and identifiers.
+        raise RuntimeError(Path(args[0]).name + " failed (exit " + str(proc.returncode) + ")")
+    return proc.stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pg-bin", type=Path, required=True)
+    parser.add_argument("--verify", type=Path, help="Recheck an existing snapshot offline")
+    args = parser.parse_args()
+    pg = args.pg_bin
+    if args.verify:
+        directory = args.verify
+        manifest = json.loads(protect((directory / "manifest.dpapi").read_bytes(), True))
+        db = protect((directory / "database.dpapi").read_bytes(), True)
+        if hashlib.sha256(db).hexdigest() != manifest["database_sha256"]:
+            raise RuntimeError("Database digest mismatch")
+        run([str(pg / "pg_restore.exe"), "--file=NUL"], data=db)
+        for item in manifest["objects"]:
+            raw = protect((directory / item["file"]).read_bytes(), True)
+            if hashlib.sha256(raw).hexdigest() != item["sha256"]:
+                raise RuntimeError("Object digest mismatch")
+        print("Offline verification passed for database and", len(manifest["objects"]), "objects")
+        return
+    cli = shutil.which("supabase.cmd")
+    if not cli:
+        raise RuntimeError("Supabase CLI not found")
+    shell = run([cli, "db", "dump", "--dry-run", "--project-ref", PROJECT]).decode()
+    import shlex
+    env = dict(os.environ, PGSSLMODE="require", PGCONNECT_TIMEOUT="20")
+    for line in shell.splitlines():
+        if line.startswith("export PG"):
+            name, value = line[7:].split("=", 1)
+            env[name] = shlex.split(value)[0]
+    if not all(env.get(k) for k in ["PGHOST", "PGDATABASE", "PGUSER", "PGPASSWORD"]):
+        raise RuntimeError("Temporary database connection unavailable")
+    dump = run([str(pg / "pg_dump.exe"), "-Fc", "--role=postgres",
+                "-n", "auth", "-n", "public", "-n", "storage", "-n", "supabase_migrations"], env=env)
+    run([str(pg / "pg_restore.exe"), "--file=NUL"], data=dump)
+    root = Path(os.environ["LOCALAPPDATA"]) / "EcoCast" / "Recovery"
+    root.mkdir(parents=True, exist_ok=True)
+    directory = root / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ.incomplete")
+    directory.mkdir()
+    manifest = {"project": PROJECT, "database_sha256": verified_write(directory / "database.dpapi", dump), "objects":[]}
+    listing = json.loads(run([str(pg / "psql.exe"), "-XqAt", "-v", "ON_ERROR_STOP=1", "-c", "set role postgres", "-c",
+        "select coalesce(json_agg(json_build_object('bucket',bucket_id,'name',name,'size',metadata->>'size','version',version) order by id),'[]'::json) from storage.objects"], env=env))
+    keys = json.loads(run([cli, "projects", "api-keys", "--project-ref", PROJECT, "-o", "json"]))
+    key = next(k["api_key"] for k in keys if k["name"] == "service_role")
+    for i, obj in enumerate(listing):
+        path = urllib.parse.quote(obj["bucket"] + "/" + obj["name"], safe="/")
+        req = urllib.request.Request("https://" + PROJECT + ".supabase.co/storage/v1/object/authenticated/" + path,
+                                     headers={"Authorization":"Bearer " + key, "apikey":key})
+        with urllib.request.urlopen(req, timeout=60) as response:
+            raw = response.read()
+        if obj["size"] is not None and len(raw) != int(obj["size"]):
+            raise RuntimeError("Object changed during backup")
+        name = f"object-{i:06d}.dpapi"
+        manifest["objects"].append({**obj,"file":name,"sha256":verified_write(directory / name,raw)})
+    verified_write(directory / "manifest.dpapi",json.dumps(manifest).encode())
+    destination=directory.with_suffix("")
+    directory.rename(destination)
+    print("Verified encrypted snapshot:", destination, "-", len(listing), "objects")
+
+
+if __name__ == "__main__":
+    main()

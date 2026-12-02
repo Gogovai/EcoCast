@@ -12,7 +12,6 @@ import '../data/ecocast.dart';
 import '../features/home/home_data.dart';
 import '../features/podcast/podcast_data.dart';
 import '../features/subscription/subscription_provider.dart';
-import '../repositories/payment_repository.dart';
 import '../repositories/podcast_upload_repository.dart';
 import '../repositories/episode_upload_repository.dart';
 import '../repositories/podcast_repository.dart';
@@ -737,36 +736,8 @@ class _PremiumChip extends StatelessWidget {
   }
 }
 
-/// Starts the Stripe Premium checkout from the paywall sheet, surfacing a
-/// graceful message when the payment backend is not deployed/configured
-/// (mirrors the creator verification page).
-///
-/// [messenger] is captured by the caller BEFORE the sheet pops — the sheet's
-/// own context is unmounted once it is dismissed, so a messenger looked up
-/// inside the sheet would be dead by the time an error needs to surface.
-Future<void> _startPremiumCheckout(
-  WidgetRef ref,
-  ScaffoldMessengerState messenger,
-) async {
-  try {
-    await openPremiumCheckout(ref, yearly: false);
-  } on PaymentUnavailableException catch (e) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-  }
-}
-
 /// Bottom sheet inviting non-subscribers to upgrade to Premium.
 Future<void> _showPremiumSheet(BuildContext context) {
-  // Captured from the page (still mounted under the modal) so checkout
-  // errors can surface as a snackbar after the sheet is dismissed.
-  final messenger = ScaffoldMessenger.of(context);
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppColors.background,
@@ -819,12 +790,9 @@ Future<void> _showPremiumSheet(BuildContext context) {
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    onPressed: () {
-                      Navigator.of(sheetContext).pop();
-                      _startPremiumCheckout(ref, messenger);
-                    },
+                    onPressed: null,
                     child: const Text(
-                      'Get Premium',
+                      'New subscriptions are currently unavailable',
                       style: TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),

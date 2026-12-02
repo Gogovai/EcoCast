@@ -1,3 +1,4 @@
+import 'avatar_upload.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -505,17 +506,7 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
 
     String? avatarUrl;
     if (avatarBytes != null) {
-      final ext = avatarExt ?? 'jpg';
-      final path =
-          '$userId/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await client.storage
-          .from('avatars')
-          .uploadBinary(
-            path,
-            avatarBytes,
-            fileOptions: const FileOptions(upsert: true),
-          );
-      avatarUrl = client.storage.from('avatars').getPublicUrl(path);
+      avatarUrl = await uploadProfileAvatar(client, avatarBytes);
     }
 
     await client

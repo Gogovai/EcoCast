@@ -1,4 +1,5 @@
-﻿import 'dart:typed_data';
+import 'avatar_upload.dart';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -565,7 +566,7 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
 
   @override
   Future<String> uploadAvatarImage(Uint8List bytes, String extension) =>
-      _uploadImage(bytes, extension, 'avatars');
+      uploadProfileAvatar(_client, bytes);
 
   @override
   Future<String> uploadCoverImage(Uint8List bytes, String extension) =>

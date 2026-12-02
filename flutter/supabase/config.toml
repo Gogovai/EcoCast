@@ -458,3 +458,6 @@ verify_jwt = true
 # Synchronizes database speaker roles with active LiveKit participant permissions.
 [functions.livekit-sync-participant-role]
 verify_jwt = true
+
+[functions.upload-avatar]
+verify_jwt = true
