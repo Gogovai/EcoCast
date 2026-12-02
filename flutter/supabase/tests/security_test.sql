@@ -947,13 +947,18 @@ SELECT is(
 -- Trending-search suggestions only expose queries with sufficient aggregate volume.
 INSERT INTO public.search_trends (query, search_count, first_seen_at, last_searched_at)
 VALUES
-  ('ecocast-privacy-low-probe', 1, now(), now()),
+  ('ecocast-privacy-low-probe', 30, now(), now()),
   ('ecocast-privacy-high-probe', 3, now(), now())
 ON CONFLICT (query) DO UPDATE
 SET search_count = EXCLUDED.search_count,
     first_seen_at = EXCLUDED.first_seen_at,
     last_searched_at = EXCLUDED.last_searched_at;
 
+INSERT INTO public.search_history(user_id,query,created_at)
+VALUES ('aaaa0000-0000-0000-0000-000000000001','ecocast-privacy-low-probe',now()),
+       ('aaaa0000-0000-0000-0000-000000000001','ecocast-privacy-high-probe',now()),
+       ('aaaa0000-0000-0000-0000-000000000002','ecocast-privacy-high-probe',now()),
+       ('aaaa0000-0000-0000-0000-000000000003','ecocast-privacy-high-probe',now());
 SELECT is(
   (SELECT count(*) FROM public.get_trending_searches(25)
    WHERE query = 'ecocast-privacy-low-probe'),
@@ -964,7 +969,7 @@ SELECT is(
   (SELECT search_count FROM public.get_trending_searches(25)
    WHERE query = 'ecocast-privacy-high-probe'),
   3::bigint,
-  'search terms are exposed only after aggregate count reaches three'
+  'search terms are exposed only after three distinct accounts search for them'
 );
 
 SELECT is((SELECT count(*) FROM public.get_recommendations(-1)), 0::bigint,
