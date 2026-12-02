@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(130);
+SELECT plan(139);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -289,10 +289,19 @@ SELECT is(
 -- ═════════════════════════════════════════════════════════════════════
 -- D. PAYMENTS — refunds (exactly-once, clamped at zero)
 -- ═════════════════════════════════════════════════════════════════════
+SELECT is((public.reconcile_paystack_refund('ref_pay_1',1)->>'coins_reversed')::int,0,'sub-coin refund carries forward');
+SELECT is((public.reconcile_paystack_refund('ref_pay_1',335)->>'coins_reversed')::int,50,'partial refund reverses proportional whole coins');
+SELECT is((public.reconcile_paystack_refund('ref_pay_1',335)->>'already')::boolean,true,'duplicate partial refund is idempotent');
+SELECT is((public.reconcile_paystack_refund('ref_pay_1',10)->>'already')::boolean,true,'late snapshot cannot reverse twice');
+SELECT is(public.reconcile_paystack_refund('ref_pay_1',1001)->>'reason','invalid_refund_total','over-refund rejected');
+SELECT is((SELECT refunded_cents FROM public.coin_purchases WHERE session_id='ref_pay_1'),335,'failed and stale updates preserve total');
+SELECT is(public.reconcile_paystack_refund('ref_pay_2',10)->>'reason','unsettled_purchase','pending purchase cannot be reversed');
+SELECT is(has_function_privilege('authenticated','public.reconcile_paystack_refund(text,integer)','EXECUTE'),false,'wallet adjustment is service only');
+SELECT is(has_function_privilege('anon','public.reconcile_paystack_refund(text,integer)','EXECUTE'),false,'anonymous adjustment denied');
 SELECT is(
   (public.refund_paystack_charge('ref_pay_1') ->> 'coins_reversed')::integer,
-  150,
-  'paystack: refund.processed reverses 150 coins'
+  100,
+  'paystack: full refund reverses only the remaining 100 coins'
 );
 SELECT is(
   (SELECT "Balance" FROM public.coins WHERE "UserId" = 'aaaa0000-0000-0000-0000-000000000001'),
@@ -458,7 +467,7 @@ SELECT is((SELECT count(*) FROM public.coin_purchases WHERE user_id = 'aaaa0000-
   'A sees their own purchase history (2 paystack + 1 stripe)');
 SELECT is((SELECT count(*) FROM public.coin_purchases WHERE user_id = 'aaaa0000-0000-0000-0000-000000000002'), 0::bigint,
   'A cannot see B purchase history');
-SELECT is((SELECT count(*) FROM public.wallet_transactions WHERE "ActorId" = 'aaaa0000-0000-0000-0000-000000000001'), 4::bigint,
+SELECT is((SELECT count(*) FROM public.wallet_transactions WHERE "ActorId" = 'aaaa0000-0000-0000-0000-000000000001'), 5::bigint,
   'A sees their own wallet transactions');
 SELECT is((SELECT count(*) FROM public.wallet_transactions WHERE "ActorId" = 'aaaa0000-0000-0000-0000-000000000002'), 0::bigint,
   'A cannot see B wallet transactions');
