@@ -15,6 +15,8 @@ import '../comments/comment_overlay.dart';
 import '../comments/comment_input_widget.dart';
 import '../comments/comment_models.dart';
 import '../bible/bible.dart';
+import '../bible/scripture_search.dart';
+import '../bible/stage_speech_stub.dart' if (dart.library.js_interop) '../bible/stage_speech_web.dart' as stage_speech;
 import '../live_data.dart';
 import '../live_host_provider.dart';
 import '../live_reaction_provider.dart';
@@ -52,6 +54,29 @@ class CreatorLiveRoomLayout extends ConsumerStatefulWidget {
 }
 
 class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
+  StreamSubscription<String>? _captions;
+  bool _stageListening=false;
+  Future<String?> _toggleStageSpeech() async {
+    if(_stageListening){stage_speech.stopStageSpeech();setState(()=>_stageListening=false);return null;}
+    final room=ref.read(liveVoiceProvider.notifier).room;
+    if(room==null)return 'Join the audio stage before starting recognition.';
+    final error=await stage_speech.startStageSpeech(room,_matchCaption,(reason){
+      if(!mounted)return;
+      setState(()=>_stageListening=false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(reason)));
+    });
+    if(mounted)setState(()=>_stageListening=error==null);
+    return error;
+  }
+  String? _captionReference;
+  int _captionRevision=0;
+  Future<void> _matchCaption(String phrase) async {
+    final revision=++_captionRevision;
+    final parsed=BibleRepository.parseReference(phrase.trim().replaceFirst(RegExp(r'[.!?]$'),''));
+    final matches=parsed!=null ? ['${parsed.book} ${parsed.chapter}:${parsed.verseStart}'] :
+      await ScriptureIndex.shared.suggest(phrase,automatic:true);
+    if(mounted && revision==_captionRevision && matches.isNotEmpty)setState(()=>_captionReference=matches.first);
+  }
   Timer? _elapsedTimer;
   Duration _elapsed = Duration.zero;
   bool _commentFocused = false;
@@ -63,6 +88,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   @override
   void initState() {
     super.initState();
+    _captions=ref.read(liveVoiceProvider.notifier).stageCaptions.listen(_matchCaption);
     _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         final startedAt = ref.read(liveRoomTelemetryProvider).stats?.startedAt;
@@ -84,6 +110,8 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
 
   @override
   void dispose() {
+    if(stage_speech.supportsStageSpeech)stage_speech.stopStageSpeech();
+    _captions?.cancel();
     _elapsedTimer?.cancel();
     super.dispose();
   }
@@ -164,6 +192,29 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                               primary: false,
                               child: Column(
                                 children: [
+                                  if(_captionReference case final reference?)
+                                    ListTile(dense:true,title:Text('Possible scripture · $reference'),onTap:()=>_navigate(context,BibleVerseShieldScreen(roomId:room.id,initialReference:reference)),trailing:IconButton(tooltip:'Dismiss suggestion',icon:const Icon(Icons.close),onPressed:()=>setState(()=>_captionReference=null))),
+                                  // Keep the shared verse visible above the stage.
+                                  if (scripture != null)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        CR.sp3,
+                                        CR.sp2,
+                                        CR.sp3,
+                                        0,
+                                      ),
+                                      child: _BibleVerseCard(
+                                        passage: scripture,
+                                        onPrevious: () => _prevVerse(),
+                                        onNext: () => _nextVerse(),
+                                        onClose: () => ref
+                                            .read(
+                                              scriptureBroadcastProvider
+                                                  .notifier,
+                                            )
+                                            .clear(),
+                                      ),
+                                    ),
                                   _HostHeader(
                                     room: displayedRoom,
                                     hostName: room.host.name,
@@ -205,27 +256,6 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                                       ),
                                     ),
                                   ),
-                                  // Bible verse card stays reachable below the stage.
-                                  if (scripture != null)
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        CR.sp3,
-                                        CR.sp2,
-                                        CR.sp3,
-                                        0,
-                                      ),
-                                      child: _BibleVerseCard(
-                                        passage: scripture,
-                                        onPrevious: () => _prevVerse(),
-                                        onNext: () => _nextVerse(),
-                                        onClose: () => ref
-                                            .read(
-                                              scriptureBroadcastProvider
-                                                  .notifier,
-                                            )
-                                            .clear(),
-                                      ),
-                                    ),
                                 ],
                               ),
                             ),
@@ -274,7 +304,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                             onMicTap: _toggleMic,
                             onBibleTap: () => _navigate(
                               context,
-                              BibleVerseShieldScreen(roomId: room.id),
+                              BibleVerseShieldScreen(roomId: room.id,stageListening:()=>_stageListening,onToggleStage:stage_speech.supportsStageSpeech?_toggleStageSpeech:null),
                             ),
                             onRecordTap: _toggleRecord,
                             onEndTap: () => _endRoom(context),

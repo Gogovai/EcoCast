@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import 'bible_models.dart';
+import 'scripture_search.dart';
 
 /// ═══════════════════════════════════════════════════════════════════════
 /// Bible Repository — fetches scriptures from the Midvash Bible API.
@@ -24,8 +25,13 @@ class BibleRepository {
   String _verseKey(String version, String book, int chapter, int verse) =>
       '$version:$book:$chapter:$verse';
 
-  String _passageKey(String version, String book, int chapter, int start, int end) =>
-      '$version:$book:$chapter:$start-$end';
+  String _passageKey(
+    String version,
+    String book,
+    int chapter,
+    int start,
+    int end,
+  ) => '$version:$book:$chapter:$start-$end';
 
   /// Fetch a single verse.
   Future<BibleVerse?> getVerse({
@@ -37,13 +43,32 @@ class BibleRepository {
     final key = _verseKey(version, book, chapter, verse);
     if (_verseCache.containsKey(key)) return _verseCache[key];
 
+    if (version.toUpperCase() == 'WEB') {
+      final text = await ScriptureIndex.shared.verse('$book $chapter:$verse');
+      if (text == null || text.isEmpty) return null;
+      return _verseCache[key] = BibleVerse(
+        version: 'WEB',
+        book: book,
+        chapter: chapter,
+        verse: verse,
+        text: text,
+      );
+    }
     try {
-      final uri = Uri.https('api.midvash.com', '$version/$book/$chapter/$verse');
-      final response = await _client.get(uri).timeout(const Duration(seconds: 10));
+      final uri = Uri.https(
+        'api.midvash.com',
+        '${version.toLowerCase()}/$book/$chapter/$verse',
+      );
+      final response = await _client
+          .get(uri)
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final text = data['text']?.toString() ?? data['verse']?.toString() ?? '';
+        final data = jsonDecode(utf8.decode(response.bodyBytes));
+        if (data['version']?.toString().toUpperCase() != version.toUpperCase())
+          return null;
+        final text =
+            data['text']?.toString() ?? data['verse']?.toString() ?? '';
         if (text.isNotEmpty) {
           final bibleVerse = BibleVerse(
             version: version,
@@ -82,9 +107,8 @@ class BibleRepository {
           chapter: chapter,
           verse: v,
         );
-        if (verse != null) {
-          verses.add(verse);
-        }
+        if (verse == null) return null;
+        verses.add(verse);
       }
 
       if (verses.isNotEmpty) {
@@ -106,24 +130,65 @@ class BibleRepository {
   }
 
   /// Parse a reference string like "John 3:16" or "Psalm 23:1-6" into components.
-  static ({String book, int chapter, int verseStart, int verseEnd})? parseReference(
-    String reference,
-  ) {
-    final trimmed = reference.trim();
-    // Match patterns like "John 3:16", "1 John 3:16", "Psalm 23:1-6"
-    final regex = RegExp(r'^(\d?\s?\w+(?:\s\w+)?)\s+(\d+):(\d+)(?:-(\d+))?$');
-    final match = regex.firstMatch(trimmed);
+  static ({String book, int chapter, int verseStart, int verseEnd})?
+  parseReference(String reference) {
+    const numbers = [
+      'zero',
+      'one',
+      'two',
+      'three',
+      'four',
+      'five',
+      'six',
+      'seven',
+      'eight',
+      'nine',
+      'ten',
+      'eleven',
+      'twelve',
+      'thirteen',
+      'fourteen',
+      'fifteen',
+      'sixteen',
+      'seventeen',
+      'eighteen',
+      'nineteen',
+      'twenty',
+    ];
+    final input = reference
+        .toLowerCase()
+        .replaceAll(RegExp(r'\bchapter\s+'), '')
+        .replaceAll(RegExp(r'\s+verse\s+'), ':')
+        .replaceAllMapped(RegExp(r'\b[a-z]+\b'), (m) {
+          final n = numbers.indexOf(m[0]!);
+          return n < 0 ? m[0]! : n.toString();
+        });
+    final match = RegExp(
+      r'^\s*([1-3]?\s*[a-z][a-z .]*?)\s*(\d+)(?:\s*[:.]\s*|\s+)(\d+)(?:\s*[-–]\s*(\d+))?\s*$',
+      caseSensitive: false,
+    ).firstMatch(input);
     if (match == null) return null;
-
-    final book = match.group(1)!.trim();
-    final chapter = int.tryParse(match.group(2) ?? '');
-    final verseStart = int.tryParse(match.group(3) ?? '');
-
-    if (chapter == null || verseStart == null) return null;
-
-    final verseEnd = int.tryParse(match.group(4) ?? '') ?? verseStart;
-
-    return (book: book, chapter: chapter, verseStart: verseStart, verseEnd: verseEnd);
+    final book = ScriptureIndex.book(match[1]!);
+    final chapter = int.tryParse(match[2]!);
+    final start = int.tryParse(match[3]!);
+    final end = int.tryParse(match[4] ?? match[3]!);
+    if (book == null ||
+        chapter == null ||
+        chapter < 1 ||
+        chapter > book.chapters ||
+        start == null ||
+        end == null ||
+        start < 1 ||
+        end < start ||
+        end > 176 ||
+        end - start >= 50)
+      return null;
+    return (
+      book: book.name,
+      chapter: chapter,
+      verseStart: start,
+      verseEnd: end,
+    );
   }
 
   /// Search for a reference and return the passage.
@@ -166,26 +231,55 @@ class BibleRepository {
     required int verse,
   }) async {
     if (verse > 1) {
-      return getVerse(version: version, book: book, chapter: chapter, verse: verse - 1);
+      return getVerse(
+        version: version,
+        book: book,
+        chapter: chapter,
+        verse: verse - 1,
+      );
     }
-    // At first verse of chapter → go to last verse of previous chapter.
     final bookIdx = _bookIndex(book);
-    if (chapter > 1) {
-      // Walk backwards from a safe high number to find the actual last verse.
-      for (var v = 200; v >= 1; v--) {
-        final found = await getVerse(version: version, book: book, chapter: chapter - 1, verse: v);
+    if (chapter == 1 && bookIdx == 1) return null;
+    final priorBook = chapter > 1 ? book : BibleBook.all[bookIdx - 2].name;
+    final priorChapter = chapter > 1
+        ? chapter - 1
+        : BibleBook.all[bookIdx - 2].chapters;
+    if (version.toUpperCase() == 'WEB') {
+      for (var n = 176; n >= 1; n--) {
+        final found = await getVerse(
+          version: version,
+          book: priorBook,
+          chapter: priorChapter,
+          verse: n,
+        );
         if (found != null) return found;
       }
+      return null;
     }
-    if (bookIdx > 1) {
-      final prevBook = BibleBook.all[bookIdx - 2].name;
-      final prevBookChapters = BibleBook.all[bookIdx - 2].chapters;
-      for (var v = 200; v >= 1; v--) {
-        final found = await getVerse(version: version, book: prevBook, chapter: prevBookChapters, verse: v);
-        if (found != null) return found;
-      }
+    try {
+      final uri = Uri.https(
+        'api.midvash.com',
+        '${version.toLowerCase()}/$priorBook/$priorChapter',
+      );
+      final response = await _client
+          .get(uri)
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      final verses = data['verses'];
+      if (data['version']?.toString().toUpperCase() != version.toUpperCase() ||
+          verses is! List ||
+          verses.isEmpty)
+        return null;
+      return getVerse(
+        version: version,
+        book: priorBook,
+        chapter: priorChapter,
+        verse: verses.length,
+      );
+    } catch (_) {
+      return null;
     }
-    return null;
   }
 
   /// Navigate to the next verse. Returns null if beyond Revelation 22:21.
@@ -198,13 +292,23 @@ class BibleRepository {
     // Always try the next verse first. If the API says it doesn't exist,
     // fall through to the next chapter — no static table can be trusted
     // for verse counts because they vary per chapter.
-    final v = await getVerse(version: version, book: book, chapter: chapter, verse: verse + 1);
+    final v = await getVerse(
+      version: version,
+      book: book,
+      chapter: chapter,
+      verse: verse + 1,
+    );
     if (v != null) return v;
     // At last verse of chapter → go to first verse of next chapter.
     final bookIdx = _bookIndex(book);
     final bookData = BibleBook.all[bookIdx - 1];
     if (chapter < bookData.chapters) {
-      return getVerse(version: version, book: book, chapter: chapter + 1, verse: 1);
+      return getVerse(
+        version: version,
+        book: book,
+        chapter: chapter + 1,
+        verse: 1,
+      );
     }
     // At last chapter of book → first verse of next book.
     if (bookIdx < BibleBook.all.length) {

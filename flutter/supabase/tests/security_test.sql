@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(142);
+SELECT plan(146);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -703,6 +703,23 @@ SELECT is((SELECT count(*) FROM public.live_room_members
   1::bigint,
   'invite updates only the active membership row when history exists'
 );
+
+-- A host can publish, a joined listener can read the current passage, and
+-- a listener cannot overwrite or read another room's selection.
+select set_config('request.jwt.claims','{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}',true);
+set local role authenticated;
+insert into public.live_room_scriptures(room_id,passage)
+select "PublicId",'{"reference":"Matthew 3:4"}'::jsonb from public.live_audio_rooms
+where "Id" in ('bbbb0000-0000-0000-0000-000000000011','bbbb0000-0000-0000-0000-000000000012');
+select is((select count(*) from public.live_room_scriptures where passage->>'reference'='Matthew 3:4'),2::bigint,'host reads both published passages');
+reset role;
+select set_config('request.jwt.claims','{"sub":"aaaa0000-0000-0000-0000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+select is((select count(*) from public.live_room_scriptures where room_id=(select "PublicId" from public.live_audio_rooms where "Id"='bbbb0000-0000-0000-0000-000000000011')),1::bigint,'joined listener reads shared scripture');
+select is((select count(*) from public.live_room_scriptures where room_id=(select "PublicId" from public.live_audio_rooms where "Id"='bbbb0000-0000-0000-0000-000000000012')),0::bigint,'another room scripture is hidden');
+with updated as (update public.live_room_scriptures set passage=null returning room_id)
+select is((select count(*) from updated),0::bigint,'listener cannot clear host scripture');
+reset role;
 
 -- Co-host: host promotes.
 SELECT set_config('request.jwt.claims',

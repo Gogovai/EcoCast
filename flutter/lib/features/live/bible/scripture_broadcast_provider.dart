@@ -1,17 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_config.dart';
 import 'bible_models.dart';
 
 class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
-  RealtimeChannel? _channel;
+  StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   int _roomId = 0;
   bool _subscribedToRoom = false;
 
   @override
-  ScripturePassage? build() => null;
+  ScripturePassage? build() {
+    ref.onDispose(() => _subscription?.cancel());
+    return null;
+  }
 
   void subscribe(int roomId) {
     // Re-subscribing for the same room (overlay remount, layout rebuild)
@@ -23,26 +27,24 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) return;
 
-    _channel = client.channel('scripture:$roomId');
-    _channel!
-        .onBroadcast(
-          event: 'scripture_shared',
-          callback: (payload) {
-            try {
-              final data = Map<String, dynamic>.from(payload as Map);
-              applySharedPayload(data);
-            } catch (e) {
-              debugPrint('[scripture_broadcast] parse error: $e');
+    _subscription = client
+        .from('live_room_scriptures')
+        .stream(primaryKey: ['room_id'])
+        .eq('room_id', roomId)
+        .listen(
+          (rows) {
+            if (_roomId != roomId) return;
+            final passage = rows.firstOrNull?['passage'];
+            if (passage is Map) {
+              applySharedPayload(Map<String, dynamic>.from(passage));
+            } else {
+              state = null;
             }
           },
-        )
-        .onBroadcast(
-          event: 'scripture_clear',
-          callback: (_) {
-            state = null;
+          onError: (Object error) {
+            debugPrint('Live scripture subscription unavailable');
           },
-        )
-        .subscribe();
+        );
   }
 
   /// Applies a `scripture_shared` payload to local state.
@@ -87,65 +89,55 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
     state = parsed;
   }
 
-  void broadcast(ScripturePassage passage) {
-    state = passage;
-    _send('scripture_shared', _passageToJson(passage));
+  Future<void> broadcast(ScripturePassage passage) async {
+    await _persist(_passageToJson(passage), passage);
   }
 
-  void clear() {
-    state = null;
-    _send('scripture_clear', <String, dynamic>{});
-  }
+  Future<void> clear() => _persist(null, null);
+  void dismissLocal() => state = null;
 
-  /// Local-only dismissal (listener tapping "Tap to dismiss") — must not
-  /// clear the host's overlay for everyone else.
-  void dismissLocal() {
-    state = null;
-  }
-
-  /// Sends on the already-subscribed channel when possible (websocket push,
-  /// no extra channel objects). Falls back to a one-off channel that is
-  /// removed again so repeated sends cannot leak channels into the client's
-  /// channel list.
-  void _send(String event, Map<String, dynamic> payload) {
+  Future<void> _persist(
+    Map<String, dynamic>? data,
+    ScripturePassage? passage,
+  ) async {
     final client = SupabaseConfig.tryResolveClient();
-    if (client == null) return;
-    final subscribed = _channel;
-    if (subscribed != null && _roomId != 0) {
-      subscribed.sendBroadcastMessage(event: event, payload: payload);
-      return;
+    final room = _roomId;
+    if (client != null) {
+      if (room == 0) throw StateError('Select a live room first');
+      await client.from('live_room_scriptures').upsert({
+        'room_id': room,
+        'passage': data,
+      });
     }
-    if (_roomId == 0) return;
-    final oneOff = client.channel('scripture:$_roomId');
-    oneOff
-        .sendBroadcastMessage(event: event, payload: payload)
-        .whenComplete(() => client.removeChannel(oneOff));
+    if (_roomId == room) state = passage;
   }
 
   void _dispose() {
-    _channel?.unsubscribe();
-    _channel = null;
+    _subscription?.cancel();
+    _subscription = null;
     _subscribedToRoom = false;
     state = null;
   }
 
   static Map<String, dynamic> _passageToJson(ScripturePassage p) => {
-        'version': p.version,
-        'book': p.book,
-        'chapter': p.chapter,
-        'verseStart': p.verseStart,
-        'verseEnd': p.verseEnd,
-        'reference': p.reference,
-        'fullText': p.fullText,
-        'verses': p.verses
-            .map((v) => {
-                  'book': v.book,
-                  'chapter': v.chapter,
-                  'verse': v.verse,
-                  'text': v.text,
-                })
-            .toList(),
-      };
+    'version': p.version,
+    'book': p.book,
+    'chapter': p.chapter,
+    'verseStart': p.verseStart,
+    'verseEnd': p.verseEnd,
+    'reference': p.reference,
+    'fullText': p.fullText,
+    'verses': p.verses
+        .map(
+          (v) => {
+            'book': v.book,
+            'chapter': v.chapter,
+            'verse': v.verse,
+            'text': v.text,
+          },
+        )
+        .toList(),
+  };
 
   static ScripturePassage _passageFromJson(Map<String, dynamic> json) {
     final version = json['version'] as String? ?? 'KJV';
@@ -163,13 +155,15 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
             : int.tryParse('${m['verse']}') ?? 0;
         final String text = '${m['text'] ?? ''}';
         if (text.isNotEmpty) {
-          verses.add(BibleVerse(
-            version: version,
-            book: book,
-            chapter: chapter,
-            verse: verse,
-            text: text,
-          ));
+          verses.add(
+            BibleVerse(
+              version: version,
+              book: book,
+              chapter: chapter,
+              verse: verse,
+              text: text,
+            ),
+          );
         }
       }
     }
@@ -192,5 +186,5 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
 
 final scriptureBroadcastProvider =
     NotifierProvider<ScriptureBroadcastNotifier, ScripturePassage?>(
-  ScriptureBroadcastNotifier.new,
-);
+      ScriptureBroadcastNotifier.new,
+    );

@@ -36,7 +36,7 @@ class _BibleControlSheet extends ConsumerStatefulWidget {
 
 class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
   final _searchController = TextEditingController();
-  String _selectedVersion = 'KJV';
+  String _selectedVersion = 'WEB';
   List<BibleVerse> _recentVerses = [];
   ScripturePassage? _searchResult;
   String? _searchError;

@@ -19,11 +19,9 @@ class BibleVersion {
   final String abbreviation;
 
   static const all = [
+    BibleVersion(id: 'web', name: 'World English Bible', abbreviation: 'WEB'),
     BibleVersion(id: 'kjv', name: 'King James Version', abbreviation: 'KJV'),
-    BibleVersion(id: 'nkjv', name: 'New King James Version', abbreviation: 'NKJV'),
-    BibleVersion(id: 'niv', name: 'New International Version', abbreviation: 'NIV'),
-    BibleVersion(id: 'nasb', name: 'New American Standard Bible', abbreviation: 'NASB'),
-    BibleVersion(id: 'nlt', name: 'New Living Translation', abbreviation: 'NLT'),
+    BibleVersion(id: 'bsb', name: 'Berean Standard Bible', abbreviation: 'BSB'),
   ];
 }
 
