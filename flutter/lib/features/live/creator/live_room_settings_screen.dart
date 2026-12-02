@@ -43,7 +43,6 @@ class _LiveRoomSettingsScreenState
   final _greetingController = TextEditingController();
   bool _callInsEnabled = true;
   bool _settingsInitialized = false;
-  final Map<String, double> _micVolumes = {};
 
   // Backdrop state
   bool _uploadingBackdrop = false;
@@ -1442,9 +1441,7 @@ class _LiveRoomSettingsScreenState
                                       : 'Speaker · connected',
                                   isHost: speaker.isHost,
                                   isMuted: speaker.isMuted,
-                                  micVolume:
-                                      _micVolumes[speaker.id] ??
-                                      ref
+                                  micVolume: ref
                                           .read(liveVoiceProvider.notifier)
                                           .speakerVolume(speaker.id),
                                   volumeEnabled: ref
@@ -1454,10 +1451,9 @@ class _LiveRoomSettingsScreenState
                                       ? null
                                       : () => _toggleSpeakerMute(speaker),
                                   onVolumeChanged: (v) {
-                                    setState(() => _micVolumes[speaker.id] = v);
-                                    ref
+                                    setState(() => ref
                                         .read(liveVoiceProvider.notifier)
-                                        .setSpeakerVolume(speaker.id, v);
+                                        .setSpeakerVolume(speaker.id, v));
                                   },
                                   onRemove: hostState.busy
                                       ? null

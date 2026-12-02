@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -402,10 +401,6 @@ class _SpeakersCard extends ConsumerStatefulWidget {
 }
 
 class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
-  final Map<String, double> _volumes = {};
-
-  double _getVolume(String id) => _volumes[id] ?? 1.0;
-
   @override
   Widget build(BuildContext context) {
     final notifier = ref.read(liveHostProvider.notifier);
@@ -428,11 +423,11 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
         ],
       ),
       children: [
-        if (!kIsWeb)
+        if (!voiceNotifier.speakerVolumeSupported)
           const Padding(
             padding: EdgeInsets.only(bottom: AppSpacing.s),
             child: Text(
-              'Per-speaker volume control is available on web only.',
+              'Speaker playback volume is unavailable on this device.',
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.meta,
@@ -445,8 +440,8 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
             speaker: speaker,
             muted: audienceById[speaker.id]?.muted ?? false,
             forceMuted: audienceById[speaker.id]?.forceMuted ?? false,
-            volume: _getVolume(speaker.id),
-onMute: speaker.isHost
+            volume: voiceNotifier.speakerVolume(speaker.id),
+            onMute: speaker.isHost
                 ? null
                 : () {
                     final muted = audienceById[speaker.id]?.muted ?? false;
@@ -458,14 +453,10 @@ onMute: speaker.isHost
                       _toast(context, '${speaker.name} muted');
                     }
                   },
-            // LiveKit's current native audio path has no per-track gain
-            // implementation. Hide this slider on native instead of showing
-            // a value that does not affect playback.
-            onVolumeChanged: speaker.isHost || !kIsWeb
+            onVolumeChanged: speaker.isHost || !voiceNotifier.speakerVolumeSupported
                 ? null
                 : (v) {
-                    setState(() => _volumes[speaker.id] = v);
-                    voiceNotifier.setSpeakerVolume(speaker.id, v);
+                    setState(() => voiceNotifier.setSpeakerVolume(speaker.id, v));
                   },
             onForceMute: speaker.isHost
                 ? null
