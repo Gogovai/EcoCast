@@ -18,18 +18,18 @@ Future<String?> startStageSpeech(
 ) async {
   JSArray<JSObject> tracks() {
     final list = <JSObject>[];
-    for (final participant in [
-      if (room.localParticipant != null) room.localParticipant!,
-      ...room.remoteParticipants.values,
-    ]) {
-      for (final pub in participant.audioTrackPublications) {
-        if (pub.muted ||
-            pub.source != TrackSource.microphone ||
-            pub.track == null)
-          continue;
-        final dynamic track = pub.track!.mediaStreamTrack;
-        list.add(track.jsTrack as JSObject);
-      }
+    final publications = <TrackPublication>[
+      ...?room.localParticipant?.audioTrackPublications,
+      for (final remote in room.remoteParticipants.values)
+        ...remote.audioTrackPublications,
+    ];
+    for (final pub in publications) {
+      if (pub.muted ||
+          pub.source != TrackSource.microphone ||
+          pub.track == null)
+        continue;
+      final dynamic track = pub.track!.mediaStreamTrack;
+      list.add(track.jsTrack as JSObject);
     }
     return list.toJS;
   }
