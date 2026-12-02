@@ -1,4 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+
+import '../bible/scripture_search.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../bible/bible.dart';
@@ -6,17 +12,96 @@ import 'design_tokens.dart';
 
 /// Bible Verse Shield screen matching UXMagic "Bible Verse Shield" frame.
 class BibleVerseShieldScreen extends ConsumerStatefulWidget {
-  const BibleVerseShieldScreen({super.key, required this.roomId});
+  const BibleVerseShieldScreen({
+    super.key,
+    required this.roomId,
+    this.initialReference,
+    this.stageListening,
+    this.onToggleStage,
+  });
 
   final int roomId;
+  final String? initialReference;
+  final bool Function()? stageListening;
+  final Future<String?> Function()? onToggleStage;
 
   @override
-  ConsumerState<BibleVerseShieldScreen> createState() => _BibleVerseShieldScreenState();
+  ConsumerState<BibleVerseShieldScreen> createState() =>
+      _BibleVerseShieldScreenState();
 }
 
-class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen> {
+class _BibleVerseShieldScreenState
+    extends ConsumerState<BibleVerseShieldScreen> {
   final _searchController = TextEditingController();
-  String _selectedVersion = 'NIV';
+  String _selectedVersion = 'WEB';
+  final _speech = SpeechToText();
+  Timer? _debounce;
+  List<String> _matches = [];
+  int _inputRevision = 0;
+  bool _listening = false;
+
+  void _suggest(String input) {
+    _debounce?.cancel();
+    final revision = ++_inputRevision;
+    setState(() {
+      _matches = [];
+      _searchError = null;
+    });
+    _debounce = Timer(const Duration(milliseconds: 220), () async {
+      final parsed = BibleRepository.parseReference(input);
+      final refs = parsed == null
+          ? await ScriptureIndex.shared.suggest(input)
+          : [
+              '${parsed.book} ${parsed.chapter}:${parsed.verseStart}${parsed.verseEnd == parsed.verseStart ? '' : '-${parsed.verseEnd}'}',
+            ];
+      if (mounted && revision == _inputRevision)
+        setState(() => _matches = refs);
+    });
+  }
+
+  Future<void> _dictate() async {
+    if (_listening) {
+      await _speech.stop();
+      return;
+    }
+    try {
+      final ready = await _speech.initialize(
+        onStatus: (status) {
+          if (mounted) setState(() => _listening = status == 'listening');
+        },
+        onError: (_) {
+          if (mounted)
+            setState(() {
+              _listening = false;
+              _searchError =
+                  'Voice search is unavailable. Type the phrase instead.';
+            });
+        },
+      );
+      if (!mounted) return;
+      if (!ready) {
+        setState(
+          () => _searchError =
+              'Allow speech recognition or type the phrase instead.',
+        );
+        return;
+      }
+      await _speech.listen(
+        onResult: (result) {
+          if (!mounted) return;
+          _searchController.text = result.recognizedWords;
+          _suggest(result.recognizedWords);
+        },
+      );
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => _searchError =
+              'Voice search is unavailable. Type the phrase instead.',
+        );
+    }
+  }
+
   ScripturePassage? _activePassage;
   List<ScripturePassage> _suggested = [];
   bool _searching = false;
@@ -39,11 +124,19 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
   void initState() {
     super.initState();
     _activePassage = ref.read(scriptureBroadcastProvider);
-    _loadSuggested();
+    final initial = widget.initialReference;
+    if (initial == null) {
+      _loadSuggested();
+    } else {
+      _searchController.text = initial;
+      _search(initial);
+    }
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    if (_listening) unawaited(_speech.cancel());
     _searchController.dispose();
     super.dispose();
   }
@@ -63,10 +156,8 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
         _suggestedReferences
             .take(limit)
             .map(
-              (reference) => repo.searchReference(
-                version: version,
-                reference: reference,
-              ),
+              (reference) =>
+                  repo.searchReference(version: version, reference: reference),
             ),
       );
       if (!mounted || request != _suggestionsRequest) return;
@@ -75,8 +166,7 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
         _suggested = loaded;
         _loadingSuggestions = false;
         if (loaded.isEmpty) {
-          _suggestionsError =
-              'Suggested verses could not be loaded. Check your connection and try again.';
+          _suggestionsError = 'Suggested verses could not be loaded. Check your connection and try again.';
         }
       });
     } catch (error) {
@@ -84,8 +174,7 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
       if (!mounted || request != _suggestionsRequest) return;
       setState(() {
         _loadingSuggestions = false;
-        _suggestionsError =
-            'Suggested verses could not be loaded. Check your connection and try again.';
+        _suggestionsError = 'Suggested verses could not be loaded. Check your connection and try again.';
       });
     }
   }
@@ -96,17 +185,25 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
       _searching = true;
       _searchError = null;
     });
+    final revision = ++_suggestionsRequest;
     final repo = ref.read(bibleRepositoryProvider);
     try {
-      final result = await repo.searchReference(version: _selectedVersion, reference: query.trim());
-      if (mounted) {
+      final result = await repo.searchReference(
+        version: _selectedVersion,
+        reference: query.trim(),
+      );
+      if (mounted && revision == _suggestionsRequest) {
         if (result == null) {
+          final matches=BibleRepository.parseReference(query)==null ? await ScriptureIndex.shared.suggest(query) : <String>[];
+          if(!mounted || revision!=_suggestionsRequest)return;
+          if(matches.isNotEmpty){setState(()=>_matches=matches);return;}
           setState(() {
-            _searchError =
-                'Could not find that passage. Check the reference or your connection, then retry.';
+            _searchError = 'Could not find that passage. Check the reference or your connection, then retry.';
           });
         } else {
           setState(() {
+            _activePassage = result;
+            _loadingSuggestions = false;
             _suggested = [
               result,
               ..._suggested.where((s) => s.reference != result.reference),
@@ -138,7 +235,12 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(CR.sp4, CR.sp5, CR.sp4, CR.sp2),
+              padding: const EdgeInsets.fromLTRB(
+                CR.sp4,
+                CR.sp5,
+                CR.sp4,
+                CR.sp2,
+              ),
               child: Text('Choose a translation', style: CR.h2),
             ),
             RadioGroup<String>(
@@ -200,8 +302,21 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
     );
   }
 
-  void _putOnScreen(ScripturePassage passage) {
-    ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+  Future<bool> _putOnScreen(ScripturePassage passage) async {
+    try {
+      await ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not share scripture. Check the room connection and retry.',
+            ),
+          ),
+        );
+      return false;
+    }
+    if (!mounted) return false;
     setState(() => _activePassage = passage);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -209,12 +324,13 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
         backgroundColor: CR.primary,
       ),
     );
+    return true;
   }
 
   @override
   Widget build(BuildContext context) {
     final livePassage = ref.watch(scriptureBroadcastProvider);
-    final active = livePassage ?? _activePassage;
+    final active = _activePassage ?? livePassage;
 
     return Scaffold(
       backgroundColor: CR.background,
@@ -223,7 +339,12 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
           children: [
             // ── Header ──────────────────────────────────
             Container(
-              padding: const EdgeInsets.fromLTRB(CR.sp4, CR.sp5, CR.sp4, CR.sp4),
+              padding: const EdgeInsets.fromLTRB(
+                CR.sp4,
+                CR.sp5,
+                CR.sp4,
+                CR.sp4,
+              ),
               decoration: const BoxDecoration(
                 border: Border(bottom: BorderSide(color: CR.border)),
               ),
@@ -239,12 +360,15 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                       children: [
                         const Text('LIVE OVERLAY', style: CR.eyebrow),
                         const SizedBox(height: 2),
-                        const Text('Bible Verse Shield', style: TextStyle(
-                          fontFamily: CR.font,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: CR.cardForeground,
-                        )),
+                        const Text(
+                          'Bible Verse Shield',
+                          style: TextStyle(
+                            fontFamily: CR.font,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: CR.cardForeground,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -259,7 +383,12 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
             // ── Main ────────────────────────────────────
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(CR.sp4, CR.sp5, CR.sp4, CR.sp8),
+                padding: const EdgeInsets.fromLTRB(
+                  CR.sp4,
+                  CR.sp5,
+                  CR.sp4,
+                  CR.sp8,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -282,14 +411,18 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.search, size: 20, color: CR.primaryText),
+                          const Icon(
+                            Icons.search,
+                            size: 20,
+                            color: CR.primaryText,
+                          ),
                           const SizedBox(width: CR.sp2),
                           Expanded(
                             child: TextField(
                               controller: _searchController,
                               style: CR.body,
                               decoration: const InputDecoration(
-                                hintText: 'Search by reference (e.g. John 3:16)',
+                                hintText: 'Reference or phrase, e.g. Mat 3 4',
                                 hintStyle: TextStyle(
                                   fontFamily: CR.font,
                                   fontSize: 14,
@@ -297,14 +430,42 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                                 ),
                                 border: InputBorder.none,
                                 isDense: true,
-                                contentPadding: EdgeInsets.symmetric(vertical: 14),
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                               ),
+                              onChanged: _suggest,
                               onSubmitted: _search,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: _listening
+                                ? 'Stop voice search'
+                                : 'Speak a scripture phrase',
+                            onPressed: _dictate,
+                            icon: Icon(
+                              _listening ? Icons.mic : Icons.mic_none,
+                              color: CR.primary,
                             ),
                           ),
                         ],
                       ),
                     ),
+                    for (final reference in _matches)
+                      ListTile(
+                        dense: true,
+                        title: Text(reference, style: CR.body),
+                        subtitle: const Text(
+                          'Possible verse · tap to preview',
+                          style: CR.caption,
+                        ),
+                        onTap: () {
+                          _searchController.text = reference;
+                          ++_inputRevision;
+                          setState(() => _matches = []);
+                          _search(reference);
+                        },
+                      ),
                     if (_searching)
                       const Padding(
                         padding: EdgeInsets.only(top: CR.sp2),
@@ -317,6 +478,20 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                         onAction: () => _search(_searchController.text),
                       ),
                     const SizedBox(height: CR.sp5),
+                    if (widget.onToggleStage != null)
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.hearing),
+                        label: Text(
+                          widget.stageListening?.call() == true
+                              ? 'Stop listening to stage'
+                              : 'Listen to stage · use local English speech pack',
+                        ),
+                        onPressed: () async {
+                          final error = await widget.onToggleStage!();
+                          if (!mounted) return;
+                          setState(() => _searchError = error);
+                        },
+                      ),
                     // Translation
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -387,11 +562,14 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                       final verse = e.value;
                       final isActive = active?.reference == verse.reference;
                       return Padding(
-                        padding: EdgeInsets.only(bottom: i < _suggested.length - 1 ? CR.sp3 : 0),
+                        padding: EdgeInsets.only(
+                          bottom: i < _suggested.length - 1 ? CR.sp3 : 0,
+                        ),
                         child: _SuggestedVerseCard(
                           passage: verse,
                           isActive: isActive,
-                          onSelect: () => _putOnScreen(verse),
+                          onSelect: () =>
+                              setState(() => _activePassage = verse),
                         ),
                       );
                     }),
@@ -401,7 +579,12 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
             ),
             // ── Footer CTA ─────────────────────────────
             Container(
-              padding: EdgeInsets.fromLTRB(CR.sp4, CR.sp3, CR.sp4, CR.sp3 + MediaQuery.of(context).padding.bottom),
+              padding: EdgeInsets.fromLTRB(
+                CR.sp4,
+                CR.sp3,
+                CR.sp4,
+                CR.sp3 + MediaQuery.of(context).padding.bottom,
+              ),
               decoration: const BoxDecoration(
                 color: CR.background,
                 border: Border(top: BorderSide(color: CR.border)),
@@ -417,9 +600,9 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
                 fontSize: 14,
                 onPressed: active == null
                     ? null
-                    : () {
-                        _putOnScreen(active);
-                        Navigator.pop(context);
+                    : () async {
+                        if (await _putOnScreen(active) && context.mounted)
+                          Navigator.pop(context);
                       },
                 semanticLabel: active != null
                     ? 'Display ${active.reference} in the live room'
@@ -434,7 +617,7 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
 
   Future<void> _navVerse(int direction) async {
     if (_navigatingVerse) return;
-    final current = ref.read(scriptureBroadcastProvider) ?? _activePassage;
+    final current = _activePassage ?? ref.read(scriptureBroadcastProvider);
     if (current == null) return;
     final repo = ref.read(bibleRepositoryProvider);
     setState(() => _navigatingVerse = true);
@@ -466,15 +649,16 @@ class _BibleVerseShieldScreenState extends ConsumerState<BibleVerseShieldScreen>
           verseEnd: verse.verse,
           verses: [verse],
         );
-        ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
-        setState(() => _activePassage = passage);
+        await _putOnScreen(passage);
       }
     } catch (error) {
       debugPrint('[bible_shield] verse navigation failed: $error');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not load that verse. Check your connection and try again.'),
+            content: Text(
+              'Could not load that verse. Check your connection and try again.',
+            ),
           ),
         );
       }
@@ -510,8 +694,15 @@ class _ActiveVerseCard extends StatelessWidget {
               Container(
                 width: 40,
                 height: 40,
-                decoration: const BoxDecoration(color: CR.primary, shape: BoxShape.circle),
-                child: const Icon(Icons.menu_book, size: 20, color: CR.primaryForeground),
+                decoration: const BoxDecoration(
+                  color: CR.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.menu_book,
+                  size: 20,
+                  color: CR.primaryForeground,
+                ),
               ),
               const SizedBox(width: CR.sp2),
               Expanded(
@@ -519,23 +710,32 @@ class _ActiveVerseCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Currently on screen', style: CR.bodyBold),
-                    const Text('Shown to everyone in your live room', style: CR.caption),
+                    const Text(
+                      'Shown to everyone in your live room',
+                      style: CR.caption,
+                    ),
                   ],
                 ),
               ),
               if (passage != null)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: CR.primary,
                     borderRadius: BorderRadius.circular(CR.radiusPill),
                   ),
-                  child: const Text('LIVE', style: TextStyle(
-                    fontFamily: CR.font,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: CR.primaryForeground,
-                  )),
+                  child: const Text(
+                    'LIVE',
+                    style: TextStyle(
+                      fontFamily: CR.font,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: CR.primaryForeground,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -574,7 +774,10 @@ class _ActiveVerseCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: CR.sp3),
-                  const Text('A calm, readable shield for your audience.', style: CR.caption),
+                  const Text(
+                    'A calm, readable shield for your audience.',
+                    style: CR.caption,
+                  ),
                 ],
               ),
             ),
@@ -652,10 +855,7 @@ class _SuggestedVerseCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: CR.sp2),
-                    Text(
-                      '"${passage.fullText}"',
-                      style: CR.bodyLgBold,
-                    ),
+                    Text('"${passage.fullText}"', style: CR.bodyLgBold),
                   ],
                 ),
               ),
@@ -663,8 +863,15 @@ class _SuggestedVerseCard extends StatelessWidget {
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: const BoxDecoration(color: CR.primary, shape: BoxShape.circle),
-                  child: const Icon(Icons.check, size: 18, color: CR.primaryForeground),
+                  decoration: const BoxDecoration(
+                    color: CR.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check,
+                    size: 18,
+                    color: CR.primaryForeground,
+                  ),
                 ),
             ],
           ),
@@ -707,11 +914,7 @@ class _InlineFeedback extends StatelessWidget {
           const Icon(Icons.info_outline, size: 18, color: CR.primaryText),
           const SizedBox(width: CR.sp2),
           Expanded(
-            child: Text(
-              message,
-              style: CR.caption,
-              semanticsLabel: message,
-            ),
+            child: Text(message, style: CR.caption, semanticsLabel: message),
           ),
           CRButton(
             label: actionLabel,

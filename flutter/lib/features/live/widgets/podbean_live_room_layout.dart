@@ -1314,11 +1314,9 @@ class _BibleVerseCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
-              passage.fullText.isEmpty
-                  ? passage.verses.map((v) => v.text).join(' ')
-                  : passage.fullText,
-              style: _T.bibleText,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .12),
+              child: SingleChildScrollView(primary:false,child: Text(passage.fullText,style:_T.bibleText)),
             ),
             const SizedBox(height: 4),
             Text(passage.reference, style: _T.bibleRef),

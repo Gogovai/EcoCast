@@ -195,6 +195,8 @@ class LiveVoiceState {
 /// LiveKit is unavailable (demo mode, widget tests), the connection is
 /// simulated so the UI keeps working end-to-end.
 class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
+  final _stageCaptions = StreamController<String>.broadcast();
+  Stream<String> get stageCaptions => _stageCaptions.stream;
   LiveVoiceNotifier({
     this.inputDevicesSource,
     this.selectInputDeviceSource,
@@ -265,6 +267,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   LiveVoiceState build() {
     ref.onDispose(() {
       _disposed = true;
+      _stageCaptions.close();
       _cancelEvents?.call();
       _cancelEvents = null;
       _fallbackSub?.cancel();
@@ -1229,6 +1232,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   void _onRoomEvent(RoomEvent event) {
     if (_disposed) return;
     switch (event) {
+      case TranscriptionEvent e:
+        for(final segment in e.segments) {
+          if(segment.isFinal && segment.text.trim().isNotEmpty) _stageCaptions.add(segment.text);
+        }
       case ActiveSpeakersChangedEvent _:
         state = state.copyWith(speaking: _speakingFrom(_room!));
       case TrackSubscribedEvent e:
