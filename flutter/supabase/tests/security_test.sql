@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(139);
+SELECT plan(142);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -950,5 +950,11 @@ SELECT is(
   'search terms are exposed only after aggregate count reaches three'
 );
 
+SELECT is((SELECT count(*) FROM public.get_recommendations(-1)), 0::bigint,
+  'negative recommendation page sizes produce an empty result');
+SELECT ok((SELECT count(*) FROM public.get_recommendations(NULL)) <= 12,
+  'explicitly null recommendation limit retains the default page size');
+SELECT ok((SELECT count(*) FROM public.get_recommendations(2147483647)) <= 100,
+  'recommendation page size is bounded');
 SELECT * FROM finish();
 ROLLBACK;
