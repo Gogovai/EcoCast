@@ -11,12 +11,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import urllib.parse
 import urllib.request
 
 PROJECT = "rxhtbajuimtfnjbqhfji"
+RECOVERY_SCHEMAS = ("auth", "public", "storage", "ecocast_private", "private", "supabase_migrations")
 
 
 class Blob(ctypes.Structure):
@@ -58,6 +60,16 @@ class RejectRedirect(urllib.request.HTTPRedirectHandler):
         raise RuntimeError("Unexpected redirect during authenticated storage download")
 
 
+def verify_archive(pg, archive):
+    restore = str(pg / "pg_restore.exe")
+    inventory = run([restore, "--list"], data=archive).decode()
+    schemas = set(re.findall(r"^\d+; \d+ \d+ SCHEMA - (\S+) ", inventory, re.MULTILINE))
+    missing = set(RECOVERY_SCHEMAS) - schemas
+    if missing:
+        raise RuntimeError("Recovery archive lacks required schemas: " + ", ".join(sorted(missing)))
+    run([restore, "--file=NUL"], data=archive)
+
+
 def storage_listing(pg, env):
     return json.loads(run([
         str(pg / "psql.exe"), "-XqAt", "-v", "ON_ERROR_STOP=1",
@@ -81,7 +93,7 @@ def main():
         db = protect((directory / "database.dpapi").read_bytes(), True)
         if hashlib.sha256(db).hexdigest() != manifest["database_sha256"]:
             raise RuntimeError("Database digest mismatch")
-        run([str(pg / "pg_restore.exe"), "--file=NUL"], data=db)
+        verify_archive(pg, db)
         for item in manifest["objects"]:
             raw = protect((directory / item["file"]).read_bytes(), True)
             if hashlib.sha256(raw).hexdigest() != item["sha256"]:
@@ -101,9 +113,11 @@ def main():
     if not all(env.get(k) for k in ["PGHOST", "PGDATABASE", "PGUSER", "PGPASSWORD"]):
         raise RuntimeError("Temporary database connection unavailable")
     listing = storage_listing(pg, env)
-    dump = run([str(pg / "pg_dump.exe"), "-Fc", "--role=postgres",
-                "-n", "auth", "-n", "public", "-n", "storage", "-n", "supabase_migrations"], env=env)
-    run([str(pg / "pg_restore.exe"), "--file=NUL"], data=dump)
+    # The public and storage policies call helpers in the private schemas.
+    # pg_dump does not automatically include dependencies outside selected schemas.
+    dump = run([str(pg / "pg_dump.exe"), "-Fc", "--role=postgres", "--strict-names",
+                *["--schema=" + schema for schema in RECOVERY_SCHEMAS]], env=env)
+    verify_archive(pg, dump)
     root = Path(os.environ["LOCALAPPDATA"]) / "EcoCast" / "Recovery"
     root.mkdir(parents=True, exist_ok=True)
     directory = root / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ.incomplete")
