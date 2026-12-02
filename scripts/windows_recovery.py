@@ -53,6 +53,22 @@ def run(args, *, env=None, data=None):
     return proc.stdout
 
 
+class RejectRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError("Unexpected redirect during authenticated storage download")
+
+
+def storage_listing(pg, env):
+    return json.loads(run([
+        str(pg / "psql.exe"), "-XqAt", "-v", "ON_ERROR_STOP=1",
+        "-c", "set role postgres", "-c",
+        """select coalesce(json_agg(json_build_object(
+            'id', id, 'bucket', bucket_id, 'name', name, 'size', metadata->>'size',
+            'version', version, 'updated_at', updated_at) order by id), '[]'::json)
+            from storage.objects""",
+    ], env=env))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
@@ -84,6 +100,7 @@ def main():
             env[name] = shlex.split(value)[0]
     if not all(env.get(k) for k in ["PGHOST", "PGDATABASE", "PGUSER", "PGPASSWORD"]):
         raise RuntimeError("Temporary database connection unavailable")
+    listing = storage_listing(pg, env)
     dump = run([str(pg / "pg_dump.exe"), "-Fc", "--role=postgres",
                 "-n", "auth", "-n", "public", "-n", "storage", "-n", "supabase_migrations"], env=env)
     run([str(pg / "pg_restore.exe"), "--file=NUL"], data=dump)
@@ -92,20 +109,21 @@ def main():
     directory = root / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ.incomplete")
     directory.mkdir()
     manifest = {"project": PROJECT, "database_sha256": verified_write(directory / "database.dpapi", dump), "objects":[]}
-    listing = json.loads(run([str(pg / "psql.exe"), "-XqAt", "-v", "ON_ERROR_STOP=1", "-c", "set role postgres", "-c",
-        "select coalesce(json_agg(json_build_object('bucket',bucket_id,'name',name,'size',metadata->>'size','version',version) order by id),'[]'::json) from storage.objects"], env=env))
     keys = json.loads(run([cli, "projects", "api-keys", "--project-ref", PROJECT, "-o", "json"]))
     key = next(k["api_key"] for k in keys if k["name"] == "service_role")
+    downloader = urllib.request.build_opener(RejectRedirect())
     for i, obj in enumerate(listing):
         path = urllib.parse.quote(obj["bucket"] + "/" + obj["name"], safe="/")
         req = urllib.request.Request("https://" + PROJECT + ".supabase.co/storage/v1/object/authenticated/" + path,
                                      headers={"Authorization":"Bearer " + key, "apikey":key})
-        with urllib.request.urlopen(req, timeout=60) as response:
+        with downloader.open(req, timeout=60) as response:
             raw = response.read()
         if obj["size"] is not None and len(raw) != int(obj["size"]):
             raise RuntimeError("Object changed during backup")
         name = f"object-{i:06d}.dpapi"
         manifest["objects"].append({**obj,"file":name,"sha256":verified_write(directory / name,raw)})
+    if storage_listing(pg, env) != listing:
+        raise RuntimeError("Storage changed during backup. Retry to create a consistent snapshot.")
     verified_write(directory / "manifest.dpapi",json.dumps(manifest).encode())
     destination=directory.with_suffix("")
     directory.rename(destination)
