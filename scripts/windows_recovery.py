@@ -81,6 +81,19 @@ def storage_listing(pg, env):
     ], env=env))
 
 
+def database_environment(cli):
+    shell = run([cli, "db", "dump", "--dry-run", "--project-ref", PROJECT]).decode()
+    import shlex
+    env = dict(os.environ, PGSSLMODE="require", PGCONNECT_TIMEOUT="20")
+    for line in shell.splitlines():
+        if line.startswith("export PG"):
+            name, value = line[7:].split("=", 1)
+            env[name] = shlex.split(value)[0]
+    if not all(env.get(k) for k in ["PGHOST", "PGDATABASE", "PGUSER", "PGPASSWORD"]):
+        raise RuntimeError("Temporary database connection unavailable")
+    return env
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", type=Path, required=True)
@@ -103,15 +116,7 @@ def main():
     cli = shutil.which("supabase.cmd")
     if not cli:
         raise RuntimeError("Supabase CLI not found")
-    shell = run([cli, "db", "dump", "--dry-run", "--project-ref", PROJECT]).decode()
-    import shlex
-    env = dict(os.environ, PGSSLMODE="require", PGCONNECT_TIMEOUT="20")
-    for line in shell.splitlines():
-        if line.startswith("export PG"):
-            name, value = line[7:].split("=", 1)
-            env[name] = shlex.split(value)[0]
-    if not all(env.get(k) for k in ["PGHOST", "PGDATABASE", "PGUSER", "PGPASSWORD"]):
-        raise RuntimeError("Temporary database connection unavailable")
+    env = database_environment(cli)
     listing = storage_listing(pg, env)
     # The public and storage policies call helpers in the private schemas.
     # pg_dump does not automatically include dependencies outside selected schemas.
@@ -136,7 +141,8 @@ def main():
             raise RuntimeError("Object changed during backup")
         name = f"object-{i:06d}.dpapi"
         manifest["objects"].append({**obj,"file":name,"sha256":verified_write(directory / name,raw)})
-    if storage_listing(pg, env) != listing:
+    # Storage transfers can outlast the CLI's temporary database credential.
+    if storage_listing(pg, database_environment(cli)) != listing:
         raise RuntimeError("Storage changed during backup. Retry to create a consistent snapshot.")
     verified_write(directory / "manifest.dpapi",json.dumps(manifest).encode())
     destination=directory.with_suffix("")
