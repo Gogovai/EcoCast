@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(146);
+SELECT plan(147);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -609,6 +609,10 @@ SELECT is(public.has_admin_permission('admin'), true,
   'admin passes has_admin_permission(''admin'')');
 SELECT is(public.get_admin_tier(), 'admin',
   'admin tier resolves to admin');
+SELECT throws_ok(
+  $$SELECT public.admin_set_role(auth.uid(), 'creator')$$,
+  'Staff roles require tier management or user is missing',
+  'ordinary role editing cannot overwrite an admin account role');
 SELECT is(public.admin_set_role('aaaa0000-0000-0000-0000-000000000002', 'creator'), true,
   'admin can change another user''s role');
 SELECT is((SELECT count(*) FROM public.platform_revenue
