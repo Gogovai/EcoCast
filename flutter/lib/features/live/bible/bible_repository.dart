@@ -271,7 +271,7 @@ class BibleRepository {
           verses is! List ||
           verses.isEmpty)
         return null;
-      return getVerse(
+      return await getVerse(
         version: version,
         book: priorBook,
         chapter: priorChapter,

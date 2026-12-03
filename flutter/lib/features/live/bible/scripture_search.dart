@@ -120,7 +120,7 @@ class ScriptureIndex {
         final first = line.indexOf(' '), second = line.indexOf(' ', first + 1);
         if (first < 0 || second < 0) continue;
         final name = _books[line.substring(0, first).toLowerCase()]!.name;
-        final ref = '$name ' + line.substring(first + 1, second);
+        final ref = '$name ${line.substring(first + 1, second)}';
         final verse = line.substring(second + 1).trim();
         _text[ref] = verse;
         for (final term in _tokens(verse)) {
