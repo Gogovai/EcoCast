@@ -82,6 +82,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final recoveryRefresh = ValueNotifier<bool>(ref.read(passwordRecoveryProvider));
   final authRefresh = ValueNotifier<bool>(false);
   ref.listen(authUserProvider, (previous, next) {
+    // A transient refresh error is not a sign-out. Keep the current route
+    // while the auth client still holds the session; an explicit signed-out
+    // event continues through the normal redirect below.
+    if (next.hasError && ref.read(authenticationRepositoryProvider).isAuthenticated) {
+      return;
+    }
     final user = next.value;
     final nowAuthenticated = user != null;
     final nowCreator = user?.isCreator ?? false;

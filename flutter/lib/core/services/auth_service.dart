@@ -292,7 +292,9 @@ class AuthService {
   Future<User> _waitForUser() async {
     final completer = Completer<User>();
     final sub = authStateChanges.listen((state) {
-      if (state.event == AuthChangeEvent.signedIn && state.session != null) {
+      if ((state.event == AuthChangeEvent.signedIn ||
+              state.event == AuthChangeEvent.initialSession) &&
+          state.session != null) {
         if (!completer.isCompleted) {
           completer.complete(state.session!.user);
         }
