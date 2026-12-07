@@ -1347,7 +1347,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       case RoomReconnectedEvent _:
         state = state.copyWith(status: LiveVoiceStatus.connected);
       case RoomDisconnectedEvent _:
-        if (!_disposed) state = const LiveVoiceState();
+        if (!_disposed) {
+          state = const LiveVoiceState(status: LiveVoiceStatus.error, error: 'Live audio disconnected. Retry audio to reconnect.');
+        }
       default:
         break;
     }

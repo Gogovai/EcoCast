@@ -1,15 +1,3 @@
-// ═══════════════════════════════════════════════════════════════════
-// Regression: a listener must see the live room even when the ownership
-// lookup fails.
-//
-// `_resolveAndEnter` used to `await repo.hostUserId(roomId)` *before*
-// rendering. Any error there (RLS denial, offline, transient server error)
-// fell through to the outer catch and blanked the room into a bare
-// "Go Back" screen — the listener live-room "not rendering" defect.
-//
-// The lookup now runs off the render path and a failure keeps the safe
-// listener default, so the room (header, stage, chat composer) still paints.
-// ═══════════════════════════════════════════════════════════════════
 import 'dart:async';
 
 import 'package:ecocast/core/services/app_user.dart';
@@ -47,16 +35,9 @@ class _FakeLiveRepository implements LiveRepository {
   final LiveRoomStats? stats;
 
   @override
-  Future<String?> hostUserId(int roomId) async {
-    if (ownerError) {
-      throw StateError('permission denied for table live_audio_rooms');
-    }
-    return ownerId;
-  }
-
-  @override
-  Future<void> authorizeRoomEntry(int roomId) async {
+  Future<String?> authorizeRoomEntry(int roomId) async {
     if (authorizationError != null) throw authorizationError!;
+    return ownerError ? null : ownerId;
   }
 
   @override
@@ -106,10 +87,7 @@ class _PendingJoinLiveRepository implements LiveRepository {
   Future<void> completeJoin() async => _joinCompleter.complete();
 
   @override
-  Future<String?> hostUserId(int roomId) async => 'someone-else';
-
-  @override
-  Future<void> authorizeRoomEntry(int roomId) async {}
+  Future<String?> authorizeRoomEntry(int roomId) async => 'someone-else';
 
   @override
   Future<void> joinRoom(int roomId) async => _joinCompleter.future;
@@ -149,10 +127,7 @@ class _FailedJoinLiveRepository implements LiveRepository {
   int joinAttempts = 0;
 
   @override
-  Future<String?> hostUserId(int roomId) async => 'someone-else';
-
-  @override
-  Future<void> authorizeRoomEntry(int roomId) async {}
+  Future<String?> authorizeRoomEntry(int roomId) async => 'someone-else';
 
   @override
   Future<void> joinRoom(int roomId) async {

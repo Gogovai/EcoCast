@@ -12,6 +12,7 @@ function loadShareRoute(url) {
   const current = new URL(url);
   const calls = [];
   const win = {
+    addEventListener() {},
     location: { pathname: current.pathname, search: current.search, hash: current.hash },
     history: { state: { test: true }, replaceState: (...args) => calls.push(args) },
   };

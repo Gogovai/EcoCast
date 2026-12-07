@@ -132,7 +132,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
           });
         return;
       }
-      await _repo
+      final ownerId = await _repo
           .authorizeRoomEntry(liveRoom.id)
           .timeout(_roomOperationTimeout);
       if (!mounted || generation != _entryGeneration) return;
@@ -146,23 +146,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
         _resolving = false;
       });
 
-      // Never trust a route argument to grant creator controls. Resolve the
-      // actual owner from the persisted room record for every entry path.
-      // If the lookup fails (RLS denial, transient error), default to listener
-      // mode. The access check above has already authorized the viewer to see
-      // the room, so a failed role lookup cannot blank its interface.
-      String? ownerId;
-      try {
-        ownerId = await _repo
-            .hostUserId(liveRoom.id)
-            .timeout(_roomOperationTimeout);
-      } catch (e) {
-        debugPrint(
-          '[live_room] ownership lookup failed (defaulting to listener): $e',
-        );
-        ownerId = null;
-      }
-      if (!mounted || generation != _entryGeneration) return;
       final user = ref.read(currentUserProvider);
       _effectiveIsHost = user?.id != null && ownerId == user?.id;
 
@@ -989,6 +972,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final transportError = ref.watch(liveVoiceProvider.select((voice) =>
+        voice.status == LiveVoiceStatus.error ? voice.error : null));
+    final audioError = _voiceFailureMessage ?? transportError;
     final room = _room;
     if (_failed) {
       return Scaffold(
@@ -1122,7 +1108,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                     room: room,
                     isHost: false,
                     onExitRequest: _handleExitRequest,
-                    audioUnavailable: _voiceFailureMessage != null,
+                    audioUnavailable: audioError != null,
                   ),
           ),
         ),
@@ -1173,7 +1159,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
               ),
             ),
           ),
-        if (_voiceFailureMessage != null)
+        if (audioError != null)
           Positioned(
             top: MediaQuery.paddingOf(context).top + 8,
             left: 12,
@@ -1193,7 +1179,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        _voiceFailureMessage!,
+                        audioError,
                         style: const TextStyle(color: Colors.white),
                       ),
                     ),

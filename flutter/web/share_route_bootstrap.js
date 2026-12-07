@@ -9,3 +9,7 @@
   const route = '/' + section + '/' + match[2] + window.location.search;
   window.history.replaceState(window.history.state, '', '/#' + route);
 })();
+
+window.addEventListener('flutter-first-frame', () => {
+  document.getElementById('launch-status')?.remove();
+}, { once: true });

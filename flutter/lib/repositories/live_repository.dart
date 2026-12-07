@@ -20,8 +20,8 @@ abstract class LiveRepository {
   });
   Future<LiveRoom> getLiveRoom(int id);
   Future<LiveRoom?> getActiveHostedRoom();
-  Future<void> authorizeRoomEntry(int roomId);
-  Future<String?> hostUserId(int roomId);
+  /// Returns the stored host ID after validating this viewer’s access.
+  Future<String?> authorizeRoomEntry(int roomId);
   Future<List<String>> getCategories();
   Future<List<Creator>> getCreators();
   Future<String?> roomUuid(int publicId);
@@ -173,7 +173,7 @@ class SupabaseLiveRepository implements LiveRepository {
   }
 
   @override
-  Future<void> authorizeRoomEntry(int roomId) async {
+  Future<String?> authorizeRoomEntry(int roomId) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
       throw const LiveRoomAccessException('Sign in to enter this live room.');
@@ -228,16 +228,9 @@ class SupabaseLiveRepository implements LiveRepository {
         'You do not have access to this live room.',
       );
     }
+    return hostId;
   }
 
-  @override
-  Future<String?> hostUserId(int roomId) async =>
-      (await _client
-              .from('live_audio_rooms')
-              .select('"HostCreatorId"')
-              .eq('PublicId', roomId)
-              .maybeSingle())?['HostCreatorId']
-          as String?;
   @override
   Future<String?> roomUuid(int publicId) => _uuid(publicId);
   @override
@@ -487,47 +480,70 @@ class SupabaseLiveRepository implements LiveRepository {
 
   @override
   Stream<LiveRoomStats> liveStatsStream(int roomId) {
-    final c = StreamController<LiveRoomStats>.broadcast();
-    _setupStats(roomId, c);
-    return c.stream;
-  }
+    final controller = StreamController<LiveRoomStats>();
+    RealtimeChannel? channel;
+    Timer? timer;
+    var stopped = false;
+    var fetching = false;
+    var dirty = false;
 
-  Future<void> _setupStats(int id, StreamController<LiveRoomStats> c) async {
-    final u = await _uuid(id);
-    if (u == null || c.isClosed) return;
-    await _emitStats(id, u, c);
-    final ch = _client
-        .channel('live-stats:$id')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'live_audio_rooms',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'Id',
-            value: u,
-          ),
-          callback: (_) => _emitStats(id, u, c),
-        )
-        .subscribe();
-    final ch2 = _client
-        .channel('live-stats-members:$id')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'live_room_members',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'RoomId',
-            value: u,
-          ),
-          callback: (_) => _emitStats(id, u, c),
-        )
-        .subscribe();
-    c.onCancel = () {
-      _client.removeChannel(ch);
-      _client.removeChannel(ch2);
+    Future<void> start() async {
+      try {
+        final uuid = await _uuid(roomId);
+        if (uuid == null || stopped) return;
+        late void Function() schedule;
+        Future<void> refresh() async {
+          if (stopped) return;
+          fetching = true;
+          dirty = false;
+          try {
+            await _emitStats(roomId, uuid, controller);
+          } catch (error) {
+            debugPrint('[live_room] stats refresh failed: $error');
+          } finally {
+            fetching = false;
+            if (dirty && !stopped) schedule();
+          }
+        }
+
+        schedule = () {
+          dirty = true;
+          if (stopped || fetching || timer?.isActive == true) return;
+          timer = Timer(const Duration(milliseconds: 750), refresh);
+        };
+        channel = _client.channel('live-stats:$roomId')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'live_audio_rooms',
+              filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'Id', value: uuid),
+              callback: (_) => schedule(),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'live_room_members',
+              filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'RoomId', value: uuid),
+              callback: (_) => schedule(),
+            )
+            .subscribe((status, _) {
+              if (status == RealtimeSubscribeStatus.subscribed) schedule();
+            });
+        await refresh();
+      } catch (error) {
+        debugPrint('[live_room] stats subscription failed: $error');
+      }
+    }
+
+    controller.onListen = start;
+    controller.onCancel = () async {
+      stopped = true;
+      timer?.cancel();
+      final active = channel;
+      unawaited(controller.close());
+      if (active != null) await _client.removeChannel(active);
     };
+    return controller.stream;
   }
 
   Future<void> _emitStats(
@@ -763,14 +779,12 @@ class _NullLiveRepository implements LiveRepository {
   Future<LiveRoom?> getActiveHostedRoom() async => null;
 
   @override
-  Future<void> authorizeRoomEntry(int roomId) async {
+  Future<String?> authorizeRoomEntry(int roomId) async {
     throw const LiveRoomAccessException(
       'Live rooms are unavailable in demo mode.',
     );
   }
 
-  @override
-  Future<String?> hostUserId(int roomId) async => null;
   @override
   Future<List<String>> getCategories() async => liveCategories;
   @override

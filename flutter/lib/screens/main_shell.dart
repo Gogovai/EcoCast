@@ -45,6 +45,7 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   /// The four tabs, in nav order. Kept alive by the [IndexedStack] so scroll
   /// position, live-room state and playback survive tab switches.
+  final _visitedTabs = <int>{};
   late final List<Widget> _pages = [
     const DiscoverScreen(),
     const LivePage(),
@@ -115,6 +116,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final tabIndex = ref.watch(mainShellTabProvider);
+    _visitedTabs.add(tabIndex);
     final player = ref.watch(playerProvider);
     // Keep the persistent player running, but never overlay text-entry UI.
     // Scaffold can consume MediaQuery keyboard insets after resizing, so use
@@ -130,7 +132,10 @@ class _MainShellState extends ConsumerState<MainShell> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              IndexedStack(index: tabIndex, children: _pages),
+              IndexedStack(index: tabIndex, children: [
+                for (var i = 0; i < _pages.length; i++)
+                  if (_visitedTabs.contains(i)) _pages[i] else const SizedBox.shrink(),
+              ]),
               if (showMiniPlayer)
                 Positioned(
                   left: 0,

@@ -65,99 +65,123 @@ class DiscoverScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ResponsiveFrame(
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-                sliver: SliverToBoxAdapter(
-                  child: _Header(
-                    user: user,
-                    unread: unread,
-                    categories: categories,
-                  ),
-                ),
-              ),
-              if (!creatorMode && hero.isNotEmpty)
+          child: RefreshIndicator(
+            onRefresh: () async {
+              try {
+                ref.invalidate(liveNowProvider);
+                await Future.wait([
+                  ref.refresh(homeHeroProvider.future),
+                  ref.refresh(trendingProvider.future),
+                  ref.refresh(recommendationsProvider.future),
+                  ref.refresh(continueListeningProvider.future),
+                  ref.refresh(recentlyPlayedProvider.future),
+                  ref.refresh(newEpisodesProvider.future),
+                  ref.refresh(popularCreatorsProvider.future),
+                  ref.refresh(_discoverCategoriesProvider.future),
+                ]);
+              } catch (_) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Could not refresh all sections. Pull down to retry.')),
+                  );
+                }
+              }
+            },
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-                  sliver: SliverToBoxAdapter(child: _Hero(item: hero.first)),
-                ),
-              if (!creatorMode && live.isNotEmpty)
-                SliverToBoxAdapter(child: _LiveRoomsGrid(rooms: live)),
-              if (!creatorMode && recommended.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: _PodcastsGrid(
-                    title: 'For you',
-                    items: recommended,
-                    onSeeAll: () =>
-                        context.push(AppRoutes.search, extra: 'For you'),
-                  ),
-                ),
-              if (!creatorMode && continueItems.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: _EpisodesGrid(
-                    title: 'Continue listening',
-                    items: continueItems,
-                  ),
-                ),
-              if (trendingMode && trending.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: _PodcastsGrid(
-                    title: 'Trending now',
-                    items: trending,
-                    onSeeAll: () =>
-                        context.push(AppRoutes.search, extra: 'Trending now'),
-                  ),
-                ),
-              if (!creatorMode)
-                SliverToBoxAdapter(
-                  child: _NewEpisodesGrid(episodes: newEpisodes),
-                ),
-              if (!creatorMode && trending.isNotEmpty && !trendingMode)
-                SliverToBoxAdapter(
-                  child: _PodcastsGrid(
-                    title: 'Trending podcasts',
-                    items: trending,
-                    onSeeAll: () => context.push(
-                      AppRoutes.search,
-                      extra: 'Trending podcasts',
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                  sliver: SliverToBoxAdapter(
+                    child: _Header(
+                      user: user,
+                      unread: unread,
+                      categories: categories,
                     ),
                   ),
                 ),
-              if (creators.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: _CreatorsGrid(
-                    items: creators,
-                    currentUsername: user?.username,
-                    currentDisplayName: user?.displayName,
+                if (!creatorMode && hero.isNotEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                    sliver: SliverToBoxAdapter(child: _Hero(item: hero.first)),
                   ),
-                ),
-              if (!creatorMode && categories.isNotEmpty)
-                SliverToBoxAdapter(child: _CategoriesGrid(items: categories)),
-              if (!creatorMode && recent.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: _EpisodesGrid(
-                    title: 'Recently played',
-                    items: recent,
-                    maxItems: 5,
+                if (!creatorMode && live.isNotEmpty)
+                  SliverToBoxAdapter(child: _LiveRoomsGrid(rooms: live)),
+                if (!creatorMode && recommended.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: _PodcastsGrid(
+                      title: 'For you',
+                      items: recommended,
+                      onSeeAll: () =>
+                          context.push(AppRoutes.search, extra: 'For you'),
+                    ),
                   ),
-                ),
-              if (creatorMode
-                  ? (!creatorsAsync.isLoading && creators.isEmpty)
-                  : hero.isEmpty &&
-                        live.isEmpty &&
-                        recommended.isEmpty &&
-                        continueItems.isEmpty &&
-                        trending.isEmpty &&
-                        !(newEpisodes.isLoading ||
-                            newEpisodes.hasError ||
-                            newEpisodes.asData?.value.isNotEmpty == true) &&
-                        creators.isEmpty &&
-                        categories.isEmpty &&
-                        recent.isEmpty)
-                const SliverFillRemaining(child: DiscoveryEmptyState()),
-              const SliverToBoxAdapter(child: SizedBox(height: 128)),
-            ],
+                if (!creatorMode && continueItems.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: _EpisodesGrid(
+                      title: 'Continue listening',
+                      items: continueItems,
+                    ),
+                  ),
+                if (trendingMode && trending.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: _PodcastsGrid(
+                      title: 'Trending now',
+                      items: trending,
+                      onSeeAll: () =>
+                          context.push(AppRoutes.search, extra: 'Trending now'),
+                    ),
+                  ),
+                if (!creatorMode)
+                  SliverToBoxAdapter(
+                    child: _NewEpisodesGrid(episodes: newEpisodes),
+                  ),
+                if (!creatorMode && trending.isNotEmpty && !trendingMode)
+                  SliverToBoxAdapter(
+                    child: _PodcastsGrid(
+                      title: 'Trending podcasts',
+                      items: trending,
+                      onSeeAll: () => context.push(
+                        AppRoutes.search,
+                        extra: 'Trending podcasts',
+                      ),
+                    ),
+                  ),
+                if (creators.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: _CreatorsGrid(
+                      items: creators,
+                      currentUsername: user?.username,
+                      currentDisplayName: user?.displayName,
+                    ),
+                  ),
+                if (!creatorMode && categories.isNotEmpty)
+                  SliverToBoxAdapter(child: _CategoriesGrid(items: categories)),
+                if (!creatorMode && recent.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: _EpisodesGrid(
+                      title: 'Recently played',
+                      items: recent,
+                      maxItems: 5,
+                    ),
+                  ),
+                if (creatorMode
+                    ? (!creatorsAsync.isLoading && creators.isEmpty)
+                    : hero.isEmpty &&
+                          live.isEmpty &&
+                          recommended.isEmpty &&
+                          continueItems.isEmpty &&
+                          trending.isEmpty &&
+                          !(newEpisodes.isLoading ||
+                              newEpisodes.hasError ||
+                              newEpisodes.asData?.value.isNotEmpty == true) &&
+                          creators.isEmpty &&
+                          categories.isEmpty &&
+                          recent.isEmpty)
+                  const SliverFillRemaining(child: DiscoveryEmptyState()),
+                const SliverToBoxAdapter(child: SizedBox(height: 128)),
+              ],
+            ),
           ),
         ),
       ),

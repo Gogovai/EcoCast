@@ -89,17 +89,18 @@ class _SplashPageState extends ConsumerState<SplashPage>
     )..repeat();
 
     _entryController.forward();
-    _navigateAfterDelay();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _navigateWhenReady());
   }
 
-  Future<void> _navigateAfterDelay() async {
-    await Future.delayed(const Duration(milliseconds: 3000));
+  Future<void> _navigateWhenReady() async {
+    if (!mounted) return;
+    try {
+      await ref.read(authUserProvider.future);
+    } catch (_) {
+      // Route to the signed-out flow if session restoration failed.
+    }
     if (!mounted) return;
 
-    // Session restored during the splash hold → main shell. Otherwise the
-    // first-launch users see the onboarding pages, and returning users go
-    // straight to sign-in. The router's redirect keeps this consistent on
-    // deep links.
     final isAuthenticated = ref.read(currentUserProvider) != null;
     if (isAuthenticated) {
       context.go(AppRoutes.home);

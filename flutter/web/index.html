@@ -21,16 +21,13 @@
   <title>EcoCast</title>
   <link rel="manifest" href="manifest.json">
 
-  <!-- Firebase JS SDK (required for FCM service worker) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-
   <style>
     /* Prevent flash of unstyled content */
     body { background-color: #0a0a0a; margin: 0; }
   </style>
 </head>
 <body>
+  <div id="launch-status" role="status" style="position:fixed;inset:0;display:grid;place-items:center;color:white;font:18px system-ui;pointer-events:none">Opening EcoCast…</div>
   <script src="share_route_bootstrap.js"></script>
   <script src="stage_speech.js"></script>
   <script src="live_recorder.js"></script>
