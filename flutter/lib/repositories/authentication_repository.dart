@@ -98,6 +98,20 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     if (user == null) return null;
     final client = SupabaseConfig.tryResolveClient();
     var role = UserRole.listener;
+    Future<Map<String, dynamic>?> loadProfile() async {
+      try {
+        return await client
+            ?.from('profiles')
+            .select('display_name,username,avatar_url')
+            .eq('id', user.id)
+            .maybeSingle();
+      } catch (error) {
+        debugPrint('[auth] canonical profile refresh failed: $error');
+        return null;
+      }
+    }
+
+    final profileRequest = loadProfile();
     Map<String, dynamic>? row;
     try {
       row = await client
@@ -126,16 +140,7 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
     // Profiles is the canonical source for identity edits; users and OAuth
     // metadata are mirrors that may lag behind. Read it independently so a
     // transient profile request failure cannot erase the resolved role.
-    Map<String, dynamic>? profile;
-    try {
-      profile = await client
-          ?.from('profiles')
-          .select('display_name,username,avatar_url')
-          .eq('id', user.id)
-          .maybeSingle();
-    } catch (error) {
-      debugPrint('[auth] canonical profile refresh failed: $error');
-    }
+    final profile = await profileRequest;
     final authUser = AppUser.fromSupabaseUser(user);
     return authUser.copyWith(
       role: role,
@@ -374,7 +379,7 @@ final authenticationRepositoryProvider = Provider<AuthenticationRepository>((
 /// Fallback when Supabase is not yet initialized.
 class _NullAuthenticationRepository implements AuthenticationRepository {
   @override
-  Stream<AppUser?> authStateChanges() async* {}
+  Stream<AppUser?> authStateChanges() => Stream.value(null);
   @override
   Future<AppUser?> refreshUserRole() async => null;
   @override

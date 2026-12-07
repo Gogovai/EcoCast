@@ -1,3 +1,6 @@
+import 'pending_live_link_stub.dart'
+    if (dart.library.js_interop) 'pending_live_link_web.dart' as pending_live;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -118,10 +121,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         // across sign-in, never an arbitrary external redirect URL.
         pendingRedirectPath = state.uri.path +
             (state.uri.hasQuery ? '?${state.uri.query}' : '');
+        pending_live.remember(state.uri.path);
         return AppRoutes.welcome;
       }
       if (isAuthenticated && isAuthRoute && location != AppRoutes.splash) {
-        final redirect = pendingRedirectPath;
+        final savedRoom = pending_live.take();
+        final redirect = pendingRedirectPath ?? savedRoom;
         pendingRedirectPath = null;
         return redirect ?? AppRoutes.home;
       }
