@@ -46,11 +46,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _loading = true);
     try {
       await ref.read(authUserProvider.notifier).signInWithEmail(email: email, password: password);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Signed in — welcome back!')),
-        );
-      }
     } catch (e) {
       if (mounted) {
         final message = AuthErrors.map(e);

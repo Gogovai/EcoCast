@@ -1,3 +1,7 @@
+import '../repositories/authentication_repository.dart';
+import 'discover_shortcut_stub.dart'
+    if (dart.library.js_interop) 'discover_shortcut_web.dart';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -117,6 +121,12 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final tabIndex = ref.watch(mainShellTabProvider);
     _visitedTabs.add(tabIndex);
+    final discoverVisible = tabIndex == 0 &&
+        ModalRoute.isCurrentOf(context) == true &&
+        ref.watch(currentUserProvider.select((user) => user != null));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setShortcutVisible(discoverVisible);
+    });
     final player = ref.watch(playerProvider);
     // Keep the persistent player running, but never overlay text-entry UI.
     // Scaffold can consume MediaQuery keyboard insets after resizing, so use

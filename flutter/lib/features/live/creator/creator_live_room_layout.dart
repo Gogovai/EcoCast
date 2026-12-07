@@ -536,15 +536,6 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     _serverRecordingActive = serverStarted;
     ref.read(liveHostProvider.notifier).setRecording(true);
     setState(() => _recordingStartedAt = DateTime.now());
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            serverStarted ? 'Mixed room recording started' : 'Local microphone recording started (guests/music may be missing)',
-          ),
-        ),
-      );
-    }
   }
 
   /// Uploads the local fallback recording, then publishes it as an episode.
