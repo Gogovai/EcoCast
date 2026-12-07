@@ -16,3 +16,7 @@ void setAudioTrackVolume(Track track, double volume) {
     ),
   );
 }
+
+// The native SDK owns platform audio focus.
+void configureLiveAudioSession({required bool publishing}) {}
+void releaseLiveAudioSession() {}

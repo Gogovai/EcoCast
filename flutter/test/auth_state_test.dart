@@ -103,7 +103,7 @@ class _AuthenticationRepositoryFake implements AuthenticationRepository {
   List<String> get connectedProviders => const [];
 
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut({bool allDevices = false}) async {}
 
   @override
   Future<void> deleteAccount() async {}

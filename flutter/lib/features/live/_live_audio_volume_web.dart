@@ -21,3 +21,29 @@ void setAudioTrackVolume(Track track, double volume) {
     // Best-effort: silently ignore on platforms without DOM access.
   }
 }
+
+@JS('navigator')
+external JSObject get _navigator;
+
+String? _previousAudioType;
+
+void configureLiveAudioSession({required bool publishing}) {
+  try {
+    final session = _navigator.getProperty<JSObject?>('audioSession'.toJS);
+    if (session == null) return;
+    _previousAudioType ??= session.getProperty<JSString>('type'.toJS).toDart;
+    session.setProperty('type'.toJS, (publishing ? 'play-and-record' : 'playback').toJS);
+  } catch (_) {
+    // Browsers without Audio Session support manage media focus themselves.
+  }
+}
+
+void releaseLiveAudioSession() {
+  final previous = _previousAudioType;
+  _previousAudioType = null;
+  if (previous == null) return;
+  try {
+    _navigator.getProperty<JSObject?>('audioSession'.toJS)
+        ?.setProperty('type'.toJS, previous.toJS);
+  } catch (_) {}
+}

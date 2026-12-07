@@ -239,6 +239,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   int _speakerVolumeRoomId = 0;
   final Map<String, double> _speakerVolumes = {};
   bool _canPublish = false;
+  int? _interruptedListenerRoom;
+  bool listenerTransportInterrupted(int roomId) => _interruptedListenerRoom == roomId;
   AppUser? _lastUser;
   bool _disposed = false;
 
@@ -267,6 +269,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   LiveVoiceState build() {
     ref.onDispose(() {
       _disposed = true;
+      audio_volume.releaseLiveAudioSession();
       _stageCaptions.close();
       _cancelEvents?.call();
       _cancelEvents = null;
@@ -457,6 +460,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       return Future<void>.value();
     }
 
+    _interruptedListenerRoom = null;
     final generation = ++_connectGeneration;
     if (_speakerVolumeRoomId != roomId) {
       _speakerVolumeRoomId = roomId;
@@ -707,6 +711,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     try {
       await room.connect(token.$1, token.$2, connectOptions: options);
       joined = true;
+      if (identical(_room, room)) {
+        audio_volume.configureLiveAudioSession(publishing: _canPublish);
+      }
       return room;
     } catch (_) {
       await _closeVoiceRoom(room);
@@ -875,6 +882,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   Future<void> _closeVoiceRoom(Room room) async {
     if (!identical(_room, room)) return;
     _room = null;
+    audio_volume.releaseLiveAudioSession();
     _micHealthTimer?.cancel();
     _micHealthTimer = null;
     _cancelEvents?.call();
@@ -892,6 +900,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     int? expectedGeneration,
   }) async {
     if (invalidatePending) {
+      _interruptedListenerRoom = null;
       _connectGeneration++;
       _speakerVolumes.clear();
       _speakerVolumeRoomId = 0;
@@ -1346,7 +1355,14 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         state = state.copyWith(status: LiveVoiceStatus.connecting);
       case RoomReconnectedEvent _:
         state = state.copyWith(status: LiveVoiceStatus.connected);
-      case RoomDisconnectedEvent _:
+      case RoomDisconnectedEvent e:
+        final recoverable = switch (e.reason) {
+          DisconnectReason.disconnected || DisconnectReason.signalClose ||
+          DisconnectReason.reconnectAttemptsExceeded || DisconnectReason.stateMismatch ||
+          DisconnectReason.signalingConnectionFailure => true,
+          _ => false,
+        };
+        _interruptedListenerRoom = recoverable && !_canPublish ? _roomId : null;
         if (!_disposed) {
           state = const LiveVoiceState(status: LiveVoiceStatus.error, error: 'Live audio disconnected. Retry audio to reconnect.');
         }

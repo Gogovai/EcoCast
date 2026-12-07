@@ -146,6 +146,7 @@ void main() {
     test(
       'successful sign-in returns the user from the real HTTP response',
       () async {
+        final logoutScopes = <String?>[];
         handler = (request) async {
           if (request.uri.path == '/auth/v1/token') {
             final response = request.response;
@@ -169,6 +170,12 @@ void main() {
             await response.close();
             return;
           }
+          if (request.uri.path == '/auth/v1/logout') {
+            logoutScopes.add(request.uri.queryParameters['scope']);
+            request.response.statusCode = 204;
+            await request.response.close();
+            return;
+          }
           request.response.statusCode = 404;
           await request.response.close();
         };
@@ -182,6 +189,11 @@ void main() {
         expect(user.id, '11111111-1111-1111-1111-111111111111');
         expect(user.email, 'listener@example.com');
         expect(auth.isAuthenticated, isTrue);
+        await auth.signOut();
+        expect(logoutScopes, ['local']);
+        await auth.signInWithEmail(email: 'listener@example.com', password: 'good-password');
+        await auth.signOut(allDevices: true);
+        expect(logoutScopes, ['local', 'global']);
       },
     );
 

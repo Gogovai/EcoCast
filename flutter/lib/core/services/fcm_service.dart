@@ -93,9 +93,11 @@ class FcmService {
     _authSub = client.auth.onAuthStateChange.listen((state) {
       if (state.session?.user != null) {
         unawaited(_onAuthenticated());
-      } else {
-        unawaited(_onSignedOut());
+      } else if (state.event == AuthChangeEvent.signedOut) {
+        unawaited(unregisterCurrentDevice());
       }
+    }, onError: (Object error) {
+      debugPrint('[fcm] auth stream temporarily unavailable: $error');
     });
 
     // Covers the already-restored-session case if the stream emitted
@@ -226,7 +228,7 @@ class FcmService {
   }
 
   /// Unregisters the last-known token on sign-out.
-  Future<void> _onSignedOut() async {
+  Future<void> unregisterCurrentDevice() async {
     final token = _currentToken;
     _currentToken = null;
     if (token == null) return;

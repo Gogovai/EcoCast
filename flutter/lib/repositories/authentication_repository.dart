@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/config/supabase_config.dart';
 import '../core/services/app_user.dart';
 import '../core/services/auth_service.dart';
+import '../core/services/fcm_service.dart';
 
 /// Abstract interface for authentication operations.
 /// Replaces direct calls to [AuthService] so the app can be tested with
@@ -68,7 +69,7 @@ abstract class AuthenticationRepository {
   List<String> get connectedProviders;
 
   /// Sign out.
-  Future<void> signOut();
+  Future<void> signOut({bool allDevices = false});
 
   /// Permanently delete the signed-in account.
   Future<void> deleteAccount();
@@ -80,10 +81,11 @@ abstract class AuthenticationRepository {
 /// the Supabase client (shared_preferences on mobile, localStorage on web),
 /// so login is restored automatically after an app restart.
 class SupabaseAuthenticationRepository implements AuthenticationRepository {
-  SupabaseAuthenticationRepository({AuthService? service})
+  SupabaseAuthenticationRepository({AuthService? service, this.unregisterDevicePush})
     : _service = service ?? AuthService();
 
   final AuthService _service;
+  final Future<void> Function()? unregisterDevicePush;
 
   /// Loads the persisted role from the `users` table (defaults to listener)
   /// and attaches it to the auth-derived [AppUser].
@@ -254,7 +256,8 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
       if (state.event == AuthChangeEvent.passwordRecovery) {
         _passwordRecoveryPending = true;
       }
-      return _userWithRole(state.session?.user);
+      if (state.event == AuthChangeEvent.signedOut) return null;
+      return _userWithRole(state.session?.user ?? _service.currentUser);
     });
   }
 
@@ -338,13 +341,13 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
   List<String> get connectedProviders => _service.connectedProviders;
 
   @override
-  Future<void> signOut() async {
+  Future<void> signOut({bool allDevices = false}) async {
     _passwordRecoveryPending = false;
     // The backend token-revocation RPC relies on auth.uid(). Remove push
     // registrations while the global sign-out still has a valid session.
     final client = SupabaseConfig.tryResolveClient();
     final currentUserId = client?.auth.currentUser?.id;
-    if (currentUserId != null) {
+    if (allDevices && currentUserId != null) {
       try {
         await client!
             .from('push_tokens')
@@ -355,7 +358,8 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
         debugPrint('[auth] pre-logout push token cleanup failed: $error');
       }
     }
-    await _service.signOut();
+    if (!allDevices) await unregisterDevicePush?.call();
+    await _service.signOut(allDevices: allDevices);
   }
 
   @override
@@ -373,7 +377,9 @@ final authenticationRepositoryProvider = Provider<AuthenticationRepository>((
   if (!SupabaseConfig.isConfigured) {
     return _NullAuthenticationRepository();
   }
-  return SupabaseAuthenticationRepository();
+  return SupabaseAuthenticationRepository(
+    unregisterDevicePush: () => ref.read(fcmServiceProvider).unregisterCurrentDevice(),
+  );
 });
 
 /// Fallback when Supabase is not yet initialized.
@@ -413,7 +419,7 @@ class _NullAuthenticationRepository implements AuthenticationRepository {
   @override
   List<String> get connectedProviders => const [];
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut({bool allDevices = false}) async {}
   @override
   Future<void> deleteAccount() async {}
 }
@@ -548,7 +554,11 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
 }
 
 final currentUserProvider = Provider<AppUser?>((ref) {
-  return ref.watch(authUserProvider).value;
+  final auth = ref.watch(authUserProvider);
+  if (auth.value == null && (auth.isLoading || auth.hasError)) {
+    return ref.watch(authenticationRepositoryProvider).currentUser;
+  }
+  return auth.value;
 });
 
 /// Whether the current session is a password-recovery session (user arrived
