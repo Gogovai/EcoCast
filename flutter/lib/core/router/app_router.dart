@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'pending_live_link_stub.dart'
     if (dart.library.js_interop) 'pending_live_link_web.dart' as pending_live;
 
@@ -59,6 +63,7 @@ import '../../screens/podcast_details_screen.dart';
 import '../../screens/search_screen.dart';
 import '../../screens/settings_screen.dart';
 import '../widgets/detail_scaffold.dart';
+import '../config/supabase_config.dart';
 import 'app_routes.dart';
 import 'app_transitions.dart';
 
@@ -92,7 +97,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return;
     }
     final user = next.value;
-    final nowAuthenticated = user != null;
+    final nowAuthenticated = user != null || ref.read(authenticationRepositoryProvider).isAuthenticated;
     final nowCreator = user?.isCreator ?? false;
     if (nowAuthenticated != isAuthenticated || nowCreator != isCreator) {
       isAuthenticated = nowAuthenticated;
@@ -100,6 +105,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       authRefresh.value = !authRefresh.value;
     }
   });
+  // The SDK has already established the session when it emits this event.
+  // Public and live-room routes can open while account details are fetched.
+  final sessionSubscription = SupabaseConfig.tryResolveClient()?.auth.onAuthStateChange.listen(
+    (event) {
+      if (event.event != AuthChangeEvent.signedIn || event.session == null ||
+          isAuthenticated || ref.read(passwordRecoveryProvider)) return;
+      isAuthenticated = true;
+      authRefresh.value = !authRefresh.value;
+    },
+    onError: (Object _) {
+      // The repository handles auth transport errors and session recovery.
+    },
+  );
+  ref.onDispose(() => unawaited(sessionSubscription?.cancel()));
   ref.listen(passwordRecoveryProvider, (previous, next) {
     if (next != recoveryRefresh.value) recoveryRefresh.value = next;
   });

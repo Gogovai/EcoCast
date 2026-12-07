@@ -555,7 +555,7 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
 
 final currentUserProvider = Provider<AppUser?>((ref) {
   final auth = ref.watch(authUserProvider);
-  if (auth.value == null && (auth.isLoading || auth.hasError)) {
+  if (auth.value == null) {
     return ref.watch(authenticationRepositoryProvider).currentUser;
   }
   return auth.value;
