@@ -152,9 +152,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         _notifications.removeWhere((n) => n.id == notification.id);
       });
       ref.invalidate(unreadNotificationsProvider);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Notification deleted')),
-      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -203,9 +200,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         _deletingAll = false;
       });
       ref.invalidate(unreadNotificationsProvider);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('All notifications cleared')),
-      );
       // Reset filtered and search views as well so no stale results linger.
       await _load();
     } catch (_) {
