@@ -233,7 +233,7 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
     if (confirmed != true || !mounted) return;
 
     setState(() => _busy = true);
-    await ref.read(authenticationRepositoryProvider).signOut();
+    await ref.read(authenticationRepositoryProvider).signOut(allDevices: true);
     if (!mounted) return;
     // The auth gate redirects to login automatically.
   }

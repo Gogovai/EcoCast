@@ -228,9 +228,9 @@ class AuthService {
   // ── Sign Out ────────────────────────────────────────────────────────
 
   /// Signs out from all providers and clears the session.
-  Future<void> signOut() async {
+  Future<void> signOut({bool allDevices = false}) async {
     try {
-      await _client!.auth.signOut(scope: SignOutScope.global);
+      await _client!.auth.signOut(scope: allDevices ? SignOutScope.global : SignOutScope.local);
     } catch (e) {
       debugPrint('Sign-out error: $e');
       rethrow;

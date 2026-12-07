@@ -55,7 +55,7 @@ class LiveRoomScreen extends ConsumerStatefulWidget {
   ConsumerState<LiveRoomScreen> createState() => _LiveRoomScreenState();
 }
 
-class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
+class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBindingObserver {
   static const _roomOperationTimeout = Duration(seconds: 20);
 
   LiveRoom? _resolvedRoom;
@@ -97,6 +97,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Suspend podcast playback as soon as a Live Room is entered, before
     // token lookup, membership checks or asynchronous LiveKit connection.
     // Never automatically resume the podcast when leaving the room.
@@ -458,7 +459,18 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final room = _room;
+    if (state == AppLifecycleState.resumed && room != null && mounted &&
+        _membershipJoined && !_roomEnded && !_effectiveIsHost && !_stageCanPublish &&
+        _voice.listenerTransportInterrupted(room.id)) {
+      unawaited(_retryVoice());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     // Release exclusive Live Room audio focus; the podcast remains paused
     // until the user explicitly presses Play again.
     EcoCastAudioEngine.instance.setLiveRoomActive(false);
