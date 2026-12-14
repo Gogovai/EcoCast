@@ -81,6 +81,14 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
   int? _stageStatusSyncRoomId;
   int _stageAudioSyncGeneration = 0;
   int _entryGeneration = 0;
+  Stopwatch? _joinTiming;
+
+  void _logJoinStage(String stage) {
+    final timing = _joinTiming;
+    if (timing == null || !timing.isRunning) return;
+    debugPrint('[live_join] stage=$stage elapsed_ms=${timing.elapsedMilliseconds}');
+    if (stage == 'remote_playback_ready') timing.stop();
+  }
   int _membershipAttemptGeneration = 0;
   String? _membershipFailureMessage;
   String? _voiceFailureMessage;
@@ -109,6 +117,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
 
   Future<void> _resolveAndEnter() async {
     if (!mounted) return;
+    _joinTiming = Stopwatch()..start();
     final generation = ++_entryGeneration;
     _stageCanPublish = false;
     _stageAudioSyncGeneration++;
@@ -147,6 +156,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
         _resolving = false;
       });
 
+      _logJoinStage('authorized');
       final user = ref.read(currentUserProvider);
       _effectiveIsHost = user?.id != null && ownerId == user?.id;
 
@@ -275,6 +285,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
       await _leaveRoomSafely(room.id);
       return;
     }
+    _logJoinStage('membership_ready');
     _membershipAttemptInProgress = false;
     setState(() {
       _membershipPending = false;
@@ -986,6 +997,15 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
   Widget build(BuildContext context) {
     final transportError = ref.watch(liveVoiceProvider.select((voice) =>
         voice.status == LiveVoiceStatus.error ? voice.error : null));
+    ref.listen(liveVoiceProvider, (previous, next) {
+      final roomId = _room?.id;
+      if (_effectiveIsHost || !_membershipJoined || roomId == null ||
+          !_voice.isConnectedToRoom(roomId)) return;
+      if (previous?.status != LiveVoiceStatus.connected) {
+        _logJoinStage('transport_connected');
+      }
+      if (next.remoteAudioPlaying) _logJoinStage('remote_playback_ready');
+    });
     final audioError = _voiceFailureMessage ?? transportError;
     final room = _room;
     if (_failed) {

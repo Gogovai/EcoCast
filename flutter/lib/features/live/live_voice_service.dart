@@ -236,6 +236,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   StreamSubscription<List<MediaDevice>>? _deviceSub;
   Timer? _micHealthTimer;
   int _roomId = 0;
+  bool isConnectedToRoom(int roomId) =>
+      _roomId == roomId && state.status == LiveVoiceStatus.connected;
   int _speakerVolumeRoomId = 0;
   final Map<String, double> _speakerVolumes = {};
   bool _canPublish = false;
