@@ -278,16 +278,37 @@ final liveNowProvider = StreamProvider<List<HomeLiveRoom>>((ref) {
   final client = SupabaseConfig.tryResolveClient();
   final controller = StreamController<List<HomeLiveRoom>>();
 
-  Future<void> fetch() async {
+  Timer? refreshTimer;
+  var refreshing = false;
+  var refreshPending = false;
+  var stopped = false;
+
+  late Future<void> Function() fetch;
+
+  void scheduleRefresh() {
+    if (stopped) return;
+    refreshPending = true;
+    if (!refreshing && refreshTimer?.isActive != true) {
+      refreshTimer = Timer(const Duration(milliseconds: 750), fetch);
+    }
+  }
+
+  fetch = () async {
+    if (stopped) return;
+    refreshing = true;
+    refreshPending = false;
     try {
       final rooms = client != null
           ? await _fetchRooms(client, ref)
           : await _fetchMockRooms(ref);
-      if (!controller.isClosed) controller.add(rooms);
+      if (!stopped && !controller.isClosed) controller.add(rooms);
     } catch (_) {
-      // Keep the previous snapshot; nothing to do on a transient failure.
+      // Keep the previous snapshot on a transient failure.
+    } finally {
+      refreshing = false;
+      if (refreshPending) scheduleRefresh();
     }
-  }
+  };
 
   controller.onListen = () {
     fetch();
@@ -306,7 +327,7 @@ final liveNowProvider = StreamProvider<List<HomeLiveRoom>>((ref) {
             column: 'Status',
             value: 'live',
           ),
-          callback: (_) => fetch(),
+          callback: (_) => scheduleRefresh(),
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
@@ -317,7 +338,7 @@ final liveNowProvider = StreamProvider<List<HomeLiveRoom>>((ref) {
             column: 'Status',
             value: 'live',
           ),
-          callback: (_) => fetch(),
+          callback: (_) => scheduleRefresh(),
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.delete,
@@ -328,12 +349,12 @@ final liveNowProvider = StreamProvider<List<HomeLiveRoom>>((ref) {
             column: 'Status',
             value: 'live',
           ),
-          callback: (_) => fetch(),
+          callback: (_) => scheduleRefresh(),
         )
         .subscribe();
 
     // Safety net when realtime RLS prevents delivery.
-    final poll = Timer.periodic(const Duration(seconds: 45), (_) => fetch());
+    final poll = Timer.periodic(const Duration(seconds: 45), (_) => scheduleRefresh());
 
     controller.onCancel = () {
       poll.cancel();
@@ -341,7 +362,11 @@ final liveNowProvider = StreamProvider<List<HomeLiveRoom>>((ref) {
     };
   };
 
-  ref.onDispose(controller.close);
+  ref.onDispose(() {
+    stopped = true;
+    refreshTimer?.cancel();
+    unawaited(controller.close());
+  });
   return controller.stream;
 });
 
