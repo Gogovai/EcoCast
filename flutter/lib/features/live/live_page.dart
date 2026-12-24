@@ -117,68 +117,12 @@ class _LivePageState extends ConsumerState<LivePage> {
     ref.read(liveRoomListProvider.notifier).setSearch('');
   }
 
-  /// Opens the Go Live setup flow: topic, description, category and hashtags
-  /// are collected, then the room starts immediately in host mode.
-  /// Supabase-backed rooms persist to `live_audio_rooms` (RLS-gated); demo
-  /// mode falls back to the in-memory host sim.
-  Future<void> _goLive() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final state = ref.read(liveRoomListProvider);
-    final initialCategory = state.category == 'All'
-        ? 'Technology'
-        : state.category;
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => _GoLiveSetupSheet(
-        initialCategory: initialCategory,
-        categories: liveCategories,
-        onGoLive:
-            (
-              title,
-              description,
-              category,
-              tags,
-              coverImageBytes,
-              coverImageExt,
-            ) async {
-              Navigator.of(sheetContext).pop();
-              try {
-                final repo = ref.read(liveHostRepositoryProvider);
-                final room = await repo.createRoom(
-                  title: title,
-                  category: category,
-                  description: description,
-                  tags: tags,
-                  coverImageBytes: coverImageBytes,
-                  coverImageExt: coverImageExt,
-                );
-                if (!mounted) return;
-                // Start the host subscription before entering the room so the
-                // creator controls and stage state are ready on first frame.
-                ref.read(liveHostProvider.notifier).startListening(room.id);
-                context.push(
-                  AppRoutes.liveRoom,
-                  extra: LiveRoomRouteArgs(room: room, isHost: true),
-                );
-              } catch (e) {
-                if (!mounted) return;
-                messenger
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                      content: Text('Could not go live: $e'),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.m),
-                      ),
-                    ),
-                  );
-              }
-            },
-      ),
+  Future<void> _goLive() {
+    final category = ref.read(liveRoomListProvider).category;
+    return showGoLiveSetup(
+      context,
+      ref,
+      initialCategory: category == 'All' ? 'Technology' : category,
     );
   }
 
@@ -566,6 +510,69 @@ class _LivePageState extends ConsumerState<LivePage> {
   Widget _buildDiscoverySection(bool isDark) {
     return const LiveDiscoveryPage();
   }
+}
+
+/// Collects room details and opens the new room in host mode.
+Future<void> showGoLiveSetup(
+  BuildContext context,
+  WidgetRef ref, {
+  String initialCategory = 'Technology',
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => _GoLiveSetupSheet(
+      initialCategory: initialCategory,
+      categories: liveCategories,
+      onGoLive:
+          (
+            title,
+            description,
+            category,
+            tags,
+            coverImageBytes,
+            coverImageExt,
+          ) async {
+            if (!context.mounted) return;
+            Navigator.of(sheetContext).pop();
+            try {
+              final repo = ref.read(liveHostRepositoryProvider);
+              final room = await repo.createRoom(
+                title: title,
+                category: category,
+                description: description,
+                tags: tags,
+                coverImageBytes: coverImageBytes,
+                coverImageExt: coverImageExt,
+              );
+              if (!context.mounted) return;
+              // Start the host subscription before entering the room so the
+              // creator controls and stage state are ready on first frame.
+              ref.read(liveHostProvider.notifier).startListening(room.id);
+              context.push(
+                AppRoutes.liveRoom,
+                extra: LiveRoomRouteArgs(room: room, isHost: true),
+              );
+            } catch (e) {
+              if (!context.mounted) return;
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text('Could not go live: $e'),
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.m),
+                    ),
+                  ),
+                );
+            }
+          },
+    ),
+  );
 }
 
 // ═══════════════════════════════════════════════════════════════════
