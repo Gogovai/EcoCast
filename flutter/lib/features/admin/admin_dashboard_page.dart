@@ -434,7 +434,7 @@ class _StatRow extends StatelessWidget {
                 ),
               ),
             ),
-            Flexible(
+            Expanded(
               child: Text(
                 value,
                 textAlign: TextAlign.end,

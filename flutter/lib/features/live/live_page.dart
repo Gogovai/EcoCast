@@ -429,9 +429,14 @@ class _LivePageState extends ConsumerState<LivePage> {
             ),
           ),
           // ── Go Live CTA uses the same roles as start_live_room ──
-          Flexible(
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width < 360 ? 122 : 172,
+            ),
             child: FilledButton(
               style: FilledButton.styleFrom(
+                backgroundColor: AppColors.eco,
+                foregroundColor: AppColors.onAccent,
                 minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
