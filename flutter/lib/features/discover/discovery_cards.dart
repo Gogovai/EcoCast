@@ -111,15 +111,33 @@ class CreatorDiscoveryCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 9),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: width < 160 ? 14 : 16,
-                      fontWeight: FontWeight.w800,
+                  // Give moderately long names a little extra space without
+                  // allowing unbounded shrinking or overriding large text.
+                  SizedBox(
+                    height: MediaQuery.textScalerOf(context)
+                        .scale(width < 160 ? 19 : 22),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth:
+                              width *
+                              (MediaQuery.textScalerOf(context).scale(16) > 18
+                                  ? 1.0
+                                  : 1.2),
+                        ),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: width < 160 ? 14 : 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 3),

@@ -50,7 +50,7 @@ void main() {
                   creator: const Creator(
                     userId: 'apostle',
                     id: 0,
-                    name: 'Apostle Kobby Chris',
+                    name: 'APOSTLE KOBBY-CHRIS',
                     avatar: '',
                     handle: '@apostle',
                     followers: '43.4K',
@@ -66,6 +66,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(Avatar)), Size.square(width));
+      final name = find.text('APOSTLE KOBBY-CHRIS');
+      expect(tester.getRect(name).width, lessThanOrEqualTo(width + 0.1));
+      expect(
+        tester.getCenter(name).dx,
+        closeTo(tester.getCenter(find.byType(Avatar)).dx, 0.1),
+      );
       expect(find.text('43.4K Followers'), findsOneWidget);
       expect(find.text('@apostle'), findsNothing);
       await tester.tap(find.text('FOLLOW'));
