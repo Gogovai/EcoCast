@@ -197,6 +197,7 @@ class SupabaseFollowRepository implements FollowRepository {
       final userId = rows[i]['following_id'] as String;
       final u = users[userId];
       return Creator(
+        userId: userId,
         id: podcastIdByCreator[userId] ?? i,
         name: u?['display_name'] as String? ?? 'Creator',
         handle: '@${u?['username'] as String? ?? 'creator'}',

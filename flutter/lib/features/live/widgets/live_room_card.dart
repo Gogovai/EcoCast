@@ -16,10 +16,18 @@ const Color _liveRed = Color(0xFFE73342);
 const Color _purple = Color(0xFF9B68F4);
 
 class LiveRoomCardMetrics {
-  static const double width = 274;
-  static const double artworkHeight = 274;
-  static const double metadataHeight = 136;
-  static const double height = artworkHeight + metadataHeight;
+  static const double width = 216;
+  static const double border = 1.2;
+
+  static double metadataHeight(BuildContext context) =>
+      136 *
+      (MediaQuery.textScalerOf(context).scale(11) / 11).clamp(
+        1.0,
+        double.infinity,
+      );
+
+  static double height(BuildContext context, double cardWidth) =>
+      cardWidth + metadataHeight(context) + 2 * border;
   static const double radius = 18;
   static const double padding = 12;
 }
@@ -72,7 +80,7 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                   color: room.isTrending
                       ? _liveRed.withValues(alpha: .55)
                       : _cardBorder,
-                  width: 1.2,
+                  width: LiveRoomCardMetrics.border,
                 ),
               ),
               clipBehavior: Clip.antiAlias,
@@ -172,7 +180,9 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                             ),
                           ),
                         ),
-                        if (room.isTrending)
+                        if (room.isTrending &&
+                            widget.width >= 200 &&
+                            MediaQuery.textScalerOf(context).scale(11) <= 13)
                           Positioned(
                             top: 12,
                             right: 12,
@@ -210,7 +220,7 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                     ),
                   ),
                   SizedBox(
-                    height: LiveRoomCardMetrics.metadataHeight,
+                    height: LiveRoomCardMetrics.metadataHeight(context),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 14, 8),
                       child: Column(
@@ -341,15 +351,17 @@ class _ArtworkFallback extends StatelessWidget {
           color: _purple.withValues(alpha: .9),
         ),
         const SizedBox(height: 12),
-        Text(
-          title,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],

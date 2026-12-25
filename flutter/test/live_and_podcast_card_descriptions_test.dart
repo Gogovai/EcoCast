@@ -6,11 +6,13 @@ import 'package:ecocast/features/home/home_data.dart';
 import 'package:ecocast/features/home/home_models.dart';
 import 'package:ecocast/features/live/live_data.dart';
 import 'package:ecocast/features/live/live_discovery_data.dart';
+import 'package:ecocast/features/live/widgets/live_room_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _creator = Creator(
   id: 10,
+  userId: 'host-id',
   name: 'Ama Creator',
   handle: '@amacreator',
   avatar: '',
@@ -64,6 +66,49 @@ void _expectTitleSummaryCreatorOrder(
 }
 
 void main() {
+  testWidgets('Live rail and grid keep the verified host inside the card', (
+    tester,
+  ) async {
+    for (final width in [138.0, LiveRoomCardMetrics.width, 310.0]) {
+      await tester.pumpWidget(
+        _wrap(
+          Builder(
+            builder: (context) => SizedBox(
+              width: width,
+              height: LiveRoomCardMetrics.height(context, width),
+              child: LiveRoomGridCard(
+                onTap: () {},
+                room: const DiscoveryRoom(
+                  id: 1,
+                  title: 'A long title for a live room with several lines',
+                  description:
+                      'An extended description that should wrap to two lines.',
+                  host: _creator,
+                  category: 'Technology',
+                  listeners: 2,
+                  duration: 'Live',
+                  isVerified: true,
+                  isTrending: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = tester.getRect(find.byType(LiveRoomCard));
+      expect(
+        card.contains(tester.getCenter(find.byType(CreatorCheck))),
+        isTrue,
+      );
+      expect(
+        tester.getBottomLeft(find.text('Ama Creator')).dy,
+        lessThan(card.bottom),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   test('LiveRoom carries creator description across copies and navigation', () {
     const room = LiveRoom(
       id: 5,

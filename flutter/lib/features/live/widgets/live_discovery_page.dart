@@ -25,11 +25,11 @@ import 'live_room_card.dart';
 
 /// Host ids the current listener follows — used to lift rooms hosted by
 /// creators the listener follows to the top of the feed (hidden when empty).
-final _followedCreatorIdsProvider = FutureProvider<Set<int>>((ref) async {
+final _followedCreatorIdsProvider = FutureProvider.autoDispose<Set<String>>((ref) async {
   final repo = ref.watch(followRepositoryProvider);
   try {
     final creators = await repo.getFollowing();
-    return {for (final c in creators) c.id};
+    return {for (final c in creators) if (c.userId.isNotEmpty) c.userId};
   } catch (_) {
     return const {};
   }
@@ -45,13 +45,13 @@ final _followedCreatorIdsProvider = FutureProvider<Set<int>>((ref) async {
 final _discoverySectionsProvider = Provider<List<LiveDiscoverySection>>((ref) {
   final rooms = ref.watch(liveRoomListProvider).rooms;
   if (rooms.isEmpty) return const [];
-  final followed = ref.watch(_followedCreatorIdsProvider).value ?? const <int>{};
+  final followed = ref.watch(_followedCreatorIdsProvider).value ?? const <String>{};
   return _buildSectionsFrom(rooms, followed);
 });
 
 List<LiveDiscoverySection> _buildSectionsFrom(
   List<LiveRoom> rooms,
-  Set<int> followedIds,
+  Set<String> followedIds,
 ) {
   final discovery = [for (final room in rooms) _toDiscoveryRoom(room)];
 
@@ -62,6 +62,7 @@ List<LiveDiscoverySection> _buildSectionsFrom(
     byListeners[i] = DiscoveryRoom(
       id: byListeners[i].id,
       title: byListeners[i].title,
+      description: byListeners[i].description,
       host: byListeners[i].host,
       category: byListeners[i].category,
       listeners: byListeners[i].listeners,
@@ -74,7 +75,7 @@ List<LiveDiscoverySection> _buildSectionsFrom(
 
   // 1) Followers LIVE — rooms hosted by creators the listener follows.
   final followed = byListeners
-      .where((r) => followedIds.contains(r.host.id))
+      .where((r) => followedIds.contains(r.host.userId))
       .toList();
   final followedIdsShown = followed.map((r) => r.id).toSet();
 
@@ -152,6 +153,7 @@ DiscoveryRoom _toDiscoveryRoom(LiveRoom room) {
   return DiscoveryRoom(
     id: room.id,
     title: room.title,
+    description: room.description,
     host: room.host,
     category: room.category,
     listeners: listeners,
@@ -270,7 +272,7 @@ class _LiveDiscoveryPageState extends ConsumerState<LiveDiscoveryPage> {
           const SizedBox(height: AppSpacing.m),
           // ── Horizontal card list ────────────────────────────
           SizedBox(
-            height: 292,
+            height: LiveRoomCardMetrics.height(context, LiveRoomCardMetrics.width),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -347,11 +349,8 @@ class _LiveDiscoveryPageState extends ConsumerState<LiveDiscoveryPage> {
                   : constraints.maxWidth >= 680
                   ? 3
                   : 2;
-              final cardAspectRatio = constraints.maxWidth < 500
-                  ? 0.60
-                  : constraints.maxWidth < 850
-                  ? 0.66
-                  : 0.70;
+              final cardWidth =
+                  (constraints.maxWidth - (columns - 1) * AppSpacing.m) / columns;
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -359,7 +358,7 @@ class _LiveDiscoveryPageState extends ConsumerState<LiveDiscoveryPage> {
                   crossAxisCount: columns,
                   mainAxisSpacing: AppSpacing.m,
                   crossAxisSpacing: AppSpacing.m,
-                  childAspectRatio: cardAspectRatio,
+                  mainAxisExtent: LiveRoomCardMetrics.height(context, cardWidth),
                 ),
                 itemCount: section.rooms.length,
                 itemBuilder: (context, i) {
