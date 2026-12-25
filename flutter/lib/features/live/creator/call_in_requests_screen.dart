@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -386,7 +387,10 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
                             style: CR.bodyBold,
                           ),
                         ),
-                        title: Text(request.name, style: CR.bodyBold),
+                        title: LiveIdentity(
+                          request.userId,
+                          Text(request.name, style: CR.bodyBold),
+                        ),
                         subtitle: Text(
                           _requestAge(request.timestamp),
                           style: CR.caption,
@@ -487,10 +491,13 @@ class _RequestCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
-                      child: Text(
-                        request.name,
-                        style: CR.bodyBold,
-                        overflow: TextOverflow.ellipsis,
+                      child: LiveIdentity(
+                        request.userId,
+                        Text(
+                          request.name,
+                          style: CR.bodyBold,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                     Text(meta, style: CR.caption),

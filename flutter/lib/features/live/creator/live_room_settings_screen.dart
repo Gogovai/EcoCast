@@ -1,3 +1,5 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
+
 import '../../../core/widgets/skeleton.dart';
 
 import 'package:file_selector/file_selector.dart';
@@ -812,8 +814,7 @@ class _LiveRoomSettingsScreenState
                                                     ? const SizedBox(
                                                         width: 14,
                                                         height: 14,
-                                                        child:
-                                                            SkeletonBusy(),
+                                                        child: SkeletonBusy(),
                                                       )
                                                     : const Icon(
                                                         Icons.upload,
@@ -1003,8 +1004,7 @@ class _LiveRoomSettingsScreenState
                                                     ? const SizedBox(
                                                         width: 14,
                                                         height: 14,
-                                                        child:
-                                                            SkeletonBusy(),
+                                                        child: SkeletonBusy(),
                                                       )
                                                     : const Icon(
                                                         Icons.play_arrow,
@@ -1417,6 +1417,7 @@ class _LiveRoomSettingsScreenState
                                 ),
                                 child: _SpeakerCard(
                                   name: speaker.name,
+                                  userId: speaker.id,
                                   avatar: speaker.avatar,
                                   role: speaker.isHost
                                       ? (speaker.isMuted
@@ -1430,8 +1431,8 @@ class _LiveRoomSettingsScreenState
                                   isHost: speaker.isHost,
                                   isMuted: speaker.isMuted,
                                   micVolume: ref
-                                          .read(liveVoiceProvider.notifier)
-                                          .speakerVolume(speaker.id),
+                                      .read(liveVoiceProvider.notifier)
+                                      .speakerVolume(speaker.id),
                                   volumeEnabled: ref
                                       .read(liveVoiceProvider.notifier)
                                       .speakerVolumeSupported,
@@ -1439,9 +1440,11 @@ class _LiveRoomSettingsScreenState
                                       ? null
                                       : () => _toggleSpeakerMute(speaker),
                                   onVolumeChanged: (v) {
-                                    setState(() => ref
-                                        .read(liveVoiceProvider.notifier)
-                                        .setSpeakerVolume(speaker.id, v));
+                                    setState(
+                                      () => ref
+                                          .read(liveVoiceProvider.notifier)
+                                          .setSpeakerVolume(speaker.id, v),
+                                    );
                                   },
                                   onRemove: hostState.busy
                                       ? null
@@ -1817,7 +1820,9 @@ BoxDecoration _settingsCardDec() => BoxDecoration(
 // ─── Speaker Card ──────────────────────────────────────────
 
 class _SpeakerCard extends StatelessWidget {
+  final String userId;
   const _SpeakerCard({
+    required this.userId,
     required this.name,
     required this.avatar,
     required this.role,
@@ -1897,13 +1902,16 @@ class _SpeakerCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontFamily: CR.font,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                    LiveIdentity(
+                      userId,
+                      Text(
+                        name,
+                        style: const TextStyle(
+                          fontFamily: CR.font,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                     Text(

@@ -1,3 +1,5 @@
+import '../live/widgets/live_identity.dart';
+
 import 'package:ecocast/core/widgets/creator_check.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,108 +55,128 @@ class DiscoveryCardDimensions {
   static const double metadataMaxLines = 1;
 }
 
-/// Creator identity is not square podcast cover art. Use a circular avatar,
-/// readable handle and verified status so users can distinguish a person from
-/// a podcast in dense responsive Discover grids.
+/// The portrait and follow control are separate accessible actions.
 class CreatorDiscoveryCard extends StatelessWidget {
   const CreatorDiscoveryCard({
-    this.userId = '',
     super.key,
+    required this.userId,
     required this.name,
-    required this.handle,
     required this.avatar,
     required this.followers,
     required this.verified,
     required this.width,
     this.onTap,
+    this.following,
+    this.onFollow,
+    this.retry = false,
   });
-
-  final String name;
-  final String userId;
-  final String handle;
-  final String avatar;
-  final String followers;
-  final bool verified;
+  final String name, userId, avatar, followers;
+  final bool verified, retry;
+  final bool? following;
   final double width;
-  final VoidCallback? onTap;
+  final VoidCallback? onTap, onFollow;
 
   @override
   Widget build(BuildContext context) {
-    final avatarSize = (width * 0.45).clamp(52.0, 80.0).toDouble();
-    return Semantics(
-      button: onTap != null,
-      enabled: onTap != null,
-      label:
-          '$name, @$handle, $followers followers'
-          '${verified ? ', verified creator' : ''}',
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.m),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          child: Container(
-            width: width,
-            constraints: const BoxConstraints(minHeight: 206),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.border),
-              borderRadius: BorderRadius.circular(AppRadius.m),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Avatar(photoId: avatar.trim(), size: avatarSize),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        name.trim().isEmpty ? 'Creator' : name.trim(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
+    final active = following == true;
+    final accent = AppColors.evergreenBright;
+    final label = name.trim().isEmpty ? 'Creator' : name.trim();
+    return SizedBox(
+      width: width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            button: true,
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const StadiumBorder(),
+              child: Column(
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ClipOval(
+                        child: Avatar(photoId: avatar.trim(), size: width),
                       ),
-                    ),
-                    if (verified) ...[
-                      const SizedBox(width: 3),
-                      CreatorCheck(userId, size: 15),
+                      if (verified)
+                        Positioned(
+                          bottom: 0,
+                          right: width * .14,
+                          child: CreatorCheck(
+                            userId,
+                            size: (width * .15).clamp(22.0, 34.0).toDouble(),
+                          ),
+                        ),
                     ],
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  handle.isEmpty ? 'Creator profile' : '@$handle',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 11,
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  '$followers followers',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.textTertiary,
-                    fontSize: 11,
+                  const SizedBox(height: 9),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: width < 160 ? 14 : 16,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    '${followers.isEmpty ? '0' : followers} ${followers == '1' ? 'Follower' : 'Followers'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: width < 160 ? 12 : 14,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+          if (userId.isNotEmpty)
+            Semantics(
+              label: retry
+                  ? 'Retry follow status'
+                  : active
+                  ? 'Unfollow $label'
+                  : 'Follow $label',
+              child: OutlinedButton(
+                onPressed: onFollow,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: active ? accent : Colors.transparent,
+                  foregroundColor: active
+                      ? AppColors.background
+                      : AppColors.textPrimary,
+                  disabledForegroundColor: active
+                      ? AppColors.background
+                      : AppColors.textSecondary,
+                  side: BorderSide(color: accent, width: 1.6),
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size(90, 36),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
+                ),
+                child: Text(
+                  retry
+                      ? 'RETRY'
+                      : following == null
+                      ? '…'
+                      : active
+                      ? 'FOLLOWING'
+                      : 'FOLLOW',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -896,15 +918,18 @@ class LiveRoomCard extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(
-                                room.hostName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: compact
-                                      ? 11
-                                      : AppTypography.caption,
-                                  color: AppColors.textTertiary,
+                              child: LiveIdentity(
+                                room.hostId,
+                                Text(
+                                  room.hostName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: compact
+                                        ? 11
+                                        : AppTypography.caption,
+                                    color: AppColors.textTertiary,
+                                  ),
                                 ),
                               ),
                             ),

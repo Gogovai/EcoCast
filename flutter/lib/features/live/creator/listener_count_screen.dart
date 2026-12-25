@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -273,8 +274,7 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                         CRButton(
                           label: 'Filter',
                           icon: Icons.filter_list,
-                          variant:
-                              _listenerFilter == _ListenerFilter.all
+                          variant: _listenerFilter == _ListenerFilter.all
                               ? CRButtonVariant.secondary
                               : CRButtonVariant.primary,
                           tooltip: _filterDescription,
@@ -299,6 +299,7 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
                           ),
                           child: _ListenerCard(
                             name: member.name,
+                            userId: member.id,
                             avatar: member.avatar,
                             meta: _metaFor(member),
                             badge: _badgeFor(member),
@@ -462,7 +463,7 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
   /// member's real flags so the badge never lies about who is in the room.
   String? _badgeFor(AudienceMember member) {
     if (member.isCreator) return 'Creator';
-    if (member.isVerified) return 'Verified';
+
     return null;
   }
 
@@ -476,7 +477,9 @@ class _ListenerCountScreenState extends ConsumerState<ListenerCountScreen> {
 // ─── Listener Card ──────────────────────────────────────────
 
 class _ListenerCard extends StatelessWidget {
+  final String userId;
   const _ListenerCard({
+    required this.userId,
     required this.name,
     required this.avatar,
     required this.meta,
@@ -518,10 +521,13 @@ class _ListenerCard extends StatelessWidget {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
-                            name,
-                            style: CR.bodyBold,
-                            overflow: TextOverflow.ellipsis,
+                          child: LiveIdentity(
+                            userId,
+                            Text(
+                              name,
+                              style: CR.bodyBold,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
                         if (badge != null) ...[
@@ -533,7 +539,9 @@ class _ListenerCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: CR.secondary,
-                              borderRadius: BorderRadius.circular(CR.radiusPill),
+                              borderRadius: BorderRadius.circular(
+                                CR.radiusPill,
+                              ),
                               border: Border.all(color: CR.border),
                             ),
                             child: Text(badge!, style: CR.captionBold),

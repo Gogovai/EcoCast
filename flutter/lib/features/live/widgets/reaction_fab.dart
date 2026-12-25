@@ -1,3 +1,6 @@
+import 'reaction_haptic.dart'
+    if (dart.library.js_interop) 'reaction_haptic_web.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,7 +64,7 @@ class _LiveReactionFloatingButtonState
   }
 
   void _send(ReactionType type) {
-    HapticFeedback.selectionClick();
+    reactionHaptic();
     ref.read(liveReactionProvider.notifier).send(type);
     if (_expanded) {
       setState(() => _expanded = false);
@@ -262,6 +265,7 @@ class _ReactionPickerSheet extends ConsumerWidget {
               color: ReactionType.heart.color,
               label: ReactionType.heart.label,
               onTap: () {
+                reactionHaptic();
                 ref
                     .read(liveReactionProvider.notifier)
                     .send(ReactionType.heart);
@@ -273,6 +277,7 @@ class _ReactionPickerSheet extends ConsumerWidget {
               color: ReactionType.love.color,
               label: ReactionType.love.label,
               onTap: () {
+                reactionHaptic();
                 ref.read(liveReactionProvider.notifier).send(ReactionType.love);
                 Navigator.of(context).pop();
               },
@@ -282,6 +287,7 @@ class _ReactionPickerSheet extends ConsumerWidget {
               color: ReactionType.thumbsUp.color,
               label: ReactionType.thumbsUp.label,
               onTap: () {
+                reactionHaptic();
                 ref
                     .read(liveReactionProvider.notifier)
                     .send(ReactionType.thumbsUp);

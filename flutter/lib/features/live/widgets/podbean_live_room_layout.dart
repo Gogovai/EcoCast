@@ -1,3 +1,5 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -409,7 +411,8 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
           .limit(1)
           .maybeSingle();
       final invitationId = invitation?['id'] as String?;
-      if (!mounted || invitationId == null ||
+      if (!mounted ||
+          invitationId == null ||
           !_shownStageInvitationIds.add(invitationId)) {
         return;
       }
@@ -429,9 +432,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         children: [
           const Icon(Icons.record_voice_over, color: _Live.red, size: 18),
           const SizedBox(width: 10),
-          Expanded(
-            child: Text('$hostName invited you to join the stage'),
-          ),
+          Expanded(child: Text('$hostName invited you to join the stage')),
         ],
       ),
       action: SnackBarAction(
@@ -478,15 +479,13 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
     try {
       final response = await client.rpc(
         'respond_stage_invitation',
-        params: {
-          'p_invitation_id': invitationId,
-          'p_accept': accepted,
-        },
+        params: {'p_invitation_id': invitationId, 'p_accept': accepted},
       );
       if (response is! Map || response['ok'] != true) {
         throw StateError(
           response is Map
-              ? (response['reason']?.toString() ?? 'Invitation could not be processed.')
+              ? (response['reason']?.toString() ??
+                    'Invitation could not be processed.')
               : 'Invitation could not be processed.',
         );
       }
@@ -524,7 +523,9 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
           .read(liveStageStatusProvider(roomId).future)
           .timeout(const Duration(seconds: 5));
       if (stage.status != StageStatus.speaker) {
-        _toast('The stage invitation could not be confirmed. Please ask the host to invite you again.');
+        _toast(
+          'The stage invitation could not be confirmed. Please ask the host to invite you again.',
+        );
         return;
       }
       if (stage.isMuted) {
@@ -540,10 +541,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
         if (!mounted) return;
         final voice = ref.read(liveVoiceProvider);
         final notifier = ref.read(liveVoiceProvider.notifier);
-        if (voice.isReadyForPublishRole(
-              true,
-              hasRoom: notifier.room != null,
-            ) &&
+        if (voice.isReadyForPublishRole(true, hasRoom: notifier.room != null) &&
             voice.micEnabled &&
             voice.localAudioPublished) {
           _toast('Joined the stage. Your microphone is on.');
@@ -554,8 +552,7 @@ class _PodbeanLiveRoomLayoutState extends ConsumerState<PodbeanLiveRoomLayout> {
 
       final voice = ref.read(liveVoiceProvider);
       _toast(
-        voice.error ??
-            'You are on stage, but microphone audio is not ready. Check microphone permission and retry audio.',
+        voice.error ?? 'You are on stage, but microphone audio is not ready. Check microphone permission and retry audio.',
       );
     } catch (error) {
       _toast('Could not join stage audio: $error');
@@ -654,13 +651,14 @@ class _MobileRoom extends StatelessWidget {
               : CommentAuthorRole.viewer);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxHeight < 500;
+        // Keep chat usable once real seats replace the stage placeholder.
+        final compact = constraints.maxHeight < 680;
         return Column(
           key: const ValueKey('mobile-room-layout'),
           children: [
             _Header(room: room, stats: stats, isHost: isHost, onExit: onExit),
             SizedBox(height: compact ? 2 : 6),
-                      _LiveStageHeader(speakers: speakers),
+            _LiveStageHeader(speakers: speakers),
             SizedBox(height: compact ? 2 : 6),
             if (speakers != null)
               _SpeakerGrid(speakers: speakers!, slots: 10, compact: compact)
@@ -672,12 +670,14 @@ class _MobileRoom extends StatelessWidget {
             SizedBox(height: compact ? 2 : 8),
             _BibleVerseCard(roomId: room.id, isHost: isHost),
             SizedBox(height: compact ? 2 : 6),
-            if (showGreeting)
+            if (showGreeting && !compact)
               _WelcomeBanner(
                 message: hostState?.greetingMessage.trim().isNotEmpty == true
                     ? hostState!.greetingMessage.trim()
                     : 'Thanks for joining the live room. Feel free to join the conversation!',
-                userName: userName.trim().isEmpty ? 'Listener' : userName.trim(),
+                userName: userName.trim().isEmpty
+                    ? 'Listener'
+                    : userName.trim(),
                 onDismiss: onDismissGreeting,
               ),
             Expanded(
@@ -786,37 +786,40 @@ class _DesktopRoom extends StatelessWidget {
                         fit: FlexFit.loose,
                         child: SingleChildScrollView(
                           primary: false,
-                          child: Column(children: [
-                      _Header(
-                        room: room,
-                        stats: stats,
-                        isHost: isHost,
-                        onExit: onExit,
-                      ),
-                      const SizedBox(height: 8),
-            _LiveStageHeader(speakers: speakers),
-                      const SizedBox(height: 10),
-                      if (speakers != null)
-                        _SpeakerGrid(speakers: speakers!, slots: 10)
-                      else
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Text(
-                            'Stage details are unavailable.',
-                            style: _T.muted,
+                          child: Column(
+                            children: [
+                              _Header(
+                                room: room,
+                                stats: stats,
+                                isHost: isHost,
+                                onExit: onExit,
+                              ),
+                              const SizedBox(height: 8),
+                              _LiveStageHeader(speakers: speakers),
+                              const SizedBox(height: 10),
+                              if (speakers != null)
+                                _SpeakerGrid(speakers: speakers!, slots: 10)
+                              else
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 8),
+                                  child: Text(
+                                    'Stage details are unavailable.',
+                                    style: _T.muted,
+                                  ),
+                                ),
+                              const SizedBox(height: 14),
+                              _BibleVerseCard(roomId: room.id, isHost: isHost),
+                              const SizedBox(height: 10),
+                              if (showGreeting &&
+                                  (hostState?.greetingMessage.isNotEmpty ??
+                                      false))
+                                _WelcomeBanner(
+                                  message: hostState?.greetingMessage ?? '',
+                                  userName: userName,
+                                  onDismiss: onDismissGreeting,
+                                ),
+                            ],
                           ),
-                        ),
-                      const SizedBox(height: 14),
-                      _BibleVerseCard(roomId: room.id, isHost: isHost),
-                      const SizedBox(height: 10),
-                      if (showGreeting &&
-                          (hostState?.greetingMessage.isNotEmpty ?? false))
-                        _WelcomeBanner(
-                          message: hostState?.greetingMessage ?? '',
-                          userName: userName,
-                          onDismiss: onDismissGreeting,
-                        ),
-                          ]),
                         ),
                       ),
                       if (chatVisible)
@@ -1017,11 +1020,28 @@ class _Header extends ConsumerWidget {
                             ),
                             const SizedBox(width: 3),
                             Expanded(
-                              child: Text(
-                                '${room.host.name.split(' ').first} · ${formatCompact(stats?.listeners ?? parseListeners(room.listeners))} listening',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: _T.headerSubtitle,
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: LiveIdentity(
+                                      room.host.userId,
+                                      Text(
+                                        room.host.name.split(' ').first,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: _T.headerSubtitle,
+                                      ),
+                                    ),
+                                  ),
+                                  Flexible(
+                                    child: Text(
+                                      ' · ${formatCompact(stats?.listeners ?? parseListeners(room.listeners))} listening',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: _T.headerSubtitle,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -1188,7 +1208,7 @@ class _SpeakerSeat extends StatelessWidget {
   final bool compact;
   @override
   Widget build(BuildContext context) {
-    final size = compact ? 34.0 : 40.0;
+    final size = compact ? 32.0 : 38.0;
     if (speaker == null) {
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -1212,12 +1232,16 @@ class _SpeakerSeat extends StatelessWidget {
           Text(
             compact ? 'Seat $index' : 'Call in',
             style: _T.seatLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
           ),
           if (!compact)
             Text(
               'Seat $index',
               style: _T.seatLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
             ),
         ],
@@ -1267,15 +1291,21 @@ class _SpeakerSeat extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 3),
-        Text(
-          speaker!.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: _T.seatName,
+        LiveIdentity(
+          speaker!.id,
+          Text(
+            speaker!.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: _T.seatName,
+          ),
+          centered: true,
         ),
         Text(
           speaker!.isHost ? 'Host' : 'Speaker',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: speaker!.isHost ? _T.seatRoleRed : _T.seatRole,
         ),
@@ -1315,8 +1345,13 @@ class _BibleVerseCard extends ConsumerWidget {
             ),
             const SizedBox(height: 6),
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .12),
-              child: SingleChildScrollView(primary:false,child: Text(passage.fullText,style:_T.bibleText)),
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * .12,
+              ),
+              child: SingleChildScrollView(
+                primary: false,
+                child: Text(passage.fullText, style: _T.bibleText),
+              ),
             ),
             const SizedBox(height: 4),
             Text(passage.reference, style: _T.bibleRef),
@@ -1530,7 +1565,9 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
     if (url == null || url.isEmpty) return;
 
     try {
-      await ref.read(liveHostProvider.notifier).setBackgroundAudio(
+      await ref
+          .read(liveHostProvider.notifier)
+          .setBackgroundAudio(
             url: url,
             volume: volume,
             isPlaying: host!.backgroundAudioPlaying,
@@ -1550,19 +1587,20 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
     }
   }
 
-
   /// Starts native sharing from the original user tap. No backend request,
   /// icon-grid dialog, or awaited preflight can consume browser activation.
   Future<void> _shareRoom() async {
     core.ShareResult result;
     try {
-      result = await ref.read(core.shareServiceProvider).shareToPlatform(
-        core.SharePlatform.nativeShare,
-        core.ShareContent.liveRoom(
-          id: widget.room.id.toString(),
-          title: 'Join ${widget.room.title} on EcoCast',
-        ),
-      );
+      result = await ref
+          .read(core.shareServiceProvider)
+          .shareToPlatform(
+            core.SharePlatform.nativeShare,
+            core.ShareContent.liveRoom(
+              id: widget.room.id.toString(),
+              title: 'Join ${widget.room.title} on EcoCast',
+            ),
+          );
     } catch (_) {
       result = core.ShareResult.failure('Could not share this room.');
     }
@@ -1581,10 +1619,16 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
       );
     }
     // Analytics are best effort and only recorded once a share was invoked.
-    unawaited(ref.read(shareProvider.notifier).recordSuccessfulShare(
-      widget.room.id,
-      result.copiedToClipboard ? SharePlatform.copyLink : SharePlatform.nativeShare,
-    ));
+    unawaited(
+      ref
+          .read(shareProvider.notifier)
+          .recordSuccessfulShare(
+            widget.room.id,
+            result.copiedToClipboard
+                ? SharePlatform.copyLink
+                : SharePlatform.nativeShare,
+          ),
+    );
   }
 
   @override
@@ -1593,7 +1637,8 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
     final isPending = widget.stage?.status == StageStatus.pending;
     final host = ref.watch(liveHostProvider).host;
     final hasBackgroundAudio = host?.backgroundAudioUrl?.isNotEmpty ?? false;
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0 ||
+    final keyboardVisible =
+        MediaQuery.viewInsetsOf(context).bottom > 0 ||
         View.of(context).viewInsets.bottom > 0;
 
     return Column(
@@ -1606,8 +1651,10 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Row(
               children: [
-                const Text('Room audio',
-                    style: TextStyle(color: Color(0xFFECDDDB), fontSize: 12)),
+                const Text(
+                  'Room audio',
+                  style: TextStyle(color: Color(0xFFECDDDB), fontSize: 12),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Slider(
@@ -1623,7 +1670,10 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                 ),
                 Text(
                   '${(_bgVolume * 100).round()}%',
-                  style: const TextStyle(color: Color(0xFFECDDDB), fontSize: 12),
+                  style: const TextStyle(
+                    color: Color(0xFFECDDDB),
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
@@ -1645,14 +1695,15 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   iconName: 'sliders-horizontal',
                   label: 'Live controls',
                   caption: 'Controls',
-                  onTap: () => showCreatorLiveControlPanel(context, room: widget.room),
+                  onTap: () =>
+                      showCreatorLiveControlPanel(context, room: widget.room),
                 )
               else ...[
                 if (isPending)
                   LiveFooterActionButton(
                     iconName: 'x',
                     label: 'Cancel your request to speak',
-                  caption: 'Cancel',
+                    caption: 'Cancel',
                     onTap: widget.onLeaveStage,
                   )
                 else if (!isOnStage)
@@ -1663,15 +1714,21 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   )
                 else ...[
                   LiveFooterActionButton(
-                    iconName: (widget.voice.micEnabled && widget.stage?.isMuted != true)
+                    iconName:
+                        (widget.voice.micEnabled &&
+                            widget.stage?.isMuted != true)
                         ? 'mic'
                         : 'mic-off',
-                    caption: widget.stage?.isMuted == true ? 'Muted' : widget.voice.micEnabled ? 'Mute' : 'Unmute',
+                    caption: widget.stage?.isMuted == true
+                        ? 'Muted'
+                        : widget.voice.micEnabled
+                        ? 'Mute'
+                        : 'Unmute',
                     label: widget.stage?.isMuted == true
                         ? 'Microphone muted by host'
                         : widget.voice.micEnabled
-                            ? 'Mute microphone'
-                            : 'Turn microphone on',
+                        ? 'Mute microphone'
+                        : 'Turn microphone on',
                     onTap: widget.stage?.isMuted == true
                         ? null
                         : widget.onToggleMic,
@@ -1680,7 +1737,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
                   LiveFooterActionButton(
                     iconName: 'phone-off',
                     label: 'Leave stage',
-                  caption: 'Leave',
+                    caption: 'Leave',
                     onTap: widget.onLeaveStage,
                   ),
                 ],

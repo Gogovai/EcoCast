@@ -1,3 +1,9 @@
+import 'package:ecocast/features/live/widgets/floating_reactions_layer.dart';
+import 'package:ecocast/features/live/widgets/live_identity.dart';
+import 'package:ecocast/core/widgets/platform_icon.dart';
+import 'package:ecocast/core/widgets/creator_check.dart';
+import 'package:flutter/services.dart';
+
 import 'dart:async';
 
 import 'package:ecocast/core/services/app_user.dart';
@@ -247,7 +253,10 @@ class _InterruptedLiveVoiceNotifier extends LiveVoiceNotifier {
 
   void interrupt() {
     interrupted = true;
-    state = const LiveVoiceState(status: LiveVoiceStatus.error, error: 'Offline');
+    state = const LiveVoiceState(
+      status: LiveVoiceStatus.error,
+      error: 'Offline',
+    );
   }
 
   @override
@@ -297,6 +306,7 @@ Future<void> _pumpRoom(
   LiveRoom? room,
   Size viewport = const Size(390, 844),
   LiveVoiceNotifier? voice,
+  String? goldId,
 }) async {
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1.0;
@@ -305,6 +315,10 @@ Future<void> _pumpRoom(
   final comments = MockLiveCommentRepository();
   final container = ProviderContainer(
     overrides: [
+      if (goldId != null) ...[
+        goldCreatorsProvider.overrideWith((ref) async => {goldId}),
+        liveVerifiedProvider(goldId).overrideWith((ref) async => true),
+      ],
       liveRepositoryProvider.overrideWithValue(repo),
       liveHostRepositoryProvider.overrideWithValue(_StubLiveHostRepository()),
       liveCommentRepositoryProvider.overrideWithValue(comments),
@@ -348,6 +362,40 @@ Future<void> _unmount(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'listener tap requests haptics and launches local hearts above the button',
+    (tester) async {
+      final pulses = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') pulses.add(call.arguments);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await _pumpRoom(
+        tester,
+        repo: _FakeLiveRepository(ownerError: false, ownerId: 'host-id'),
+      );
+      final hearts = find.descendant(
+        of: find.byType(FloatingReactionsLayer),
+        matching: find.byType(PlatformIcon),
+      );
+      expect(hearts, findsNothing);
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byKey(const ValueKey('live-reaction-fab')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      expect(
+        pulses.where((v) => v == 'HapticFeedbackType.lightImpact'),
+        hasLength(3),
+      );
+      expect(hearts, findsNWidgets(3));
+      await _unmount(tester);
+    },
+  );
   for (final creator in [false, true]) {
     for (final viewport in const [
       Size(320, 568),
@@ -378,9 +426,7 @@ void main() {
             expect(find.text('Record'), findsOneWidget);
             expect(find.text('End'), findsOneWidget);
             final fans = tester.getRect(find.text('Top Fans'));
-            final count = tester.getRect(
-              find.byIcon(Icons.people),
-            );
+            final count = tester.getRect(find.byIcon(Icons.people));
             final time = tester.getRect(
               find.byKey(const ValueKey('live-elapsed-time')),
             );
@@ -459,6 +505,38 @@ void main() {
     ],
   );
 
+  for (final host in [false, true]) {
+    testWidgets('gold speaker on stage in host view = $host', (tester) async {
+      final stats = stageWithHost(profileAvatar);
+      stats.speakers.add(
+        const LiveSpeaker(
+          id: 'guest-id',
+          name: 'Apostle Kobby Chris',
+          avatar: '',
+          isHost: false,
+        ),
+      );
+      await _pumpRoom(
+        tester,
+        repo: _FakeLiveRepository(
+          ownerError: false,
+          ownerId: host ? 'user-1' : 'host-id',
+          stats: stats,
+        ),
+        goldId: 'guest-id',
+        viewport: const Size(320, 568),
+      );
+      await tester.pump();
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is CreatorCheck && w.userId == 'guest-id',
+        ),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+      await _unmount(tester);
+    });
+  }
   testWidgets('host header and stage refresh a stale room photo', (
     tester,
   ) async {

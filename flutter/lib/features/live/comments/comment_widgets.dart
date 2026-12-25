@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -38,12 +39,12 @@ class CommentBubble extends StatelessWidget {
   // ── Type-specific styling ──────────────────────────────────────────
 
   Color get _accentColor => switch (comment.authorRole) {
-        CommentAuthorRole.host => const Color(0xFFE63946),
-        CommentAuthorRole.speaker => AppColors.onImageSecondary,
-        CommentAuthorRole.moderator => AppColors.violet,
-        CommentAuthorRole.system => Colors.transparent,
-        CommentAuthorRole.viewer => Colors.white,
-      };
+    CommentAuthorRole.host => const Color(0xFFE63946),
+    CommentAuthorRole.speaker => AppColors.onImageSecondary,
+    CommentAuthorRole.moderator => AppColors.violet,
+    CommentAuthorRole.system => Colors.transparent,
+    CommentAuthorRole.viewer => Colors.white,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +56,7 @@ class CommentBubble extends StatelessWidget {
     // ── Presence messages (listener joined / left) ────────────────
     if (comment.isJoin || comment.isLeave) {
       return _PresenceMessage(
+        userId: comment.authorId,
         text: comment.text,
         isLeave: comment.isLeave,
         avatar: comment.authorAvatar,
@@ -63,10 +65,7 @@ class CommentBubble extends StatelessWidget {
 
     // ── Gift messages ────────────────────────────────────────────
     if (comment.isGift) {
-      return _GiftBubble(
-        comment: comment,
-        onTap: onTap,
-      );
+      return _GiftBubble(comment: comment, onTap: onTap);
     }
 
     // ── Normal / Host / Moderator / Pinned / Highlighted ─────────
@@ -99,15 +98,18 @@ class CommentBubble extends StatelessWidget {
                     children: [
                       // ── Author name ────────────────────────────
                       Flexible(
-                        child: Text(
-                          comment.authorName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: AppTypography.bodyS,
-                            fontWeight: FontWeight.w700,
-                            color: _accentColor,
+                        child: LiveIdentity(
+                          comment.authorId,
+                          Text(
+                            comment.authorName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: AppTypography.bodyS,
+                              fontWeight: FontWeight.w700,
+                              color: _accentColor,
+                            ),
                           ),
                         ),
                       ),
@@ -119,10 +121,7 @@ class CommentBubble extends StatelessWidget {
                           color: const Color(0xFFE63946),
                         ),
                       if (comment.authorRole == CommentAuthorRole.moderator)
-                        _BadgeChip(
-                          label: 'Mod',
-                          color: AppColors.violet,
-                        ),
+                        _BadgeChip(label: 'Mod', color: AppColors.violet),
                       // ── Pinned icon ────────────────────────────
                       if (comment.isPinned)
                         const Padding(
@@ -252,7 +251,9 @@ class _SystemMessage extends StatelessWidget {
 /// Shares the same left content edge as normal comments so the activity
 /// feed and chat feel like one continuous conversation stream.
 class _PresenceMessage extends StatelessWidget {
+  final String userId;
   const _PresenceMessage({
+    required this.userId,
     required this.text,
     required this.avatar,
     this.isLeave = false,
@@ -266,8 +267,9 @@ class _PresenceMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent =
-        isLeave ? AppColors.onImageSecondary : const Color(0xFFE63946);
+    final accent = isLeave
+        ? AppColors.onImageSecondary
+        : const Color(0xFFE63946);
     final bg = isLeave
         ? Colors.white.withValues(alpha: 0.04)
         : const Color(0xFFE63946).withValues(alpha: 0x08 / 255);
@@ -303,13 +305,20 @@ class _PresenceMessage extends StatelessWidget {
                   color: accent,
                 ),
               const SizedBox(width: 5),
-              Text(
-                text,
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.bodyS,
-                  fontWeight: FontWeight.w500,
-                  color: accent,
+              Flexible(
+                child: LiveIdentity(
+                  userId,
+                  Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.bodyS,
+                      fontWeight: FontWeight.w500,
+                      color: accent,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -323,10 +332,7 @@ class _PresenceMessage extends StatelessWidget {
 // ── Gift message ──────────────────────────────────────────────────────
 
 class _GiftBubble extends StatelessWidget {
-  const _GiftBubble({
-    required this.comment,
-    required this.onTap,
-  });
+  const _GiftBubble({required this.comment, required this.onTap});
 
   final LiveComment comment;
   final VoidCallback? onTap;
@@ -422,13 +428,20 @@ class PinnedCommentBanner extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        comment.authorName,
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.bodyS,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFE63946),
+                      Flexible(
+                        child: LiveIdentity(
+                          comment.authorId,
+                          Text(
+                            comment.authorName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: AppTypography.bodyS,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFE63946),
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -532,25 +545,39 @@ class CommentContextMenu extends StatelessWidget {
           _MenuAction(
             icon: Icons.reply_rounded,
             label: 'Reply',
-            onTap: () { Navigator.of(context).pop(); onReply(); },
+            onTap: () {
+              Navigator.of(context).pop();
+              onReply();
+            },
           ),
           if (isHost || isModerator) ...[
             _MenuAction(
-              icon: comment.isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+              icon: comment.isPinned
+                  ? Icons.push_pin_rounded
+                  : Icons.push_pin_outlined,
               label: comment.isPinned ? 'Unpin' : 'Pin',
-              onTap: () { Navigator.of(context).pop(); comment.isPinned ? onUnpin() : onPin(); },
+              onTap: () {
+                Navigator.of(context).pop();
+                comment.isPinned ? onUnpin() : onPin();
+              },
             ),
             _MenuAction(
               icon: Icons.delete_outline_rounded,
               label: 'Delete',
               color: AppColors.coral,
-              onTap: () { Navigator.of(context).pop(); onDelete(); },
+              onTap: () {
+                Navigator.of(context).pop();
+                onDelete();
+              },
             ),
             _MenuAction(
               icon: Icons.volume_off_rounded,
               label: 'Mute User',
               color: AppColors.coral,
-              onTap: () { Navigator.of(context).pop(); onMute(); },
+              onTap: () {
+                Navigator.of(context).pop();
+                onMute();
+              },
             ),
           ],
           if (isHost) ...[
@@ -558,19 +585,28 @@ class CommentContextMenu extends StatelessWidget {
               icon: Icons.block_rounded,
               label: 'Block from room',
               color: AppColors.coralHot,
-              onTap: () { Navigator.of(context).pop(); onBlock(); },
+              onTap: () {
+                Navigator.of(context).pop();
+                onBlock();
+              },
             ),
           ],
           _MenuAction(
             icon: Icons.copy_rounded,
             label: 'Copy',
-            onTap: () { Navigator.of(context).pop(); onCopy(); },
+            onTap: () {
+              Navigator.of(context).pop();
+              onCopy();
+            },
           ),
           _MenuAction(
             icon: Icons.outlined_flag_rounded,
             label: 'Report',
             color: AppColors.coral,
-            onTap: () { Navigator.of(context).pop(); onReport(); },
+            onTap: () {
+              Navigator.of(context).pop();
+              onReport();
+            },
           ),
         ],
       ),

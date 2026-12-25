@@ -1,3 +1,5 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -99,10 +101,7 @@ class _GiftAnimationOverlayState extends State<_GiftAnimationOverlay>
           alignment: Alignment.center,
           children: [
             // ── Particle ring ────────────────────────────────
-            _ParticleRing(
-              controller: _particleController,
-              color: gift.color,
-            ),
+            _ParticleRing(controller: _particleController, color: gift.color),
 
             // ── Central gift icon ────────────────────────────
             _GiftIcon(
@@ -116,7 +115,8 @@ class _GiftAnimationOverlayState extends State<_GiftAnimationOverlay>
               bottom: MediaQuery.of(context).size.height * 0.32,
               child: _GiftInfo(
                 event: widget.event,
-                opacity: (t * 3).clamp(0.0, 1.0).toDouble() *
+                opacity:
+                    (t * 3).clamp(0.0, 1.0).toDouble() *
                     ((1 - t) * 4).clamp(0.0, 1.0).toDouble(),
               ),
             ),
@@ -173,11 +173,7 @@ class _GiftIcon extends StatelessWidget {
               ),
             ],
           ),
-          child: Icon(
-            gift.icon,
-            size: 56,
-            color: gift.color,
-          ),
+          child: Icon(gift.icon, size: 56, color: gift.color),
         ),
       ),
     );
@@ -186,10 +182,7 @@ class _GiftIcon extends StatelessWidget {
 
 /// Radiating particle ring.
 class _ParticleRing extends StatelessWidget {
-  const _ParticleRing({
-    required this.controller,
-    required this.color,
-  });
+  const _ParticleRing({required this.controller, required this.color});
 
   final AnimationController controller;
   final Color color;
@@ -201,10 +194,7 @@ class _ParticleRing extends StatelessWidget {
       builder: (context, _) {
         return CustomPaint(
           size: Size.infinite,
-          painter: _ParticlePainter(
-            progress: controller.value,
-            color: color,
-          ),
+          painter: _ParticlePainter(progress: controller.value, color: color),
         );
       },
     );
@@ -249,7 +239,11 @@ class _ParticlePainter extends CustomPainter {
           ..style = PaintingStyle.fill;
         final trailX = cx + math.cos(angle) * (radius * 0.7);
         final trailY = cy + math.sin(angle) * (radius * 0.7);
-        canvas.drawCircle(Offset(trailX, trailY), particleSize * 0.5, trailPaint);
+        canvas.drawCircle(
+          Offset(trailX, trailY),
+          particleSize * 0.5,
+          trailPaint,
+        );
       }
     }
   }
@@ -282,14 +276,18 @@ class _GiftInfo extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            'from ${event.senderName}',
-            style: const TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.body,
-              fontWeight: FontWeight.w500,
-              color: AppColors.onImageSecondary,
+          LiveIdentity(
+            event.senderId ?? '',
+            Text(
+              'from ${event.senderName}',
+              style: const TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: AppTypography.body,
+                fontWeight: FontWeight.w500,
+                color: AppColors.onImageSecondary,
+              ),
             ),
+            centered: true,
           ),
           if (event.quantity > 1) ...[
             const SizedBox(height: 4),
@@ -328,9 +326,7 @@ class _ComboBadge extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: AppGradients.giftButton,
           borderRadius: BorderRadius.circular(AppRadius.circle),
-          border: Border.all(
-            color: AppColors.gold.withValues(alpha: 0.5),
-          ),
+          border: Border.all(color: AppColors.gold.withValues(alpha: 0.5)),
           boxShadow: [
             BoxShadow(
               color: AppColors.gold.withValues(alpha: 0.3),
@@ -341,11 +337,7 @@ class _ComboBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.bolt_rounded,
-              size: 16,
-              color: AppColors.gold,
-            ),
+            const Icon(Icons.bolt_rounded, size: 16, color: AppColors.gold),
             const SizedBox(width: 4),
             Text(
               '${multiplier.toStringAsFixed(1)}× COMBO',

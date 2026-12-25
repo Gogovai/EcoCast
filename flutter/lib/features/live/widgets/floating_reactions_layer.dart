@@ -122,7 +122,7 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
     }
     if (_seenReactionIds.length > 200) {
       _seenReactionIds.removeAll(
-        _seenReactionIds.take(_seenReactionIds.length - 100),
+        _seenReactionIds.take(_seenReactionIds.length - 100).toList(),
       );
     }
   }
@@ -132,10 +132,10 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
       _Bubble(
         type: type,
         spawnAt: DateTime.now(),
-        x: 0.14 + _rng.nextDouble() * 0.72,
+        x: 0.54 + _rng.nextDouble() * 0.12,
         phase: _rng.nextDouble() * math.pi * 2,
         freq: 0.8 + _rng.nextDouble() * 1.2,
-        amp: 8 + _rng.nextDouble() * 20,
+        amp: 6 + _rng.nextDouble() * 10,
         size:
             widget.minSize +
             _rng.nextDouble() * (widget.maxSize - widget.minSize),
@@ -161,7 +161,9 @@ class _FloatingReactionsLayerState extends ConsumerState<FloatingReactionsLayer>
 
   @override
   Widget build(BuildContext context) {
-    final pending = ref.watch(liveReactionProvider).pending;
+    final pending = ref.watch(
+      liveReactionProvider.select((state) => state.pending),
+    );
     _consume(pending);
 
     return RepaintBoundary(
