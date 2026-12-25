@@ -1,3 +1,5 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -48,7 +50,8 @@ class _SuperChatBannerState extends ConsumerState<SuperChatBanner> {
   @override
   Widget build(BuildContext context) {
     final chats =
-        ref.watch(superChatsProvider(widget.roomId)).value ?? const <SuperChat>[];
+        ref.watch(superChatsProvider(widget.roomId)).value ??
+        const <SuperChat>[];
     final active = chats
         .where((c) => c.remaining > Duration.zero && !_dismissed.contains(c.id))
         .toList();
@@ -124,15 +127,18 @@ class _SuperChatBannerState extends ConsumerState<SuperChatBanner> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      chat.userName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.caption,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFFE63946),
+                    LiveIdentity(
+                      chat.userId,
+                      Text(
+                        chat.userName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.caption,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFE63946),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 3),

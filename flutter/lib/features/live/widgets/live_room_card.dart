@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/animations/app_animations.dart';
@@ -49,7 +50,8 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
     final artHeight = widget.width;
     return Semantics(
       button: true,
-      label: '${room.title}, live in ${room.category}, hosted by ${room.host.name}',
+      label:
+          '${room.title}, live in ${room.category}, hosted by ${room.host.name}',
       child: GestureDetector(
         onTapDown: (_) => setState(() => _pressed = true),
         onTapUp: (_) {
@@ -67,7 +69,9 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                 color: _cardSurface,
                 borderRadius: radius,
                 border: Border.all(
-                  color: room.isTrending ? _liveRed.withValues(alpha: .55) : _cardBorder,
+                  color: room.isTrending
+                      ? _liveRed.withValues(alpha: .55)
+                      : _cardBorder,
                   width: 1.2,
                 ),
               ),
@@ -83,7 +87,10 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                       fit: StackFit.expand,
                       children: [
                         if (room.coverUrl?.isNotEmpty == true)
-                          AppNetworkImage(url: room.coverUrl!, fit: BoxFit.cover)
+                          AppNetworkImage(
+                            url: room.coverUrl!,
+                            fit: BoxFit.cover,
+                          )
                         else
                           _ArtworkFallback(title: room.title),
                         const DecoratedBox(
@@ -92,7 +99,11 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               stops: [0, .52, 1],
-                              colors: [Color(0x22000000), Colors.transparent, Color(0x99000000)],
+                              colors: [
+                                Color(0x22000000),
+                                Colors.transparent,
+                                Color(0x99000000),
+                              ],
                             ),
                           ),
                         ),
@@ -100,7 +111,10 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                           top: 12,
                           left: 12,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
                             decoration: BoxDecoration(
                               color: _liveRed,
                               borderRadius: BorderRadius.circular(20),
@@ -108,9 +122,21 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.graphic_eq_rounded, size: 13, color: Colors.white),
+                                Icon(
+                                  Icons.graphic_eq_rounded,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
                                 SizedBox(width: 4),
-                                Text('LIVE', style: TextStyle(fontSize: 11, letterSpacing: .9, fontWeight: FontWeight.w800, color: Colors.white)),
+                                Text(
+                                  'LIVE',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    letterSpacing: .9,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -119,18 +145,30 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                           left: 12,
                           bottom: 12,
                           child: Container(
-                            constraints: BoxConstraints(maxWidth: widget.width - 24),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            constraints: BoxConstraints(
+                              maxWidth: widget.width - 24,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xE6101117),
-                              border: Border.all(color: Colors.white.withValues(alpha: .12)),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: .12),
+                              ),
                               borderRadius: BorderRadius.circular(7),
                             ),
                             child: Text(
                               room.category.toUpperCase(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11, letterSpacing: .8, fontWeight: FontWeight.w700, color: Colors.white),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                letterSpacing: .8,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
@@ -139,14 +177,31 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                             top: 12,
                             right: 12,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                              decoration: BoxDecoration(color: const Color(0xD92B2D35), borderRadius: BorderRadius.circular(18)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xD92B2D35),
+                                borderRadius: BorderRadius.circular(18),
+                              ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.local_fire_department_rounded, color: Color(0xFFFFA34D), size: 15),
+                                  Icon(
+                                    Icons.local_fire_department_rounded,
+                                    color: Color(0xFFFFA34D),
+                                    size: 15,
+                                  ),
                                   SizedBox(width: 3),
-                                  Text('Trending', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                                  Text(
+                                    'Trending',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -191,29 +246,60 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                           Row(
                             children: [
                               Expanded(
-                                child: Text(
-                                  room.host.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF9298AA)),
+                                child: LiveIdentity(
+                                  room.host.userId,
+                                  Text(
+                                    room.host.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF9298AA),
+                                    ),
+                                  ),
                                 ),
                               ),
                               if (room.isVerified) ...[
                                 const SizedBox(width: 4),
-                                const Icon(Icons.verified_rounded, size: 15, color: _purple),
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  size: 15,
+                                  color: _purple,
+                                ),
                               ],
                             ],
                           ),
                           const SizedBox(height: 5),
                           Row(
                             children: [
-                              const Icon(Icons.people_alt_outlined, size: 14, color: Color(0xFF858B9D)),
+                              const Icon(
+                                Icons.people_alt_outlined,
+                                size: 14,
+                                color: Color(0xFF858B9D),
+                              ),
                               const SizedBox(width: 5),
-                              Text(formatCompact(room.listeners), style: const TextStyle(fontSize: 11, color: Color(0xFF858B9D))),
+                              Text(
+                                formatCompact(room.listeners),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF858B9D),
+                                ),
+                              ),
                               const Spacer(),
-                              const Icon(Icons.schedule_rounded, size: 14, color: Color(0xFF858B9D)),
+                              const Icon(
+                                Icons.schedule_rounded,
+                                size: 14,
+                                color: Color(0xFF858B9D),
+                              ),
                               const SizedBox(width: 5),
-                              Text(room.duration, style: const TextStyle(fontSize: 11, color: Color(0xFF858B9D))),
+                              Text(
+                                room.duration,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF858B9D),
+                                ),
+                              ),
                             ],
                           ),
                         ],
@@ -239,11 +325,8 @@ class LiveRoomGridCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, constraints) => LiveRoomCard(
-        room: room,
-        onTap: onTap,
-        width: constraints.maxWidth,
-      ),
+      builder: (context, constraints) =>
+          LiveRoomCard(room: room, onTap: onTap, width: constraints.maxWidth),
     );
   }
 }
@@ -260,10 +343,23 @@ class _ArtworkFallback extends StatelessWidget {
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.graphic_eq_rounded, size: 42, color: _purple.withValues(alpha: .9)),
+        Icon(
+          Icons.graphic_eq_rounded,
+          size: 42,
+          color: _purple.withValues(alpha: .9),
+        ),
         const SizedBox(height: 12),
-        Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+        Text(
+          title,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ],
     ),
   );

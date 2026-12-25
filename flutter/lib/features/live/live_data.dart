@@ -3,8 +3,25 @@
 import '../home/home_data.dart';
 
 class LiveRoom {
-  const LiveRoom({required this.id, required this.title, required this.host, required this.category, required this.listeners, required this.pinnedMessage, this.coverUrl, this.description = '', this.startedAt});
-  final int id; final String title; final Creator host; final String category; final String listeners; final String pinnedMessage; final String? coverUrl;
+  const LiveRoom({
+    required this.id,
+    required this.title,
+    required this.host,
+    required this.category,
+    required this.listeners,
+    required this.pinnedMessage,
+    this.coverUrl,
+    this.description = '',
+    this.startedAt,
+  });
+  final int id;
+  final String title;
+  final Creator host;
+  final String category;
+  final String listeners;
+  final String pinnedMessage;
+  final String? coverUrl;
+
   /// Room summary supplied by the creator during Go Live setup.
   final String description;
   final DateTime? startedAt;
@@ -15,32 +32,49 @@ class LiveRoom {
     String? coverUrl,
     String? description,
     String? hostAvatar,
-  }) =>
-      LiveRoom(
-        id: id,
-        title: title ?? this.title,
-        host: hostAvatar == null || hostAvatar == host.avatar
-            ? host
-            : Creator(
-                id: host.id,
-                name: host.name,
-                handle: host.handle,
-                avatar: hostAvatar,
-                followers: host.followers,
-                category: host.category,
-                verified: host.verified,
-                podcasts: host.podcasts,
-              ),
-        category: category ?? this.category,
-        listeners: listeners,
-        pinnedMessage: pinnedMessage,
-        coverUrl: coverUrl ?? this.coverUrl,
-        description: description ?? this.description,
-        startedAt: startedAt,
-      );
+    String? hostUserId,
+  }) => LiveRoom(
+    id: id,
+    title: title ?? this.title,
+    host:
+        (hostAvatar == null || hostAvatar == host.avatar) &&
+            (hostUserId == null || hostUserId == host.userId)
+        ? host
+        : Creator(
+            id: host.id,
+            userId: hostUserId ?? host.userId,
+            name: host.name,
+            handle: host.handle,
+            avatar: hostAvatar ?? host.avatar,
+            followers: host.followers,
+            category: host.category,
+            verified: host.verified,
+            podcasts: host.podcasts,
+          ),
+    category: category ?? this.category,
+    listeners: listeners,
+    pinnedMessage: pinnedMessage,
+    coverUrl: coverUrl ?? this.coverUrl,
+    description: description ?? this.description,
+    startedAt: startedAt,
+  );
 }
 
-const List<String> liveCategories = ['All','Technology','Business','Music','Comedy','Gaming','Health','Science','Finance','News','Education','Sports'];
+const List<String> liveCategories = [
+  'All',
+  'Technology',
+  'Business',
+  'Music',
+  'Comedy',
+  'Gaming',
+  'Health',
+  'Science',
+  'Finance',
+  'News',
+  'Education',
+  'Sports',
+];
+
 enum NetworkQuality { excellent, good, fair, poor }
 
 class LiveSpeaker {
@@ -80,12 +114,71 @@ class LiveSpeaker {
     giftCount: giftCount ?? this.giftCount,
   );
 }
+
 class LiveRoomStats {
-  const LiveRoomStats({required this.listeners,required this.peakListeners,required this.online,required this.startedAt,required this.network,required this.hostSpeaking,required this.speakers});
-  final int listeners; final int peakListeners; final int online; final DateTime startedAt; final NetworkQuality network; final bool hostSpeaking; final List<LiveSpeaker> speakers;
+  const LiveRoomStats({
+    required this.listeners,
+    required this.peakListeners,
+    required this.online,
+    required this.startedAt,
+    required this.network,
+    required this.hostSpeaking,
+    required this.speakers,
+  });
+  final int listeners;
+  final int peakListeners;
+  final int online;
+  final DateTime startedAt;
+  final NetworkQuality network;
+  final bool hostSpeaking;
+  final List<LiveSpeaker> speakers;
 }
-class LiveRoomMessage { const LiveRoomMessage({required this.id,required this.userId,required this.name,required this.avatar,required this.text,required this.type,required this.createdAt}); final String id,userId,name,avatar,text,type; final DateTime createdAt; }
-class LiveRoomReaction { const LiveRoomReaction({required this.userId,required this.type,required this.createdAt}); final String userId,type; final DateTime createdAt; }
-class LiveViewerEvent { const LiveViewerEvent({required this.id,required this.name,required this.avatar,required this.joined,required this.timestamp}); final String id,name,avatar; final bool joined; final DateTime timestamp; }
-class ListenerViewer { const ListenerViewer({required this.id,required this.name,required this.avatar}); final String id,name,avatar; }
-int parseListeners(String value) => int.tryParse(value.replaceAll(',', '')) ?? 0;
+
+class LiveRoomMessage {
+  const LiveRoomMessage({
+    required this.id,
+    required this.userId,
+    required this.name,
+    required this.avatar,
+    required this.text,
+    required this.type,
+    required this.createdAt,
+  });
+  final String id, userId, name, avatar, text, type;
+  final DateTime createdAt;
+}
+
+class LiveRoomReaction {
+  const LiveRoomReaction({
+    required this.userId,
+    required this.type,
+    required this.createdAt,
+  });
+  final String userId, type;
+  final DateTime createdAt;
+}
+
+class LiveViewerEvent {
+  const LiveViewerEvent({
+    required this.id,
+    required this.name,
+    required this.avatar,
+    required this.joined,
+    required this.timestamp,
+  });
+  final String id, name, avatar;
+  final bool joined;
+  final DateTime timestamp;
+}
+
+class ListenerViewer {
+  const ListenerViewer({
+    required this.id,
+    required this.name,
+    required this.avatar,
+  });
+  final String id, name, avatar;
+}
+
+int parseListeners(String value) =>
+    int.tryParse(value.replaceAll(',', '')) ?? 0;

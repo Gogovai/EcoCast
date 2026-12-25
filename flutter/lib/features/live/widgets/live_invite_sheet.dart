@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -119,7 +120,8 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
       path: address,
       query: _encodeQuery({
         'subject': 'Join me live: ${widget.room.title}',
-        'body': 'I am live right now on EcoCast and you can join the room here:\n\n'
+        'body':
+            'I am live right now on EcoCast and you can join the room here:\n\n'
             '$link\n\n'
             'Once you are in, raise your hand if you would like to speak.',
       }),
@@ -135,8 +137,7 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
 
   String _encodeQuery(Map<String, String> params) => params.entries
       .map(
-        (e) =>
-            '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}',
+        (e) => '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}',
       )
       .join('&');
 
@@ -146,8 +147,9 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
     final share = ref.watch(shareProvider);
     final stageIds = hostState.host?.stage.map((s) => s.id).toSet() ?? {};
     final roster = widget.audience ?? hostState.audience;
-    final invitable =
-        roster.where((m) => !stageIds.contains(m.id)).toList(growable: false);
+    final invitable = roster
+        .where((m) => !stageIds.contains(m.id))
+        .toList(growable: false);
     final link = share.shareLink;
     final inviteCode = share.inviteCode;
 
@@ -156,201 +158,199 @@ class _LiveInviteSheetState extends ConsumerState<LiveInviteSheet> {
         top: Radius.circular(AppRadius.xxl),
       ),
       child: Container(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(top: BorderSide(color: AppColors.hairline)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              height: MediaQuery.sizeOf(context).height * 0.78,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      margin: const EdgeInsets.only(top: AppSpacing.s),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(AppRadius.micro),
-                      ),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.hairline)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.78,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: AppSpacing.s),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(AppRadius.micro),
                     ),
                   ),
-                  Padding(
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.m,
+                    AppSpacing.xl,
+                    AppSpacing.s,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Invite people',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.section,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          color: AppColors.onImage,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Add them to the stage, or send them the room link '
+                        'so they can listen in.',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.meta,
+                          color: AppColors.onImageSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.xl,
-                      AppSpacing.m,
+                      0,
                       AppSpacing.xl,
-                      AppSpacing.s,
+                      AppSpacing.xl,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Invite people',
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: AppTypography.section,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4,
-                            color: AppColors.onImage,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Add them to the stage, or send them the room link '
-                          'so they can listen in.',
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: AppTypography.meta,
-                            color: AppColors.onImageSecondary,
-                          ),
+                    children: [
+                      // ── Room link ──────────────────────────────
+                      _InviteBlock(
+                        icon: Icons.link_rounded,
+                        title: 'Room link',
+                        subtitle: link.isEmpty
+                            ? (_loaded ? 'Preparing link…' : 'Loading…')
+                            : link,
+                        actionLabel: share.copiedLink ? 'Copied' : 'Copy',
+                        onAction: link.isEmpty
+                            ? null
+                            : () => ref.read(shareProvider.notifier).copyLink(),
+                      ),
+                      if (inviteCode.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.s),
+                        _InviteBlock(
+                          icon: Icons.key_rounded,
+                          title: 'Invite code',
+                          subtitle: inviteCode,
+                          actionLabel: 'Copy',
+                          onAction: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: inviteCode),
+                            );
+                            if (!context.mounted) return;
+                            _toast('Invite code copied');
+                          },
                         ),
                       ],
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.xl,
-                        0,
-                        AppSpacing.xl,
-                        AppSpacing.xl,
-                      ),
-                      children: [
-                        // ── Room link ──────────────────────────────
-                        _InviteBlock(
-                          icon: Icons.link_rounded,
-                          title: 'Room link',
-                          subtitle: link.isEmpty
-                              ? (_loaded ? 'Preparing link…' : 'Loading…')
-                              : link,
-                          actionLabel: share.copiedLink ? 'Copied' : 'Copy',
-                          onAction: link.isEmpty
-                              ? null
-                              : () => ref.read(shareProvider.notifier).copyLink(),
-                        ),
-                        if (inviteCode.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.s),
-                          _InviteBlock(
-                            icon: Icons.key_rounded,
-                            title: 'Invite code',
-                            subtitle: inviteCode,
-                            actionLabel: 'Copy',
-                            onAction: () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: inviteCode),
-                              );
-                              if (!context.mounted) return;
-                              _toast('Invite code copied');
-                            },
-                          ),
-                        ],
 
-                        const SizedBox(height: AppSpacing.l),
+                      const SizedBox(height: AppSpacing.l),
 
-                        // ── Invite by email ────────────────────────
-                        const _SectionLabel('INVITE BY EMAIL'),
-                        const SizedBox(height: AppSpacing.s),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _email,
-                                keyboardType: TextInputType.emailAddress,
-                                style: const TextStyle(
+                      // ── Invite by email ────────────────────────
+                      const _SectionLabel('INVITE BY EMAIL'),
+                      const SizedBox(height: AppSpacing.s),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _email,
+                              keyboardType: TextInputType.emailAddress,
+                              style: const TextStyle(
+                                fontFamily: AppTypography.fontFamily,
+                                fontSize: AppTypography.body,
+                                color: AppColors.onImage,
+                              ),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                hintText: 'name@example.com',
+                                hintStyle: const TextStyle(
                                   fontFamily: AppTypography.fontFamily,
                                   fontSize: AppTypography.body,
-                                  color: AppColors.onImage,
-                                ),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  hintText: 'name@example.com',
-                                  hintStyle: const TextStyle(
-                                    fontFamily: AppTypography.fontFamily,
-                                    fontSize: AppTypography.body,
-                                    color: AppColors.onImageTertiary,
-                                  ),
-                                  filled: true,
-                                  fillColor: Colors.white.withValues(alpha: 0.06),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.m,
-                                    ),
-                                    borderSide: BorderSide.none,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.s),
-                            FilledButton(
-                              onPressed: link.isEmpty
-                                  ? null
-                                  : () => _emailInvite(link),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.eco,
-                                foregroundColor: Colors.white,
-                                minimumSize: const Size(84, 44),
-                              ),
-                              child: const Text('Invite'),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: AppSpacing.l),
-
-                        // ── In this room ───────────────────────────
-                        Row(
-                          children: [
-                            const _SectionLabel('IN THIS ROOM'),
-                            const Spacer(),
-                            if (invitable.isNotEmpty)
-                              Text(
-                                '${invitable.length}',
-                                style: const TextStyle(
-                                  fontFamily: AppTypography.fontFamily,
-                                  fontSize: AppTypography.caption,
-                                  fontWeight: FontWeight.w700,
                                   color: AppColors.onImageTertiary,
                                 ),
+                                filled: true,
+                                fillColor: Colors.white.withValues(alpha: 0.06),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.m,
+                                  ),
+                                  borderSide: BorderSide.none,
+                                ),
                               ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.s),
-                        if (invitable.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: AppSpacing.m,
                             ),
-                            child: Text(
-                              'Everyone who has joined is already on stage.',
-                              style: TextStyle(
+                          ),
+                          const SizedBox(width: AppSpacing.s),
+                          FilledButton(
+                            onPressed: link.isEmpty
+                                ? null
+                                : () => _emailInvite(link),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.eco,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(84, 44),
+                            ),
+                            child: const Text('Invite'),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: AppSpacing.l),
+
+                      // ── In this room ───────────────────────────
+                      Row(
+                        children: [
+                          const _SectionLabel('IN THIS ROOM'),
+                          const Spacer(),
+                          if (invitable.isNotEmpty)
+                            Text(
+                              '${invitable.length}',
+                              style: const TextStyle(
                                 fontFamily: AppTypography.fontFamily,
-                                fontSize: AppTypography.meta,
+                                fontSize: AppTypography.caption,
+                                fontWeight: FontWeight.w700,
                                 color: AppColors.onImageTertiary,
                               ),
                             ),
-                          )
-                        else
-                          for (final member in invitable)
-                            _MemberRow(
-                              member: member,
-                              busy: hostState.busy,
-                              onInvite: () => _inviteMember(member),
-                              onMakeCoHost: () =>
-                                  _inviteMember(member, role: 'co_host'),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.s),
+                      if (invitable.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: AppSpacing.m),
+                          child: Text(
+                            'Everyone who has joined is already on stage.',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: AppTypography.meta,
+                              color: AppColors.onImageTertiary,
                             ),
-                      ],
-                    ),
+                          ),
+                        )
+                      else
+                        for (final member in invitable)
+                          _MemberRow(
+                            member: member,
+                            busy: hostState.busy,
+                            onInvite: () => _inviteMember(member),
+                            onMakeCoHost: () =>
+                                _inviteMember(member, role: 'co_host'),
+                          ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
-      );
+      ),
+    );
   }
 }
 
@@ -380,15 +380,18 @@ class _MemberRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  member.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.body,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onImage,
+                LiveIdentity(
+                  member.id,
+                  Text(
+                    member.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.body,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onImage,
+                    ),
                   ),
                 ),
                 Text(
@@ -403,7 +406,8 @@ class _MemberRow extends StatelessWidget {
             ),
           ),
           Tooltip(
-            message: 'Invite as speaker, then promote to co-host after acceptance',
+            message:
+                'Invite as speaker, then promote to co-host after acceptance',
             child: TextButton(
               onPressed: busy ? null : onMakeCoHost,
               style: TextButton.styleFrom(

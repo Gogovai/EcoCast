@@ -98,6 +98,7 @@ class SupabaseLiveRepository implements LiveRepository {
       title: r['Title'] as String? ?? '',
       description: r['Description'] as String? ?? '',
       host: Creator(
+        userId: hostId ?? '',
         id: 0,
         name: hostName,
         handle: '@host',

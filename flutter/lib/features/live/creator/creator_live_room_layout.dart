@@ -1,3 +1,5 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -16,7 +18,9 @@ import '../comments/comment_input_widget.dart';
 import '../comments/comment_models.dart';
 import '../bible/bible.dart';
 import '../bible/scripture_search.dart';
-import '../bible/stage_speech_stub.dart' if (dart.library.js_interop) '../bible/stage_speech_web.dart' as stage_speech;
+import '../bible/stage_speech_stub.dart'
+    if (dart.library.js_interop) '../bible/stage_speech_web.dart'
+    as stage_speech;
 import '../live_data.dart';
 import '../live_host_provider.dart';
 import '../live_reaction_provider.dart';
@@ -55,28 +59,42 @@ class CreatorLiveRoomLayout extends ConsumerStatefulWidget {
 
 class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   StreamSubscription<String>? _captions;
-  bool _stageListening=false;
+  bool _stageListening = false;
   Future<String?> _toggleStageSpeech() async {
-    if(_stageListening){stage_speech.stopStageSpeech();setState(()=>_stageListening=false);return null;}
-    final room=ref.read(liveVoiceProvider.notifier).room;
-    if(room==null)return 'Join the audio stage before starting recognition.';
-    final error=await stage_speech.startStageSpeech(room,_matchCaption,(reason){
-      if(!mounted)return;
-      setState(()=>_stageListening=false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(reason)));
+    if (_stageListening) {
+      stage_speech.stopStageSpeech();
+      setState(() => _stageListening = false);
+      return null;
+    }
+    final room = ref.read(liveVoiceProvider.notifier).room;
+    if (room == null)
+      return 'Join the audio stage before starting recognition.';
+    final error = await stage_speech.startStageSpeech(room, _matchCaption, (
+      reason,
+    ) {
+      if (!mounted) return;
+      setState(() => _stageListening = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(reason)));
     });
-    if(mounted)setState(()=>_stageListening=error==null);
+    if (mounted) setState(() => _stageListening = error == null);
     return error;
   }
+
   String? _captionReference;
-  int _captionRevision=0;
+  int _captionRevision = 0;
   Future<void> _matchCaption(String phrase) async {
-    final revision=++_captionRevision;
-    final parsed=BibleRepository.parseReference(phrase.trim().replaceFirst(RegExp(r'[.!?]$'),''));
-    final matches=parsed!=null ? ['${parsed.book} ${parsed.chapter}:${parsed.verseStart}'] :
-      await ScriptureIndex.shared.suggest(phrase,automatic:true);
-    if(mounted && revision==_captionRevision && matches.isNotEmpty)setState(()=>_captionReference=matches.first);
+    final revision = ++_captionRevision;
+    final parsed = BibleRepository.parseReference(
+      phrase.trim().replaceFirst(RegExp(r'[.!?]$'), ''),
+    );
+    final matches = parsed != null
+        ? ['${parsed.book} ${parsed.chapter}:${parsed.verseStart}']
+        : await ScriptureIndex.shared.suggest(phrase, automatic: true);
+    if (mounted && revision == _captionRevision && matches.isNotEmpty)
+      setState(() => _captionReference = matches.first);
   }
+
   Timer? _elapsedTimer;
   Duration _elapsed = Duration.zero;
   bool _commentFocused = false;
@@ -88,7 +106,10 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
   @override
   void initState() {
     super.initState();
-    _captions=ref.read(liveVoiceProvider.notifier).stageCaptions.listen(_matchCaption);
+    _captions = ref
+        .read(liveVoiceProvider.notifier)
+        .stageCaptions
+        .listen(_matchCaption);
     _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         final startedAt = ref.read(liveRoomTelemetryProvider).stats?.startedAt;
@@ -110,7 +131,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
 
   @override
   void dispose() {
-    if(stage_speech.supportsStageSpeech)stage_speech.stopStageSpeech();
+    if (stage_speech.supportsStageSpeech) stage_speech.stopStageSpeech();
     _captions?.cancel();
     _elapsedTimer?.cancel();
     super.dispose();
@@ -134,7 +155,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     final listeners = stats?.listeners ?? 0;
     final hearts = ref.watch(liveReactionProvider.select((s) => s.total));
     final host = hostState.host;
-    final allStage = host?.stage ?? [];
+    final allStage = host?.stage ?? stats?.speakers ?? const <LiveSpeaker>[];
     // Filter out the host from speakers — the host is always shown as the
     // first seat via _StageGridCard, so including them again duplicates them.
     final stageSpeakers = allStage.where((s) => !s.isHost).toList();
@@ -192,8 +213,27 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                               primary: false,
                               child: Column(
                                 children: [
-                                  if(_captionReference case final reference?)
-                                    ListTile(dense:true,title:Text('Possible scripture · $reference'),onTap:()=>_navigate(context,BibleVerseShieldScreen(roomId:room.id,initialReference:reference)),trailing:IconButton(tooltip:'Dismiss suggestion',icon:const Icon(Icons.close),onPressed:()=>setState(()=>_captionReference=null))),
+                                  if (_captionReference case final reference?)
+                                    ListTile(
+                                      dense: true,
+                                      title: Text(
+                                        'Possible scripture · $reference',
+                                      ),
+                                      onTap: () => _navigate(
+                                        context,
+                                        BibleVerseShieldScreen(
+                                          roomId: room.id,
+                                          initialReference: reference,
+                                        ),
+                                      ),
+                                      trailing: IconButton(
+                                        tooltip: 'Dismiss suggestion',
+                                        icon: const Icon(Icons.close),
+                                        onPressed: () => setState(
+                                          () => _captionReference = null,
+                                        ),
+                                      ),
+                                    ),
                                   // Keep the shared verse visible above the stage.
                                   if (scripture != null)
                                     Padding(
@@ -247,6 +287,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                                       0,
                                     ),
                                     child: _StageGridCard(
+                                      hostUserId: room.host.userId,
                                       hostName: room.host.name.split(' ').first,
                                       hostAvatar: displayedRoom.host.avatar,
                                       speakers: stageSpeakers,
@@ -304,7 +345,13 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                             onMicTap: _toggleMic,
                             onBibleTap: () => _navigate(
                               context,
-                              BibleVerseShieldScreen(roomId: room.id,stageListening:()=>_stageListening,onToggleStage:stage_speech.supportsStageSpeech?_toggleStageSpeech:null),
+                              BibleVerseShieldScreen(
+                                roomId: room.id,
+                                stageListening: () => _stageListening,
+                                onToggleStage: stage_speech.supportsStageSpeech
+                                    ? _toggleStageSpeech
+                                    : null,
+                              ),
                             ),
                             onRecordTap: _toggleRecord,
                             onEndTap: () => _endRoom(context),
@@ -993,7 +1040,9 @@ class _LiveStatusRow extends StatelessWidget {
 // ─── Stage Grid Card ────────────────────────────────────────
 
 class _StageGridCard extends StatelessWidget {
+  final String hostUserId;
   const _StageGridCard({
+    required this.hostUserId,
     required this.hostName,
     required this.hostAvatar,
     required this.speakers,
@@ -1011,6 +1060,7 @@ class _StageGridCard extends StatelessWidget {
       // Host seat
       _StageSeat(
         avatar: hostAvatar,
+        userId: hostUserId,
         name: hostName,
         isHost: true,
         hasMic: true,
@@ -1022,6 +1072,7 @@ class _StageGridCard extends StatelessWidget {
       cells.add(
         _StageSeat(
           avatar: s.avatar,
+          userId: s.id,
           name: s.name.split(' ').first,
           isHost: false,
           hasMic: true,
@@ -1081,7 +1132,9 @@ class _StageGridCard extends StatelessWidget {
 }
 
 class _StageSeat extends StatelessWidget {
+  final String userId;
   const _StageSeat({
+    this.userId = '',
     this.avatar,
     this.name = '',
     this.isHost = false,
@@ -1186,16 +1239,20 @@ class _StageSeat extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            name,
-            style: const TextStyle(
-              fontFamily: CR.font,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: CR.cardForeground,
+          LiveIdentity(
+            userId,
+            Text(
+              name,
+              style: const TextStyle(
+                fontFamily: CR.font,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: CR.cardForeground,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            centered: true,
           ),
         ],
       ),

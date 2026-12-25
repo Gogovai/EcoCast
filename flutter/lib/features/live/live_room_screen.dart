@@ -1,3 +1,4 @@
+import 'widgets/floating_reactions_layer.dart';
 import '../../core/widgets/skeleton.dart';
 
 import 'dart:async';
@@ -97,7 +98,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
   DateTime? _sessionStartedAt;
   late final LiveVoiceNotifier _voice;
   late final LiveRepository _repo;
-  LiveRoom? get _room => widget.room ?? _resolvedRoom;
+  LiveRoom? get _room => _resolvedRoom ?? widget.room;
 
   @override
   void initState() {
@@ -143,7 +144,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
           .timeout(_roomOperationTimeout);
       if (!mounted || generation != _entryGeneration) return;
       setState(() {
-        _resolvedRoom = liveRoom;
+        _resolvedRoom = liveRoom.copyWith(hostUserId:ownerId);
         _roomVisible = true;
         _membershipJoined = false;
         _membershipPending = true;
@@ -1265,6 +1266,20 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
                   ),
                 ),
               ],
+            ),
+          ),
+        if (!_effectiveIsHost && !MediaQuery.disableAnimationsOf(context))
+          Positioned(
+            right: 0,
+            bottom: 108,
+            width: 108,
+            height: (MediaQuery.sizeOf(context).height * .34)
+                .clamp(115.0, 300.0)
+                .toDouble(),
+            child: FloatingReactionsLayer(
+              key: ValueKey(room.id),
+              roomId: room.id,
+              trayY: .94,
             ),
           ),
         if (!_effectiveIsHost &&

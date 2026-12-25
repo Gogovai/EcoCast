@@ -1,3 +1,5 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
+
 import '../../../core/widgets/skeleton.dart';
 
 import 'package:flutter/material.dart';
@@ -51,7 +53,6 @@ void showGiftSheet(
     ),
   );
 }
-
 
 // ═══════════════════════════════════════════════════════════════════
 // Host widget — loads the catalog on mount, wraps in glass.
@@ -130,17 +131,15 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
                     child: state.isLoading
                         ? const _LoadingShimmer()
                         : state.error != null && state.catalog.isEmpty
-                            ? _ErrorRetry(
-                                message: 'Something went wrong. Please try again.',
-                                onRetry: () => ref
-                                    .read(giftProvider.notifier)
-                                    .loadCatalog(),
-                              )
-                            : _buildContent(state, scrollController),
+                        ? _ErrorRetry(
+                            message: 'Something went wrong. Please try again.',
+                            onRetry: () =>
+                                ref.read(giftProvider.notifier).loadCatalog(),
+                          )
+                        : _buildContent(state, scrollController),
                   ),
                   // ── Send bar (sticky) ────────────────────────
-                  if (state.selectedGift != null)
-                    _buildSendBar(state, bottom),
+                  if (state.selectedGift != null) _buildSendBar(state, bottom),
                 ],
               ),
             ),
@@ -167,7 +166,8 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
   /// Recipient picker: host by default, plus everyone currently on stage.
   /// Hidden when the host is the only possible recipient.
   Widget _buildRecipientRow() {
-    final speakers = ref.watch(liveRoomTelemetryProvider).stats?.speakers ??
+    final speakers =
+        ref.watch(liveRoomTelemetryProvider).stats?.speakers ??
         const <LiveSpeaker>[];
     final others = [
       for (final s in speakers)
@@ -188,7 +188,9 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
         separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.s),
         itemBuilder: (context, index) {
           final entry = entries[index];
-          final selected = index == 0 ? _recipientId == null : _recipientId == entry.id;
+          final selected = index == 0
+              ? _recipientId == null
+              : _recipientId == entry.id;
           return GestureDetector(
             onTap: () => setState(() {
               if (index == 0) {
@@ -232,15 +234,18 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
                           color: Color(0xFFE63946),
                         ),
                       ),
-                    Text(
-                      entry.name,
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.caption,
-                        fontWeight: FontWeight.w700,
-                        color: selected
-                            ? AppColors.onImage
-                            : AppColors.onImageSecondary,
+                    LiveIdentity(
+                      entry.id ?? '',
+                      Text(
+                        entry.name,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.caption,
+                          fontWeight: FontWeight.w700,
+                          color: selected
+                              ? AppColors.onImage
+                              : AppColors.onImageSecondary,
+                        ),
                       ),
                     ),
                   ],
@@ -293,7 +298,10 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
     );
   }
 
-  Widget _buildContent(GiftSheetState state, ScrollController scrollController) {
+  Widget _buildContent(
+    GiftSheetState state,
+    ScrollController scrollController,
+  ) {
     return CustomScrollView(
       controller: scrollController,
       slivers: [
@@ -324,8 +332,9 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
             child: _BundleRow(
               bundles: state.bundles,
               onSelect: (bundle) {
-                final gifts =
-                    state.catalog.where((g) => g.id == bundle.giftId).toList();
+                final gifts = state.catalog
+                    .where((g) => g.id == bundle.giftId)
+                    .toList();
                 if (gifts.isEmpty) return;
                 final notifier = ref.read(giftProvider.notifier);
                 notifier.selectGift(gifts.first);
@@ -360,24 +369,22 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
               crossAxisSpacing: AppSpacing.s,
               childAspectRatio: 0.78,
             ),
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final gift = state.filteredCatalog[index];
-                return _GiftTile(
-                  gift: gift,
-                  selected: state.selectedGift?.id == gift.id,
-                  onTap: () =>
-                      ref.read(giftProvider.notifier).selectGift(gift),
-                );
-              },
-              childCount: state.filteredCatalog.length,
-            ),
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final gift = state.filteredCatalog[index];
+              return _GiftTile(
+                gift: gift,
+                selected: state.selectedGift?.id == gift.id,
+                onTap: () => ref.read(giftProvider.notifier).selectGift(gift),
+              );
+            }, childCount: state.filteredCatalog.length),
           ),
         ),
 
         // ── Recently used ─────────────────────────────────────
         if (state.recentGifts.isNotEmpty && state.searchQuery.isEmpty) ...[
-          const SliverToBoxAdapter(child: _SectionLabel(label: 'RECENTLY USED')),
+          const SliverToBoxAdapter(
+            child: _SectionLabel(label: 'RECENTLY USED'),
+          ),
           SliverToBoxAdapter(
             child: _RecentRow(
               recent: state.recentGifts,
@@ -404,9 +411,7 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
         ],
 
         // ── Bottom padding ────────────────────────────────────
-        const SliverToBoxAdapter(
-          child: SizedBox(height: AppSpacing.xxxl),
-        ),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxxl)),
       ],
     );
   }
@@ -466,77 +471,77 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
             ),
           ],
           Row(
-        children: [
-          // ── Selected gift preview ───────────────────────────
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: gift.color.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: gift.color.withValues(alpha: 0.4),
+            children: [
+              // ── Selected gift preview ───────────────────────────
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: gift.color.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: gift.color.withValues(alpha: 0.4)),
+                ),
+                child: Icon(gift.icon, color: gift.color, size: 22),
               ),
-            ),
-            child: Icon(gift.icon, color: gift.color, size: 22),
-          ),
-          const SizedBox(width: AppSpacing.m),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  gift.name,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.body,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onImage,
-                  ),
+              const SizedBox(width: AppSpacing.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      gift.name,
+                      style: const TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.body,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onImage,
+                      ),
+                    ),
+                    Text(
+                      '${gift.price} coins',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontFamily,
+                        fontSize: AppTypography.meta,
+                        fontWeight: FontWeight.w600,
+                        color: canAfford
+                            ? const Color(0xFFE63946)
+                            : AppColors.coral,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  '${gift.price} coins',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.meta,
-                    fontWeight: FontWeight.w600,
-                    color: canAfford
-                        ? const Color(0xFFE63946)
-                        : AppColors.coral,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // ── Send button (or top-up when coins run out) ──────
-          _SendButton(
-            gift: gift,
-            canAfford: canAfford,
-            isSending: state.isSending,
-            onTap: canAfford && !state.isSending
-                ? () => ref.read(giftProvider.notifier).sendGift(
-                      widget.roomId,
-                      quantity: 1,
-                      senderAvatar: _myAvatar(ref),
-                      recipientName: _activeRecipientName,
-                      recipientId: _activeRecipientId,
-                    )
-                : null,
-            onTopUp: () {
-              // Insufficient credits → open the purchase-only coins sheet
-              // (deposit only — no withdrawal, ever, in the gift flow). The
-              // gift sheet closes so the user can buy coins, then they
-              // return and the refreshed balance shows in the pill.
-              Navigator.of(context).pop();
-              _openTopUp(context, ref);
-            },
+              ),
+              // ── Send button (or top-up when coins run out) ──────
+              _SendButton(
+                gift: gift,
+                canAfford: canAfford,
+                isSending: state.isSending,
+                onTap: canAfford && !state.isSending
+                    ? () => ref
+                          .read(giftProvider.notifier)
+                          .sendGift(
+                            widget.roomId,
+                            quantity: 1,
+                            senderAvatar: _myAvatar(ref),
+                            recipientName: _activeRecipientName,
+                            recipientId: _activeRecipientId,
+                          )
+                    : null,
+                onTopUp: () {
+                  // Insufficient credits → open the purchase-only coins sheet
+                  // (deposit only — no withdrawal, ever, in the gift flow). The
+                  // gift sheet closes so the user can buy coins, then they
+                  // return and the refreshed balance shows in the pill.
+                  Navigator.of(context).pop();
+                  _openTopUp(context, ref);
+                },
+              ),
+            ],
           ),
         ],
       ),
-      ],
-    ),
-  );
+    );
   }
 }
 
@@ -565,10 +570,10 @@ Future<void> _openTopUp(BuildContext context, WidgetRef ref) async {
           openCoinCheckout(ref, coins: coins, amountCents: amountCents),
       onPurchaseMobileMoney: (coins, provider, phone) =>
           notifier.purchaseCoinsMobileMoney(
-        coins: coins,
-        provider: provider,
-        phone: phone,
-      ),
+            coins: coins,
+            provider: provider,
+            phone: phone,
+          ),
     ),
   );
 }
@@ -599,18 +604,12 @@ class _BalancePill extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.gold.withValues(alpha: 0x12),
         borderRadius: BorderRadius.circular(AppRadius.circle),
-        border: Border.all(
-          color: AppColors.gold.withValues(alpha: 0.4),
-        ),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.diamond_rounded,
-            size: 14,
-            color: AppColors.gold,
-          ),
+          const Icon(Icons.diamond_rounded, size: 14, color: AppColors.gold),
           const SizedBox(width: 4),
           Text(
             '$balance',
@@ -642,9 +641,7 @@ class _SearchBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(AppRadius.m),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.1),
-        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Row(
         children: [
@@ -853,10 +850,7 @@ class _GiftTile extends StatelessWidget {
             const SizedBox(height: 2),
             // ── Price badge ───────────────────────────────────
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 5,
-                vertical: 1,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(AppRadius.xs),
@@ -920,9 +914,7 @@ class _PinnedRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: p.gift.color.withValues(alpha: 0x10 / 255),
                 borderRadius: BorderRadius.circular(AppRadius.m),
-                border: Border.all(
-                  color: p.gift.color.withValues(alpha: 0x25),
-                ),
+                border: Border.all(color: p.gift.color.withValues(alpha: 0x25)),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -1035,7 +1027,8 @@ class _BundleRow extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE63946).withValues(alpha: 0x30 / 255),
+                            color: const Color(0xFFE63946)
+                                .withValues(alpha: 0x30 / 255),
                             borderRadius: BorderRadius.circular(AppRadius.xs),
                           ),
                           child: Text(
@@ -1089,9 +1082,7 @@ class _RecentRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(AppRadius.m),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.08),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -1213,9 +1204,7 @@ class _SupportersRow extends StatelessWidget {
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.micro,
                   fontWeight: FontWeight.w600,
-                  color: isTop3
-                      ? AppColors.onImage
-                      : AppColors.onImageTertiary,
+                  color: isTop3 ? AppColors.onImage : AppColors.onImageTertiary,
                 ),
               ),
               Text(
@@ -1273,11 +1262,7 @@ class _SendButton extends StatelessWidget {
         ),
         child: Center(
           child: isSending
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: SkeletonBusy(),
-                )
+              ? const SizedBox(width: 18, height: 18, child: SkeletonBusy())
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1316,11 +1301,7 @@ class _LoadingShimmer extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: 24,
-            height: 24,
-            child: SkeletonBusy(),
-          ),
+          SizedBox(width: 24, height: 24, child: SkeletonBusy()),
           const SizedBox(height: AppSpacing.m),
           Text(
             'Loading gifts...',

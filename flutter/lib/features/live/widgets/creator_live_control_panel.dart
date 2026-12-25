@@ -1,3 +1,5 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
+
 import '../../../core/widgets/skeleton.dart';
 
 import 'dart:async';
@@ -79,137 +81,135 @@ class CreatorLiveControlPanel extends ConsumerWidget {
             height: MediaQuery.sizeOf(context).height * 0.88,
             child: Column(
               children: [
-                  // ── Handle ─────────────────────────────────────
-                  Container(
-                    width: 36,
-                    height: 4,
-                    margin: const EdgeInsets.only(top: AppSpacing.s),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(AppRadius.micro),
-                    ),
+                // ── Handle ─────────────────────────────────────
+                Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: AppSpacing.s),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(AppRadius.micro),
                   ),
-                  // ── Header ─────────────────────────────────────
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.xl,
-                      AppSpacing.m,
-                      AppSpacing.xl,
-                      AppSpacing.m,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Live Controls',
-                                style: const TextStyle(
-                                  fontFamily: AppTypography.fontFamily,
-                                  fontSize: AppTypography.section,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.4,
-                                  color: AppColors.onImage,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${host.title ?? room.title} · '
-                                '${host.category ?? room.category}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontFamily: AppTypography.fontFamily,
-                                  fontSize: AppTypography.meta,
-                                  color: AppColors.onImageSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.s),
-                        _LiveStatusChip(isLive: isLive),
-                        const SizedBox(width: AppSpacing.s),
-                        GestureDetector(
-                          onTap: () => Navigator.of(context).pop(),
-                          behavior: HitTestBehavior.opaque,
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.circle,
-                              ),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.14),
+                ),
+                // ── Header ─────────────────────────────────────
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.m,
+                    AppSpacing.xl,
+                    AppSpacing.m,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Live Controls',
+                              style: const TextStyle(
+                                fontFamily: AppTypography.fontFamily,
+                                fontSize: AppTypography.section,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
+                                color: AppColors.onImage,
                               ),
                             ),
-                            child: const Icon(
-                              Icons.close_rounded,
-                              size: 16,
-                              color: AppColors.onImageSecondary,
+                            const SizedBox(height: 2),
+                            Text(
+                              '${host.title ?? room.title} · '
+                              '${host.category ?? room.category}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: AppTypography.fontFamily,
+                                fontSize: AppTypography.meta,
+                                color: AppColors.onImageSecondary,
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                  // ── Scrollable control cards ───────────────────
-                  Expanded(
-                    child: ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpacing.xl,
-                        0,
-                        AppSpacing.xl,
-                        AppSpacing.l +
-                            MediaQuery.paddingOf(context).bottom,
                       ),
-                      children: [
-                        _StatusCard(
-                          host: host,
-                          isLive: isLive,
-                          network: telemetry.stats?.network ??
-                              NetworkQuality.excellent,
-                          room: room,
+                      const SizedBox(width: AppSpacing.s),
+                      _LiveStatusChip(isLive: isLive),
+                      const SizedBox(width: AppSpacing.s),
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).pop(),
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.circle,
+                            ),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.14),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.close_rounded,
+                            size: 16,
+                            color: AppColors.onImageSecondary,
+                          ),
                         ),
-                        const SizedBox(height: AppSpacing.m),
-                        _SpeakersCard(
-                          host: host,
-                          requests: hostState.requests,
-                          audience: hostState.audience,
-                        ),
-                        const SizedBox(height: AppSpacing.m),
-                        _ChatCard(
-                          mode: comment.chatMode,
-                          locked: host.locked ?? false,
-                        ),
-                        const SizedBox(height: AppSpacing.m),
-                        _RoomCard(host: host),
-                        const SizedBox(height: AppSpacing.m),
-                        _AudienceCard(
-                          audience: hostState.audience,
-                          busy: hostState.busy,
-                        ),
-                        const SizedBox(height: AppSpacing.m),
-                        _AnalyticsCard(
-                          analytics: hostState.analytics,
-                          liveListeners: telemetry.stats?.listeners,
-                          livePeak: telemetry.stats?.peakListeners,
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                // ── Scrollable control cards ───────────────────
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.xl,
+                      0,
+                      AppSpacing.xl,
+                      AppSpacing.l + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    children: [
+                      _StatusCard(
+                        host: host,
+                        isLive: isLive,
+                        network:
+                            telemetry.stats?.network ??
+                            NetworkQuality.excellent,
+                        room: room,
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      _SpeakersCard(
+                        host: host,
+                        requests: hostState.requests,
+                        audience: hostState.audience,
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      _ChatCard(
+                        mode: comment.chatMode,
+                        locked: host.locked ?? false,
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      _RoomCard(host: host),
+                      const SizedBox(height: AppSpacing.m),
+                      _AudienceCard(
+                        audience: hostState.audience,
+                        busy: hostState.busy,
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      _AnalyticsCard(
+                        analytics: hostState.analytics,
+                        liveListeners: telemetry.stats?.listeners,
+                        livePeak: telemetry.stats?.peakListeners,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
+      ),
     );
   }
-
-
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -252,9 +252,7 @@ class _StatusCard extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.m),
         _SwitchRow(
-          icon: host.micMuted
-              ? Icons.mic_off_rounded
-              : Icons.mic_rounded,
+          icon: host.micMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
           iconColor: host.micMuted ? AppColors.coral : AppColors.ecoLight,
           title: host.micMuted ? 'Unmute microphone' : 'Mute microphone',
           value: host.micMuted,
@@ -360,9 +358,7 @@ class _LiveToggle extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              isLive
-                  ? Icons.stop_rounded
-                  : Icons.radio_button_checked_rounded,
+              isLive ? Icons.stop_rounded : Icons.radio_button_checked_rounded,
               color: Colors.white,
               size: 18,
             ),
@@ -455,10 +451,13 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
                       _toast(context, '${speaker.name} muted');
                     }
                   },
-            onVolumeChanged: speaker.isHost || !voiceNotifier.speakerVolumeSupported
+            onVolumeChanged:
+                speaker.isHost || !voiceNotifier.speakerVolumeSupported
                 ? null
                 : (v) {
-                    setState(() => voiceNotifier.setSpeakerVolume(speaker.id, v));
+                    setState(
+                      () => voiceNotifier.setSpeakerVolume(speaker.id, v),
+                    );
                   },
             onForceMute: speaker.isHost
                 ? null
@@ -495,9 +494,11 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
           onApprove: (request) async {
             try {
               await notifier.approveSpeakerRequest(request.id);
-              if (context.mounted) _toast(context, '${request.name} joined the stage');
+              if (context.mounted)
+                _toast(context, '${request.name} joined the stage');
             } catch (e) {
-              if (context.mounted) _toast(context, 'Something went wrong. Please try again.');
+              if (context.mounted)
+                _toast(context, 'Something went wrong. Please try again.');
             }
           },
           onReject: (request) async {
@@ -505,7 +506,8 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
               await notifier.rejectSpeakerRequest(request.id);
               if (context.mounted) _toast(context, 'Request declined');
             } catch (e) {
-              if (context.mounted) _toast(context, 'Something went wrong. Please try again.');
+              if (context.mounted)
+                _toast(context, 'Something went wrong. Please try again.');
             }
           },
         ),
@@ -560,156 +562,160 @@ class _SpeakerRow extends StatelessWidget {
     final ringColor = forceMuted
         ? AppColors.coral
         : (muted
-            ? AppColors.amber
-            : (speaking ? AppColors.eco : Colors.white24));
+              ? AppColors.amber
+              : (speaking ? AppColors.eco : Colors.white24));
     return GestureDetector(
       onLongPress: (onForceMute != null && !speaker.isHost)
-          ? () => _showSpeakerContextMenu(context, onMute, onForceMute, onRemove)
+          ? () =>
+                _showSpeakerContextMenu(context, onMute, onForceMute, onRemove)
           : null,
       behavior: HitTestBehavior.opaque,
       child: Row(
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: ringColor, width: 2),
-              ),
-              child: Avatar(photoId: speaker.avatar, size: 34),
-            ),
-            if (muted)
-              Positioned(
-                right: -1,
-                bottom: -1,
-                child: Container(
-                  width: 12,
-                  height: 12,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.amber,
-                  ),
-                  child: const Icon(
-                    Icons.mic_off_rounded,
-                    size: 8,
-                    color: Colors.white,
-                  ),
-                ),
-              )
-            else if (speaking)
-              Positioned(
-                right: -1,
-                bottom: -1,
-                child: Container(
-                  width: 12,
-                  height: 12,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.eco,
-                  ),
-                  child: const Icon(
-                    Icons.mic_rounded,
-                    size: 8,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(width: AppSpacing.m),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
             children: [
-              Text(
-                speaker.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.body,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.onImage,
+              Container(
+                width: 34,
+                height: 34,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: ringColor, width: 2),
                 ),
+                child: Avatar(photoId: speaker.avatar, size: 34),
               ),
-              Text(
-                status,
-                style: TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.micro,
-                  fontWeight: FontWeight.w600,
-                  color: statusColor,
+              if (muted)
+                Positioned(
+                  right: -1,
+                  bottom: -1,
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.amber,
+                    ),
+                    child: const Icon(
+                      Icons.mic_off_rounded,
+                      size: 8,
+                      color: Colors.white,
+                    ),
+                  ),
+                )
+              else if (speaking)
+                Positioned(
+                  right: -1,
+                  bottom: -1,
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.eco,
+                    ),
+                    child: const Icon(
+                      Icons.mic_rounded,
+                      size: 8,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
-        ),
-        if (onMute != null) ...[
-          _SmallIconButton(
-            icon: muted ? Icons.mic_rounded : Icons.mic_off_rounded,
-            color: muted ? AppColors.eco : AppColors.amber,
-            tooltip: muted ? 'Unmute speaker' : 'Mute speaker',
-            onTap: onMute!,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-        ],
-        if (onVolumeChanged != null) ...[
-          SizedBox(
-            width: 80,
-            child: Row(
+          const SizedBox(width: AppSpacing.m),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: SliderTheme(
-                    data: SliderThemeData(
-                      trackHeight: 4,
-                      activeTrackColor: AppColors.accent,
-                      inactiveTrackColor: AppColors.surfaceSubtle,
-                      thumbColor: AppColors.accent,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 5,
-                      ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 12,
-                      ),
-                      overlayColor: AppColors.accent.withValues(alpha: 0.16),
-                    ),
-                    child: Slider(
-                      value: volume,
-                      min: 0.0,
-                      max: 1.0,
-                      onChanged: onVolumeChanged,
+                LiveIdentity(
+                  speaker.id,
+                  Text(
+                    speaker.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.body,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onImage,
                     ),
                   ),
                 ),
                 Text(
-                  '${(volume * 100).round()}%',
-                  style: const TextStyle(
+                  status,
+                  style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.micro,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onImageSecondary,
+                    fontWeight: FontWeight.w600,
+                    color: statusColor,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: AppSpacing.xs),
+          if (onMute != null) ...[
+            _SmallIconButton(
+              icon: muted ? Icons.mic_rounded : Icons.mic_off_rounded,
+              color: muted ? AppColors.eco : AppColors.amber,
+              tooltip: muted ? 'Unmute speaker' : 'Mute speaker',
+              onTap: onMute!,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+          if (onVolumeChanged != null) ...[
+            SizedBox(
+              width: 80,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderThemeData(
+                        trackHeight: 4,
+                        activeTrackColor: AppColors.accent,
+                        inactiveTrackColor: AppColors.surfaceSubtle,
+                        thumbColor: AppColors.accent,
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 5,
+                        ),
+                        overlayShape: const RoundSliderOverlayShape(
+                          overlayRadius: 12,
+                        ),
+                        overlayColor: AppColors.accent.withValues(alpha: 0.16),
+                      ),
+                      child: Slider(
+                        value: volume,
+                        min: 0.0,
+                        max: 1.0,
+                        onChanged: onVolumeChanged,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${(volume * 100).round()}%',
+                    style: const TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.micro,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onImageSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+          if (onRemove != null)
+            _SmallIconButton(
+              icon: Icons.person_remove_alt_1_rounded,
+              color: AppColors.coral,
+              tooltip: 'Remove speaker',
+              onTap: onRemove!,
+            ),
         ],
-        if (onRemove != null)
-          _SmallIconButton(
-            icon: Icons.person_remove_alt_1_rounded,
-            color: AppColors.coral,
-            tooltip: 'Remove speaker',
-            onTap: onRemove!,
-          ),
-      ],
-    ),
+      ),
     );
   }
 
@@ -944,9 +950,7 @@ class _QueueRequestRow extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.18),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
             ),
             child: Avatar(photoId: request.avatar, size: 36),
           ),
@@ -959,26 +963,22 @@ class _QueueRequestRow extends StatelessWidget {
                 Row(
                   children: [
                     Flexible(
-                      child: Text(
-                        request.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.body,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.onImage,
+                      child: LiveIdentity(
+                        request.userId,
+                        Text(
+                          request.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: AppTypography.body,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onImage,
+                          ),
                         ),
                       ),
                     ),
-                    if (request.isVerified) ...[
-                      const SizedBox(width: 4),
-                      const Icon(
-                        Icons.verified_rounded,
-                        size: 12,
-                        color: AppColors.ecoLight,
-                      ),
-                    ],
+
                     if (request.isCreator) ...[
                       const SizedBox(width: 4),
                       const _CreatorBadge(),
@@ -991,17 +991,9 @@ class _QueueRequestRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.s),
-          _PillButton(
-            label: 'Approve',
-            color: AppColors.eco,
-            onTap: onApprove,
-          ),
+          _PillButton(label: 'Approve', color: AppColors.eco, onTap: onApprove),
           const SizedBox(width: AppSpacing.xs),
-          _PillButton(
-            label: 'Reject',
-            color: AppColors.coral,
-            onTap: onReject,
-          ),
+          _PillButton(label: 'Reject', color: AppColors.coral, onTap: onReject),
         ],
       ),
     );
@@ -1024,11 +1016,7 @@ class _CreatorBadge extends StatelessWidget {
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.workspace_premium_rounded,
-            size: 8,
-            color: AppColors.gold,
-          ),
+          Icon(Icons.workspace_premium_rounded, size: 8, color: AppColors.gold),
           SizedBox(width: 2),
           Text(
             'CREATOR',
@@ -1149,11 +1137,7 @@ class _StageCapPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.mic_rounded,
-            size: 10,
-            color: color,
-          ),
+          Icon(Icons.mic_rounded, size: 10, color: color),
           const SizedBox(width: 4),
           Text(
             '$current / $max on stage',
@@ -1361,11 +1345,7 @@ class _AudienceCard extends ConsumerWidget {
       icon: Icons.groups_rounded,
       iconColor: AppColors.ecoLight,
       trailing: busy
-          ? const SizedBox(
-              width: 14,
-              height: 14,
-              child: SkeletonBusy(),
-            )
+          ? const SizedBox(width: 14, height: 14, child: SkeletonBusy())
           : null,
       children: [
         if (members.isEmpty)
@@ -1416,7 +1396,10 @@ class _AudienceCard extends ConsumerWidget {
                 : () {
                     if (member.role == 'moderator') {
                       notifier.setMemberRole(member.id, 'listener');
-                      _toast(context, '${member.name} is no longer a moderator');
+                      _toast(
+                        context,
+                        '${member.name} is no longer a moderator',
+                      );
                     } else {
                       notifier.setMemberRole(member.id, 'moderator');
                       _toast(context, '${member.name} is now a moderator');
@@ -1475,15 +1458,18 @@ class _AudienceRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                member.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: AppTypography.body,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.onImage,
+              LiveIdentity(
+                member.id,
+                Text(
+                  member.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: AppTypography.body,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onImage,
+                  ),
                 ),
               ),
               Text(
@@ -1919,7 +1905,11 @@ class _GreetingRowState extends State<_GreetingRow> {
                   color: AppColors.amber.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                child: const Icon(Icons.waving_hand_rounded, size: 15, color: AppColors.amber),
+                child: const Icon(
+                  Icons.waving_hand_rounded,
+                  size: 15,
+                  color: AppColors.amber,
+                ),
               ),
               const SizedBox(width: AppSpacing.m),
               const Expanded(
@@ -1968,18 +1958,25 @@ class _GreetingRowState extends State<_GreetingRow> {
                     fillColor: Colors.white.withValues(alpha: 0.06),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(AppRadius.sm),
-                      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                      borderSide: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.12),
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(AppRadius.sm),
-                      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                      borderSide: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.12),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                       borderSide: const BorderSide(color: AppColors.amber),
                     ),
                     counterText: '',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                   ),
                 ),
               ),
@@ -2004,7 +2001,11 @@ class _GreetingRowState extends State<_GreetingRow> {
                     color: AppColors.amber,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
-                  child: const Icon(Icons.check_rounded, size: 18, color: Colors.black),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    size: 18,
+                    color: Colors.black,
+                  ),
                 ),
               ),
             ],
@@ -2182,10 +2183,7 @@ class _LiveStatusChip extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color,
-            ),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
           ),
           const SizedBox(width: 5),
           Text(
@@ -2312,26 +2310,21 @@ class _MemberPickerSheet extends StatelessWidget {
                     child: Row(
                       children: [
                         Flexible(
-                          child: Text(
-                            member.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: AppTypography.fontFamily,
-                              fontSize: AppTypography.body,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.onImage,
+                          child: LiveIdentity(
+                            member.id,
+                            Text(
+                              member.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: AppTypography.fontFamily,
+                                fontSize: AppTypography.body,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.onImage,
+                              ),
                             ),
                           ),
                         ),
-                        if (member.isVerified) ...[
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.verified_rounded,
-                            size: 12,
-                            color: AppColors.ecoLight,
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -2410,13 +2403,16 @@ class _CommentPickerSheet extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          comment.authorName,
-                          style: const TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: AppTypography.micro,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.ecoLight,
+                        LiveIdentity(
+                          comment.authorId,
+                          Text(
+                            comment.authorName,
+                            style: const TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: AppTypography.micro,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ecoLight,
+                            ),
                           ),
                         ),
                         Text(
@@ -2476,7 +2472,8 @@ Future<void> _showTitleEditor(
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()),
+          onPressed: () =>
+              Navigator.of(dialogContext).pop(controller.text.trim()),
           child: const Text('Save'),
         ),
       ],
@@ -2515,7 +2512,8 @@ class _DarkSheet extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {    return ClipRRect(
+  Widget build(BuildContext context) {
+    return ClipRRect(
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(AppRadius.xl),
       ),
@@ -2552,7 +2550,7 @@ class _DarkSheet extends StatelessWidget {
             ...children,
           ],
         ),
-        ),
+      ),
     );
   }
 }

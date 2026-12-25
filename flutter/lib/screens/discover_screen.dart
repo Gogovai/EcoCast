@@ -1,3 +1,7 @@
+import '../repositories/follow_repository.dart';
+import '../repositories/authentication_repository.dart';
+import '../core/config/supabase_config.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -158,6 +162,7 @@ class DiscoverScreen extends ConsumerWidget {
                   SliverToBoxAdapter(
                     child: _CreatorsGrid(
                       items: creators,
+                      showAll: creatorMode,
                       currentUsername: user?.username,
                       currentDisplayName: user?.displayName,
                     ),
@@ -605,6 +610,7 @@ class _LiveRoomsGrid extends ConsumerWidget {
                         host: Creator(
                           id: 0,
                           name: room.hostName,
+                          userId: room.hostId,
                           handle: '@host',
                           avatar: room.hostAvatar,
                           followers: '${room.listeners}',
@@ -800,8 +806,30 @@ class _NewEpisodesGrid extends ConsumerWidget {
   }
 }
 
-class _CreatorsGrid extends StatelessWidget {
+// Resolve visible follow states in one request, including creators without shows.
+final discoverFollowingProvider = FutureProvider.autoDispose<Set<String>>((
+  ref,
+) async {
+  final viewer = ref.watch(currentUserProvider)?.id;
+  final creators = await ref.watch(popularCreatorsProvider.future);
+  final ids = creators
+      .map((c) => c.userId)
+      .where((id) => id.isNotEmpty)
+      .toSet();
+  final client = SupabaseConfig.tryResolveClient();
+  if (viewer == null || client == null || ids.isEmpty) return {};
+  final rows = await client
+      .from('user_follows')
+      .select('following_id')
+      .eq('follower_id', viewer)
+      .inFilter('following_id', ids.toList());
+  return rows.map((r) => r['following_id'] as String).toSet();
+});
+
+class _CreatorsGrid extends ConsumerWidget {
+  final bool showAll;
   const _CreatorsGrid({
+    required this.showAll,
     required this.items,
     this.currentUsername,
     this.currentDisplayName,
@@ -812,7 +840,8 @@ class _CreatorsGrid extends StatelessWidget {
   final String? currentDisplayName;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final viewer = ref.watch(currentUserProvider)?.id;
     String normalizeHandle(String? value) =>
         (value ?? '').trim().toLowerCase().replaceFirst(RegExp(r'^@'), '');
     final normalizedUsername = normalizeHandle(currentUsername);
@@ -821,6 +850,8 @@ class _CreatorsGrid extends StatelessWidget {
         .toLowerCase()
         .replaceAll(RegExp(r'\s+'), ' ');
     final filteredItems = items.where((creator) {
+      if (viewer != null && creator.userId.isNotEmpty)
+        return creator.userId != viewer;
       final creatorHandle = normalizeHandle(creator.handle);
       final creatorName = creator.name.trim().toLowerCase().replaceAll(
         RegExp(r'\s+'),
@@ -842,35 +873,131 @@ class _CreatorsGrid extends StatelessWidget {
       children: [
         DiscoverySectionHeader(
           title: 'Creators to follow',
-          onSeeAll: () => context.push('${AppRoutes.discover}?filter=creators'),
+          onSeeAll: showAll
+              ? null
+              : () => context.push('${AppRoutes.discover}?filter=creators'),
         ),
         LayoutBuilder(
-          builder: (context, constraints) => DiscoveryGrid(
-            children: filteredItems
-                .map(
-                  (c) => CreatorDiscoveryCard(
-                    userId: c.userId,
-                    name: c.name,
-                    handle: normalizeHandle(c.handle),
-                    avatar: c.avatar,
-                    followers: c.followers,
-                    verified: c.verified,
-                    width: _discoveryCardWidth(constraints.maxWidth),
-                    onTap: normalizeHandle(c.handle).isEmpty
-                        ? null
-                        : () => context.push(
+          builder: (context, constraints) {
+            final gap = constraints.maxWidth < 600 ? 16.0 : 24.0;
+            final columns =
+                ((constraints.maxWidth + gap) /
+                        (constraints.maxWidth < 600 ? 160 : 214))
+                    .floor()
+                    .clamp(2, 8);
+            final width = ((constraints.maxWidth + gap) / columns - gap)
+                .clamp(90.0, 232.0)
+                .toDouble();
+            final tiles = [
+              for (final c in filteredItems)
+                DiscoverCreatorTile(
+                  key: ValueKey((viewer, c.userId, c.handle)),
+                  creator: c,
+                  width: width,
+                  onOpen: normalizeHandle(c.handle).isEmpty
+                      ? null
+                      : () async {
+                          await context.push(
                             AppRoutes.publicProfile.replaceFirst(
                               ':username',
                               Uri.encodeComponent(normalizeHandle(c.handle)),
                             ),
-                          ),
-                  ),
-                )
-                .toList(),
-          ),
+                          );
+                          if (context.mounted)
+                            ref.invalidate(popularCreatorsProvider);
+                        },
+                ),
+            ];
+            if (showAll)
+              return Wrap(spacing: gap, runSpacing: 18, children: tiles);
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < tiles.length; i++) ...[
+                    if (i > 0) SizedBox(width: gap),
+                    tiles[i],
+                  ],
+                ],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 28),
       ],
+    );
+  }
+}
+
+class DiscoverCreatorTile extends ConsumerStatefulWidget {
+  const DiscoverCreatorTile({
+    super.key,
+    required this.creator,
+    required this.width,
+    this.onOpen,
+  });
+  final Creator creator;
+  final double width;
+  final VoidCallback? onOpen;
+  @override
+  ConsumerState<DiscoverCreatorTile> createState() =>
+      _DiscoverCreatorTileState();
+}
+
+class _DiscoverCreatorTileState extends ConsumerState<DiscoverCreatorTile> {
+  bool? pending;
+  Future<void> toggle(bool active) async {
+    if (pending != null) return;
+    final id = widget.creator.userId;
+    setState(() => pending = !active);
+    try {
+      final repo = ref.read(followRepositoryProvider);
+      if (active) {
+        await repo.unfollowUser(id);
+      } else {
+        await repo.followUser(id);
+      }
+      if (!mounted) return;
+      ref.invalidate(popularCreatorsProvider);
+      ref.invalidate(discoverFollowingProvider);
+      await ref.read(discoverFollowingProvider.future);
+    } catch (_) {
+      if (mounted) {
+        ref.invalidate(discoverFollowingProvider);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not update following. Try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => pending = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.creator;
+    final status = ref.watch(discoverFollowingProvider);
+    final active = status.value?.contains(c.userId);
+    return CreatorDiscoveryCard(
+      userId: c.userId,
+      name: c.name,
+      avatar: c.avatar,
+      followers: c.followers,
+      verified: c.verified,
+      width: widget.width,
+      onTap: widget.onOpen,
+      following: pending ?? active,
+      retry: status.hasError,
+      onFollow: pending != null
+          ? null
+          : status.hasError
+          ? () => ref.invalidate(discoverFollowingProvider)
+          : active == null
+          ? null
+          : () => toggle(active),
     );
   }
 }
