@@ -215,6 +215,8 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       state = state.copyWith(draft: state.draft.copyWith(transcript: value));
   void updateVisibility(EpisodeVisibility value) =>
       state = state.copyWith(draft: state.draft.copyWith(visibility: value));
+  void updateComments(bool value) =>
+      state = state.copyWith(draft: state.draft.copyWith(allowComments: value));
   void updatePremium(bool value) =>
       state = state.copyWith(draft: state.draft.copyWith(isPremium: value));
   void updateScheduledDate(DateTime? value) =>
@@ -232,7 +234,9 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
       await usePickedAudioFile(file);
     } catch (error) {
       if (ref.mounted) {
-        _setError(_friendlyError(error, 'Could not read the selected audio file.'));
+        _setError(
+          _friendlyError(error, 'Could not read the selected audio file.'),
+        );
       }
     }
   }
@@ -247,14 +251,25 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     final filename = file.name;
     final dot = filename.lastIndexOf('.');
     final extension = dot < 0 ? '' : filename.substring(dot + 1).toLowerCase();
-    if (!const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac', 'webm'}
-        .contains(extension)) {
-      throw StateError('Unsupported audio file type. Choose MP3, M4A, AAC, WAV, OGG, FLAC or WebM.');
+    if (!const {
+      'mp3',
+      'm4a',
+      'aac',
+      'wav',
+      'ogg',
+      'flac',
+      'webm',
+    }.contains(extension)) {
+      throw StateError(
+        'Unsupported audio file type. Choose MP3, M4A, AAC, WAV, OGG, FLAC or WebM.',
+      );
     }
     final bytes = await file.readAsBytes();
     const maxSize = 200 * 1024 * 1024;
     if (bytes.isEmpty) {
-      throw StateError('The selected audio file is empty. Please choose a different file.');
+      throw StateError(
+        'The selected audio file is empty. Please choose a different file.',
+      );
     }
     if (bytes.length > maxSize) {
       throw StateError('Audio file is too large. Maximum size is 200 MB.');

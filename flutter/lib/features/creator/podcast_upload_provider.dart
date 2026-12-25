@@ -112,6 +112,8 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
       state = state.copyWith(draft: state.draft.copyWith(language: value));
   void updateCountry(String value) =>
       state = state.copyWith(draft: state.draft.copyWith(country: value));
+  void updateComments(bool value) =>
+      state = state.copyWith(draft: state.draft.copyWith(allowComments: value));
   void updateExplicit(bool value) =>
       state = state.copyWith(draft: state.draft.copyWith(isExplicit: value));
   void updateCopyright(CopyrightOption value) =>

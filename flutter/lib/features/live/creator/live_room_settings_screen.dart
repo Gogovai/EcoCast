@@ -1,3 +1,6 @@
+import '../comments/comment_provider.dart';
+import '../comments/comment_models.dart';
+
 import 'package:ecocast/features/live/widgets/live_identity.dart';
 
 import '../../../core/widgets/skeleton.dart';
@@ -45,6 +48,8 @@ class _LiveRoomSettingsScreenState
   double _bgVolume = 0.35;
   bool _greetingEnabled = false;
   final _greetingController = TextEditingController();
+  ChatMode _restoreMode = ChatMode.normal;
+  bool _changingComments = false;
   bool _callInsEnabled = true;
   bool _settingsInitialized = false;
 
@@ -1547,6 +1552,54 @@ class _LiveRoomSettingsScreenState
                                         ),
                                       ],
                                     ),
+                                  ),
+                                  SwitchListTile.adaptive(
+                                    title: const Text(
+                                      'Allow comments',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    value: ref.watch(
+                                      liveCommentProvider.select(
+                                        (s) => s.chatMode != ChatMode.muted,
+                                      ),
+                                    ),
+                                    onChanged: _changingComments
+                                        ? null
+                                        : (value) async {
+                                            if (!value)
+                                              _restoreMode = ref
+                                                  .read(liveCommentProvider)
+                                                  .chatMode;
+                                            setState(
+                                              () => _changingComments = true,
+                                            );
+                                            try {
+                                              await ref
+                                                  .read(
+                                                    liveCommentProvider
+                                                        .notifier,
+                                                  )
+                                                  .setChatMode(
+                                                    value
+                                                        ? _restoreMode
+                                                        : ChatMode.muted,
+                                                  );
+                                            } catch (_) {
+                                              if (mounted)
+                                                _showMessage(
+                                                  'Couldn’t change comments. Try again.',
+                                                );
+                                            } finally {
+                                              if (mounted)
+                                                setState(
+                                                  () =>
+                                                      _changingComments = false,
+                                                );
+                                            }
+                                          },
                                   ),
                                   // Bible Verse Shield navigate
                                   GestureDetector(

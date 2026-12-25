@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -183,7 +184,7 @@ class _CreatorCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
+            LiveIdentity(podcast.creatorId, Text(
               podcast.creator,
               style: const TextStyle(
                 fontFamily: AppTypography.fontFamily,
@@ -194,7 +195,7 @@ class _CreatorCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-            ),
+            )),
             const SizedBox(height: 4),
             Text(
               podcast.plays,
@@ -264,7 +265,7 @@ class _FeedPostCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    LiveIdentity(podcast.creatorId, Text(
                       podcast.creator,
                       style: const TextStyle(
                         fontFamily: AppTypography.fontFamily,
@@ -272,7 +273,7 @@ class _FeedPostCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
-                    ),
+                    )),
                     const Text(
                       'New episode',
                       style: TextStyle(

@@ -459,7 +459,7 @@ Future<List<HomeLiveRoom>> _fetchMockRooms(Ref ref) async {
         id: r.id,
         title: r.title,
         description: r.description,
-        hostId: '',
+        hostId: r.host.userId,
         hostName: r.host.name,
         hostAvatar: r.host.avatar,
         category: r.category,

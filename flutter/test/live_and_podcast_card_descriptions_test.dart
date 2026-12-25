@@ -23,6 +23,7 @@ const _creator = Creator(
 const _podcast = Podcast(
   id: 8,
   title: 'Morning Reflections',
+  creatorId: 'host-id',
   creator: 'Ama Creator',
   creatorAvatar: '',
   cover: '',
@@ -94,6 +95,9 @@ void main() {
     await tester.pumpWidget(
       _wrap(const cards.PodcastCard(podcast: _podcast, width: 190)),
     );
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(CreatorCheck), findsOneWidget);
     _expectTitleSummaryCreatorOrder(
       tester,
       'Morning Reflections',
@@ -123,7 +127,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
     expect(find.byType(CreatorCheck), findsOneWidget);
     _expectTitleSummaryCreatorOrder(
       tester,
@@ -143,15 +148,19 @@ void main() {
           coverUrl: '',
           title: 'A new chapter',
           description: 'An episode about sharing experiences.',
-          subtitle: 'Morning Reflections',
+          creatorId: 'host-id',
+          subtitle: 'Ama Creator',
         ),
       ),
     );
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(CreatorCheck), findsOneWidget);
     _expectTitleSummaryCreatorOrder(
       tester,
       'A new chapter',
       'An episode about sharing experiences.',
-      'Morning Reflections',
+      'Ama Creator',
     );
     expect(tester.takeException(), isNull);
   });

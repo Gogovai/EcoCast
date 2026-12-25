@@ -67,7 +67,7 @@ abstract class PodcastUploadRepository {
 /// them in `deletePodcast` Ã¢â‚¬â€ matching the `Podcast` int ids used by the UI.
 class SupabasePodcastUploadRepository implements PodcastUploadRepository {
   SupabasePodcastUploadRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
   final _progressController = StreamController<UploadProgress>.broadcast();
@@ -118,17 +118,25 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       throw ArgumentError.value(ext, 'ext', 'Unsupported image format.');
     }
     if (bytes.isEmpty || bytes.lengthInBytes > 10 * 1024 * 1024) {
-      throw ArgumentError.value(bytes.lengthInBytes, 'bytes', 'Image must be between 1 byte and 10 MB.');
+      throw ArgumentError.value(
+        bytes.lengthInBytes,
+        'bytes',
+        'Image must be between 1 byte and 10 MB.',
+      );
     }
     final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$normalizedExt';
 
-    _progressController.add(UploadProgress(
-      status: status,
-      progress: 0.0,
-      message: 'Uploading image...',
-    ));
+    _progressController.add(
+      UploadProgress(
+        status: status,
+        progress: 0.0,
+        message: 'Uploading image...',
+      ),
+    );
 
-    await _client.storage.from(bucket).uploadBinary(
+    await _client.storage
+        .from(bucket)
+        .uploadBinary(
           path,
           bytes,
           fileOptions: FileOptions(
@@ -140,11 +148,9 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
           ),
         );
 
-    _progressController.add(UploadProgress(
-      status: status,
-      progress: 1.0,
-      message: 'Image uploaded!',
-    ));
+    _progressController.add(
+      UploadProgress(status: status, progress: 1.0, message: 'Image uploaded!'),
+    );
     return _client.storage.from(bucket).getPublicUrl(path);
   }
 
@@ -178,6 +184,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       'Status': status,
       'ScheduledFor': scheduledFor?.toIso8601String(),
       'PublishedAt': status == 'published' ? now.toIso8601String() : null,
+      'allow_comments': d.allowComments,
       'IsExplicit': d.isExplicit,
       'Tags': d.tags,
       'Keywords': d.tags,
@@ -205,12 +212,20 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
         .eq('CreatorId', _userId)
         .maybeSingle();
     if (existing == null) {
-      throw StateError('Podcast not found or not owned by the signed-in creator.');
+      throw StateError(
+        'Podcast not found or not owned by the signed-in creator.',
+      );
     }
 
     // Engagement counters and verification are server-owned state. Never
     // reset them when a creator edits descriptive podcast fields.
-    for (final key in ['CreatedAt', 'FollowersCount', 'EpisodeCount', 'TotalPlays', 'IsVerified']) {
+    for (final key in [
+      'CreatedAt',
+      'FollowersCount',
+      'EpisodeCount',
+      'TotalPlays',
+      'IsVerified',
+    ]) {
       row.remove(key);
     }
     // A missing replacement image means "keep the current image", not clear it.
@@ -238,13 +253,21 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
 
   @override
   Future<String> uploadCoverBytes(Uint8List bytes, String ext) =>
-      _uploadImageBytes(bytes, ext, 'covers',
-          status: UploadStatus.uploadingCover);
+      _uploadImageBytes(
+        bytes,
+        ext,
+        'covers',
+        status: UploadStatus.uploadingCover,
+      );
 
   @override
   Future<String> uploadBannerBytes(Uint8List bytes, String ext) =>
-      _uploadImageBytes(bytes, ext, 'banners',
-          status: UploadStatus.uploadingBanner);
+      _uploadImageBytes(
+        bytes,
+        ext,
+        'banners',
+        status: UploadStatus.uploadingBanner,
+      );
 
   Future<void> _assertOwnedPodcast(String draftId) async {
     final publicId = int.tryParse(draftId);
@@ -258,26 +281,30 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
         .eq('CreatorId', _userId)
         .maybeSingle();
     if (owned == null) {
-      throw StateError('Podcast not found or not owned by the signed-in creator.');
+      throw StateError(
+        'Podcast not found or not owned by the signed-in creator.',
+      );
     }
   }
 
   @override
   Future<String> saveDraft(PodcastUploadDraft draft) async {
     if (draft.id != null) await _assertOwnedPodcast(draft.id!);
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.savingDraft,
-      progress: 0.5,
-      message: 'Saving draft...',
-    ));
+    _progressController.add(
+      const UploadProgress(
+        status: UploadStatus.savingDraft,
+        progress: 0.5,
+        message: 'Saving draft...',
+      ),
+    );
     final existing = draft.id == null
         ? null
         : await _client
-            .from('podcasts')
-            .select('"CoverImageUrl","BannerImageUrl"')
-            .eq('PublicId', int.tryParse(draft.id!) ?? -1)
-            .eq('CreatorId', _userId)
-            .maybeSingle();
+              .from('podcasts')
+              .select('"CoverImageUrl","BannerImageUrl"')
+              .eq('PublicId', int.tryParse(draft.id!) ?? -1)
+              .eq('CreatorId', _userId)
+              .maybeSingle();
     String? coverUrl = existing?['CoverImageUrl'] as String?;
     if (draft.coverImageBytes != null) {
       final ext = draft.coverImagePath?.split('.').lastOrNull ?? 'jpg';
@@ -294,12 +321,16 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       bannerUrl: bannerUrl,
       status: 'draft',
     );
-    final id = draft.id == null ? await _insert(row) : await _update(draft.id!, row);
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.savingDraft,
-      progress: 1.0,
-      message: 'Draft saved!',
-    ));
+    final id = draft.id == null
+        ? await _insert(row)
+        : await _update(draft.id!, row);
+    _progressController.add(
+      const UploadProgress(
+        status: UploadStatus.savingDraft,
+        progress: 1.0,
+        message: 'Draft saved!',
+      ),
+    );
     return id;
   }
 
@@ -319,11 +350,13 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       bannerUrl = await uploadBannerBytes(draft.bannerImageBytes!, ext);
     }
 
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.publishing,
-      progress: 0.6,
-      message: 'Publishing podcast...',
-    ));
+    _progressController.add(
+      const UploadProgress(
+        status: UploadStatus.publishing,
+        progress: 0.6,
+        message: 'Publishing podcast...',
+      ),
+    );
 
     final row = _toRow(
       draft,
@@ -338,13 +371,15 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
         ? await _insert(row)
         : await _update(draft.id!, row);
 
-    _progressController.add(UploadProgress(
-      status: UploadStatus.success,
-      progress: 1.0,
-      message: status == 'scheduled'
-          ? 'Podcast scheduled!'
-          : 'Podcast published successfully!',
-    ));
+    _progressController.add(
+      UploadProgress(
+        status: UploadStatus.success,
+        progress: 1.0,
+        message: status == 'scheduled'
+            ? 'Podcast scheduled!'
+            : 'Podcast published successfully!',
+      ),
+    );
     return PublishResult(
       podcastId: id,
       title: draft.title,
@@ -371,11 +406,13 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       bannerUrl = await uploadBannerBytes(draft.bannerImageBytes!, ext);
     }
 
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.publishing,
-      progress: 0.6,
-      message: 'Updating podcast...',
-    ));
+    _progressController.add(
+      const UploadProgress(
+        status: UploadStatus.publishing,
+        progress: 0.6,
+        message: 'Updating podcast...',
+      ),
+    );
 
     final id = await _update(
       draft.id!,
@@ -388,11 +425,13 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       ),
     );
 
-    _progressController.add(const UploadProgress(
-      status: UploadStatus.success,
-      progress: 1.0,
-      message: 'Podcast updated successfully!',
-    ));
+    _progressController.add(
+      const UploadProgress(
+        status: UploadStatus.success,
+        progress: 1.0,
+        message: 'Podcast updated successfully!',
+      ),
+    );
     return PublishResult(
       podcastId: id,
       title: draft.title,
@@ -409,7 +448,9 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
         .eq('CreatorId', _userId)
         .maybeSingle();
     if (podcast == null) {
-      throw StateError('Podcast not found or not owned by the signed-in creator.');
+      throw StateError(
+        'Podcast not found or not owned by the signed-in creator.',
+      );
     }
 
     final episodeRows = await _client
@@ -441,8 +482,8 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       final path = uri.path.contains(marker)
           ? uri.path.split(marker).last
           : uri.path.contains(signedMarker)
-              ? uri.path.split(signedMarker).last
-              : null;
+          ? uri.path.split(signedMarker).last
+          : null;
       if (path != null && path.isNotEmpty) {
         removals[bucket]!.add(Uri.decodeComponent(path.split('?').first));
       }
@@ -475,37 +516,124 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
 
   @override
   List<PodcastCategory> getCategories() => const [
-    PodcastCategory(id: 'tech', name: 'Technology', icon: Icons.laptop_mac_rounded, color: 0xFF6366F1),
-    PodcastCategory(id: 'health', name: 'Health', icon: Icons.favorite_rounded, color: 0xFF10B981),
-    PodcastCategory(id: 'business', name: 'Business', icon: Icons.trending_up_rounded, color: 0xFFF59E0B),
-    PodcastCategory(id: 'comedy', name: 'Comedy', icon: Icons.sentiment_very_satisfied_rounded, color: 0xFFEF4444),
-    PodcastCategory(id: 'science', name: 'Science', icon: Icons.science_rounded, color: 0xFF8B5CF6),
-    PodcastCategory(id: 'finance', name: 'Finance', icon: Icons.attach_money_rounded, color: 0xFF10B981),
-    PodcastCategory(id: 'education', name: 'Education', icon: Icons.school_rounded, color: 0xFF3B82F6),
-    PodcastCategory(id: 'music', name: 'Music', icon: Icons.music_note_rounded, color: 0xFFEC4899),
-    PodcastCategory(id: 'news', name: 'News', icon: Icons.article_rounded, color: 0xFF64748B),
-    PodcastCategory(id: 'sports', name: 'Sports', icon: Icons.sports_rounded, color: 0xFFF97316),
+    PodcastCategory(
+      id: 'tech',
+      name: 'Technology',
+      icon: Icons.laptop_mac_rounded,
+      color: 0xFF6366F1,
+    ),
+    PodcastCategory(
+      id: 'health',
+      name: 'Health',
+      icon: Icons.favorite_rounded,
+      color: 0xFF10B981,
+    ),
+    PodcastCategory(
+      id: 'business',
+      name: 'Business',
+      icon: Icons.trending_up_rounded,
+      color: 0xFFF59E0B,
+    ),
+    PodcastCategory(
+      id: 'comedy',
+      name: 'Comedy',
+      icon: Icons.sentiment_very_satisfied_rounded,
+      color: 0xFFEF4444,
+    ),
+    PodcastCategory(
+      id: 'science',
+      name: 'Science',
+      icon: Icons.science_rounded,
+      color: 0xFF8B5CF6,
+    ),
+    PodcastCategory(
+      id: 'finance',
+      name: 'Finance',
+      icon: Icons.attach_money_rounded,
+      color: 0xFF10B981,
+    ),
+    PodcastCategory(
+      id: 'education',
+      name: 'Education',
+      icon: Icons.school_rounded,
+      color: 0xFF3B82F6,
+    ),
+    PodcastCategory(
+      id: 'music',
+      name: 'Music',
+      icon: Icons.music_note_rounded,
+      color: 0xFFEC4899,
+    ),
+    PodcastCategory(
+      id: 'news',
+      name: 'News',
+      icon: Icons.article_rounded,
+      color: 0xFF64748B,
+    ),
+    PodcastCategory(
+      id: 'sports',
+      name: 'Sports',
+      icon: Icons.sports_rounded,
+      color: 0xFFF97316,
+    ),
   ];
 
   @override
   List<String> getLanguages() => const [
-    'English', 'Spanish', 'French', 'German', 'Portuguese',
-    'Italian', 'Russian', 'Hindi', 'Mandarin', 'Japanese',
-    'Korean', 'Arabic', 'Dutch', 'Swahili', 'Yoruba',
+    'English',
+    'Spanish',
+    'French',
+    'German',
+    'Portuguese',
+    'Italian',
+    'Russian',
+    'Hindi',
+    'Mandarin',
+    'Japanese',
+    'Korean',
+    'Arabic',
+    'Dutch',
+    'Swahili',
+    'Yoruba',
   ];
 
   @override
   List<String> getCountries() => const [
-    'United States', 'United Kingdom', 'Canada', 'Nigeria', 'Ghana',
-    'Kenya', 'South Africa', 'India', 'Germany', 'France', 'Spain',
-    'Brazil', 'Mexico', 'Japan', 'South Korea', 'Australia',
+    'United States',
+    'United Kingdom',
+    'Canada',
+    'Nigeria',
+    'Ghana',
+    'Kenya',
+    'South Africa',
+    'India',
+    'Germany',
+    'France',
+    'Spain',
+    'Brazil',
+    'Mexico',
+    'Japan',
+    'South Korea',
+    'Australia',
   ];
 
   @override
   List<String> getTrendingTags() => const [
-    'interview', 'storytelling', 'deep-dive', 'tutorial',
-    'behind-the-scenes', 'qa', 'solo', 'guest', 'recap',
-    'bonus', 'highlight', 'discussion', 'debate', 'review', 'news',
+    'interview',
+    'storytelling',
+    'deep-dive',
+    'tutorial',
+    'behind-the-scenes',
+    'qa',
+    'solo',
+    'guest',
+    'recap',
+    'bonus',
+    'highlight',
+    'discussion',
+    'debate',
+    'review',
+    'news',
   ];
 }
 
@@ -513,13 +641,17 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
 // Riverpod providers
 // Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
-final podcastUploadRepositoryProvider = Provider<PodcastUploadRepository>((ref) {
+final podcastUploadRepositoryProvider = Provider<PodcastUploadRepository>((
+  ref,
+) {
   final client = SupabaseConfig.tryResolveClient();
   if (client != null) {
     return SupabasePodcastUploadRepository(client: client);
   }
   if (!SupabaseConfig.isConfigured) {
-    throw StateError('Supabase is not configured. Build with production credentials.');
+    throw StateError(
+      'Supabase is not configured. Build with production credentials.',
+    );
   }
   throw StateError(
     'Supabase is configured but the client could not be resolved. '

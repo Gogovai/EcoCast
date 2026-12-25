@@ -86,6 +86,7 @@ class PodcastUploadDraft {
     this.categoryId,
     this.language = 'English',
     this.country = 'United States',
+    this.allowComments = true,
     this.isExplicit = false,
     this.copyright = CopyrightOption.original,
     this.tags = const [],
@@ -108,6 +109,7 @@ class PodcastUploadDraft {
   final String? categoryId;
   final String language;
   final String country;
+  final bool allowComments;
   final bool isExplicit;
   final CopyrightOption copyright;
   final List<String> tags;
@@ -122,8 +124,7 @@ class PodcastUploadDraft {
       categoryId != null;
 
   /// Whether the draft can be published (stricter than isValid).
-  bool get canPublish =>
-      isValid && coverImagePath != null;
+  bool get canPublish => isValid && coverImagePath != null;
 
   PodcastUploadDraft copyWith({
     String? id,
@@ -144,6 +145,7 @@ class PodcastUploadDraft {
     String? categoryId,
     String? language,
     String? country,
+    bool? allowComments,
     bool? isExplicit,
     CopyrightOption? copyright,
     List<String>? tags,
@@ -153,10 +155,18 @@ class PodcastUploadDraft {
   }) {
     return PodcastUploadDraft(
       id: id ?? this.id,
-      coverImagePath: clearCoverImage ? null : coverImagePath ?? this.coverImagePath,
-      bannerImagePath: clearBannerImage ? null : bannerImagePath ?? this.bannerImagePath,
-      coverImageBytes: clearCoverImageBytes ? null : coverImageBytes ?? this.coverImageBytes,
-      bannerImageBytes: clearBannerImageBytes ? null : bannerImageBytes ?? this.bannerImageBytes,
+      coverImagePath: clearCoverImage
+          ? null
+          : coverImagePath ?? this.coverImagePath,
+      bannerImagePath: clearBannerImage
+          ? null
+          : bannerImagePath ?? this.bannerImagePath,
+      coverImageBytes: clearCoverImageBytes
+          ? null
+          : coverImageBytes ?? this.coverImageBytes,
+      bannerImageBytes: clearBannerImageBytes
+          ? null
+          : bannerImageBytes ?? this.bannerImageBytes,
       title: title ?? this.title,
       subtitle: subtitle ?? this.subtitle,
       author: author ?? this.author,
@@ -166,6 +176,7 @@ class PodcastUploadDraft {
       categoryId: categoryId ?? this.categoryId,
       language: language ?? this.language,
       country: country ?? this.country,
+      allowComments: allowComments ?? this.allowComments,
       isExplicit: isExplicit ?? this.isExplicit,
       copyright: copyright ?? this.copyright,
       tags: tags ?? this.tags,

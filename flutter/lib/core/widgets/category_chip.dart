@@ -37,19 +37,20 @@ class CategoryChip extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppAnimations.toggle,
           curve: AppAnimations.springOut,
-          constraints: const BoxConstraints.tightFor(height: 36),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          alignment: Alignment.center,
+          constraints: const BoxConstraints(minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.circle),
-            color: selected
-                ? AppColors.amber
-                : AppColors.surfaceSubtle,
+            color: selected ? AppColors.amber : AppColors.surfaceSubtle,
           ),
           child: Text(
             label,
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
-              fontSize: AppTypography.cardTitle,
+              fontSize: 13,
+              height: 1.15,
+              leadingDistribution: TextLeadingDistribution.even,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               color: selected ? AppColors.accent : muted,
             ),

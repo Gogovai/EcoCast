@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -362,7 +363,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
   // ── Info: creator, stats, actions, description ─────────────────────
   Widget _buildInfoTop(bool isDark, Color text, Color muted) {
     final p = _podcast!;
-    final verified = false;
+
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -403,7 +404,7 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
                         Avatar(photoId: p.creatorAvatar, size: 32),
                         const SizedBox(width: AppSpacing.sPlus),
                         Flexible(
-                          child: Text(
+                          child: LiveIdentity(p.creatorId, Text(
                             p.creator,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -413,19 +414,8 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
                               fontWeight: FontWeight.w600,
                               color: AppColors.eco,
                             ),
-                          ),
+                          )),
                         ),
-                        if (verified) ...[
-                          const SizedBox(width: 4),
-                          Semantics(
-                            label: 'Verified creator',
-                            child: const Icon(
-                              Icons.verified_rounded,
-                              color: AppColors.eco,
-                              size: AppIconSizes.verified,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),

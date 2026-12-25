@@ -55,6 +55,8 @@ class LiveCommentState {
 
 class LiveCommentNotifier extends Notifier<LiveCommentState> {
   StreamSubscription<LiveComment>? _subscription;
+  StreamSubscription<({int roomId, ChatMode mode})>? _modeSub;
+  int _modeVersion = 0;
   int _roomId = 0;
   int _lastRoomId = 0;
   int _session = 0;
@@ -73,6 +75,7 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     if (_roomId == roomId && _subscription != null) return;
     final session = ++_session;
     _subscription?.cancel();
+    _modeSub?.cancel();
     final isResumingRoom = _lastRoomId == roomId;
     final lastCommentTime = isResumingRoom
         ? state.comments
@@ -93,6 +96,16 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
       state = const LiveCommentState();
     }
     final repo = ref.read(liveCommentRepositoryProvider);
+    if (repo is SupabaseLiveCommentRepository) {
+      _modeSub = repo.modes.stream.listen((event) {
+        if (_isCurrent(session) &&
+            event.roomId == roomId &&
+            event.mode != state.chatMode) {
+          _modeVersion++;
+          state = state.copyWith(chatMode: event.mode);
+        }
+      });
+    }
     _subscription = repo
         .resumeCommentStream(roomId, after: lastCommentTime)
         .listen(
@@ -110,6 +123,7 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
     if (!ref.mounted || (roomId != null && roomId != _roomId)) return;
     _session++;
     _subscription?.cancel();
+    _modeSub?.cancel();
     _subscription = null;
     _roomId = 0;
     state = state.copyWith(
@@ -124,6 +138,7 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   void _disposeSubscription() {
     _session++;
     _subscription?.cancel();
+    _modeSub?.cancel();
     _subscription = null;
     _pendingLocalIds.clear();
   }
@@ -133,6 +148,7 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   Future<void> _loadInitialState(int roomId, int session) async {
     final repo = ref.read(liveCommentRepositoryProvider);
     try {
+      final version = _modeVersion;
       final results = await Future.wait([
         repo.getChatMode(roomId),
         repo.getMutedUsers(roomId),
@@ -140,7 +156,9 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
       ]);
       if (!_isCurrent(session)) return;
       state = state.copyWith(
-        chatMode: results[0] as ChatMode,
+        chatMode: version == _modeVersion
+            ? results[0] as ChatMode
+            : state.chatMode,
         mutedUsers: results[1] as List<MutedUser>,
         blockedUsers: results[2] as List<BlockedUser>,
       );
@@ -365,7 +383,10 @@ class LiveCommentNotifier extends Notifier<LiveCommentState> {
   Future<void> setChatMode(ChatMode mode) async {
     final session = _session;
     await ref.read(liveCommentRepositoryProvider).setChatMode(_roomId, mode);
-    if (_isCurrent(session)) state = state.copyWith(chatMode: mode);
+    if (_isCurrent(session)) {
+      _modeVersion++;
+      state = state.copyWith(chatMode: mode);
+    }
   }
 }
 

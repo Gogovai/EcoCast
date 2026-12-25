@@ -141,6 +141,8 @@ Map<String, dynamic> _podcastToJson(Podcast p) => {
   'id': p.id,
   'title': p.title,
   'creator': p.creator,
+  'creator_id': p.creatorId,
+  'creator_username': p.creatorUsername,
   'creator_avatar': p.creatorAvatar,
   'cover': p.cover,
   'duration': p.duration,
@@ -154,6 +156,8 @@ Map<String, dynamic> _podcastToJson(Podcast p) => {
 Podcast _podcastFromJson(Map json) => Podcast(
   id: (json['id'] as num).toInt(),
   title: json['title'] as String? ?? '',
+  creatorId: json['creator_id'] as String? ?? '',
+  creatorUsername: json['creator_username'] as String? ?? '',
   creator: json['creator'] as String? ?? '',
   creatorAvatar: json['creator_avatar'] as String? ?? '',
   cover: json['cover'] as String? ?? '',

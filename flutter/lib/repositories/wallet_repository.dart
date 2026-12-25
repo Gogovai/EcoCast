@@ -41,7 +41,7 @@ abstract class WalletRepository {
   Future<List<CoinPackage>> getCoinPackages({String countryCode = 'US'});
 
   /// Purchase coins. Demo mode credits immediately; Supabase mode creates a
-  /// Stripe Checkout session (coins are credited by the webhook after
+  /// Paystack checkout session (coins are credited by the webhook after
   /// payment Ã¢â‚¬â€ the app never credits coins itself). [countryCode] selects
   /// the native price/currency charged by the Edge Function.
   Future<CoinPurchaseResult> purchaseCoins({
@@ -58,6 +58,7 @@ abstract class WalletRepository {
   /// Function (mobile money is a Ghana channel).
   Future<CoinPurchaseResult> purchaseCoinsMobileMoney({
     required int coins,
+    required int amountCents,
     required MobileMoneyProvider provider,
     required String phone,
     required String countryCode,
@@ -352,7 +353,7 @@ class SupabaseWalletRepository implements WalletRepository {
     }).where((p) => p.coins > 0 && p.price > 0).toList();
   }
 
-  /// Real purchases go through the Stripe Checkout Edge Function Ã¢â‚¬â€ the app
+  /// Real purchases go through the Paystack checkout Edge Function Ã¢â‚¬â€ the app
   /// never credits coins directly (the old `purchase_coins` RPC is revoked
   /// for clients). Returns a Checkout URL for the OS browser.
   @override
@@ -390,6 +391,7 @@ class SupabaseWalletRepository implements WalletRepository {
   @override
   Future<CoinPurchaseResult> purchaseCoinsMobileMoney({
     required int coins,
+    required int amountCents,
     required MobileMoneyProvider provider,
     required String phone,
     required String countryCode,
@@ -397,6 +399,7 @@ class SupabaseWalletRepository implements WalletRepository {
     try {
       final result = await _client.functions.invoke('mobile-money-checkout', body: {
         'mode': 'coins',
+        'amount_cents': amountCents,
         'coins': coins,
         'provider': provider.slug,
         'phone': phone,

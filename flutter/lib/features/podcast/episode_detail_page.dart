@@ -1,3 +1,6 @@
+import '../../core/config/supabase_config.dart';
+import '../live/widgets/live_identity.dart';
+import 'catalog_heart.dart';
 import '../../core/widgets/skeleton.dart';
 
 import 'package:flutter/material.dart';
@@ -23,6 +26,19 @@ import '../player/player_provider.dart';
 import 'podcast_data.dart';
 
 /// Fetches comments for the current episode.
+final commentsOpenProvider = FutureProvider.autoDispose.family<bool, int>((
+  ref,
+  id,
+) async {
+  final client = SupabaseConfig.tryResolveClient();
+  if (client == null) return false;
+  return await client
+          .from('open_episode_comments')
+          .select('PublicId')
+          .eq('PublicId', id)
+          .maybeSingle() !=
+      null;
+});
 final episodeCommentsProvider = FutureProvider.family<List<Comment>, int>((
   ref,
   episodeId,
@@ -162,6 +178,7 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
                   _buildPodcastName(),
                   const SizedBox(height: AppSpacing.xs),
                   _buildCreatorName(),
+                  CatalogHeart(item: widget.episode.id),
                   const SizedBox(height: AppSpacing.m),
                   _buildMetadataRow(),
                   if (hasProgress) ...[
@@ -178,7 +195,9 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
               ),
             ),
           ),
-          EpisodeCommentInput(episodeId: widget.episode.id),
+          if (widget.episode.id != null &&
+              ref.watch(commentsOpenProvider(widget.episode.id!)).value == true)
+            EpisodeCommentInput(episodeId: widget.episode.id),
         ],
       ),
     );
@@ -294,13 +313,16 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
   // ── Creator name ───────────────────────────────────────────────────
 
   Widget _buildCreatorName() {
-    return Text(
-      widget.podcast.creator,
-      style: const TextStyle(
-        fontFamily: AppTypography.fontFamily,
-        fontSize: AppTypography.caption,
-        fontWeight: FontWeight.w400,
-        color: AppColors.textTertiary,
+    return LiveIdentity(
+      widget.podcast.creatorId,
+      Text(
+        widget.podcast.creator,
+        style: const TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: AppTypography.caption,
+          fontWeight: FontWeight.w400,
+          color: AppColors.textTertiary,
+        ),
       ),
     );
   }

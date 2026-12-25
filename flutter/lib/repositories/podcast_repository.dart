@@ -485,7 +485,10 @@ class SupabasePodcastRepository implements PodcastRepository {
     int offset = 0,
     AgeVerificationStatus? viewerAgeStatus,
   }) async {
-    var query = _client.from('podcasts').select(_podcastColumns.join(','));
+    final ranked = trending && _client.auth.currentUser != null;
+    var query = _client
+        .from(ranked ? 'catalog_trending' : 'podcasts')
+        .select(_podcastColumns.join(','));
     query = query.eq('Status', 'published');
     if (category != null && category != 'All') {
       query = query.eq('Category', category);
@@ -497,9 +500,14 @@ class SupabasePodcastRepository implements PodcastRepository {
       );
     }
     var ordered = query.order(
-      trending ? 'TotalPlays' : 'CreatedAt',
+      ranked
+          ? 'trend_score'
+          : trending
+          ? 'TotalPlays'
+          : 'CreatedAt',
       ascending: false,
     );
+    if (trending) ordered = ordered.order('PublicId', ascending: false);
     if (offset > 0) {
       ordered = ordered.range(offset, offset + limit - 1);
     } else {
@@ -584,6 +592,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         isLive: false,
         episodes: (row['EpisodeCount'] as num?)?.toInt() ?? 0,
         description: row['Description'] as String? ?? '',
+        creatorId: row['CreatorId'] as String? ?? '',
         creatorUsername: creator?['username'] as String? ?? '',
         ageRating: AgeRating.values.firstWhere(
           (rating) =>
@@ -763,7 +772,8 @@ class SupabasePodcastRepository implements PodcastRepository {
       return HeroItem(
         id: p.id,
         title: p.title,
-        subtitle: '${p.creator} · ${p.category}',
+        creatorId: p.creatorId,
+        subtitle: p.creator,
         cover: p.cover,
         badge: badges[i % badges.length],
         badgeColor: badgeColors[i % badgeColors.length],
@@ -802,7 +812,8 @@ class SupabasePodcastRepository implements PodcastRepository {
       return HeroItem(
         id: p.id,
         title: p.title,
-        subtitle: '${p.creator} · ${p.category}',
+        creatorId: p.creatorId,
+        subtitle: p.creator,
         cover: p.cover,
         badge: badges[i % badges.length],
         badgeColor: badgeColors[i % badgeColors.length],
@@ -1024,6 +1035,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         isLive: false,
         episodes: 1,
         description: episode.description ?? '',
+        creatorId: row['CreatorId'] as String? ?? '',
         creatorUsername: creator?['username'] as String? ?? '',
       ),
     );
@@ -1136,6 +1148,7 @@ class SupabasePodcastRepository implements PodcastRepository {
           isLive: false,
           episodes: 1,
           description: episode.description ?? '',
+          creatorId: row['CreatorId'] as String? ?? '',
           creatorUsername: creator?['username'] as String? ?? '',
         ),
       ));
@@ -1318,6 +1331,62 @@ class SupabasePodcastRepository implements PodcastRepository {
     final liveRooms = list('live_rooms')
         .map(DiscoverLiveRoom.fromJson)
         .toList();
+    // Resolve authors from published content in batches. Never match on a display name.
+    Future<void> enrich(
+      String table,
+      String owner,
+      List<int> ids,
+      void Function(Map<int, String>) apply,
+    ) async {
+      if (ids.isEmpty) return;
+      try {
+        final rows = await _client
+            .from(table)
+            .select('PublicId,$owner')
+            .inFilter('PublicId', ids);
+        apply({
+          for (final row in rows)
+            row['PublicId'] as int: row[owner] as String? ?? '',
+        });
+      } catch (_) {
+        /* Keep search usable without badges when a lookup fails. */
+      }
+    }
+
+    await Future.wait([
+      enrich(
+        'live_audio_rooms',
+        'HostCreatorId',
+        liveRooms.map((r) => r.id).toList(),
+        (owners) {
+          for (var i = 0; i < liveRooms.length; i++) {
+            final r = liveRooms[i];
+            liveRooms[i] = DiscoverLiveRoom.fromJson({
+              ...r.toJson(),
+              'host_id': owners[r.id],
+            });
+          }
+        },
+      ),
+      enrich(
+        'episodes',
+        'CreatorId',
+        episodes
+            .where((e) => e.podcastId == 0)
+            .map((e) => e.episodeId)
+            .toList(),
+        (owners) {
+          for (var i = 0; i < episodes.length; i++) {
+            final e = episodes[i];
+            if (e.podcastId == 0)
+              episodes[i] = EpisodeHit.fromJson({
+                ...e.toJson(),
+                'creator_id': owners[e.episodeId],
+              });
+          }
+        },
+      ),
+    ]);
 
     return DiscoverSearchResults(
       podcasts: podcasts,

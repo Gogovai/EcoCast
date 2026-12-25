@@ -65,7 +65,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.getSize(find.byType(Avatar)), Size.square(width));
+      expect(tester.getSize(find.byType(Avatar)), const Size.square(96));
       final name = find.text('APOSTLE KOBBY-CHRIS');
       expect(tester.getRect(name).width, lessThanOrEqualTo(width + 0.1));
       expect(

@@ -563,9 +563,7 @@ Future<void> _openTopUp(BuildContext context, WidgetRef ref) async {
     backgroundColor: Colors.transparent,
     builder: (_) => WalletCoinsSheet(
       balance: balance,
-      // Shared checkout launch — demo credits immediately, production opens
-      // the Stripe Checkout session in the browser (same helper as the
-      // wallet's "Add Coins").
+      // Use the same Paystack checkout as the wallet.
       onPurchase: (coins, amountCents) =>
           openCoinCheckout(ref, coins: coins, amountCents: amountCents),
       onPurchaseMobileMoney: (coins, provider, phone) =>

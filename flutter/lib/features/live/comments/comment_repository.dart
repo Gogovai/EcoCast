@@ -76,6 +76,7 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
     : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
+  final modes = StreamController<({int roomId, ChatMode mode})>.broadcast();
 
   String get _userId {
     final user = _client.auth.currentUser;
@@ -208,6 +209,23 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
 
     final channel = _client
         .channel('live-comments:$roomId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'live_audio_rooms',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'Id',
+            value: uuid,
+          ),
+          callback: (event) {
+            final mode = ChatMode.values
+                .where((m) => m.name == event.newRecord['ChatMode'])
+                .firstOrNull;
+            if (mode != null && !modes.isClosed)
+              modes.add((roomId: roomId, mode: mode));
+          },
+        )
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
           schema: 'public',
@@ -530,7 +548,7 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
   @override
   Future<void> setChatMode(int roomId, ChatMode mode) async {
     final uuid = await _roomUuidByPublicId(roomId);
-    if (uuid == null) return;
+    if (uuid == null) throw StateError('Room unavailable');
     await _client
         .from('live_audio_rooms')
         .update({
@@ -538,7 +556,9 @@ class SupabaseLiveCommentRepository implements LiveCommentRepository {
           'SlowModeEnabled': mode == ChatMode.slow,
           'FollowersOnly': mode == ChatMode.followersOnly,
         })
-        .eq('"Id"', uuid);
+        .eq('"Id"', uuid)
+        .select('Id')
+        .single();
   }
 
   @override
@@ -567,7 +587,9 @@ final liveCommentRepositoryProvider = Provider<LiveCommentRepository>((ref) {
       'LiveCommentRepository requires Supabase. Ensure Supabase.init() completed.',
     );
   }
-  return SupabaseLiveCommentRepository(client: client);
+  final repo = SupabaseLiveCommentRepository(client: client);
+  ref.onDispose(repo.modes.close);
+  return repo;
 });
 
 /// Stream of comments for a specific room.

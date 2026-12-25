@@ -260,14 +260,6 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                                   ),
                                 ),
                               ),
-                              if (room.isVerified) ...[
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.verified_rounded,
-                                  size: 15,
-                                  color: _purple,
-                                ),
-                              ],
                             ],
                           ),
                           const SizedBox(height: 5),

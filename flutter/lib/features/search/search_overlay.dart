@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import '../../core/widgets/skeleton.dart';
 
 import 'dart:async';
@@ -649,7 +650,7 @@ class _PodcastRow extends StatelessWidget {
           color: AppColors.textPrimary,
         ),
       ),
-      subtitle: Text(
+      subtitle: LiveIdentity(podcast.creatorId, Text(
         podcast.creator,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -659,7 +660,7 @@ class _PodcastRow extends StatelessWidget {
           color:
               AppColors.textSecondary,
         ),
-      ),
+      )),
     );
   }
 }

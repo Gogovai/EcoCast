@@ -1,3 +1,5 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
+
 import '../repositories/follow_repository.dart';
 import '../repositories/authentication_repository.dart';
 import '../core/config/supabase_config.dart';
@@ -536,13 +538,16 @@ class _Hero extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          item.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.white70,
+                        LiveIdentity(
+                          item.creatorId,
+                          Text(
+                            item.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.white70,
+                            ),
                           ),
                         ),
                       ],
@@ -771,9 +776,8 @@ class _NewEpisodesGrid extends ConsumerWidget {
                         : entry.podcast.cover,
                     title: entry.episode.title,
                     description: entry.episode.description,
-                    subtitle: entry.podcast.id == 0
-                        ? entry.podcast.creator
-                        : entry.podcast.title,
+                    creatorId: entry.podcast.creatorId,
+                    subtitle: entry.podcast.creator,
                     metadata: _formatDuration(
                       entry.episode.durationSeconds ?? 0,
                     ),
@@ -812,6 +816,13 @@ final discoverFollowingProvider = FutureProvider.autoDispose<Set<String>>((
 ) async {
   final viewer = ref.watch(currentUserProvider)?.id;
   final creators = await ref.watch(popularCreatorsProvider.future);
+  return _readFollows(viewer, creators);
+});
+final _searchFollowing = FutureProvider.autoDispose
+    .family<Set<String>, List<Creator>>(
+      (ref, list) => _readFollows(ref.watch(currentUserProvider)?.id, list),
+    );
+Future<Set<String>> _readFollows(String? viewer, List<Creator> creators) async {
   final ids = creators
       .map((c) => c.userId)
       .where((id) => id.isNotEmpty)
@@ -824,7 +835,7 @@ final discoverFollowingProvider = FutureProvider.autoDispose<Set<String>>((
       .eq('follower_id', viewer)
       .inFilter('following_id', ids.toList());
   return rows.map((r) => r['following_id'] as String).toSet();
-});
+}
 
 class _CreatorsGrid extends ConsumerWidget {
   final bool showAll;
@@ -880,17 +891,7 @@ class _CreatorsGrid extends ConsumerWidget {
         LayoutBuilder(
           builder: (context, constraints) {
             final gap = constraints.maxWidth < 600 ? 16.0 : 24.0;
-            final columns =
-                ((constraints.maxWidth + gap) /
-                        (constraints.maxWidth < 600 ? 160 : 214))
-                    .floor()
-                    .clamp(2, 8);
-            final width =
-                (filteredItems.length == 1
-                        ? constraints.maxWidth
-                        : (constraints.maxWidth + gap) / columns - gap)
-                    .clamp(90.0, 232.0)
-                    .toDouble();
+            final width = constraints.maxWidth.clamp(90.0, 136.0).toDouble();
             final tiles = [
               for (final c in filteredItems)
                 DiscoverCreatorTile(
@@ -938,10 +939,12 @@ class DiscoverCreatorTile extends ConsumerStatefulWidget {
     super.key,
     required this.creator,
     required this.width,
+    this.searchCreators,
     this.onOpen,
   });
   final Creator creator;
   final double width;
+  final List<Creator>? searchCreators;
   final VoidCallback? onOpen;
   @override
   ConsumerState<DiscoverCreatorTile> createState() =>
@@ -950,6 +953,9 @@ class DiscoverCreatorTile extends ConsumerStatefulWidget {
 
 class _DiscoverCreatorTileState extends ConsumerState<DiscoverCreatorTile> {
   bool? pending;
+  FutureProvider<Set<String>> get _following => widget.searchCreators == null
+      ? discoverFollowingProvider
+      : _searchFollowing(widget.searchCreators!);
   Future<void> toggle(bool active) async {
     if (pending != null) return;
     final id = widget.creator.userId;
@@ -964,7 +970,8 @@ class _DiscoverCreatorTileState extends ConsumerState<DiscoverCreatorTile> {
       if (!mounted) return;
       ref.invalidate(popularCreatorsProvider);
       ref.invalidate(discoverFollowingProvider);
-      await ref.read(discoverFollowingProvider.future);
+      if (widget.searchCreators != null) ref.invalidate(_following);
+      await ref.read(_following.future);
     } catch (_) {
       if (mounted) {
         ref.invalidate(discoverFollowingProvider);
@@ -982,7 +989,7 @@ class _DiscoverCreatorTileState extends ConsumerState<DiscoverCreatorTile> {
   @override
   Widget build(BuildContext context) {
     final c = widget.creator;
-    final status = ref.watch(discoverFollowingProvider);
+    final status = ref.watch(_following);
     final active = status.value?.contains(c.userId);
     return CreatorDiscoveryCard(
       userId: c.userId,
@@ -994,10 +1001,10 @@ class _DiscoverCreatorTileState extends ConsumerState<DiscoverCreatorTile> {
       onTap: widget.onOpen,
       following: pending ?? active,
       retry: status.hasError,
-      onFollow: pending != null
+      onFollow: c.userId.isEmpty || pending != null
           ? null
           : status.hasError
-          ? () => ref.invalidate(discoverFollowingProvider)
+          ? () => ref.invalidate(_following)
           : active == null
           ? null
           : () => toggle(active),

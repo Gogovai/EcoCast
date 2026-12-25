@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,7 +28,9 @@ class MiniPlayer extends ConsumerWidget {
 
     final isPlaying = player.isPlaying;
     final engineSeconds = player.engineDurationSeconds ?? 0;
-    final totalSeconds = engineSeconds > 0 ? engineSeconds : player.durationSeconds;
+    final totalSeconds = engineSeconds > 0
+        ? engineSeconds
+        : player.durationSeconds;
     final progress = totalSeconds > 0
         ? (player.positionSeconds / totalSeconds).clamp(0.0, 1.0)
         : 0.0;
@@ -40,9 +43,7 @@ class MiniPlayer extends ConsumerWidget {
         onTap: onOpen,
         child: Container(
           height: 56,
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-          ),
+          decoration: const BoxDecoration(color: AppColors.surface),
           child: Column(
             children: [
               // ── Player content ──────────────────────────────
@@ -76,15 +77,18 @@ class MiniPlayer extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              podcast.creator,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: AppTypography.fontFamily,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w400,
-                                color: Color(0xFFA0A0A0),
+                            LiveIdentity(
+                              podcast.creatorId,
+                              Text(
+                                podcast.creator,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: AppTypography.fontFamily,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                  color: Color(0xFFA0A0A0),
+                                ),
                               ),
                             ),
                           ],
@@ -97,7 +101,9 @@ class MiniPlayer extends ConsumerWidget {
                           ref.read(playerProvider.notifier).togglePlay();
                         },
                         child: Icon(
-                          isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
                           size: 24,
                           color: isPlaying ? AppColors.amber : Colors.white,
                         ),

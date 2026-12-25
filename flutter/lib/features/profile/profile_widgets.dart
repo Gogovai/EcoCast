@@ -806,7 +806,7 @@ class ProfileAvatarBorder extends StatelessWidget {
     super.key,
     required this.photoId,
     required this.background,
-    this.size = 84,
+    this.size = 68,
     this.cacheBuster,
   });
 

@@ -1,3 +1,5 @@
+import 'package:ecocast/features/podcast/catalog_heart.dart';
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -253,14 +255,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               );
             }
           },
-          child: Text(
-            creator,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textTertiary,
+          child: LiveIdentity(
+            podcast?.creatorId ?? '',
+            Text(
+              creator,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textTertiary,
+              ),
             ),
           ),
         ),
@@ -509,14 +514,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        _buildActionButton(
-          icon: player.isLiked ? Icons.favorite : Icons.favorite_border,
-          label: 'Like',
-          isActive: player.isLiked,
-          onTap: episode == null
-              ? null
-              : () => ref.read(playerProvider.notifier).toggleLike(),
-        ),
+        CatalogHeart(item: episode?.id),
         _buildActionButton(
           icon: Icons.queue_music,
           label: 'Playlist',
