@@ -249,13 +249,14 @@ class SupabaseWalletRepository implements WalletRepository {
   Future<List<WithdrawalRecord>> getWithdrawalHistory() async {
     final rows = await _client
         .from('withdrawals')
-        .select('"Id","Amount","Status","Note","CreatedAt"')
+        .select('"Id","Amount","Status","Note","CreatedAt","Currency"')
         .eq('"CreatorId"', _userId)
         .order('"CreatedAt"', ascending: false)
         .limit(30);
     return rows.map((row) {
       final note = (row['Note'] as String?) ?? '';
       return WithdrawalRecord(
+        currency: row['Currency'] as String,
         id: (row['Id'] as String?) ?? '',
         amount: (row['Amount'] as num?)?.toDouble() ?? 0,
         method: _methodTypeFromDetail(note),
@@ -309,6 +310,7 @@ class SupabaseWalletRepository implements WalletRepository {
         success: true,
         message: 'Withdrawal requested',
         record: WithdrawalRecord(
+          currency: 'GHS',
           id: (result['id'] as String?) ?? '',
           amount: request.amount,
           method: _mapMethodType(method?['Type'] as String?),
@@ -327,7 +329,8 @@ class SupabaseWalletRepository implements WalletRepository {
   }
 
   static String _withdrawalError(String? reason) => switch (reason) {
-        'min_amount' => 'Minimum withdrawal is \$10',
+        'min_amount' => 'Minimum withdrawal is GHS 100',
+        'currency_unavailable' => 'Withdrawals require a GHS wallet',
         'insufficient_funds' => 'Amount exceeds available balance',
         _ => 'Withdrawal could not be processed. Please try again.',
       };

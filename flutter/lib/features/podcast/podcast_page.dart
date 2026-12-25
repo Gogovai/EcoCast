@@ -55,7 +55,6 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
 
   bool _liked = false;
   bool _bookmarked = false;
-  bool _following = false;
   String _followers = '';
 
   @override
@@ -86,17 +85,15 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
     try {
       final followRepo = ref.read(followRepositoryProvider);
       final results = await Future.wait([
-        repo.isFollowing(id),
         repo.isLiked(id),
         repo.isBookmarked(id),
         followRepo.getFollowerCount(id),
       ]);
       if (!mounted) return;
       setState(() {
-        _following = results[0] as bool;
-        _liked = results[1] as bool;
-        _bookmarked = results[2] as bool;
-        _followers = results[3] as String;
+        _liked = results[0] as bool;
+        _bookmarked = results[1] as bool;
+        _followers = results[2] as String;
       });
     } catch (e) {
       debugPrint('PodcastPage: error loading engagement: $e');
@@ -105,18 +102,6 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
 
   // ── Pull-to-refresh: reloads podcast + engagement from the API ─────
   Future<void> _onRefresh() => _loadPodcast();
-
-  Future<void> _toggleFollow() async {
-    final repo = ref.read(podcastRepositoryProvider);
-    final id = int.tryParse(widget.podcastId) ?? 0;
-    setState(() => _following = !_following);
-    try {
-      await repo.toggleFollow(id);
-    } catch (e) {
-      debugPrint('PodcastPage: follow toggle failed: $e');
-      if (mounted) setState(() => _following = !_following);
-    }
-  }
 
   Future<void> _toggleLike() async {
     final repo = ref.read(podcastRepositoryProvider);
@@ -423,8 +408,12 @@ class _PodcastPageState extends ConsumerState<PodcastPage> {
               ),
               const SizedBox(width: AppSpacing.s),
               FollowButton(
-                following: _following,
-                onPressed: _toggleFollow,
+                userId: p.creatorId.isEmpty ? 'podcast:${p.id}' : p.creatorId,
+                compact: true,
+                onChanged: (_) async {
+                  final count = await ref.read(followRepositoryProvider).getFollowerCount(p.id);
+                  if (mounted) setState(() => _followers = count);
+                },
               ),
             ],
           ),
@@ -796,8 +785,8 @@ class _EpisodeCardState extends ConsumerState<_EpisodeCard> {
       if (!mounted) return;
       setState(() {
         _downloaded = results[0];
-        _bookmarked = results[1];
-        _liked = results[2];
+        _bookmarked = results[0];
+        _liked = results[1];
       });
     } catch (e) {
       debugPrint('EpisodeCard: error loading engagement: $e');

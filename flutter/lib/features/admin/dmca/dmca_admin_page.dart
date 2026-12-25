@@ -458,7 +458,6 @@ class _DMCAActions extends ConsumerWidget {
           .updateNotice(
             noticeId: notice.noticeId,
             status: status,
-            processedBy: 'admin',
           );
       ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
@@ -480,7 +479,6 @@ class _DMCAActions extends ConsumerWidget {
             noticeId: notice.noticeId,
             status: DmcaStatus.actionTaken,
             actionTaken: reason,
-            processedBy: 'admin',
           );
       ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
@@ -517,7 +515,7 @@ class _DMCAActions extends ConsumerWidget {
     try {
       await ref
           .read(dmcaRepositoryProvider)
-          .restoreContent(noticeId: notice.noticeId, restoredBy: 'admin');
+          .restoreContent(noticeId: notice.noticeId);
       ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {
       if (ref.context.mounted) {
@@ -534,7 +532,6 @@ class _DMCAActions extends ConsumerWidget {
           .updateNotice(
             noticeId: notice.noticeId,
             status: DmcaStatus.closed,
-            processedBy: 'admin',
           );
       ref.invalidate(adminDmcaNoticesProvider);
     } catch (e) {

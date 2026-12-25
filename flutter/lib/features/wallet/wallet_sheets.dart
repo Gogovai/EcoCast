@@ -53,7 +53,7 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
         : '';
   }
 
-  static const _quickAmounts = [25.0, 50.0, 100.0, 250.0];
+  static const _quickAmounts = [100.0, 200.0, 500.0];
 
   @override
   void dispose() {
@@ -64,7 +64,7 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
   double get _amount => double.tryParse(_amountController.text) ?? 0;
 
   bool get _valid =>
-      _amount > 0 &&
+      widget.balance.currency == 'GHS' && _amount.isFinite && _amount >= 100 &&
       _amount <= widget.balance.available &&
       _selectedMethodId.isNotEmpty;
 
@@ -186,7 +186,7 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
                 decimal: true,
               ),
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}$')),
               ],
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
@@ -195,7 +195,7 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
                 color: textPrimary,
               ),
               decoration: InputDecoration(
-                prefixText: '\$ ',
+                prefixText: 'GHS ',
                 prefixStyle: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.headlineM,
@@ -251,7 +251,7 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
                         ),
                       ),
                       child: Text(
-                        '\$${q.toStringAsFixed(0)}',
+                        'GHS ${q.toStringAsFixed(0)}',
                         style: TextStyle(
                           fontFamily: AppTypography.fontFamily,
                           fontSize: AppTypography.cardTitle,
@@ -287,7 +287,7 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
-                    'Instant payout · No fees · Min \$10 withdrawal',
+                    'Minimum withdrawal is GHS 100',
                     style: TextStyle(
                       fontFamily: AppTypography.fontFamily,
                       fontSize: AppTypography.caption,
@@ -355,7 +355,7 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
                           )
                         : Text(
                             _valid
-                                ? 'Withdraw \$${_amount.toStringAsFixed(2)}'
+                                ? 'Withdraw GHS ${_amount.toStringAsFixed(2)}'
                                 : 'Enter an amount',
                             style: TextStyle(
                               fontFamily: AppTypography.fontFamily,
@@ -528,7 +528,7 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
           ),
           const SizedBox(height: AppSpacing.s),
           Text(
-            '\$${amount.toStringAsFixed(2)} → ${_selectedMethod?.name ?? 'saved method'}',
+            'GHS ${amount.toStringAsFixed(2)} → ${_selectedMethod?.name ?? 'saved method'}',
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
               fontSize: AppTypography.body,

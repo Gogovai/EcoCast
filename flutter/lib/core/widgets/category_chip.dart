@@ -37,7 +37,7 @@ class CategoryChip extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppAnimations.toggle,
           curve: AppAnimations.springOut,
-          alignment: Alignment.center,
+
           constraints: const BoxConstraints(minHeight: 34),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(

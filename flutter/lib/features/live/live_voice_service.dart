@@ -496,6 +496,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     required AppUser user,
     required int generation,
   }) async {
+    // A transport retry must never unmute a host who muted earlier.
+    final publishMic = canPublish && (_roomId != roomId || !_canPublish || _userMicEnabled);
     // A newer connection request supersedes this attempt. Disconnect the
     // old transport without invalidating the generation owned by this call.
     await _disconnectCurrent(
@@ -506,6 +508,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     final targetRoomId = roomId;
     _roomId = targetRoomId;
     _canPublish = canPublish;
+    _userMicEnabled = publishMic;
     _lastUser = user;
     state = LiveVoiceState(
       status: LiveVoiceStatus.connecting,
@@ -523,7 +526,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     // Run mic permission (native only) and UUID fetch in parallel —
     // both are independent network/platform calls.
     Future<bool> micFuture = Future.value(true);
-    if (canPublish && !kIsWeb) {
+    if (publishMic && !kIsWeb) {
       micFuture = ensureMicPermission().catchError((e) {
         _log('mic permission check failed: $e');
         return false;
@@ -608,7 +611,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       // Publish the local microphone when allowed. The browser permission
       // prompt fires inside setMicrophoneEnabled on web; a denial throws and
       // is surfaced as a real error below.
-      if (canPublish) {
+      if (publishMic) {
         await refreshInputDevices();
         if (stale()) return;
         final selected = state.selectedInputDevice;
@@ -621,6 +624,11 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             true,
             audioCaptureOptions: _audioCaptureOptions(selected?.deviceId),
           );
+          // Publication can appear after the platform microphone future resolves.
+          for (var i = 0; i < 10 && !_localAudioPublished(room, canPublish); i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            if (stale()) return;
+          }
           if (!_localAudioPublished(room, canPublish)) {
             throw StateError('LiveKit did not publish the microphone track.');
           }
@@ -654,7 +662,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       _interruptedListenerRoom = null;
       state = LiveVoiceState(
         status: LiveVoiceStatus.connected,
-        micEnabled: canPublish,
+        micEnabled: publishMic,
         canPublish: canPublish,
         speaking: _speakingFrom(room),
         connectionQuality: NetworkQuality.excellent,
@@ -664,7 +672,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         remoteAudioPlaying: hasRemoteAudio && room.canPlaybackAudio,
         needsAudioUnlock: hasRemoteAudio && !room.canPlaybackAudio,
       );
-      _userMicEnabled = canPublish;
+      _userMicEnabled = publishMic;
       for (final entry in _speakerVolumes.entries) {
         _applySpeakerVolume(room, entry.key, entry.value);
       }
@@ -740,9 +748,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     if (error is MediaConnectException) {
       return 'Could not connect to live audio. Check your network and try again.';
     }
-    final message = error.toString().replaceFirst('Exception: ', '').trim();
-    if (message.isEmpty) return 'Unable to connect to the live audio service.';
-    return 'Live audio failed: $message';
+    return 'Audio could not connect. Please try again.';
   }
 
   /// Sets the friendly end-state after a late async failure inside connect.

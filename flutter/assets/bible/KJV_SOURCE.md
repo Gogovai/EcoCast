@@ -1,0 +1,1 @@
+King James Version, public domain edition from [eBible.org](https://ebible.org/details.php?id=eng-kjv). Filtered to the 66 books indexed by EcoCast from the [verse-per-line archive](https://ebible.org/Scriptures/eng-kjv_vpl.zip).

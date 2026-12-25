@@ -93,6 +93,7 @@ class _CreatorFollowersPageState extends ConsumerState<CreatorFollowersPage> {
       } else {
         await repo.followUser(view.userId);
       }
+      if (mounted) ref.invalidate(followRevisionProvider);
       if (!mounted) return;
       setState(() {
         if (isFollowing) {
@@ -360,17 +361,17 @@ class _FollowPill extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: isFollowing
-              ? Colors.white.withValues(alpha: 0.06)
+              ? Colors.transparent
               : AppColors.eco,
           borderRadius: BorderRadius.circular(AppRadius.circle),
           border: Border.all(
             color: isFollowing
-                ? Colors.white.withValues(alpha: 0.15)
+                ? AppColors.eco
                 : Colors.transparent,
           ),
         ),
         child: Text(
-          isFollowing ? 'Following' : 'Follow',
+          isFollowing ? 'Unfollow' : 'Follow',
           style: TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.meta,

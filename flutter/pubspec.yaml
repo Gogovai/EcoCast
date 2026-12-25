@@ -125,6 +125,7 @@ flutter:
 
   assets:
     - assets/bible/engwebp_vpl.txt
+    - assets/bible/kjv_vpl.txt
     - assets/icons/google.svg
     - assets/icons/share/share_whatsapp.svg
     - assets/icons/share/share_whatsapp_business.svg

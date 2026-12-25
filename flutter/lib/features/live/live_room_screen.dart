@@ -902,7 +902,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     final liveKitRoomClosed = await _closeLiveKitRoom(roomId);
     if (!liveKitRoomClosed) {
       _toast(
-        'The room ended, but LiveKit could not confirm listener disconnection.',
+        'The room ended. Some listeners may take a moment to disconnect.',
       );
     }
     if (serverRecordingRecoveryNeeded) {
@@ -1009,22 +1009,35 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       if (status == LiveVoiceStatus.connected) {
         _audioReconnectTimer?.cancel();
         _audioReconnectAttempts = 0;
+        if (_voiceFailureMessage != null && mounted) {
+          setState(() => _voiceFailureMessage = null);
+        }
       }
       final room = _room;
       if (status == LiveVoiceStatus.error &&
           room != null &&
           _audioReconnectAttempts < 6 &&
-          _voice.listenerTransportInterrupted(room.id)) {
+          !((ref.read(liveVoiceProvider).error ?? '').startsWith('Microphone access')) &&
+          (_effectiveIsHost || _voice.listenerTransportInterrupted(room.id))) {
         const retryDelays = [1, 2, 4, 8, 8, 8];
         final delay = retryDelays[_audioReconnectAttempts++];
         _audioReconnectTimer?.cancel();
         _audioReconnectTimer = Timer(
           Duration(seconds: delay),
-          _recoverListenerAudio,
+          () {
+            if (!mounted || _roomEnded || _room?.id != room.id ||
+                ref.read(liveVoiceProvider).status != LiveVoiceStatus.error) return;
+            if (_effectiveIsHost) {
+              unawaited(_retryVoice());
+            } else {
+              _recoverListenerAudio();
+            }
+          },
         );
       }
     });
-    final audioError = _voiceFailureMessage ?? transportError;
+    final audioError = _voiceFailureMessage ?? (transportError == null ? null :
+      'Audio is unavailable. Please try again.');
     final room = _room;
     if (_failed) {
       return Scaffold(

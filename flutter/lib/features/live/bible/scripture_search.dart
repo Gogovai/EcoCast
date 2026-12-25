@@ -6,7 +6,10 @@ import 'bible_models.dart';
 
 // World English Bible, Protestant Edition (public domain), from eBible.org.
 class ScriptureIndex {
+  ScriptureIndex([this._asset='assets/bible/engwebp_vpl.txt']);
+  final String _asset;
   static final shared = ScriptureIndex();
+  static final kjv = ScriptureIndex('assets/bible/kjv_vpl.txt');
   final _text = <String, String>{};
   final _terms = <String, List<String>>{};
   Future<void>? _loading;
@@ -114,7 +117,7 @@ class ScriptureIndex {
   Future<void> _load() async {
     try {
       final content = await rootBundle.loadString(
-        'assets/bible/engwebp_vpl.txt',
+        _asset,
       );
       for (final line in content.split('\n')) {
         final first = line.indexOf(' '), second = line.indexOf(' ', first + 1);
@@ -123,6 +126,7 @@ class ScriptureIndex {
         final ref = '$name ${line.substring(first + 1, second)}';
         final verse = line.substring(second + 1).trim();
         _text[ref] = verse;
+        if (identical(this,kjv)) continue;
         for (final term in _tokens(verse)) {
           (_terms[term] ??= []).add(ref);
         }

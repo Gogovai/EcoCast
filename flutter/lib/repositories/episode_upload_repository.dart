@@ -649,8 +649,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
         .from('podcasts')
         .select('"Id","PublicId","Title"')
         .eq('CreatorId', _userId)
-        .order('"CreatedAt"', ascending: false)
-        .limit(20);
+        .order('"CreatedAt"', ascending: false);
     return rows.map((r) {
       return PodcastChoice(
         id: r['Id'] as String,

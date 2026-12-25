@@ -7,7 +7,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import 'admin_page_frame.dart';
 import '../../core/widgets/skeleton.dart';
-import '../../repositories/moderation_repository.dart' as moderation;
+import '../../repositories/content_report_repository.dart' show ContentReport, ReportStatus;
 import 'admin_provider.dart';
 import 'dmca/dmca_admin_page.dart';
 import 'moderation/content_moderation_admin_page.dart';
@@ -103,16 +103,20 @@ class _AdminModerationHubState extends ConsumerState<AdminModerationHub>
 /// TAB 1: Content Reports (Listener-reported content)
 /// ──────────────────────────────────────────────────────────────────────────────
 
+final adminOpenReportsProvider = FutureProvider.autoDispose<List<ContentReport>>(
+  (ref) => ref.watch(contentReportRepositoryProvider).listReports(openOnly:true,limit:100),
+);
+
 class _ContentReportsTab extends ConsumerWidget {
   const _ContentReportsTab();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final queueAsync = ref.watch(adminContentModerationQueueProvider);
+    final queueAsync = ref.watch(adminOpenReportsProvider);
 
     return RefreshIndicator(
-      onRefresh: () => ref.refresh(adminContentModerationQueueProvider.future),
+      onRefresh: () => ref.refresh(adminOpenReportsProvider.future),
       child: queueAsync.when(
         loading: () => _buildSkeleton(isDark),
         error: (_, _) => _buildError(isDark, ref),
@@ -164,7 +168,7 @@ class _ContentReportsTab extends ConsumerWidget {
           const SizedBox(height: AppSpacing.m),
           Center(
             child: FilledButton.icon(
-              onPressed: () => ref.invalidate(adminContentModerationQueueProvider),
+              onPressed: () => ref.invalidate(adminOpenReportsProvider),
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Retry'),
             ),
@@ -205,7 +209,7 @@ class _ContentReportsTab extends ConsumerWidget {
 
 class _ReportCard extends ConsumerWidget {
   const _ReportCard({required this.item, required this.isDark});
-  final moderation.ModerationItem item;
+  final ContentReport item;
   final bool isDark;
 
   @override
@@ -245,19 +249,19 @@ class _ReportCard extends ConsumerWidget {
                   ),
                 ),
               ),
-              _StatusChip(status: item.status, isDark: isDark),
+              Text(item.status == ReportStatus.underReview ? 'In review' : item.status.name,style:TextStyle(color:muted,fontSize:12)),
             ],
           ),
           const SizedBox(height: AppSpacing.s),
           Text(
-            item.title,
+            '${item.reason.name} · ${item.contentId}',
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
               fontSize: AppTypography.body,
               color: text,
             ),
           ),
-          if (item.submissionData['description'] != null) ...[
+          if (item.description != null) ...[
             const SizedBox(height: AppSpacing.s),
             Container(
               width: double.infinity,
@@ -269,7 +273,7 @@ class _ReportCard extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(AppRadius.l),
               ),
               child: Text(
-                '“${item.submissionData['description']}”',
+                '“${item.description}”',
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.meta,
@@ -283,19 +287,19 @@ class _ReportCard extends ConsumerWidget {
           AdminActionGroup(
             children: [
               OutlinedButton.icon(
-                onPressed: () => _dismiss(ref, item),
+                onPressed: () => _decide(ref, ReportStatus.dismissed),
                 icon: const Icon(Icons.clear_rounded, size: 16),
                 label: const Text('Dismiss'),
               ),
 
               FilledButton.icon(
-                onPressed: () => _resolve(ref, item),
+                onPressed: () => _decide(ref, ReportStatus.actionTaken),
                 icon: const Icon(Icons.check_rounded, size: 16),
                 label: const Text('Resolve'),
               ),
 
               OutlinedButton.icon(
-                onPressed: () => _escalate(ref, item),
+                onPressed: () => _decide(ref, ReportStatus.escalated),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.coral,
                 ),
@@ -309,103 +313,22 @@ class _ReportCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _dismiss(WidgetRef ref, moderation.ModerationItem item) async {
+  Future<void> _decide(WidgetRef ref, ReportStatus status) async {
     try {
-      await ref
-          .read(moderationRepositoryProvider)
-          .decideItem(
-            queueId: item.queueId,
-            decision: moderation.ModerationDecision.reject,
-            reason: 'Dismissed by admin',
-            reviewedBy: 'admin',
-          );
-      ref.invalidate(adminContentModerationQueueProvider);
-    } catch (e) {
+      await ref.read(contentReportRepositoryProvider).updateReport(
+        reportId: item.reportId, status: status,
+        actionTaken: status == ReportStatus.actionTaken ? 'Resolved' : status.name,
+      );
+      if (ref.context.mounted) ref.invalidate(adminOpenReportsProvider);
+    } catch (_) {
       if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
-      }
-    }
-  }
-
-  Future<void> _resolve(WidgetRef ref, moderation.ModerationItem item) async {
-    try {
-      await ref
-          .read(moderationRepositoryProvider)
-          .decideItem(
-            queueId: item.queueId,
-            decision: moderation.ModerationDecision.approve,
-            reason: 'Resolved by admin',
-            reviewedBy: 'admin',
-          );
-      ref.invalidate(adminContentModerationQueueProvider);
-    } catch (e) {
-      if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
-      }
-    }
-  }
-
-  Future<void> _escalate(WidgetRef ref, moderation.ModerationItem item) async {
-    try {
-      await ref
-          .read(moderationRepositoryProvider)
-          .decideItem(
-            queueId: item.queueId,
-            decision: moderation.ModerationDecision.requireChanges,
-            reason: 'Escalated for review',
-            reviewedBy: 'admin',
-          );
-      ref.invalidate(adminContentModerationQueueProvider);
-    } catch (e) {
-      if (ref.context.mounted) {
-        ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
+        ref.invalidate(adminOpenReportsProvider);
+        ScaffoldMessenger.of(ref.context).showSnackBar(
+          const SnackBar(content: Text('Could not update the report. Refresh and try again.')));
       }
     }
   }
 }
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status, required this.isDark});
-  final moderation.ModerationStatus status;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final (color, label) = switch (status) {
-      moderation.ModerationStatus.pending => (AppColors.warning, 'Pending'),
-      moderation.ModerationStatus.autoApproved => (AppColors.success, 'Auto-approved'),
-      moderation.ModerationStatus.underReview => (AppColors.info, 'Under Review'),
-      moderation.ModerationStatus.approved => (AppColors.success, 'Approved'),
-      moderation.ModerationStatus.rejected => (AppColors.coral, 'Rejected'),
-      moderation.ModerationStatus.requiresChanges => (AppColors.warning, 'Changes Required'),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s, vertical: AppSpacing.xxs),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppRadius.badge),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: AppTypography.fontFamily,
-          fontSize: AppTypography.micro,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
-/// ──────────────────────────────────────────────────────────────────────────────
-/// TAB 2: DMCA Notices
-/// ──────────────────────────────────────────────────────────────────────────────
 
 class _DMCAAdminTab extends ConsumerWidget {
   const _DMCAAdminTab();

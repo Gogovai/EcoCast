@@ -18,7 +18,8 @@ import '../../repositories/offline_cache_repository.dart';
 import '../home/home_provider.dart' as home;
 import '../discover/discover_provider.dart' as discover;
 import '../../data/ecocast.dart' show playEpisodeAndOpen;
-import '../../screens/main_shell.dart';
+import '../../repositories/episode_upload_repository.dart';
+import 'episode_upload_provider.dart';
 import 'studio_data.dart';
 import 'studio_provider.dart';
 
@@ -589,6 +590,81 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
 
   // ── Quick actions ─────────────────────────────────────────────────
 
+  Future<void> _managePodcasts() async {
+    final podcasts = ref.read(episodeUploadRepositoryProvider).getMyPodcasts();
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: FutureBuilder(
+          future: podcasts,
+          builder: (_, snapshot) {
+            if (snapshot.hasError) {
+              return ListTile(
+                title: const Text('Could not load podcasts'),
+                trailing: TextButton(
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    _managePodcasts();
+                  },
+                  child: const Text('Retry'),
+                ),
+              );
+            }
+            if (!snapshot.hasData) return const LinearProgressIndicator();
+            final shows = snapshot.requireData;
+            return ListView.builder(
+              shrinkWrap: true,
+              itemCount: shows.length + 1,
+              itemBuilder: (_, index) {
+                if (index == 0) {
+                  return ListTile(
+                    leading: const Icon(Icons.add_circle_outline),
+                    title: const Text('Create podcast'),
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      context.push(AppRoutes.podcastUpload);
+                    },
+                  );
+                }
+                final show = shows[index - 1];
+                return ListTile(
+                  leading: const Icon(Icons.podcasts),
+                  title: Text(
+                    show.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    context.push(
+                      AppRoutes.podcast.replaceFirst(
+                        ':id',
+                        show.publicId.toString(),
+                      ),
+                    );
+                  },
+                  trailing: IconButton(
+                    tooltip: 'Add episode',
+                    icon: const Icon(Icons.add_circle_outline),
+                    onPressed: () {
+                      Navigator.pop(sheet);
+                      ref
+                          .read(episodeUploadProvider.notifier)
+                          .selectPodcast(show.id);
+                      context.push(AppRoutes.episodeUpload);
+                    },
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildQuickActions(StudioState state, bool isDark) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -633,15 +709,13 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                     icon: Icons.live_tv_rounded,
                     label: 'Go\nLive',
                     color: AppColors.coralHot,
-                    onTap: () =>
-                        ref.read(mainShellTabProvider.notifier).switchTo(1),
+                    onTap: () => context.push(AppRoutes.live),
                   ),
                   _ActionTile(
                     icon: Icons.library_music_rounded,
                     label: 'Manage\nPodcasts',
                     color: AppColors.indigo,
-                    onTap: () =>
-                        ref.read(mainShellTabProvider.notifier).switchTo(3),
+                    onTap: _managePodcasts,
                   ),
                   _ActionTile(
                     icon: Icons.attach_money_rounded,

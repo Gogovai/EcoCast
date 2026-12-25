@@ -1,3 +1,4 @@
+import '../../core/widgets/follow_button.dart';
 import '../live/widgets/live_identity.dart';
 
 import 'package:ecocast/core/widgets/creator_check.dart';
@@ -8,7 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/app_routes.dart';
 import '../../data/ecocast.dart';
 import '../../features/home/home_data.dart';
-import '../../repositories/follow_repository.dart';
+
 import '../../repositories/podcast_repository.dart';
 import '../../responsive/responsive.dart';
 import '../../theme/app_theme.dart';
@@ -268,84 +269,9 @@ class _CreatorListCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 12),
-            CreatorFollowButton(
-              creatorId: creator.id,
-              verified: creator.verified,
-            ),
+            if (creator.userId.isNotEmpty)
+              FollowButton(userId: creator.userId,compact:true),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Per-creator Follow button — follows only the tapped creator. The card's
-/// outer tap still opens the creator's profile; this button's own gesture
-/// wins for taps on the button itself.
-class CreatorFollowButton extends ConsumerStatefulWidget {
-  const CreatorFollowButton({
-    super.key,
-    required this.creatorId,
-    required this.verified,
-  });
-
-  final int creatorId;
-  final bool verified;
-
-  @override
-  ConsumerState<CreatorFollowButton> createState() =>
-      _CreatorFollowButtonState();
-}
-
-class _CreatorFollowButtonState extends ConsumerState<CreatorFollowButton> {
-  bool? _following;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final repo = ref.read(followRepositoryProvider);
-    final value = await repo.isFollowing(widget.creatorId);
-    if (mounted) setState(() => _following = value);
-  }
-
-  Future<void> _toggle() async {
-    final repo = ref.read(followRepositoryProvider);
-    final next = _following != true;
-    setState(() => _following = next);
-    try {
-      if (next) {
-        await repo.follow(widget.creatorId);
-      } else {
-        await repo.unfollow(widget.creatorId);
-      }
-    } catch (_) {
-      if (mounted) setState(() => _following = !next);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final following = _following ?? false;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _following == null ? null : _toggle,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: following ? AppColors.purpleDark : AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          following ? 'Following' : 'Follow',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: following ? Colors.white : AppColors.textPrimary,
-          ),
         ),
       ),
     );

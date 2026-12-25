@@ -210,6 +210,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
       } else {
         await repo.unfollowUser(profile.userId);
       }
+      if (mounted) ref.invalidate(followRevisionProvider);
 
       // Re-read authoritative counts after the write. The button remains
       // optimistic, while the displayed totals are confirmed by the backend.

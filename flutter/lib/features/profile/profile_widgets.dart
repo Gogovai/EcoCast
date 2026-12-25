@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/animations/app_animations.dart';
 import '../../core/icons/icon_sizes.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_gradients.dart';
+
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
@@ -719,7 +719,7 @@ class ProfileFollowPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final label = following ? 'Following' : 'Follow';
+    final label = following ? 'Unfollow' : 'Follow';
 
     return Semantics(
       label: label,
@@ -733,8 +733,8 @@ class ProfileFollowPill extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            gradient: following ? null : AppGradients.primary,
-            color: following ? Colors.transparent : null,
+            gradient: null,
+            color: following ? Colors.transparent : AppColors.evergreen,
             borderRadius: BorderRadius.circular(AppRadius.thumb),
             border: Border.all(
               color: following
