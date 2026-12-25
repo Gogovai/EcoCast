@@ -238,6 +238,40 @@ class _FailedLiveVoiceNotifier extends LiveVoiceNotifier {
   }
 }
 
+class _InterruptedLiveVoiceNotifier extends LiveVoiceNotifier {
+  bool interrupted = false;
+  int connectAttempts = 0;
+
+  @override
+  LiveVoiceState build() => const LiveVoiceState();
+
+  void interrupt() {
+    interrupted = true;
+    state = const LiveVoiceState(status: LiveVoiceStatus.error, error: 'Offline');
+  }
+
+  @override
+  bool listenerTransportInterrupted(int roomId) => interrupted;
+
+  @override
+  Future<void> connect(
+    int roomId, {
+    required bool canPublish,
+    required AppUser user,
+    bool forceReconnect = false,
+  }) async {
+    connectAttempts++;
+    state = const LiveVoiceState(status: LiveVoiceStatus.connecting);
+    await Future<void>.value();
+    if (connectAttempts == 2) {
+      interrupt();
+      return;
+    }
+    interrupted = false;
+    state = const LiveVoiceState(status: LiveVoiceStatus.connected);
+  }
+}
+
 LiveRoom _room() => LiveRoom(
   id: 4242,
   title: 'Sunset Bible Study',
@@ -262,6 +296,7 @@ Future<void> _pumpRoom(
   int? roomId,
   LiveRoom? room,
   Size viewport = const Size(390, 844),
+  LiveVoiceNotifier? voice,
 }) async {
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1.0;
@@ -275,6 +310,7 @@ Future<void> _pumpRoom(
       liveCommentRepositoryProvider.overrideWithValue(comments),
       reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
       giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
+      if (voice != null) liveVoiceProvider.overrideWith(() => voice),
       currentUserProvider.overrideWithValue(
         const AppUser(
           id: 'user-1',
@@ -616,6 +652,29 @@ void main() {
     expect(find.text('Sunset Bible Study'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    await _unmount(tester);
+  });
+
+  testWidgets('listener retries again after the first recovery fails', (
+    tester,
+  ) async {
+    final voice = _InterruptedLiveVoiceNotifier();
+    await _pumpRoom(tester, repo: _FakeLiveRepository(), voice: voice);
+    expect(voice.connectAttempts, 1);
+
+    voice.interrupt();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(voice.connectAttempts, 2);
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(voice.connectAttempts, 3);
+    expect(find.text('Sunset Bible Study'), findsOneWidget);
+    expect(find.text('Retry audio'), findsNothing);
+    await tester.pump(const Duration(seconds: 8));
+    expect(voice.connectAttempts, 3);
     await _unmount(tester);
   });
 

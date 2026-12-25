@@ -57,7 +57,8 @@ class LiveRoomScreen extends ConsumerStatefulWidget {
   ConsumerState<LiveRoomScreen> createState() => _LiveRoomScreenState();
 }
 
-class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBindingObserver {
+class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
+    with WidgetsBindingObserver {
   static const _roomOperationTimeout = Duration(seconds: 20);
 
   LiveRoom? _resolvedRoom;
@@ -89,6 +90,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
   String _failureMessage = 'Could not connect to the live room.';
   Timer? _heartbeat;
   Timer? _audioReconnectTimer;
+  int _audioReconnectAttempts = 0;
   Timer? _sessionWarningTimer;
   Timer? _sessionEndTimer;
   bool _sessionWarningShown = false;
@@ -285,8 +287,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
       _membershipJoined = true;
     });
 
-    _startRoomSubscriptions(room);
     final voiceConnection = _connectVoice(room);
+    _startRoomSubscriptions(room);
     try {
       await ref.read(liveHostRepositoryProvider).cancelRequestToSpeak(room.id);
     } catch (error) {
@@ -421,8 +423,12 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
 
   void _recoverListenerAudio() {
     final room = _room;
-    if (mounted && room != null && _membershipJoined && !_roomEnded &&
-        !_effectiveIsHost && !_stageCanPublish &&
+    if (mounted &&
+        room != null &&
+        _membershipJoined &&
+        !_roomEnded &&
+        !_effectiveIsHost &&
+        !_stageCanPublish &&
         _voice.listenerTransportInterrupted(room.id)) {
       unawaited(_retryVoice());
     }
@@ -993,15 +999,26 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
 
   @override
   Widget build(BuildContext context) {
-    final transportError = ref.watch(liveVoiceProvider.select((voice) =>
-        voice.status == LiveVoiceStatus.error ? voice.error : null));
+    final transportError = ref.watch(
+      liveVoiceProvider.select(
+        (voice) => voice.status == LiveVoiceStatus.error ? voice.error : null,
+      ),
+    );
     ref.listen(liveVoiceProvider.select((voice) => voice.status), (_, status) {
+      if (status == LiveVoiceStatus.connected) {
+        _audioReconnectTimer?.cancel();
+        _audioReconnectAttempts = 0;
+      }
       final room = _room;
-      if (status == LiveVoiceStatus.error && room != null &&
+      if (status == LiveVoiceStatus.error &&
+          room != null &&
+          _audioReconnectAttempts < 6 &&
           _voice.listenerTransportInterrupted(room.id)) {
+        const retryDelays = [1, 2, 4, 8, 8, 8];
+        final delay = retryDelays[_audioReconnectAttempts++];
         _audioReconnectTimer?.cancel();
         _audioReconnectTimer = Timer(
-          const Duration(seconds: 1),
+          Duration(seconds: delay),
           _recoverListenerAudio,
         );
       }
