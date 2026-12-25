@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ecocast/core/theme/app_spacing.dart';
+import 'package:ecocast/core/widgets/skeleton.dart';
 import 'package:ecocast/features/podcast/episode_detail_page.dart';
 import 'package:ecocast/repositories/comment_repository.dart';
 
@@ -194,11 +195,11 @@ void main() {
       await tester.tap(_sendButton);
       await tester.pump();
 
-      // Pending state: spinner shows, draft stays, second tap is a no-op.
+      // Pending state: the skeleton shows, the draft stays, and taps are ignored.
       expect(
         find.descendant(
           of: _sendButton,
-          matching: find.byType(CircularProgressIndicator),
+          matching: find.byType(SkeletonBusy),
         ),
         findsOneWidget,
       );
