@@ -426,15 +426,17 @@ class _LivePageState extends ConsumerState<LivePage> {
                   children: [
                     const LiveDot(),
                     const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      '$roomCount ${roomCount == 1 ? 'room' : 'rooms'} live now',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontFamily,
-                        fontSize: AppTypography.meta,
-                        fontWeight: FontWeight.w600,
-                        color: isDark
-                            ? AppColors.darkTextSecondary
-                            : AppColors.lightTextSecondary,
+                    Flexible(
+                      child: Text(
+                        '$roomCount ${roomCount == 1 ? 'room' : 'rooms'} live now',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: AppTypography.meta,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? AppColors.darkTextSecondary
+                              : AppColors.lightTextSecondary,
+                        ),
                       ),
                     ),
                   ],
