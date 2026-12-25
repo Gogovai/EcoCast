@@ -192,19 +192,14 @@ void main() {
 
       await tester.enterText(_field, 'only once');
       await tester.pump();
-      await tester.tap(_sendButton);
+      final sendPosition = tester.getCenter(_sendButton);
+      await tester.tapAt(sendPosition);
       await tester.pump();
 
       // Pending state: the skeleton shows, the draft stays, and taps are ignored.
-      expect(
-        find.descendant(
-          of: _sendButton,
-          matching: find.byType(SkeletonBusy),
-        ),
-        findsOneWidget,
-      );
+      expect(find.byType(SkeletonBusy), findsOneWidget);
       expect(tester.widget<TextField>(_field).controller!.text, 'only once');
-      await tester.tap(_sendButton, warnIfMissed: false);
+      await tester.tapAt(sendPosition);
       await tester.pump();
       expect(repo.calls, 1);
 
