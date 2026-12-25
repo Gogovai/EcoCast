@@ -505,14 +505,13 @@ class _ModerationItemCard extends ConsumerWidget {
     try {
       await ref
           .read(moderationRepositoryProvider)
-          .claimItem(item.queueId, 'admin');
+          .claimItem(item.queueId);
       await ref
           .read(moderationRepositoryProvider)
           .decideItem(
             queueId: item.queueId,
             decision: ModerationDecision.approve,
             reason: 'Approved by admin',
-            reviewedBy: 'admin',
           );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
@@ -530,14 +529,13 @@ class _ModerationItemCard extends ConsumerWidget {
     try {
       await ref
           .read(moderationRepositoryProvider)
-          .claimItem(item.queueId, 'admin');
+          .claimItem(item.queueId);
       await ref
           .read(moderationRepositoryProvider)
           .decideItem(
             queueId: item.queueId,
             decision: ModerationDecision.reject,
             reason: reason,
-            reviewedBy: 'admin',
           );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {
@@ -555,14 +553,13 @@ class _ModerationItemCard extends ConsumerWidget {
     try {
       await ref
           .read(moderationRepositoryProvider)
-          .claimItem(item.queueId, 'admin');
+          .claimItem(item.queueId);
       await ref
           .read(moderationRepositoryProvider)
           .decideItem(
             queueId: item.queueId,
             decision: ModerationDecision.requireChanges,
             reason: reason,
-            reviewedBy: 'admin',
           );
       ref.invalidate(adminContentModerationQueueProvider);
     } catch (e) {

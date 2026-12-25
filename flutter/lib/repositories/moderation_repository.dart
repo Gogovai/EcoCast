@@ -80,12 +80,12 @@ class ModerationRepository {
   }
 
   /// Admin: Claim item for review
-  Future<ModerationItem> claimItem(String queueId, String reviewerId) async {
+  Future<ModerationItem> claimItem(String queueId, [String? reviewerId]) async {
     final response = await client
         .from('moderation_queue')
         .update({
           'status': 'under_review',
-          'assigned_to': reviewerId,
+          'assigned_to': client.auth.currentUser!.id,
           'updated_at': DateTime.now().toIso8601String(),
         })
         .eq('queue_id', queueId)
@@ -104,11 +104,11 @@ class ModerationRepository {
     String? reviewedBy,
   }) async {
     final updates = <String, dynamic>{
-      'decision': decision.name,
+      'decision': decision == ModerationDecision.requireChanges ? 'require_changes' : decision.name,
       'decision_reason': reason,
       'decision_notes': notes,
       'reviewed_at': DateTime.now().toIso8601String(),
-      'reviewed_by': reviewedBy,
+      'reviewed_by': client.auth.currentUser!.id,
       'updated_at': DateTime.now().toIso8601String(),
     };
 
@@ -241,7 +241,7 @@ class ModerationItem {
     id: json['id'] as int,
     queueId: json['queue_id'] as String,
     contentType: ModerationContentType.values.firstWhere(
-      (e) => e.name == json['content_type'],
+      (e) => e.name.toLowerCase() == json['content_type'].toString().replaceAll('_', '').toLowerCase(),
       orElse: () => ModerationContentType.podcast,
     ),
     contentId: json['content_id'] as String,
@@ -257,7 +257,7 @@ class ModerationItem {
         ? DateTime.parse(json['auto_screened_at'] as String)
         : null,
     status: ModerationStatus.values.firstWhere(
-      (e) => e.name == json['status'],
+      (e) => e.name.toLowerCase() == json['status'].toString().replaceAll('_', '').toLowerCase(),
       orElse: () => ModerationStatus.pending,
     ),
     priority: ModerationPriority.values.firstWhere(
@@ -271,7 +271,7 @@ class ModerationItem {
     reviewedBy: json['reviewed_by'] as String?,
     decision: json['decision'] != null
         ? ModerationDecision.values.firstWhere(
-            (e) => e.name == json['decision'],
+            (e) => e.name.toLowerCase() == json['decision'].toString().replaceAll('_', '').toLowerCase(),
             orElse: () => ModerationDecision.approve,
           )
         : null,

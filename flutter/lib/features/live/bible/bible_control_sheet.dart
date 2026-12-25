@@ -38,7 +38,7 @@ class _BibleControlSheet extends ConsumerStatefulWidget {
 
 class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
   final _searchController = TextEditingController();
-  String _selectedVersion = 'WEB';
+  String _selectedVersion = 'KJV';
   List<BibleVerse> _recentVerses = [];
   ScripturePassage? _searchResult;
   String? _searchError;
@@ -195,8 +195,28 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
     if (_searchResult == null) return;
     // Publish the scripture before dismissing the sheet so the room overlay
     // updates as the modal route is being removed.
-    ref.read(scriptureBroadcastProvider.notifier).broadcast(_searchResult!);
-    Navigator.of(context).pop();
+    _publish(_searchResult!);
+  }
+
+  bool _publishing = false;
+
+  Future<void> _publish(ScripturePassage passage) async {
+    if (_publishing) return;
+    _publishing = true;
+    try {
+      await ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not share this verse. Try again.')),
+        );
+      }
+    } finally {
+      _publishing = false;
+    }
   }
 
   // ── Quick access tap ─────────────────────────────────────────────
@@ -217,8 +237,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
       verseEnd: verse.verse,
       verses: [verse],
     );
-    ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
-    Navigator.of(context).pop();
+    _publish(passage);
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -261,7 +280,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
                 color: AppColors.textPrimary,
               ),
               decoration: InputDecoration(
-                hintText: 'Search reference (e.g., John 3:16)',
+                hintText: 'Reference or phrase',
                 hintStyle: const TextStyle(color: AppColors.textTertiary),
                 prefixIcon: const Icon(Icons.search, color: AppColors.textTertiary, size: 20),
                 suffixIcon: _searchController.text.isNotEmpty
@@ -281,7 +300,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
                 filled: true,
                 fillColor: AppColors.surfaceSubtle,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(26),
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
                 ),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -482,7 +501,7 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
                     backgroundColor: AppColors.amber,
                     foregroundColor: AppColors.onAccent,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(26),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),

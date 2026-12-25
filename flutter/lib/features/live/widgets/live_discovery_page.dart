@@ -26,6 +26,7 @@ import 'live_room_card.dart';
 /// Host ids the current listener follows — used to lift rooms hosted by
 /// creators the listener follows to the top of the feed (hidden when empty).
 final _followedCreatorIdsProvider = FutureProvider.autoDispose<Set<String>>((ref) async {
+  ref.watch(followRevisionProvider);
   final repo = ref.watch(followRepositoryProvider);
   try {
     final creators = await repo.getFollowing();

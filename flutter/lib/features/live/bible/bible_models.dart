@@ -1,8 +1,7 @@
 /// ═══════════════════════════════════════════════════════════════════════
 /// Bible data models for the Bible Control feature.
 ///
-/// Uses the Midvash Bible API (free, no auth required).
-/// Supports 5 versions: KJV, NKJV, NIV, NASB, NLT.
+/// Only advertise editions available in the offline library.
 /// ═══════════════════════════════════════════════════════════════════════
 library;
 
@@ -19,9 +18,7 @@ class BibleVersion {
   final String abbreviation;
 
   static const all = [
-    BibleVersion(id: 'web', name: 'World English Bible', abbreviation: 'WEB'),
     BibleVersion(id: 'kjv', name: 'King James Version', abbreviation: 'KJV'),
-    BibleVersion(id: 'bsb', name: 'Berean Standard Bible', abbreviation: 'BSB'),
   ];
 }
 

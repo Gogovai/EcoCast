@@ -214,6 +214,7 @@ class AdminFinancials {
 
 class WithdrawalItem {
   const WithdrawalItem({
+    this.currency = 'USD',
     required this.id,
     this.amount = 0,
     this.status = 'Pending',
@@ -233,8 +234,11 @@ class WithdrawalItem {
   final String? note;
   final String? reviewNote;
 
+  final String currency;
+
   factory WithdrawalItem.fromJson(Map<String, dynamic> json) =>
       WithdrawalItem(
+        currency: json['Currency'] as String? ?? 'USD',
         id: (json['Id'] as String?) ?? '',
         amount: ((json['Amount'] as num?) ?? 0).toDouble(),
         status: (json['Status'] as String?) ?? 'Pending',

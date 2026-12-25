@@ -344,6 +344,7 @@ enum WithdrawalStatus {
 /// A past withdrawal request.
 class WithdrawalRecord {
   const WithdrawalRecord({
+    this.currency = 'USD',
     required this.id,
     required this.amount,
     required this.method,
@@ -359,7 +360,10 @@ class WithdrawalRecord {
   final WithdrawalStatus status;
   final DateTime requestedAt;
 
-  String get amountLabel => '\$${amount.toStringAsFixed(2)}';
+  final String currency;
+  String get amountLabel => currency == 'USD'
+      ? '\$${amount.toStringAsFixed(2)}'
+      : '$currency ${amount.toStringAsFixed(2)}';
 }
 
 /// A withdrawal request payload.

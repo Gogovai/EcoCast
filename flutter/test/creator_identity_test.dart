@@ -74,10 +74,10 @@ void main() {
       );
       expect(find.text('43.4K Followers'), findsOneWidget);
       expect(find.text('@apostle'), findsNothing);
-      await tester.tap(find.text('FOLLOW'));
+      await tester.tap(find.text('Follow'));
       await tester.pumpAndSettle();
       expect(repo.ids, {'apostle'});
-      await tester.tap(find.text('FOLLOWING'));
+      await tester.tap(find.text('Unfollow'));
       await tester.pumpAndSettle();
       expect(repo.ids, isEmpty);
       expect(opened, isFalse);

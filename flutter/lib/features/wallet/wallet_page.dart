@@ -1084,6 +1084,11 @@ class _WalletPageState extends ConsumerState<WalletPage> {
   // ── Sheets ────────────────────────────────────────────────────────
 
   void _showWithdrawSheet(WalletBalance balance) {
+    if (balance.currency != 'GHS' || balance.available < 100) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
+        balance.currency != 'GHS' ? 'Withdrawals require a GHS wallet.' : 'Minimum withdrawal is GHS 100.')));
+      return;
+    }
     final methods = ref.read(walletProvider).methods;
     showModalBottomSheet(
       context: context,

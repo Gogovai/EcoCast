@@ -1,3 +1,4 @@
+import '../core/widgets/follow_button.dart';
 import 'package:ecocast/features/podcast/catalog_heart.dart';
 import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
@@ -244,10 +245,6 @@ class _PodcastHero extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.watch(podcastRepositoryProvider);
-    final following =
-        ref.watch(_isFollowingProvider(podcast.id)).value ?? false;
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: Column(
@@ -315,47 +312,14 @@ class _PodcastHero extends ConsumerWidget {
           const SizedBox(height: 24),
           Row(
             children: [
+              if (!(ref.watch(_canManagePodcastProvider(podcast.id)).value ?? false)) ...[
               Expanded(
-                child: GestureDetector(
-                  onTap: () async {
-                    await repo.toggleFollow(podcast.id);
-                    if (context.mounted) {
-                      ref.invalidate(_isFollowingProvider(podcast.id));
-                    }
-                  },
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: following ? AppColors.border : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          following ? Icons.check : Icons.add,
-                          size: 18,
-                          color: following
-                              ? AppColors.textPrimary
-                              : Colors.black,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          following ? 'Following' : 'Follow',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: following
-                                ? AppColors.textPrimary
-                                : Colors.black,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                child: podcast.creatorId.isEmpty
+                  ? FollowButton(podcastId: podcast.id, compact: true)
+                  : FollowButton(userId: podcast.creatorId, compact: true),
               ),
               const SizedBox(width: 12),
+              ],
               Expanded(
                 child: CatalogHeart(
                   item: podcast.id,
@@ -370,10 +334,6 @@ class _PodcastHero extends ConsumerWidget {
     );
   }
 }
-
-final _isFollowingProvider = FutureProvider.family<bool, int>((ref, id) {
-  return ref.watch(podcastRepositoryProvider).isFollowing(id);
-});
 
 class _StatBlock extends StatelessWidget {
   const _StatBlock({required this.value, required this.label});

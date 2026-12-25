@@ -87,12 +87,12 @@ class DmcaRepository {
     if (status == DmcaStatus.actionTaken) {
       updates['processed_at'] = DateTime.now().toIso8601String();
       updates['action_taken'] = actionTaken;
-      updates['processed_by'] = processedBy;
+      updates['processed_by'] = client.auth.currentUser!.id;
     }
 
     if (status == DmcaStatus.restored) {
       updates['restored_at'] = DateTime.now().toIso8601String();
-      updates['restored_by'] = processedBy;
+      updates['restored_by'] = client.auth.currentUser!.id;
     }
 
     final response = await client
@@ -134,14 +134,14 @@ class DmcaRepository {
   /// Admin: Restore content after counter-notification
   Future<DmcaNotice> restoreContent({
     required String noticeId,
-    required String restoredBy,
+    String? restoredBy,
   }) async {
     final response = await client
         .from('dmca_notices')
         .update({
           'status': 'restored',
           'restored_at': DateTime.now().toIso8601String(),
-          'restored_by': restoredBy,
+          'restored_by': client.auth.currentUser!.id,
           'updated_at': DateTime.now().toIso8601String(),
         })
         .eq('notice_id', noticeId)

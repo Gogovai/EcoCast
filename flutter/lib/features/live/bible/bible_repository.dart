@@ -43,11 +43,11 @@ class BibleRepository {
     final key = _verseKey(version, book, chapter, verse);
     if (_verseCache.containsKey(key)) return _verseCache[key];
 
-    if (version.toUpperCase() == 'WEB') {
-      final text = await ScriptureIndex.shared.verse('$book $chapter:$verse');
+    if (const {'WEB','KJV'}.contains(version.toUpperCase())) {
+      final text = await (version.toUpperCase() == 'KJV' ? ScriptureIndex.kjv : ScriptureIndex.shared).verse('$book $chapter:$verse');
       if (text == null || text.isEmpty) return null;
       return _verseCache[key] = BibleVerse(
-        version: 'WEB',
+        version: version.toUpperCase(),
         book: book,
         chapter: chapter,
         verse: verse,
@@ -244,7 +244,7 @@ class BibleRepository {
     final priorChapter = chapter > 1
         ? chapter - 1
         : BibleBook.all[bookIdx - 2].chapters;
-    if (version.toUpperCase() == 'WEB') {
+    if (const {'WEB','KJV'}.contains(version.toUpperCase())) {
       for (var n = 176; n >= 1; n--) {
         final found = await getVerse(
           version: version,

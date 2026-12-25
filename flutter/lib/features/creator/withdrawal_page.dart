@@ -51,10 +51,8 @@ class _WithdrawalPageState extends ConsumerState<WithdrawalPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(walletProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final text =
-        AppColors.textPrimary;
-    final muted =
-        AppColors.textSecondary;
+    final text = AppColors.textPrimary;
+    final muted = AppColors.textSecondary;
 
     return Center(
       child: ConstrainedBox(
@@ -166,7 +164,7 @@ class _BalanceCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '\$${balance.available.toStringAsFixed(2)}',
+            balance.availableLabel,
             style: const TextStyle(
               fontFamily: AppTypography.fontFamily,
               fontSize: 32,
@@ -193,12 +191,18 @@ class _BalanceCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.button),
               child: InkWell(
                 borderRadius: BorderRadius.circular(AppRadius.button),
-                onTap: onRequest,
+                onTap: balance.currency == 'GHS' && balance.available >= 100
+                    ? onRequest
+                    : null,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
-                  child: const Center(
+                  child: Center(
                     child: Text(
-                      'Request Withdrawal',
+                      balance.currency != 'GHS'
+                          ? 'GHS wallet required'
+                          : balance.available < 100
+                          ? 'Minimum withdrawal GHS 100'
+                          : 'Request Withdrawal',
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.bodyL,
@@ -233,11 +237,11 @@ class _HistoryRow extends StatelessWidget {
   final Color muted;
 
   static Color _statusColor(WithdrawalStatus status) => switch (status) {
-        WithdrawalStatus.pending => AppColors.gold,
-        WithdrawalStatus.processing => AppColors.sky,
-        WithdrawalStatus.completed => AppColors.eco,
-        WithdrawalStatus.failed => AppColors.coral,
-      };
+    WithdrawalStatus.pending => AppColors.gold,
+    WithdrawalStatus.processing => AppColors.sky,
+    WithdrawalStatus.completed => AppColors.eco,
+    WithdrawalStatus.failed => AppColors.coral,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -306,7 +310,7 @@ class _HistoryRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '\$${record.amount.toStringAsFixed(2)}',
+                record.amountLabel,
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.cardTitle,

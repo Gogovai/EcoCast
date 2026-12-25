@@ -50,7 +50,7 @@ class AppUser {
   ///
   /// This is the authoritative source for creator-only features — never gate
   /// those on a local boolean.
-  bool get isCreator => role == UserRole.creator;
+  bool get isCreator => role == UserRole.creator || role == UserRole.admin;
 
   /// Platform staff (admin / moderator) — granted by admins, gates the
   /// Administration panel and also retains access to creator tools.

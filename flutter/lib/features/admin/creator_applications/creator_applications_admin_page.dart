@@ -417,7 +417,7 @@ class _VerificationStatusChip extends StatelessWidget {
     final (color, label) = switch (status) {
       VerificationStatus.pending => (AppColors.textTertiary, 'Pending'),
       VerificationStatus.submitted => (AppColors.info, 'Submitted'),
-      VerificationStatus.approved => (AppColors.success, 'Verified'),
+      VerificationStatus.approved => (AppColors.success, 'Documents approved'),
       VerificationStatus.rejected => (AppColors.coral, 'Rejected'),
       VerificationStatus.expired => (AppColors.warning, 'Expired'),
     };

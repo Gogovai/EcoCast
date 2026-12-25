@@ -1,3 +1,4 @@
+import '../widgets/brand_logo.dart';
 import 'package:ecocast/features/live/widgets/live_identity.dart';
 
 import '../repositories/follow_repository.dart';
@@ -223,19 +224,7 @@ class _Header extends ConsumerWidget {
             Expanded(
               child: Row(
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: AppColors.evergreenSoft,
-                      borderRadius: BorderRadius.circular(AppRadius.m),
-                    ),
-                    child: const EcoCastIcon(
-                      EcoCastIconType.discover,
-                      size: 19,
-                      color: AppColors.evergreenBright,
-                    ),
-                  ),
+                  const BrandLogo(size: 34),
                   const SizedBox(width: 10),
                   Flexible(
                     child: FittedBox(
@@ -660,18 +649,8 @@ class _PodcastsGrid extends StatelessWidget {
         DiscoverySectionHeader(title: title, onSeeAll: onSeeAll),
         LayoutBuilder(
           builder: (context, constraints) {
-            final availableWidth = (constraints.maxWidth - 40)
-                .clamp(0.0, double.infinity)
-                .toDouble();
-            final columns = availableWidth >= 1050
-                ? 5
-                : availableWidth >= 760
-                ? 4
-                : availableWidth >= 500
-                ? 3
-                : 2;
-            final gap = 14.0;
-            final width = (availableWidth - gap * (columns - 1)) / columns;
+            const gap = 14.0;
+            final width = _discoveryCardWidth(constraints.maxWidth);
             return DiscoveryGrid(
               spacing: gap,
               runSpacing: 18,
@@ -815,12 +794,13 @@ final discoverFollowingProvider = FutureProvider.autoDispose<Set<String>>((
   ref,
 ) async {
   final viewer = ref.watch(currentUserProvider)?.id;
+  ref.watch(followRevisionProvider);
   final creators = await ref.watch(popularCreatorsProvider.future);
   return _readFollows(viewer, creators);
 });
 final _searchFollowing = FutureProvider.autoDispose
     .family<Set<String>, List<Creator>>(
-      (ref, list) => _readFollows(ref.watch(currentUserProvider)?.id, list),
+      (ref, list) {ref.watch(followRevisionProvider);return _readFollows(ref.watch(currentUserProvider)?.id, list);},
     );
 Future<Set<String>> _readFollows(String? viewer, List<Creator> creators) async {
   final ids = creators
@@ -881,6 +861,7 @@ class _CreatorsGrid extends ConsumerWidget {
     }).toList();
     if (filteredItems.isEmpty) return const SizedBox.shrink();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DiscoverySectionHeader(
           title: 'Creators to follow',
@@ -913,8 +894,9 @@ class _CreatorsGrid extends ConsumerWidget {
                 ),
             ];
             if (showAll)
-              return Wrap(spacing: gap, runSpacing: 18, children: tiles);
+              return Padding(padding: const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing: gap, runSpacing: 18, children: tiles));
             return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               scrollDirection: Axis.horizontal,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -967,6 +949,7 @@ class _DiscoverCreatorTileState extends ConsumerState<DiscoverCreatorTile> {
       } else {
         await repo.followUser(id);
       }
+      if (mounted) ref.invalidate(followRevisionProvider);
       if (!mounted) return;
       ref.invalidate(popularCreatorsProvider);
       ref.invalidate(discoverFollowingProvider);
@@ -1026,13 +1009,24 @@ class _CategoriesGrid extends StatelessWidget {
           builder: (context, constraints) => DiscoveryGrid(
             children: items
                 .map(
-                  (c) => DiscoveryCard(
-                    coverUrl: categoryPhotoUrl(c.slug, name: c.name),
-                    title: c.name,
-                    subtitle:
-                        '${c.podcastCount} show${c.podcastCount == 1 ? '' : 's'}',
-                    width: _discoveryCardWidth(constraints.maxWidth),
-                    onTap: () => context.push(AppRoutes.search, extra: c.name),
+                  (c) => SizedBox.square(
+                    dimension: _discoveryCardWidth(constraints.maxWidth),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Stack(fit: StackFit.expand, children: [
+                        AppNetworkImage(url: categoryPhotoUrl(c.slug, name: c.name), fit: BoxFit.cover),
+                        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+                          begin: Alignment.topCenter,end: Alignment.bottomCenter,
+                          colors: [Colors.transparent,Color(0xE6000000)],stops:[.25,1],
+                        ))),
+                        Positioned(left:12,right:12,bottom:12,child:Column(
+                          crossAxisAlignment:CrossAxisAlignment.start,children:[
+                            Text(c.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w700)),
+                            Text('${c.podcastCount} show${c.podcastCount == 1 ? '' : 's'}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:12)),
+                          ])),
+                        Material(color: Colors.transparent,child:InkWell(onTap:()=>context.push(AppRoutes.search,extra:c.name))),
+                      ]),
+                    ),
                   ),
                 )
                 .toList(),

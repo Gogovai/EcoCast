@@ -38,7 +38,9 @@ class AdminFinancialsPage extends ConsumerWidget {
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
+        ..showSnackBar(
+          SnackBar(content: Text('Something went wrong. Please try again.')),
+        );
     }
   }
 
@@ -118,7 +120,7 @@ class _FinancialsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = AppColors.textPrimary;
     final pending = financials.withdrawals
-        .where((w) => w.status == 'Pending')
+        .where((w) => w.status.toLowerCase() == 'pending')
         .toList();
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -218,7 +220,9 @@ class _MoneyCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.06) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -271,12 +275,14 @@ class _WithdrawalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = AppColors.textPrimary;
     final muted = AppColors.textSecondary;
-    final pending = withdrawal.status == 'Pending';
+    final pending = withdrawal.status.toLowerCase() == 'pending';
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.m),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.l),
       ),
       child: Row(
@@ -286,7 +292,7 @@ class _WithdrawalCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '\$${withdrawal.amount.toStringAsFixed(2)}',
+                  '${withdrawal.currency} ${withdrawal.amount.toStringAsFixed(2)}',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.bodyL,
@@ -295,7 +301,9 @@ class _WithdrawalCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  withdrawal.creatorEmail ?? withdrawal.creatorUsername ?? 'creator',
+                  withdrawal.creatorEmail ??
+                      withdrawal.creatorUsername ??
+                      'creator',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
                     fontSize: AppTypography.meta,
@@ -313,7 +321,10 @@ class _WithdrawalCard extends StatelessWidget {
               icon: Icon(Icons.close_rounded, color: AppColors.coral),
             ),
             IconButton(
-              onPressed: onApprove,
+              onPressed:
+                  withdrawal.currency == 'GHS' && withdrawal.amount >= 100
+                  ? onApprove
+                  : null,
               tooltip: 'Approve',
               icon: Icon(Icons.check_rounded, color: AppColors.eco),
             ),
@@ -331,9 +342,9 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (status) {
-      'Pending' => AppColors.amber,
-      'Approved' => AppColors.eco,
+    final color = switch (status.toLowerCase()) {
+      'pending' => AppColors.amber,
+      'approved' || 'completed' => AppColors.eco,
       _ => AppColors.coral,
     };
     return Container(

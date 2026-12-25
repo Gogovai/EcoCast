@@ -45,12 +45,12 @@ class DiscoveryGridMetrics {
 class DiscoveryCardDimensions {
   static const double cardWidth = 150;
   static const double coverSize = 150;
-  static const double metadataHeight = 136;
+  static const double metadataHeight = 96;
   static const double totalHeight = coverSize + metadataHeight;
   static const double radius = 14;
 
   /// Fixed heights for metadata lines to ensure consistent card sizing
-  static const double titleMaxLines = 2;
+  static const double titleMaxLines = 1;
   static const double subtitleMaxLines = 1;
   static const double metadataMaxLines = 1;
 }
@@ -164,10 +164,8 @@ class CreatorDiscoveryCard extends StatelessWidget {
               child: OutlinedButton(
                 onPressed: onFollow,
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: active ? accent : Colors.transparent,
-                  foregroundColor: active
-                      ? AppColors.background
-                      : AppColors.textPrimary,
+                  backgroundColor: active ? Colors.transparent : accent,
+                  foregroundColor: active ? accent : AppColors.background,
                   disabledForegroundColor: active
                       ? AppColors.background
                       : AppColors.textSecondary,
@@ -185,8 +183,8 @@ class CreatorDiscoveryCard extends StatelessWidget {
                       : following == null
                       ? '…'
                       : active
-                      ? 'FOLLOWING'
-                      : 'FOLLOW',
+                      ? 'Unfollow'
+                      : 'Follow',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -345,7 +343,7 @@ class DiscoveryCard extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text(
                             description!.trim(),
-                            maxLines: 2,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 11,
@@ -511,61 +509,75 @@ class EpisodeCard extends ConsumerWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  episode.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: compact ? 12 : AppTypography.cardTitle,
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                    color: AppColors.textPrimary,
-                    letterSpacing: AppTypography.trackingTightSmall,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                LiveIdentity(
-                  podcast?.creatorId ?? '',
-                  Text(
-                    podcast?.creator ?? 'Unknown creator',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: compact ? 10 : AppTypography.caption,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.textTertiary,
-                      height: 1.3,
+                SizedBox(
+                  height: compact
+                      ? null
+                      : DiscoveryCardDimensions.metadataHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 8),
+                        Text(
+                          episode.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: compact ? 12 : AppTypography.cardTitle,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                            color: AppColors.textPrimary,
+                            letterSpacing: AppTypography.trackingTightSmall,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        LiveIdentity(
+                          podcast?.creatorId ?? '',
+                          Text(
+                            podcast?.creator ?? 'Unknown creator',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: compact ? 10 : AppTypography.caption,
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.textTertiary,
+                              height: 1.3,
+                            ),
+                          ),
+                        ),
+                        if (!compact && hasProgress) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Text(
+                                _formatProgress(
+                                  progress!,
+                                  episode.durationSeconds ?? 0,
+                                ),
+                                style: TextStyle(
+                                  fontSize: AppTypography.micro,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.evergreen,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                durationText,
+                                style: TextStyle(
+                                  fontSize: AppTypography.micro,
+                                  fontWeight: FontWeight.w400,
+                                  color: AppColors.textTertiary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
-                if (!compact && hasProgress) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Text(
-                        _formatProgress(
-                          progress!,
-                          episode.durationSeconds ?? 0,
-                        ),
-                        style: TextStyle(
-                          fontSize: AppTypography.micro,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.evergreen,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        durationText,
-                        style: TextStyle(
-                          fontSize: AppTypography.micro,
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),
@@ -729,7 +741,7 @@ class PodcastCard extends StatelessWidget {
                       children: [
                         Text(
                           podcast.title,
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: AppTypography.cardTitle,
@@ -743,7 +755,7 @@ class PodcastCard extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text(
                             podcast.description.trim(),
-                            maxLines: 2,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 11,

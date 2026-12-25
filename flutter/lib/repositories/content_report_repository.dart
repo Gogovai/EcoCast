@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/supabase_config.dart';
 
 /// Repository for content reports (listener-reported content)
+String _dbName(Enum value) => value.name.replaceAllMapped(
+  RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
+
 class ContentReportRepository {
   ContentReportRepository(this._client);
   final SupabaseClient _client;
@@ -21,9 +24,9 @@ class ContentReportRepository {
 
     final response = await client.from('content_reports').insert({
       'reporter_id': userId,
-      'content_type': contentType.name,
+      'content_type': _dbName(contentType),
       'content_id': contentId,
-      'reason': reason.name,
+      'reason': _dbName(reason),
       'description': description,
       'status': 'pending',
     }).select().single();
@@ -48,6 +51,7 @@ class ContentReportRepository {
 
   /// Admin: List reports with filters
   Future<List<ContentReport>> listReports({
+    bool openOnly = false,
     ReportStatus? status,
     ReportContentType? contentType,
     ReportReason? reason,
@@ -56,9 +60,10 @@ class ContentReportRepository {
   }) async {
     var query = client.from('content_reports').select();
 
-    if (status != null) query = query.eq('status', status.name);
-    if (contentType != null) query = query.eq('content_type', contentType.name);
-    if (reason != null) query = query.eq('reason', reason.name);
+    if (openOnly) query = query.inFilter('status', ['pending','under_review','escalated']);
+    if (status != null) query = query.eq('status', _dbName(status));
+    if (contentType != null) query = query.eq('content_type', _dbName(contentType));
+    if (reason != null) query = query.eq('reason', _dbName(reason));
 
     final response = await query
         .order('created_at', ascending: false)
@@ -86,24 +91,25 @@ class ContentReportRepository {
     String? reviewedBy,
   }) async {
     final updates = <String, dynamic>{
-      'status': status.name,
+      'status': _dbName(status),
       'updated_at': DateTime.now().toIso8601String(),
     };
 
     if (status == ReportStatus.actionTaken || status == ReportStatus.dismissed) {
       updates['reviewed_at'] = DateTime.now().toIso8601String();
-      updates['reviewed_by'] = reviewedBy;
+      updates['reviewed_by'] = client.auth.currentUser!.id;
       updates['action_taken'] = actionTaken;
       if (actionDetails != null) updates['action_details'] = actionDetails;
-    } else if (status == ReportStatus.underReview) {
+    } else if (status == ReportStatus.underReview || status == ReportStatus.escalated) {
       updates['reviewed_at'] = DateTime.now().toIso8601String();
-      updates['reviewed_by'] = reviewedBy;
+      updates['reviewed_by'] = client.auth.currentUser!.id;
     }
 
     final response = await client
         .from('content_reports')
         .update(updates)
         .eq('report_id', reportId)
+        .inFilter('status', ['pending','under_review','escalated'])
         .select()
         .single();
 
@@ -119,7 +125,7 @@ class ContentReportRepository {
 
     final counts = <ReportStatus, int>{};
     for (final status in ReportStatus.values) {
-      counts[status] = response.where((s) => s == status.name).length;
+      counts[status] = response.where((s) => s == _dbName(status)).length;
     }
     return counts;
   }
@@ -164,17 +170,17 @@ class ContentReport {
     reportId: json['report_id'] as String,
     reporterId: json['reporter_id'] as String,
     contentType: ReportContentType.values.firstWhere(
-      (e) => e.name == json['content_type'],
+      (e) => _dbName(e) == json['content_type'],
       orElse: () => ReportContentType.podcast,
     ),
     contentId: json['content_id'] as String,
     reason: ReportReason.values.firstWhere(
-      (e) => e.name == json['reason'],
+      (e) => _dbName(e) == json['reason'],
       orElse: () => ReportReason.other,
     ),
     description: json['description'] as String?,
     status: ReportStatus.values.firstWhere(
-      (e) => e.name == json['status'],
+      (e) => _dbName(e) == json['status'],
       orElse: () => ReportStatus.pending,
     ),
     reviewedAt: json['reviewed_at'] != null

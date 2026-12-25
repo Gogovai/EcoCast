@@ -33,7 +33,7 @@ class BibleVerseShieldScreen extends ConsumerStatefulWidget {
 class _BibleVerseShieldScreenState
     extends ConsumerState<BibleVerseShieldScreen> {
   final _searchController = TextEditingController();
-  String _selectedVersion = 'WEB';
+  String _selectedVersion = 'KJV';
   final _speech = SpeechToText();
   Timer? _debounce;
   List<String> _matches = [];
@@ -302,6 +302,17 @@ class _BibleVerseShieldScreenState
     );
   }
 
+  bool _sharing = false;
+  Future<void> _shareAndClose(ScripturePassage passage) async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    final route = ModalRoute.of(context);
+    final ok = await _putOnScreen(passage);
+    if (!mounted) return;
+    setState(() => _sharing = false);
+    if (ok && route?.isCurrent == true) Navigator.pop(context);
+  }
+
   Future<bool> _putOnScreen(ScripturePassage passage) async {
     try {
       await ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
@@ -318,12 +329,6 @@ class _BibleVerseShieldScreenState
     }
     if (!mounted) return false;
     setState(() => _activePassage = passage);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${passage.reference} is now on screen'),
-        backgroundColor: CR.primary,
-      ),
-    );
     return true;
   }
 
@@ -412,7 +417,7 @@ class _BibleVerseShieldScreenState
                       child: Row(
                         children: [
                           const Icon(
-                            Icons.search,
+                            Icons.search_rounded,
                             size: 20,
                             color: CR.primaryText,
                           ),
@@ -420,9 +425,13 @@ class _BibleVerseShieldScreenState
                           Expanded(
                             child: TextField(
                               controller: _searchController,
+                              textInputAction: TextInputAction.search,
                               style: CR.body,
                               decoration: const InputDecoration(
-                                hintText: 'Reference or phrase, e.g. Mat 3 4',
+                                hintText: 'Mat 3 4 or a phrase',
+                                filled: false,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
                                 hintStyle: TextStyle(
                                   fontFamily: CR.font,
                                   fontSize: 14,
@@ -560,7 +569,7 @@ class _BibleVerseShieldScreenState
                     ..._suggested.asMap().entries.map((e) {
                       final i = e.key;
                       final verse = e.value;
-                      final isActive = active?.reference == verse.reference;
+                      final isActive = livePassage?.reference == verse.reference;
                       return Padding(
                         padding: EdgeInsets.only(
                           bottom: i < _suggested.length - 1 ? CR.sp3 : 0,
@@ -568,8 +577,7 @@ class _BibleVerseShieldScreenState
                         child: _SuggestedVerseCard(
                           passage: verse,
                           isActive: isActive,
-                          onSelect: () =>
-                              setState(() => _activePassage = verse),
+                          onSelect: () => _shareAndClose(verse),
                         ),
                       );
                     }),
@@ -598,12 +606,8 @@ class _BibleVerseShieldScreenState
                 expand: true,
                 height: 48,
                 fontSize: 14,
-                onPressed: active == null
-                    ? null
-                    : () async {
-                        if (await _putOnScreen(active) && context.mounted)
-                          Navigator.pop(context);
-                      },
+                onPressed: active == null || _sharing || _searching
+                    ? null : () => _shareAndClose(active),
                 semanticLabel: active != null
                     ? 'Display ${active.reference} in the live room'
                     : 'Select a verse to display',

@@ -465,7 +465,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
         .delete()
         .eq('PublicId', int.tryParse(podcastId) ?? -1)
         .eq('CreatorId', _userId)
-        .select('"PublicId"');
+        .select('"PublicId"').single();
 
     final removals = <String, Set<String>>{
       'covers': <String>{},
@@ -485,7 +485,10 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
           ? uri.path.split(signedMarker).last
           : null;
       if (path != null && path.isNotEmpty) {
-        removals[bucket]!.add(Uri.decodeComponent(path.split('?').first));
+        final key = Uri.decodeComponent(path.split('?').first);
+        if (key.startsWith('$_userId/') && !key.split('/').contains('..')) {
+          removals[bucket]!.add(key);
+        }
       }
     }
 

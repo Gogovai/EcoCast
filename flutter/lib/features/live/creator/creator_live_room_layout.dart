@@ -418,23 +418,21 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         var recordingDurationSeconds = elapsed;
         try {
           if (client == null) throw StateError('Supabase unavailable');
-          final response = await client.functions.invoke(
-            'livekit-room-recording',
-            body: {'action': 'stop', 'room_id': widget.room.id},
-          );
-          final data = response.data;
-          // A 202 response includes a reserved path, not yet a playable file.
-          // Keep recording controls active until Storage upload completes.
+          dynamic data;
+          for (var attempt = 0; attempt < 6; attempt++) {
+            final response = await client.functions.invoke(
+              'livekit-room-recording',
+              body: {'action': 'stop', 'room_id': widget.room.id},
+            );
+            data = response.data;
+            if (data is! Map || data['pending'] != true) break;
+            if (!mounted) return;
+            await Future<void>.delayed(const Duration(seconds: 2));
+          }
           if (data is Map && data['pending'] == true) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Recording is still uploading. Tap Stop Recording again to finish saving.',
-                  ),
-                ),
-              );
-            }
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Still saving. Try again shortly.')),
+            );
             return;
           }
           if (data is! Map || data['ok'] != true) {
@@ -465,7 +463,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  'Could not finish mixed recording. Check LiveKit Egress and retry End Recording.',
+                  'Recording could not be saved. Try again.',
                 ),
               ),
             );
@@ -516,7 +514,14 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     // Prefer LiveKit Egress: it mixes the host, stage speakers and published
     // background-music track into one server-side audio file.
     var serverStarted = false;
-    Object? serverStartError;
+    final voice = ref.read(liveVoiceProvider);
+    if (voice.status != LiveVoiceStatus.connected ||
+        (!voice.localAudioPublished && !voice.remoteAudioPlaying)) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Connect audio and unmute a speaker before recording.')),
+      );
+      return;
+    }
     if (client != null) {
       try {
         final response = await client.functions.invoke(
@@ -529,7 +534,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           throw StateError('LiveKit server recording did not start');
         }
       } catch (e) {
-        serverStartError = e;
+
         debugPrint('[creator_live] server recording start failed: $e');
       }
     }
@@ -538,13 +543,11 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       // Production recordings must include the whole room mix (host, guests,
       // and published music). Never silently save a microphone-only substitute.
       if (mounted) {
-        final detail = serverStartError?.toString();
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              detail == null || detail.isEmpty
-                  ? 'Mixed recording could not start. Check the LiveKit Egress service and storage configuration, then try again.'
-                  : 'Mixed recording could not start: $detail',
+              'Recording could not start. Try again.',
             ),
             duration: const Duration(seconds: 8),
           ),
@@ -572,7 +575,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Could not start recording: LiveKit room unavailable.',
+                'Recording is unavailable. Try again.',
               ),
             ),
           );
