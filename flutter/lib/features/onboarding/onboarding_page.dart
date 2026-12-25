@@ -46,7 +46,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       icon: Icons.headphones_rounded,
       title: 'A world of podcasts',
       body:
-          'Stream millions of episodes, follow the shows you love and '
+          'Follow your favorite shows and '
           'pick up right where you left off.',
     ),
     _OnboardingSlide(
@@ -57,11 +57,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           'audience in real time.',
     ),
     _OnboardingSlide(
-      icon: Icons.card_giftcard_rounded,
-      title: 'Support the creators',
-      body:
-          'Send gifts, join fan clubs and help the creators you love keep '
-          'creating.',
+      icon: Icons.playlist_add_rounded,
+      title: 'Build your library',
+      body: 'Save episodes and organize them into playlists.',
     ),
   ];
 

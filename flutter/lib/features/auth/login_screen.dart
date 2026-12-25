@@ -89,7 +89,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       backgroundColor: AuthT.bg,
       body: SafeArea(
         child: Align(
-          alignment: Alignment.topCenter,
+          alignment: MediaQuery.sizeOf(context).width >= 700
+              ? Alignment.center
+              : Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 408),
             child: SingleChildScrollView(
@@ -129,6 +131,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _emailController,
+                    autofillHints: const [AutofillHints.email],
+                    textInputAction: TextInputAction.next,
                     keyboardType: TextInputType.emailAddress,
                     style: AuthT.inputText,
                     decoration: AuthT.inputDec(hint: 'alex@example.com'),
@@ -139,10 +143,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _passwordController,
+                    autofillHints: const [AutofillHints.password],
                     obscureText: _obscurePassword,
                     style: AuthT.inputText,
                     decoration: AuthT.inputDec(hint: 'Your password').copyWith(
                       suffixIcon: IconButton(
+                        tooltip: _obscurePassword
+                            ? 'Show password'
+                            : 'Hide password',
                         icon: Icon(
                           _obscurePassword
                               ? Icons.visibility_off

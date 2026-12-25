@@ -15,7 +15,7 @@ abstract final class AuthT {
   static const primaryText = AppColors.evergreenBright;
   static const textPrimary = Colors.white;
   static const textSecondary = Color(0xFFA0A0A0);
-  static const textTertiary = Color(0xFF707070);
+  static const textTertiary = Color(0xFFA2ACBF);
   static const error = AppColors.coral;
   static const googleBg = Color(0xFF2A2A2A);
 
@@ -97,6 +97,8 @@ abstract final class AuthT {
 
   static InputDecoration inputDec({String? hint}) => InputDecoration(
     isDense: true,
+    constraints: const BoxConstraints(minHeight: 46),
+    suffixIconConstraints: const BoxConstraints.tightFor(width: 46, height: 46),
     hintText: hint,
     hintStyle: placeholder,
     filled: true,

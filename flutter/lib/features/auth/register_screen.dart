@@ -81,7 +81,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       backgroundColor: AuthT.bg,
       body: SafeArea(
         child: Align(
-          alignment: Alignment.topCenter,
+          alignment: MediaQuery.sizeOf(context).width >= 700
+              ? Alignment.center
+              : Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 408),
             child: SingleChildScrollView(
@@ -121,6 +123,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _nameController,
+                    autofillHints: const [AutofillHints.name],
+                    textInputAction: TextInputAction.next,
                     style: AuthT.inputText,
                     decoration: AuthT.inputDec(hint: 'Alex Rivera'),
                   ),
@@ -130,6 +134,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _emailController,
+                    autofillHints: const [AutofillHints.email],
+                    textInputAction: TextInputAction.next,
                     keyboardType: TextInputType.emailAddress,
                     style: AuthT.inputText,
                     decoration: AuthT.inputDec(hint: 'alex@example.com'),
@@ -140,11 +146,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _passwordController,
+                    autofillHints: const [AutofillHints.newPassword],
                     obscureText: _obscurePassword,
                     style: AuthT.inputText,
                     decoration: AuthT.inputDec(hint: 'At least 8 characters')
                         .copyWith(
                           suffixIcon: IconButton(
+                            tooltip: _obscurePassword
+                                ? 'Show password'
+                                : 'Hide password',
                             icon: Icon(
                               _obscurePassword
                                   ? Icons.visibility_off
