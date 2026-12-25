@@ -885,9 +885,12 @@ class _CreatorsGrid extends ConsumerWidget {
                         (constraints.maxWidth < 600 ? 160 : 214))
                     .floor()
                     .clamp(2, 8);
-            final width = ((constraints.maxWidth + gap) / columns - gap)
-                .clamp(90.0, 232.0)
-                .toDouble();
+            final width =
+                (filteredItems.length == 1
+                        ? constraints.maxWidth
+                        : (constraints.maxWidth + gap) / columns - gap)
+                    .clamp(90.0, 232.0)
+                    .toDouble();
             final tiles = [
               for (final c in filteredItems)
                 DiscoverCreatorTile(
