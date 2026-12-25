@@ -12,7 +12,6 @@ import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import 'ecocast_icon.dart';
 
 class FollowButton extends ConsumerStatefulWidget {
   const FollowButton({
@@ -42,6 +41,7 @@ class FollowButton extends ConsumerStatefulWidget {
 class _FollowButtonState extends ConsumerState<FollowButton> {
   int _loadGeneration = 0;
   bool? _following;
+  bool _loadFailed = false;
   bool _busy = false;
   StreamSubscription<bool>? _statusSubscription;
 
@@ -76,6 +76,7 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
 
   Future<void> _load() async {
     final generation = ++_loadGeneration;
+    _loadFailed = false;
     final repo = ref.read(followRepositoryProvider);
     try {
       final adapterId = _adapterPodcastId;
@@ -95,7 +96,7 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
         });
     } catch (_) {
       if (mounted && generation == _loadGeneration && !_busy)
-        setState(() => _following ??= false);
+        setState(() => _loadFailed = true);
     }
   }
 
@@ -159,7 +160,25 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
     final following = _value;
     final height = widget.compact ? 38.0 : 44.0;
     final minWidth = widget.compact ? 78.0 : 88.0;
-    final foreground = following ? AppColors.textPrimary : Colors.white;
+    if (_managed && _loadFailed) {
+      return TextButton(
+        onPressed: () {
+          setState(() => _loadFailed = false);
+          _load();
+        },
+        child: const Text('Retry'),
+      );
+    }
+    if (_managed && _following == null) {
+      return SkeletonBlock(
+        width: minWidth,
+        height: height,
+        radius: AppRadius.button,
+      );
+    }
+    final foreground = following
+        ? AppColors.evergreenBright
+        : AppColors.background;
     return Semantics(
       label: following ? 'Unfollow' : 'Follow',
       button: true,
@@ -197,14 +216,6 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
                       key: ValueKey(following),
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (following) ...[
-                          EcoCastIcon(
-                            EcoCastIconType.check,
-                            size: 15,
-                            color: AppColors.evergreenBright,
-                          ),
-                          const SizedBox(width: AppSpacing.xsPlus),
-                        ],
                         Text(
                           following ? 'Unfollow' : 'Follow',
                           style: TextStyle(

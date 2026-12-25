@@ -1,4 +1,5 @@
 import '../core/widgets/follow_button.dart';
+
 import 'package:ecocast/features/podcast/catalog_heart.dart';
 import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
@@ -310,24 +311,35 @@ class _PodcastHero extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 24),
-          Row(
-            children: [
-              if (!(ref.watch(_canManagePodcastProvider(podcast.id)).value ?? false)) ...[
-              Expanded(
-                child: podcast.creatorId.isEmpty
-                  ? FollowButton(podcastId: podcast.id, compact: true)
-                  : FollowButton(userId: podcast.creatorId, compact: true),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Row(
+                children: [
+                  if (!(ref
+                          .watch(_canManagePodcastProvider(podcast.id))
+                          .value ??
+                      false)) ...[
+                    Expanded(
+                      child: podcast.creatorId.isEmpty
+                          ? FollowButton(podcastId: podcast.id, compact: true)
+                          : FollowButton(
+                              userId: podcast.creatorId,
+                              compact: true,
+                            ),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: CatalogHeart(
+                      item: podcast.id,
+                      kind: 'podcast',
+                      label: true,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: CatalogHeart(
-                  item: podcast.id,
-                  kind: 'podcast',
-                  label: true,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
