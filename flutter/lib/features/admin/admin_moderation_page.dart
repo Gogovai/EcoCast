@@ -32,7 +32,7 @@ class AdminModerationPage extends ConsumerWidget {
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ..showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
     }
   }
 

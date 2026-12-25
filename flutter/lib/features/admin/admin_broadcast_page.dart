@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -31,7 +33,7 @@ class AdminBroadcastPage extends ConsumerWidget {
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ..showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
     }
   }
 
@@ -80,7 +82,7 @@ class AdminBroadcastPage extends ConsumerWidget {
           else if (announcementsAsync.isLoading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: AppSpacing.m),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: Center(child: SkeletonBusy()),
             )
           else if (announcementsAsync.value?.isEmpty ?? true)
             Padding(
@@ -123,7 +125,7 @@ class AdminBroadcastPage extends ConsumerWidget {
           else if (bannersAsync.isLoading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: AppSpacing.m),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: Center(child: SkeletonBusy()),
             )
           else if (bannersAsync.value?.isEmpty ?? true)
             Padding(
@@ -258,7 +260,7 @@ class _AnnouncementComposerState extends ConsumerState<_AnnouncementComposer> {
                   ? const SizedBox(
                       width: 14,
                       height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: SkeletonBusy(),
                     )
                   : const Icon(Icons.campaign_rounded, size: 18),
               label: const Text('Broadcast'),

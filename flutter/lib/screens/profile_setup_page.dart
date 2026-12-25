@@ -1,3 +1,5 @@
+import '../core/widgets/skeleton.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -80,7 +82,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not adjust profile image: $error')),
+        SnackBar(content: Text('Something went wrong. Please try again.')),
       );
     }
   }
@@ -102,7 +104,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save profile: $e')),
+          SnackBar(content: Text('Something went wrong. Please try again.')),
         );
       }
     } finally {
@@ -209,10 +211,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.onAccent,
-                          ),
+                          child: SkeletonBusy(),
                         )
                       : Text(
                           _step == 2 ? 'Get Started' : 'Continue',

@@ -116,7 +116,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not load this episode: $error')),
+        SnackBar(content: Text('Something went wrong. Please try again.')),
       );
     }
   }

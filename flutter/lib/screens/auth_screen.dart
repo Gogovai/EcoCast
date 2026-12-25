@@ -1,3 +1,5 @@
+import '../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -417,10 +419,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.onAccent,
-                                ),
+                                child: SkeletonBusy(),
                               )
                             : Text(
                                 isSignIn ? 'Sign In' : 'Create Account',

@@ -1029,10 +1029,7 @@ class _CreatorVerificationPageState
                               const SizedBox(
                                 width: 12,
                                 height: 12,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.indigo,
-                                ),
+                                child: SkeletonBusy(),
                               )
                             else
                               const Icon(Icons.upload_rounded, size: 13, color: AppColors.indigo),
@@ -1140,10 +1137,7 @@ class _CreatorVerificationPageState
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
+                            child: SkeletonBusy(),
                           )
                         : Text(
                             _verification?.hasDocument('selfie') ?? false

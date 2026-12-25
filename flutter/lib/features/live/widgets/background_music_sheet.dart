@@ -1,3 +1,5 @@
+import '../../../core/widgets/skeleton.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -158,10 +160,8 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   };
 
   String _friendlyError(Object error) {
-    final message = error.toString().replaceFirst('Bad state: ', '');
-    return message.isEmpty
-        ? 'Could not upload that track. Please try again.'
-        : message;
+    debugPrint('[live_room] action failed: $error');
+    return 'Something went wrong. Please try again.';
   }
 
   void _toast(String message) {
@@ -446,10 +446,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                               ? const SizedBox(
                                   width: 14,
                                   height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: CR.primaryText,
-                                  ),
+                                  child: SkeletonBusy(),
                                 )
                               : const Icon(
                                   Icons.upload_rounded,
@@ -516,9 +513,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         const Text(
-                          'The file is saved, but the LiveKit audio publisher '
-                          'has not confirmed playback. Retry the same track '
-                          'after the audio worker is available.',
+                          'Something went wrong. Please try again.',
                           style: TextStyle(color: AppColors.onImageSecondary),
                         ),
                         const SizedBox(height: AppSpacing.s),

@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -498,7 +500,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 return const Padding(
                   padding: EdgeInsets.all(AppSpacing.xl),
                   child: Center(
-                    child: CircularProgressIndicator(color: AppColors.eco),
+                    child: SkeletonBusy(),
                   ),
                 );
               }
@@ -1916,7 +1918,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             const _SectionSkeleton(rows: 3)
           else if (downloads.error != null)
             _ErrorRetry(
-              message: downloads.error!,
+              message: 'Something went wrong. Please try again.',
               onRetry: () {
                 ref.read(downloadsProvider.notifier).refresh();
               },
@@ -2028,7 +2030,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             const _SectionSkeleton(rows: 4)
           else if (_history.error != null && !_historyOffline)
             _ErrorRetry(
-              message: _history.error!,
+              message: 'Something went wrong. Please try again.',
               onRetry: _loadAll,
               muted: muted,
             )
@@ -2929,10 +2931,7 @@ class _RemoveButton extends StatelessWidget {
           child: busy
               ? const Padding(
                   padding: EdgeInsets.all(7),
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.coral,
-                  ),
+                  child: SkeletonBusy(),
                 )
               : const Icon(
                   Icons.download_done_rounded,

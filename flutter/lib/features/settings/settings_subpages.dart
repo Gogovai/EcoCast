@@ -288,10 +288,7 @@ class _SecurityPageState extends ConsumerState<SecurityPage> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.coral,
-                      ),
+                      child: SkeletonBusy(),
                     )
                   : const Icon(Icons.chevron_right_rounded),
               onTap: _busy ? null : _logoutAllDevices,
@@ -396,10 +393,7 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.indigo,
-                      ),
+                      child: SkeletonBusy(),
                     )
                   : const Icon(Icons.chevron_right_rounded),
               onTap: _exporting ? null : _export,

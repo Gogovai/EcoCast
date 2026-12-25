@@ -1,3 +1,5 @@
+import '../core/widgets/skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -166,7 +168,7 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to resend: $e')),
+          SnackBar(content: Text('Something went wrong. Please try again.')),
         );
       }
     }
@@ -333,10 +335,7 @@ class _EmailVerificationPageState extends ConsumerState<EmailVerificationPage>
                           ? const SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.onAccent,
-                              ),
+                              child: SkeletonBusy(),
                             )
                           : const Text(
                               'Verify',

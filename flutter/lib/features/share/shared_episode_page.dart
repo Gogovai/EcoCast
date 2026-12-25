@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -58,7 +60,7 @@ class SharedEpisodePage extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: episode.when(
-            loading: () => const CircularProgressIndicator(),
+            loading: () => const SkeletonBusy(),
             error: (_, _) => _Message(
               message: 'Could not load this episode. Check your connection.',
               onRetry: () => ref.invalidate(sharedEpisodeProvider(publicId)),

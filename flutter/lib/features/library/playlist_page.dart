@@ -1231,10 +1231,7 @@ class _PlaylistFormSheetState extends State<PlaylistFormSheet> {
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
+                          child: SkeletonBusy(),
                         )
                       : Text(
                           widget.playlist == null ? 'Create Playlist' : 'Save',

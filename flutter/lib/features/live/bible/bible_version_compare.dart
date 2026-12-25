@@ -1,3 +1,5 @@
+import '../../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -121,10 +123,7 @@ class _BibleVersionCompareSheetState
           Expanded(
             child: _loading
                 ? const Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.amber,
-                      strokeWidth: 2,
-                    ),
+                    child: SkeletonBusy(),
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.all(20),

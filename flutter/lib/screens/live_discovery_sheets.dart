@@ -1,3 +1,5 @@
+import '../core/widgets/skeleton.dart';
+
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -384,10 +386,7 @@ class _GoLiveSheetState extends State<GoLiveSheet> {
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
+                            child: SkeletonBusy(),
                           )
                         : const Text(
                             'Go Live',

@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'dart:typed_data';
 
 import 'package:crop_your_image/crop_your_image.dart';
@@ -57,7 +59,7 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
                     baseColor: Colors.black,
                     maskColor: Colors.black54,
                     progressIndicator: const Center(
-                      child: CircularProgressIndicator(),
+                      child: SkeletonBusy(),
                     ),
                     onCropped: (result) {
                       if (!mounted) return;
@@ -116,7 +118,7 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: SkeletonBusy(),
                             )
                           : const Icon(Icons.crop),
                       label: Text(_cropping ? 'Processing…' : 'Use photo'),

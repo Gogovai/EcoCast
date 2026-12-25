@@ -1,5 +1,9 @@
 library;
 
+import '../../core/widgets/skeleton.dart';
+
+
+
 /// Bottom sheets for the Wallet — withdraw, buy coins, payout methods.
 /// Premium glass design matching the gift sheet.
 
@@ -307,7 +311,7 @@ Future<void> _submit() async {
                         ? const SizedBox(
                             width: 22,
                             height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                            child: SkeletonBusy(),
                           )
                         : Text(
                             _valid ? 'Withdraw \$${_amount.toStringAsFixed(2)}' : 'Enter an amount',
@@ -715,7 +719,7 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
               : const SizedBox(
                   width: 44,
                   height: 44,
-                  child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.gold),
+                  child: SkeletonBusy(),
                 ),
           const SizedBox(height: AppSpacing.m),
           Text(
@@ -1030,7 +1034,7 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                             ? const SizedBox(
                                 width: 22,
                                 height: 22,
-                                child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black),
+                                child: SkeletonBusy(),
                               )
                             : Text(
                                 _buyLabel,

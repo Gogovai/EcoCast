@@ -661,10 +661,7 @@ class _PodcastLoading extends StatelessWidget {
           const SizedBox(
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.evergreen,
-            ),
+            child: SkeletonBusy(),
           ),
           const SizedBox(width: 12),
           Text(

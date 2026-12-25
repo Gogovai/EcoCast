@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -370,10 +372,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   ? const SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Color(0xFF000000),
-                      ),
+                      child: SkeletonBusy(),
                     )
                   : const Text(
                       'Sign In',

@@ -1,3 +1,5 @@
+import '../../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -521,7 +523,7 @@ class CRButton extends StatelessWidget {
               SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+                child: SkeletonBusy(),
               ),
               const SizedBox(width: 8),
             ] else if (icon != null && !iconTrailing) ...[

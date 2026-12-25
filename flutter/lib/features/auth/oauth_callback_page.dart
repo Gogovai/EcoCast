@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -71,10 +73,7 @@ class _OAuthCallbackPageState extends ConsumerState<OAuthCallbackPage> {
         const SizedBox(
           width: 24,
           height: 24,
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: AppColors.amber,
-          ),
+          child: SkeletonBusy(),
         ),
       ],
     );

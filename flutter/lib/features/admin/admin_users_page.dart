@@ -55,7 +55,7 @@ class _AdminUsersPageState extends ConsumerState<AdminUsersPage> {
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ..showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
     }
   }
 
@@ -164,7 +164,7 @@ class _AdminUsersPageState extends ConsumerState<AdminUsersPage> {
           usersAsync.when(
             loading: () => const Padding(
               padding: EdgeInsets.symmetric(vertical: AppSpacing.m),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: Center(child: SkeletonBusy()),
             ),
             error: (_, _) => _InlineError(
               isDark: isDark,

@@ -1,3 +1,5 @@
+import 'skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -93,7 +95,7 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
             child: AnimatedSwitcher(
               duration: AppAnimations.toggle,
               child: _busy
-                  ? SizedBox(key: const ValueKey('busy'), width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 1.8, color: foreground))
+                  ? SizedBox(key: const ValueKey('busy'), width: 16, height: 16, child: SkeletonBusy())
                   : Row(key: ValueKey(following), mainAxisSize: MainAxisSize.min, children: [
                       if (following) ...[EcoCastIcon(EcoCastIconType.check, size: 15, color: AppColors.evergreenBright), const SizedBox(width: AppSpacing.xsPlus)],
                       Text(following ? 'Following' : 'Follow', style: TextStyle(fontFamily: AppTypography.fontFamily, fontSize: AppTypography.meta, fontWeight: FontWeight.w700, color: foreground)),

@@ -261,7 +261,9 @@ class SupabaseLiveRepository implements LiveRepository {
   @override
   Stream<String?> roomStatusStream(int roomId) {
     final c = StreamController<String?>.broadcast();
-    _setupStatus(roomId, c);
+    unawaited(_setupStatus(roomId, c).catchError((Object error) {
+      debugPrint('[live_room] room status lookup failed: $error');
+    }));
     return c.stream;
   }
 
@@ -274,7 +276,8 @@ class SupabaseLiveRepository implements LiveRepository {
         .eq('"Id"', u)
         .maybeSingle();
     if (c.isClosed) return;
-    c.add(r?['Status'] as String? ?? 'ended');
+    final status = r?['Status'] as String?;
+    if (status != null) c.add(status);
     final ch = _client
         .channel('live-room-status:$id')
         .onPostgresChanges(

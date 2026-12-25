@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../data/ecocast.dart' show artworkUrl, playEpisodeAndOpen;
@@ -604,7 +606,7 @@ class _EpisodeDetailPageState extends ConsumerState<EpisodeDetailPage> {
             loading: () => const Center(
               child: Padding(
                 padding: EdgeInsets.all(AppSpacing.l),
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: SkeletonBusy(),
               ),
             ),
             error: (e, _) => Center(
@@ -1000,10 +1002,7 @@ class _EpisodeCommentInputState extends ConsumerState<EpisodeCommentInput> {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
+                          child: SkeletonBusy(),
                         )
                       : const Icon(Icons.send_rounded, size: 18),
                 ),

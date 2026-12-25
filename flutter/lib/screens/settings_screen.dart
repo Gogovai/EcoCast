@@ -1,3 +1,5 @@
+import '../core/widgets/skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -766,7 +768,7 @@ class _DownloadsCard extends StatelessWidget {
             icon: clearingCache
                 ? const SizedBox.square(
                     dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: SkeletonBusy(),
                   )
                 : const Icon(Icons.delete_sweep_outlined),
             label: Text(

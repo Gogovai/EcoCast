@@ -81,7 +81,7 @@ class LiveDiscoveryScreen extends ConsumerWidget {
               ..hideCurrentSnackBar()
               ..showSnackBar(
                 SnackBar(
-                  content: Text('Could not go live: $e'),
+                  content: Text('Something went wrong. Please try again.'),
                   behavior: SnackBarBehavior.floating,
                 ),
               );

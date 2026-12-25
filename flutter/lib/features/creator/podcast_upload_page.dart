@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1757,33 +1759,23 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Animated progress ring
-                SizedBox(
-                  width: 64,
-                  height: 64,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      CircularProgressIndicator(
-                        value: progress,
-                        strokeWidth: 4,
-                        backgroundColor: textPrimary.withValues(alpha: 0.1),
-                        valueColor: const AlwaysStoppedAnimation(AppColors.eco),
-                      ),
-                      Center(
-                        child: Text(
-                          '${(progress * 100).toInt()}%',
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: AppTypography.body,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.eco,
-                          ),
-                        ),
-                      ),
-                    ],
+                if (progress <= 0)
+                  const SkeletonBusy(label: 'Preparing upload')
+                else ...[
+                  SizedBox(
+                    width: 96,
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      color: AppColors.eco,
+                      backgroundColor: textPrimary.withValues(alpha: 0.1),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: AppSpacing.s),
+                  Text(
+                    '${(progress * 100).toInt()}%',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.l),
                 Text(
                   message,

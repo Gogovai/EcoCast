@@ -1,5 +1,8 @@
 library;
 
+import '../../core/widgets/skeleton.dart';
+
+
 /// Episode Upload page — full form with audio upload, chapter markers,
 /// transcript, tags, visibility, and premium glass design.
 
@@ -1965,34 +1968,23 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  width: 64,
-                  height: 64,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      CircularProgressIndicator(
-                        value: progress <= 0 ? null : progress,
-                        strokeWidth: 4,
-                        backgroundColor: textPrimary.withValues(alpha: 0.1),
-                        valueColor: const AlwaysStoppedAnimation(AppColors.eco),
-                      ),
-                      Center(
-                        child: Text(
-                          progress <= 0
-                              ? '...'
-                              : '${(progress * 100).toInt()}%',
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontFamily,
-                            fontSize: AppTypography.body,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.eco,
-                          ),
-                        ),
-                      ),
-                    ],
+                if (progress <= 0)
+                  const SkeletonBusy(label: 'Preparing upload')
+                else ...[
+                  SizedBox(
+                    width: 96,
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      color: AppColors.eco,
+                      backgroundColor: textPrimary.withValues(alpha: 0.1),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: AppSpacing.s),
+                  Text(
+                    '${(progress * 100).toInt()}%',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.l),
                 Text(
                   message,

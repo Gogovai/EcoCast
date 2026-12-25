@@ -66,7 +66,7 @@ class _PatronProgramPageState extends ConsumerState<PatronProgramPage> {
         _monthlyEarnings = await _repo.getCreatorPatronEarnings('');
       }
     } catch (e) {
-      _error = e.toString();
+      _error = 'Something went wrong. Please try again.';
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -825,7 +825,7 @@ class _PatronProgramPageState extends ConsumerState<PatronProgramPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Subscription failed: $e')),
+        SnackBar(content: Text('Something went wrong. Please try again.')),
       );
     }
   }
@@ -871,7 +871,7 @@ class _PatronProgramPageState extends ConsumerState<PatronProgramPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Delete failed: $e')),
+        SnackBar(content: Text('Something went wrong. Please try again.')),
       );
     }
   }
@@ -1062,7 +1062,7 @@ class _PatronProgramPageState extends ConsumerState<PatronProgramPage> {
                           } catch (e) {
                             if (ctx.mounted) {
                               ScaffoldMessenger.of(ctx).showSnackBar(
-                                SnackBar(content: Text('Save failed: $e')),
+                                SnackBar(content: Text('Something went wrong. Please try again.')),
                               );
                             }
                           }

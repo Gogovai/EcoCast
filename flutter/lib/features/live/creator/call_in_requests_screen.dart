@@ -266,7 +266,7 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
     if (error != null) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Could not $action ${req.name}: $error'),
+          content: Text('Something went wrong. Please try again.'),
           behavior: SnackBarBehavior.floating,
         ),
       );

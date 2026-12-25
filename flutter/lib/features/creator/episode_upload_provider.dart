@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -389,16 +390,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
   }
 
   String _friendlyError(Object error, String fallback) {
-    final raw = error.toString();
-    if (raw.startsWith('Bad state: ')) return raw.substring(11);
-    if (raw.contains('StorageApiException') ||
-        raw.contains('StorageException') ||
-        raw.contains('upload')) {
-      return 'Upload failed. Check your connection and Storage permissions, then try again.';
-    }
-    if (raw.contains('PostgrestException')) {
-      return 'The episode could not be saved. Check the selected podcast and episode details.';
-    }
+    debugPrint('[upload] request failed: $error');
     return fallback;
   }
 

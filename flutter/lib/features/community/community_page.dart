@@ -45,7 +45,7 @@ class _CommunityPageState extends ConsumerState<CommunityPage> {
       if (!mounted) return;
       setState(() => _posts = posts);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -497,7 +497,7 @@ class _PostComposerSheetState extends ConsumerState<_PostComposerSheet> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = e.toString();
+          _error = 'Something went wrong. Please try again.';
         });
       }
     }
@@ -586,10 +586,7 @@ class _PostComposerSheetState extends ConsumerState<_PostComposerSheet> {
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.onAccent,
-                          ),
+                          child: SkeletonBusy(),
                         )
                       : const Text('Post'),
                 ),
@@ -692,9 +689,7 @@ class _RepliesSheetState extends ConsumerState<_RepliesSheet> {
                     ? const Padding(
                         padding: EdgeInsets.all(AppSpacing.xl),
                         child: Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.amber,
-                          ),
+                          child: SkeletonBusy(),
                         ),
                       )
                     : _replies.isEmpty

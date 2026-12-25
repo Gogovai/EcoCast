@@ -68,7 +68,7 @@ class _FanClubPageState extends ConsumerState<FanClubPage>
         }
       }
     } catch (e) {
-      _error = e.toString();
+      _error = 'Something went wrong. Please try again.';
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -610,7 +610,7 @@ class _FanClubPageState extends ConsumerState<FanClubPage>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to load members: $e')),
+        SnackBar(content: Text('Something went wrong. Please try again.')),
       );
     }
   }
@@ -1163,7 +1163,7 @@ class _FanClubPageState extends ConsumerState<FanClubPage>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to join: $e')),
+        SnackBar(content: Text('Something went wrong. Please try again.')),
       );
     }
   }
@@ -1209,7 +1209,7 @@ class _FanClubPageState extends ConsumerState<FanClubPage>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Delete failed: $e')),
+        SnackBar(content: Text('Something went wrong. Please try again.')),
       );
     }
   }
@@ -1372,7 +1372,7 @@ class _FanClubPageState extends ConsumerState<FanClubPage>
                           } catch (e) {
                             if (ctx.mounted) {
                               ScaffoldMessenger.of(ctx).showSnackBar(
-                                SnackBar(content: Text('Save failed: $e')),
+                                SnackBar(content: Text('Something went wrong. Please try again.')),
                               );
                             }
                           }
@@ -1522,7 +1522,7 @@ class _FanClubPageState extends ConsumerState<FanClubPage>
                           } catch (e) {
                             if (ctx.mounted) {
                               ScaffoldMessenger.of(ctx).showSnackBar(
-                                SnackBar(content: Text('Post failed: $e')),
+                                SnackBar(content: Text('Something went wrong. Please try again.')),
                               );
                             }
                           }

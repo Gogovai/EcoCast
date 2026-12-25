@@ -533,7 +533,7 @@ class _ApplicationActions extends ConsumerWidget {
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
       }
     }
   }
@@ -554,7 +554,7 @@ class _ApplicationActions extends ConsumerWidget {
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
       }
     }
   }
@@ -576,7 +576,7 @@ class _ApplicationActions extends ConsumerWidget {
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
       }
     }
   }
@@ -594,7 +594,7 @@ class _ApplicationActions extends ConsumerWidget {
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
       }
     }
   }
@@ -616,7 +616,7 @@ class _ApplicationActions extends ConsumerWidget {
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
       }
     }
   }
@@ -648,8 +648,7 @@ class _ApplicationActions extends ConsumerWidget {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(
-                          'Could not open verification file: $error',
+                        content: Text('Something went wrong. Please try again.',
                         ),
                       ),
                     );

@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -225,10 +227,7 @@ class _SearchSurfaceState extends ConsumerState<SearchSurface> {
               ? _buildIdle(isDark)
               : _loading && _results == null
                   ? const Center(
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: AppColors.accent,
-                      ),
+                      child: SkeletonBusy(),
                     )
                   : _error
                       ? _buildError(isDark)
