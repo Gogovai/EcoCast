@@ -12,37 +12,43 @@ class _EmptyRoomList extends LiveRoomListNotifier {
 }
 
 void main() {
-  for (final role in UserRole.values) {
-    testWidgets('Go Live matches the server policy for ${role.name}', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            currentUserProvider.overrideWithValue(
-              AppUser(
-                id: 'test-user',
-                email: 'test@example.test',
-                fullName: 'Test User',
-                role: role,
-              ),
+  for (final width in [320.0, 1440.0]) {
+    for (final role in UserRole.values) {
+      testWidgets(
+        'Go Live matches the server policy at $width for ${role.name}',
+        (tester) async {
+          await tester.binding.setSurfaceSize(Size(width, 720));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                currentUserProvider.overrideWithValue(
+                  AppUser(
+                    id: 'test-user',
+                    email: 'test@example.test',
+                    fullName: 'Test User',
+                    role: role,
+                  ),
+                ),
+                liveRoomListProvider.overrideWith(_EmptyRoomList.new),
+                liveCategoriesProvider.overrideWith((ref) async => ['General']),
+              ],
+              child: const MaterialApp(home: LivePage()),
             ),
-            liveRoomListProvider.overrideWith(_EmptyRoomList.new),
-            liveCategoriesProvider.overrideWith((ref) async => ['General']),
-          ],
-          child: const MaterialApp(home: LivePage()),
-        ),
+          );
+          await tester.pumpAndSettle();
+          final button = find.text('Go Live');
+          if (role == UserRole.creator || role == UserRole.admin) {
+            expect(button, findsOneWidget);
+            await tester.tap(button);
+            await tester.pumpAndSettle();
+            expect(find.text('Topic'), findsOneWidget);
+          } else {
+            expect(button, findsNothing);
+            expect(find.text('Become a creator'), findsOneWidget);
+          }
+        },
       );
-      await tester.pumpAndSettle();
-      final button = find.text('Go Live');
-      if (role == UserRole.creator || role == UserRole.admin) {
-        expect(button, findsOneWidget);
-        await tester.tap(button);
-        await tester.pumpAndSettle();
-        expect(find.text('Topic'), findsOneWidget);
-      } else {
-        expect(button, findsNothing);
-      }
-    });
+    }
   }
 }

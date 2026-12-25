@@ -1,3 +1,4 @@
+import 'package:ecocast/core/widgets/creator_check.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,10 +29,10 @@ class DiscoverFilteredView extends ConsumerWidget {
   final String filter;
 
   String get _title => switch (filter) {
-        'trending' => 'Trending Podcasts',
-        'creators' => 'Popular Creators',
-        _ => 'Discover',
-      };
+    'trending' => 'Trending Podcasts',
+    'creators' => 'Popular Creators',
+    _ => 'Discover',
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -78,10 +79,7 @@ class DiscoverFilteredView extends ConsumerWidget {
                         _PodcastListCard(
                           podcast: p,
                           onTap: () => context.push(
-                            AppRoutes.podcast.replaceFirst(
-                              ':id',
-                              '${p.id}',
-                            ),
+                            AppRoutes.podcast.replaceFirst(':id', '${p.id}'),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -113,9 +111,8 @@ class _FilteredHeader extends StatelessWidget {
             icon: Icons.chevron_left,
             iconSize: 20,
             color: AppColors.zinc300,
-            onTap: () => context.canPop()
-                ? context.pop()
-                : context.go(AppRoutes.home),
+            onTap: () =>
+                context.canPop() ? context.pop() : context.go(AppRoutes.home),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -130,10 +127,7 @@ class _FilteredHeader extends StatelessWidget {
               ),
             ),
           ),
-          GlassIconButton(
-            icon: Icons.search,
-            onTap: onSearch,
-          ),
+          GlassIconButton(icon: Icons.search, onTap: onSearch),
         ],
       ),
     );
@@ -179,18 +173,12 @@ class _PodcastListCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     podcast.category,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.zinc500,
-                    ),
+                    style: TextStyle(fontSize: 11, color: AppColors.zinc500),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${podcast.creator} • ${podcast.plays} plays',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.zinc500,
-                    ),
+                    style: TextStyle(fontSize: 11, color: AppColors.zinc500),
                   ),
                 ],
               ),
@@ -258,11 +246,7 @@ class _CreatorListCard extends ConsumerWidget {
                       ),
                       if (creator.verified) ...[
                         const SizedBox(width: 6),
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          size: 14,
-                          color: AppColors.purple,
-                        ),
+                        CreatorCheck(creator.userId, size: 15),
                       ],
                     ],
                   ),
@@ -271,16 +255,16 @@ class _CreatorListCard extends ConsumerWidget {
                     creator.followers.isEmpty
                         ? creator.category
                         : '${creator.followers} followers',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.zinc500,
-                    ),
+                    style: TextStyle(fontSize: 11, color: AppColors.zinc500),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 12),
-            CreatorFollowButton(creatorId: creator.id, verified: creator.verified),
+            CreatorFollowButton(
+              creatorId: creator.id,
+              verified: creator.verified,
+            ),
           ],
         ),
       ),

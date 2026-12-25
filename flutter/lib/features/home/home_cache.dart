@@ -48,23 +48,21 @@ class HomeCachePayload {
   }
 
   Map<String, dynamic> toJson() => {
-        if (user != null) 'user': _userToJson(user!),
-        'trending': [for (final p in trending) _podcastToJson(p)],
-        'continue': [
-          for (final e in continueEntries)
-            {
-              ..._episodeToJson(e.episode),
-              'position_s': e.position.inSeconds,
-              'duration_s': e.duration.inSeconds,
-              if (e.podcast != null) 'podcast': _podcastToJson(e.podcast!),
-            },
-        ],
-        'creators': [for (final c in creators) _creatorToJson(c)],
-        'recommendations': [
-          for (final p in recommendations) _podcastToJson(p),
-        ],
-        'cached_at': cachedAt?.toIso8601String(),
-      };
+    if (user != null) 'user': _userToJson(user!),
+    'trending': [for (final p in trending) _podcastToJson(p)],
+    'continue': [
+      for (final e in continueEntries)
+        {
+          ..._episodeToJson(e.episode),
+          'position_s': e.position.inSeconds,
+          'duration_s': e.duration.inSeconds,
+          if (e.podcast != null) 'podcast': _podcastToJson(e.podcast!),
+        },
+    ],
+    'creators': [for (final c in creators) _creatorToJson(c)],
+    'recommendations': [for (final p in recommendations) _podcastToJson(p)],
+    'cached_at': cachedAt?.toIso8601String(),
+  };
 
   factory HomeCachePayload.fromJson(Map<String, dynamic> json) {
     return HomeCachePayload(
@@ -124,60 +122,60 @@ Future<void> saveHomeCache(
 // ── Serialization (home-only field sets, so shared models stay untouched) ──
 
 Map<String, dynamic> _userToJson(HomeUserInfo u) => {
-      'display_name': u.displayName,
-      'username': u.username,
-      'avatar_url': u.avatarUrl,
-      'is_creator': u.isCreator,
-      'is_verified': u.isVerified,
-    };
+  'display_name': u.displayName,
+  'username': u.username,
+  'avatar_url': u.avatarUrl,
+  'is_creator': u.isCreator,
+  'is_verified': u.isVerified,
+};
 
 HomeUserInfo _userFromJson(Map json) => HomeUserInfo(
-      displayName: json['display_name'] as String? ?? '',
-      username: json['username'] as String? ?? '',
-      avatarUrl: json['avatar_url'] as String? ?? '',
-      isCreator: json['is_creator'] as bool? ?? false,
-      isVerified: json['is_verified'] as bool? ?? false,
-    );
+  displayName: json['display_name'] as String? ?? '',
+  username: json['username'] as String? ?? '',
+  avatarUrl: json['avatar_url'] as String? ?? '',
+  isCreator: json['is_creator'] as bool? ?? false,
+  isVerified: json['is_verified'] as bool? ?? false,
+);
 
 Map<String, dynamic> _podcastToJson(Podcast p) => {
-      'id': p.id,
-      'title': p.title,
-      'creator': p.creator,
-      'creator_avatar': p.creatorAvatar,
-      'cover': p.cover,
-      'duration': p.duration,
-      'category': p.category,
-      'plays': p.plays,
-      'is_live': p.isLive,
-      'episodes': p.episodes,
-      'description': p.description,
-    };
+  'id': p.id,
+  'title': p.title,
+  'creator': p.creator,
+  'creator_avatar': p.creatorAvatar,
+  'cover': p.cover,
+  'duration': p.duration,
+  'category': p.category,
+  'plays': p.plays,
+  'is_live': p.isLive,
+  'episodes': p.episodes,
+  'description': p.description,
+};
 
 Podcast _podcastFromJson(Map json) => Podcast(
-      id: (json['id'] as num).toInt(),
-      title: json['title'] as String? ?? '',
-      creator: json['creator'] as String? ?? '',
-      creatorAvatar: json['creator_avatar'] as String? ?? '',
-      cover: json['cover'] as String? ?? '',
-      duration: json['duration'] as String? ?? '',
-      category: json['category'] as String? ?? '',
-      plays: json['plays'] as String? ?? '',
-      isLive: json['is_live'] as bool? ?? false,
-      episodes: (json['episodes'] as num?)?.toInt() ?? 0,
-      description: json['description'] as String? ?? '',
-    );
+  id: (json['id'] as num).toInt(),
+  title: json['title'] as String? ?? '',
+  creator: json['creator'] as String? ?? '',
+  creatorAvatar: json['creator_avatar'] as String? ?? '',
+  cover: json['cover'] as String? ?? '',
+  duration: json['duration'] as String? ?? '',
+  category: json['category'] as String? ?? '',
+  plays: json['plays'] as String? ?? '',
+  isLive: json['is_live'] as bool? ?? false,
+  episodes: (json['episodes'] as num?)?.toInt() ?? 0,
+  description: json['description'] as String? ?? '',
+);
 
 Map<String, dynamic> _episodeToJson(Episode e) => {
-      'id': e.id,
-      'number': e.number,
-      'title': e.title,
-      'duration': e.duration,
-      'date': e.date,
-      'plays': e.plays,
-      'audio_url': e.audioUrl,
-      'duration_s': e.durationSeconds,
-      'description': e.description,
-    };
+  'id': e.id,
+  'number': e.number,
+  'title': e.title,
+  'duration': e.duration,
+  'date': e.date,
+  'plays': e.plays,
+  'audio_url': e.audioUrl,
+  'duration_s': e.durationSeconds,
+  'description': e.description,
+};
 
 ContinueEntry _entryFromJson(Map json) {
   final episode = Episode(
@@ -202,26 +200,28 @@ ContinueEntry _entryFromJson(Map json) {
 }
 
 Map<String, dynamic> _creatorToJson(Creator c) => {
-      'id': c.id,
-      'name': c.name,
-      'handle': c.handle,
-      'avatar': c.avatar,
-      'followers': c.followers,
-      'category': c.category,
-      'verified': c.verified,
-      'podcasts': c.podcasts,
-    };
+  'id': c.id,
+  'name': c.name,
+  'user_id': c.userId,
+  'handle': c.handle,
+  'avatar': c.avatar,
+  'followers': c.followers,
+  'category': c.category,
+  'verified': c.verified,
+  'podcasts': c.podcasts,
+};
 
 Creator _creatorFromJson(Map json) => Creator(
-      id: (json['id'] as num).toInt(),
-      name: json['name'] as String? ?? '',
-      handle: json['handle'] as String? ?? '',
-      avatar: json['avatar'] as String? ?? '',
-      followers: json['followers'] as String? ?? '',
-      category: json['category'] as String? ?? '',
-      verified: json['verified'] as bool? ?? false,
-      podcasts: (json['podcasts'] as num?)?.toInt() ?? 0,
-    );
+  userId: json['user_id'] as String? ?? '',
+  id: (json['id'] as num).toInt(),
+  name: json['name'] as String? ?? '',
+  handle: json['handle'] as String? ?? '',
+  avatar: json['avatar'] as String? ?? '',
+  followers: json['followers'] as String? ?? '',
+  category: json['category'] as String? ?? '',
+  verified: json['verified'] as bool? ?? false,
+  podcasts: (json['podcasts'] as num?)?.toInt() ?? 0,
+);
 
 /// Compact JSON text — handy for cache debugging / tests.
 String homeCacheToDebugJson(HomeCachePayload payload) =>

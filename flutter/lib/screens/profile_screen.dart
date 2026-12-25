@@ -1,3 +1,7 @@
+import 'package:ecocast/core/widgets/creator_check.dart';
+
+import '../features/home/home_provider.dart' show homeUserProvider;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -94,6 +98,11 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   );
                 },
+                verifiedId:
+                    user != null &&
+                        ref.watch(homeUserProvider).value?.isVerified == true
+                    ? user.id
+                    : null,
                 displayName: user?.displayName ?? 'Guest',
                 email: user?.email ?? '',
                 avatarUrl: user?.avatarUrl ?? '',
@@ -129,6 +138,7 @@ class _ProfileHeader extends StatelessWidget {
     required this.onSettings,
     required this.onEditProfile,
     required this.onShareProfile,
+    required this.verifiedId,
     required this.displayName,
     required this.email,
     required this.avatarUrl,
@@ -140,6 +150,7 @@ class _ProfileHeader extends StatelessWidget {
   final VoidCallback onSettings;
   final VoidCallback onEditProfile;
   final VoidCallback onShareProfile;
+  final String? verifiedId;
   final String displayName;
   final String email;
   final String avatarUrl;
@@ -204,15 +215,27 @@ class _ProfileHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
               children: [
-                Text(
-                  displayName,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: AppColors.textPrimary,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        displayName,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: AppFonts.display,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (verifiedId != null) ...[
+                      const SizedBox(width: 6),
+                      CreatorCheck(verifiedId!, size: 20),
+                    ],
+                  ],
                 ),
                 if (email.isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -639,23 +662,7 @@ class _FollowedCreators extends ConsumerWidget {
                             Positioned(
                               right: 0,
                               bottom: 0,
-                              child: Container(
-                                width: 20,
-                                height: 20,
-                                decoration: BoxDecoration(
-                                  color: AppColors.evergreen,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: const Color(0xFF121216),
-                                    width: 2,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.check,
-                                  size: 10,
-                                  color: Colors.white,
-                                ),
-                              ),
+                              child: CreatorCheck(c.userId, size: 20),
                             ),
                         ],
                       ),

@@ -94,74 +94,73 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: 150),
-                  children: [
-                    if (showHistory)
-                      history.when(
-                        loading: () => const LibraryLoadingWidget(
-                          label: 'Recent Activity',
+                    children: [
+                      if (showHistory)
+                        history.when(
+                          loading: () => const LibraryLoadingWidget(
+                            label: 'Recent Activity',
+                          ),
+                          error: (error, stackTrace) => LibraryLoadErrorWidget(
+                            label: 'Recent Activity',
+                            onRetry: () => ref.invalidate(_historyProvider),
+                          ),
+                          data: (entries) => _RecentActivity(
+                            entries: entries,
+                            onPodcastTap: (podcast) => context.push(
+                              AppRoutes.podcast.replaceFirst(
+                                ':id',
+                                '${podcast.id}',
+                              ),
+                            ),
+                            onEpisodeTap: (entry) async {
+                              await playEpisode(
+                                context,
+                                ref,
+                                podcastForLibraryEntry(entry),
+                                entry.episode,
+                              );
+                            },
+                          ),
                         ),
-                        error: (error, stackTrace) => LibraryLoadErrorWidget(
-                          label: 'Recent Activity',
-                          onRetry: () => ref.invalidate(_historyProvider),
-                        ),
-                        data: (entries) => _RecentActivity(
-                          entries: entries,
-                          onPodcastTap: (podcast) => context.push(
-                            AppRoutes.podcast.replaceFirst(
-                              ':id',
-                              '${podcast.id}',
+                      if (showPodcasts) const _SavedPodcastsWidget(),
+                      if (showPlaylists)
+                        playlists.when(
+                          loading: () =>
+                              const LibraryLoadingWidget(label: 'Playlists'),
+                          error: (error, stackTrace) => LibraryLoadErrorWidget(
+                            label: 'Playlists',
+                            onRetry: () =>
+                                ref.invalidate(_libraryPlaylistsProvider),
+                          ),
+                          data: (items) => _YourPlaylists(
+                            playlists: items,
+                            onPlaylistTap: (playlist) => context.push(
+                              AppRoutes.playlist.replaceFirst(
+                                ':id',
+                                '${playlist.id}',
+                              ),
                             ),
                           ),
-                          onEpisodeTap: (entry) async {
-                            await playEpisode(
+                        ),
+                      if (showDownloads)
+                        downloads.when(
+                          loading: () =>
+                              const LibraryLoadingWidget(label: 'Downloads'),
+                          error: (error, stackTrace) => LibraryLoadErrorWidget(
+                            label: 'Downloads',
+                            onRetry: () => ref.invalidate(_downloadsProvider),
+                          ),
+                          data: (items) => _RecentlyDownloaded(
+                            downloads: items,
+                            onPlay: (download) async => playEpisode(
                               context,
                               ref,
-                              podcastForLibraryEntry(entry),
-                              entry.episode,
-                            );
-                          },
-                        ),
-                      ),
-                    if (showPodcasts) const _SavedPodcastsWidget(),
-                    if (showPlaylists)
-                      playlists.when(
-                        loading: () =>
-                            const LibraryLoadingWidget(label: 'Your Playlists'),
-                        error: (error, stackTrace) => LibraryLoadErrorWidget(
-                          label: 'Your Playlists',
-                          onRetry: () =>
-                              ref.invalidate(_libraryPlaylistsProvider),
-                        ),
-                        data: (items) => _YourPlaylists(
-                          playlists: items,
-                          onPlaylistTap: (playlist) => context.push(
-                            AppRoutes.playlist.replaceFirst(
-                              ':id',
-                              '${playlist.id}',
+                              download.podcast,
+                              download.episode,
                             ),
                           ),
                         ),
-                      ),
-                    if (showDownloads)
-                      downloads.when(
-                        loading: () => const LibraryLoadingWidget(
-                          label: 'Recently Downloaded',
-                        ),
-                        error: (error, stackTrace) => LibraryLoadErrorWidget(
-                          label: 'Recently Downloaded',
-                          onRetry: () => ref.invalidate(_downloadsProvider),
-                        ),
-                        data: (items) => _RecentlyDownloaded(
-                          downloads: items,
-                          onPlay: (download) async => playEpisode(
-                            context,
-                            ref,
-                            download.podcast,
-                            download.episode,
-                          ),
-                        ),
-                      ),
-                  ],
+                    ],
                   ),
                 ),
               ),
@@ -204,7 +203,7 @@ class _LibraryHeader extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'MY LIBRARY',
+                'Library',
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: 18,
@@ -222,7 +221,7 @@ class _LibraryHeader extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 40,
+            height: 24 + MediaQuery.textScalerOf(context).scale(20),
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
@@ -230,10 +229,10 @@ class _LibraryHeader extends StatelessWidget {
                   _LibTab(
                     label: label,
                     active: tab == selected,
-                    purple: tab == _LibraryTab.history,
+
                     onTap: () => onTab(tab),
                   ),
-                  const SizedBox(width: 24),
+                  const SizedBox(width: 18),
                 ],
               ],
             ),
@@ -252,13 +251,13 @@ class _LibTab extends StatelessWidget {
   const _LibTab({
     required this.label,
     required this.active,
-    required this.purple,
+
     required this.onTap,
   });
 
   final String label;
   final bool active;
-  final bool purple;
+
   final VoidCallback onTap;
 
   @override
@@ -274,9 +273,9 @@ class _LibTab extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: purple
+              color: active
                   ? AppColors.evergreenBright
-                  : (active ? AppColors.textPrimary : AppColors.textTertiary),
+                  : AppColors.textSecondary,
             ),
           ),
         ],
@@ -293,15 +292,17 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      runSpacing: 6,
+      spacing: 8,
       children: [
         Text(
-          label.toUpperCase(),
+          label,
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            letterSpacing: 1.5,
+            letterSpacing: 0.1,
             color: AppColors.textTertiary,
           ),
         ),
@@ -343,7 +344,7 @@ class _RecentActivity extends StatelessWidget {
           ),
           if (entries.isEmpty)
             Text(
-              'Nothing played yet — your listening history will show up here.',
+              'No listening history yet.',
               style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             )
           else
@@ -476,7 +477,7 @@ class _YourPlaylists extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: _SectionLabel(
-            label: 'Your Playlists',
+            label: 'Playlists',
             action: playlists.isEmpty ? null : 'CREATE NEW',
           ),
         ),
@@ -484,7 +485,7 @@ class _YourPlaylists extends StatelessWidget {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: Text(
-              'No playlists yet — create one to start collecting episodes.',
+              'No playlists yet.',
               style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             ),
           )
@@ -581,11 +582,11 @@ class _RecentlyDownloaded extends StatelessWidget {
         children: [
           const Padding(
             padding: EdgeInsets.only(bottom: 16),
-            child: _SectionLabel(label: 'Recently Downloaded'),
+            child: _SectionLabel(label: 'Downloads'),
           ),
           if (downloads.isEmpty)
             Text(
-              'Nothing downloaded yet — episodes you save offline appear here.',
+              'No downloads yet.',
               style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             )
           else

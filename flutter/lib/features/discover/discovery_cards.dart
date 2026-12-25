@@ -1,3 +1,4 @@
+import 'package:ecocast/core/widgets/creator_check.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -57,6 +58,7 @@ class DiscoveryCardDimensions {
 /// a podcast in dense responsive Discover grids.
 class CreatorDiscoveryCard extends StatelessWidget {
   const CreatorDiscoveryCard({
+    this.userId = '',
     super.key,
     required this.name,
     required this.handle,
@@ -68,6 +70,7 @@ class CreatorDiscoveryCard extends StatelessWidget {
   });
 
   final String name;
+  final String userId;
   final String handle;
   final String avatar;
   final String followers;
@@ -81,7 +84,8 @@ class CreatorDiscoveryCard extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       enabled: onTap != null,
-      label: '$name, @$handle, $followers followers'
+      label:
+          '$name, @$handle, $followers followers'
           '${verified ? ', verified creator' : ''}',
       child: Material(
         color: AppColors.surface,
@@ -121,11 +125,7 @@ class CreatorDiscoveryCard extends StatelessWidget {
                     ),
                     if (verified) ...[
                       const SizedBox(width: 3),
-                      const Icon(
-                        Icons.verified_rounded,
-                        size: 15,
-                        color: AppColors.evergreenBright,
-                      ),
+                      CreatorCheck(userId, size: 15),
                     ],
                   ],
                 ),
@@ -179,6 +179,7 @@ class DiscoveryCard extends StatelessWidget {
   final String coverUrl;
   final String title;
   final String subtitle;
+
   /// Optional real episode summary / show notes.
   final String? description;
   final String? metadata;
@@ -287,7 +288,8 @@ class DiscoveryCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          maxLines: DiscoveryCardDimensions.titleMaxLines.toInt(),
+                          maxLines: DiscoveryCardDimensions.titleMaxLines
+                              .toInt(),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: AppTypography.cardTitle,
@@ -313,7 +315,8 @@ class DiscoveryCard extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           subtitle,
-                          maxLines: DiscoveryCardDimensions.subtitleMaxLines.toInt(),
+                          maxLines: DiscoveryCardDimensions.subtitleMaxLines
+                              .toInt(),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: AppTypography.caption,
@@ -326,7 +329,8 @@ class DiscoveryCard extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             metadata!,
-                            maxLines: DiscoveryCardDimensions.metadataMaxLines.toInt(),
+                            maxLines: DiscoveryCardDimensions.metadataMaxLines
+                                .toInt(),
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: AppTypography.micro,
@@ -897,7 +901,9 @@ class LiveRoomCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: compact ? 11 : AppTypography.caption,
+                                  fontSize: compact
+                                      ? 11
+                                      : AppTypography.caption,
                                   color: AppColors.textTertiary,
                                 ),
                               ),
@@ -994,8 +1000,7 @@ class DiscoveryGrid extends StatelessWidget {
         builder: (context, constraints) {
           final availableWidth = constraints.maxWidth;
           final columns = DiscoveryGridMetrics.columnsFor(availableWidth);
-          final maxRowWidth =
-              columns * 220.0 + spacing * (columns - 1);
+          final maxRowWidth = columns * 220.0 + spacing * (columns - 1);
           // Cap the grid to the selected number of card columns. Without this
           // constraint, a Wrap could fit a sixth card on wide monitors even
           // though the responsive width calculation was designed for five.

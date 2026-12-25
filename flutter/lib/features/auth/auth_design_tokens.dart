@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_typography.dart';
 
 /// EcoCast auth design tokens — UXMagic layout structure with EcoCast palette.
@@ -13,10 +12,10 @@ abstract final class AuthT {
   static const border = AppColors.border;
   static const borderFocus = AppColors.accent;
   static const primary = AppColors.evergreen;
-  static const primaryText = AppColors.evergreen;
+  static const primaryText = AppColors.evergreenBright;
   static const textPrimary = Colors.white;
   static const textSecondary = Color(0xFFA0A0A0);
-  static const textTertiary = Color(0xFF707070);
+  static const textTertiary = Color(0xFFA2ACBF);
   static const error = AppColors.coral;
   static const googleBg = Color(0xFF2A2A2A);
 
@@ -25,7 +24,7 @@ abstract final class AuthT {
 
   static const headline = TextStyle(
     fontFamily: font,
-    fontSize: 30,
+    fontSize: 26,
     fontWeight: FontWeight.w700,
     color: textPrimary,
     height: 1.2,
@@ -91,45 +90,46 @@ abstract final class AuthT {
 
   // ── Decorations ─────────────────────────────────────────
   static BoxDecoration circleBtnDec() => BoxDecoration(
-        color: surfaceAlt,
-        shape: BoxShape.circle,
-        border: Border.all(color: border),
-      );
+    color: surfaceAlt,
+    shape: BoxShape.circle,
+    border: Border.all(color: border),
+  );
 
   static InputDecoration inputDec({String? hint}) => InputDecoration(
-        hintText: hint,
-        hintStyle: placeholder,
-        filled: true,
-        fillColor: surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.l),
-          borderSide: const BorderSide(color: border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.l),
-          borderSide: const BorderSide(color: border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.l),
-          borderSide: const BorderSide(color: borderFocus),
-        ),
-      );
+    isDense: true,
+    constraints: const BoxConstraints(minHeight: 46),
+    suffixIconConstraints: const BoxConstraints.tightFor(width: 46, height: 46),
+    hintText: hint,
+    hintStyle: placeholder,
+    filled: true,
+    fillColor: surface,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: border),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: border),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: borderFocus),
+    ),
+  );
 
-  static BoxDecoration primaryBtnDec() => BoxDecoration(
-        color: primary,
-        borderRadius: BorderRadius.circular(AppRadius.l),
-      );
+  static BoxDecoration primaryBtnDec() =>
+      BoxDecoration(color: primary, borderRadius: BorderRadius.circular(10));
 
   static BoxDecoration secondaryBtnDec() => BoxDecoration(
-        color: surfaceAlt,
-        borderRadius: BorderRadius.circular(AppRadius.l),
-        border: Border.all(color: border),
-      );
+    color: surfaceAlt,
+    borderRadius: BorderRadius.circular(10),
+    border: Border.all(color: border),
+  );
 
   static BoxDecoration googleBtnDec() => BoxDecoration(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AppRadius.l),
-        border: Border.all(color: border),
-      );
+    color: Colors.transparent,
+    borderRadius: BorderRadius.circular(10),
+    border: Border.all(color: border),
+  );
 }

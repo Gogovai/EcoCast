@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import 'design_tokens.dart';
@@ -27,8 +28,8 @@ abstract final class AppTheme {
 
   static InteractiveInkFeatureFactory get _splashFactory =>
       defaultTargetPlatform == TargetPlatform.iOS
-          ? NoSplash.splashFactory
-          : InkRipple.splashFactory;
+      ? NoSplash.splashFactory
+      : InkRipple.splashFactory;
 
   static ThemeData _buildDark() {
     final colors = DesignTokens.colors;
@@ -57,7 +58,9 @@ abstract final class AppTheme {
       ),
       scaffoldBackgroundColor: colors.background,
       canvasColor: colors.background,
-      fontFamily: DesignTokens.typography.buildTextTheme().bodyLarge?.fontFamily ?? 'Inter',
+      fontFamily:
+          DesignTokens.typography.buildTextTheme().bodyLarge?.fontFamily ??
+          'Inter',
       textTheme: DesignTokens.typography.buildTextTheme(),
       pageTransitionsTheme: _transitions,
       splashFactory: _splashFactory,
@@ -95,10 +98,14 @@ abstract final class AppTheme {
       // ── List Tiles ────────────────────────────────────────────────────────
       listTileTheme: ListTileThemeData(
         minVerticalPadding: spacing.stackGap,
-        contentPadding: EdgeInsets.symmetric(horizontal: spacing.componentPadding),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: spacing.componentPadding,
+        ),
         iconColor: semantic.textTertiary,
         textColor: semantic.textPrimary,
-        titleTextStyle: semantic.bodyLarge.copyWith(fontWeight: FontWeight.w600),
+        titleTextStyle: semantic.bodyLarge.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
         subtitleTextStyle: semantic.captionMedium.copyWith(height: 1.4),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius.cardLarge),
@@ -115,7 +122,9 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius.modal),
         ),
-        titleTextStyle: semantic.titleLarge.copyWith(fontWeight: FontWeight.w800),
+        titleTextStyle: semantic.titleLarge.copyWith(
+          fontWeight: FontWeight.w800,
+        ),
         contentTextStyle: semantic.bodyMedium.copyWith(height: 1.55),
       ),
 
@@ -128,12 +137,28 @@ abstract final class AppTheme {
         dragHandleColor: semantic.textQuaternary.withValues(alpha: 0.45),
         dragHandleSize: const Size(36, 4),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(radius.sheet)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(radius.sheet),
+          ),
         ),
-        constraints: BoxConstraints(maxWidth: DesignTokens.breakpoints.sheetMaxWidth),
+        constraints: BoxConstraints(
+          maxWidth: DesignTokens.breakpoints.sheetMaxWidth,
+        ),
       ),
 
       // ── Input Fields ──────────────────────────────────────────────────────
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF203330),
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+        actionTextColor: const Color(0xFF78E3BF),
+        elevation: 3,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.surfaceSubtle,
@@ -162,7 +187,7 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius.input),
-          borderSide: BorderSide(color: semantic.borderFocus, width: 2),
+          borderSide: BorderSide(color: semantic.borderFocus, width: 1.25),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius.input),
@@ -176,134 +201,139 @@ abstract final class AppTheme {
 
       // ── Buttons — Primary (Filled) ────────────────────────────────────────
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: Size(0, spacing.buttonHeightPrimary),
-          padding: EdgeInsets.symmetric(horizontal: spacing.xxl),
-          backgroundColor: semantic.actionPrimary,
-          foregroundColor: semantic.textOnPrimary,
-          disabledBackgroundColor: semantic.actionDisabled,
-          disabledForegroundColor: semantic.actionDisabledText,
-          textStyle: semantic.labelLarge.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-          shape: controlShape,
-        ).copyWith(
-          overlayColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.pressed)) {
-              return semantic.actionPrimaryPressed.withValues(alpha: 0.1);
-            }
-            if (states.contains(WidgetState.hovered)) {
-              return semantic.actionPrimaryHover.withValues(alpha: 0.1);
-            }
-            return null;
-          }),
-        ),
+        style:
+            FilledButton.styleFrom(
+              minimumSize: Size(0, spacing.buttonHeightPrimary),
+              padding: EdgeInsets.symmetric(horizontal: spacing.xxl),
+              backgroundColor: semantic.actionPrimary,
+              foregroundColor: semantic.textOnPrimary,
+              disabledBackgroundColor: semantic.actionDisabled,
+              disabledForegroundColor: semantic.actionDisabledText,
+              textStyle: semantic.labelLarge.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              shape: controlShape,
+            ).copyWith(
+              overlayColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return semantic.actionPrimaryPressed.withValues(alpha: 0.1);
+                }
+                if (states.contains(WidgetState.hovered)) {
+                  return semantic.actionPrimaryHover.withValues(alpha: 0.1);
+                }
+                return null;
+              }),
+            ),
       ),
 
       // ── Buttons — Secondary (Outlined) ────────────────────────────────────
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: Size(0, spacing.buttonHeightPrimary),
-          padding: EdgeInsets.symmetric(horizontal: spacing.xxl),
-          foregroundColor: semantic.textPrimary,
-          side: BorderSide(color: semantic.borderDefault, width: 1.5),
-          textStyle: semantic.labelLarge.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-          shape: controlShape,
-        ).copyWith(
-          backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.pressed)) {
-              return semantic.bgPressed;
-            }
-            if (states.contains(WidgetState.hovered)) {
-              return semantic.bgHover;
-            }
-            return Colors.transparent;
-          }),
-          overlayColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.pressed)) {
-              return semantic.actionTertiaryPressed.withValues(alpha: 0.1);
-            }
-            if (states.contains(WidgetState.hovered)) {
-              return semantic.actionTertiaryHover.withValues(alpha: 0.1);
-            }
-            return null;
-          }),
-        ),
+        style:
+            OutlinedButton.styleFrom(
+              minimumSize: Size(0, spacing.buttonHeightPrimary),
+              padding: EdgeInsets.symmetric(horizontal: spacing.xxl),
+              foregroundColor: semantic.textPrimary,
+              side: BorderSide(color: semantic.borderDefault, width: 1.5),
+              textStyle: semantic.labelLarge.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              shape: controlShape,
+            ).copyWith(
+              backgroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return semantic.bgPressed;
+                }
+                if (states.contains(WidgetState.hovered)) {
+                  return semantic.bgHover;
+                }
+                return Colors.transparent;
+              }),
+              overlayColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return semantic.actionTertiaryPressed.withValues(alpha: 0.1);
+                }
+                if (states.contains(WidgetState.hovered)) {
+                  return semantic.actionTertiaryHover.withValues(alpha: 0.1);
+                }
+                return null;
+              }),
+            ),
       ),
 
       // ── Buttons — Tertiary (Elevated style for accent actions) ────────────
       elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          minimumSize: Size(0, spacing.buttonHeightPrimary),
-          elevation: 0,
-          padding: EdgeInsets.symmetric(horizontal: spacing.xxl),
-          backgroundColor: semantic.actionSecondary,
-          foregroundColor: semantic.textOnAccent,
-          textStyle: semantic.labelLarge.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-          shape: controlShape,
-        ).copyWith(
-          overlayColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.pressed)) {
-              return semantic.actionSecondaryPressed.withValues(alpha: 0.1);
-            }
-            if (states.contains(WidgetState.hovered)) {
-              return semantic.actionSecondaryHover.withValues(alpha: 0.1);
-            }
-            return null;
-          }),
-        ),
+        style:
+            ElevatedButton.styleFrom(
+              minimumSize: Size(0, spacing.buttonHeightPrimary),
+              elevation: 0,
+              padding: EdgeInsets.symmetric(horizontal: spacing.xxl),
+              backgroundColor: semantic.actionSecondary,
+              foregroundColor: semantic.textOnAccent,
+              textStyle: semantic.labelLarge.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              shape: controlShape,
+            ).copyWith(
+              overlayColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return semantic.actionSecondaryPressed.withValues(alpha: 0.1);
+                }
+                if (states.contains(WidgetState.hovered)) {
+                  return semantic.actionSecondaryHover.withValues(alpha: 0.1);
+                }
+                return null;
+              }),
+            ),
       ),
 
       // ── Buttons — Text/Ghost ──────────────────────────────────────────────
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(48, 40),
-          padding: EdgeInsets.symmetric(horizontal: spacing.lg),
-          foregroundColor: semantic.actionPrimary,
-          textStyle: semantic.labelMedium.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radius.buttonCompact),
-          ),
-        ).copyWith(
-          overlayColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.pressed)) {
-              return semantic.actionPrimaryPressed.withValues(alpha: 0.1);
-            }
-            if (states.contains(WidgetState.hovered)) {
-              return semantic.actionPrimaryHover.withValues(alpha: 0.1);
-            }
-            return null;
-          }),
-        ),
+        style:
+            TextButton.styleFrom(
+              minimumSize: const Size(48, 40),
+              padding: EdgeInsets.symmetric(horizontal: spacing.lg),
+              foregroundColor: semantic.actionPrimary,
+              textStyle: semantic.labelMedium.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(radius.buttonCompact),
+              ),
+            ).copyWith(
+              overlayColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return semantic.actionPrimaryPressed.withValues(alpha: 0.1);
+                }
+                if (states.contains(WidgetState.hovered)) {
+                  return semantic.actionPrimaryHover.withValues(alpha: 0.1);
+                }
+                return null;
+              }),
+            ),
       ),
 
       // ── Icon Buttons ──────────────────────────────────────────────────────
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(
-          foregroundColor: semantic.textSecondary,
-          minimumSize: Size(spacing.iconButtonSize, spacing.iconButtonSize),
-          maximumSize: Size(spacing.iconButtonSize, spacing.iconButtonSize),
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radius.buttonMini),
-          ),
-        ).copyWith(
-          backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.pressed)) {
-              return semantic.bgPressed;
-            }
-            if (states.contains(WidgetState.hovered)) {
-              return semantic.bgHover;
-            }
-            return Colors.transparent;
-          }),
-        ),
+        style:
+            IconButton.styleFrom(
+              foregroundColor: semantic.textSecondary,
+              minimumSize: Size(spacing.iconButtonSize, spacing.iconButtonSize),
+              maximumSize: Size(spacing.iconButtonSize, spacing.iconButtonSize),
+              padding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(radius.buttonMini),
+              ),
+            ).copyWith(
+              backgroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return semantic.bgPressed;
+                }
+                if (states.contains(WidgetState.hovered)) {
+                  return semantic.bgHover;
+                }
+                return Colors.transparent;
+              }),
+            ),
       ),
 
       // ── Floating Action Button ────────────────────────────────────────────
@@ -351,7 +381,10 @@ abstract final class AppTheme {
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: semantic.navBackground,
         selectedIconTheme: IconThemeData(color: semantic.navActive, size: 22),
-        unselectedIconTheme: IconThemeData(color: semantic.navInactive, size: 22),
+        unselectedIconTheme: IconThemeData(
+          color: semantic.navInactive,
+          size: 22,
+        ),
         selectedLabelTextStyle: semantic.captionLarge.copyWith(
           fontWeight: FontWeight.w700,
           color: semantic.textPrimary,
@@ -486,9 +519,7 @@ abstract final class AppTheme {
           color: colors.surfaceElevated,
           borderRadius: BorderRadius.circular(radius.card),
         ),
-        textStyle: semantic.captionMedium.copyWith(
-          color: semantic.textPrimary,
-        ),
+        textStyle: semantic.captionMedium.copyWith(color: semantic.textPrimary),
         waitDuration: const Duration(milliseconds: 450),
         preferBelow: true,
         verticalOffset: 8,
@@ -504,7 +535,9 @@ abstract final class AppTheme {
       // ── Tab Bar ───────────────────────────────────────────────────────────
       tabBarTheme: TabBarThemeData(
         labelStyle: semantic.labelMedium.copyWith(fontWeight: FontWeight.w700),
-        unselectedLabelStyle: semantic.labelMedium.copyWith(fontWeight: FontWeight.w600),
+        unselectedLabelStyle: semantic.labelMedium.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
         labelColor: semantic.textPrimary,
         unselectedLabelColor: semantic.textTertiary,
         indicatorSize: TabBarIndicatorSize.label,

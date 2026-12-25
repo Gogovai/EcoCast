@@ -87,6 +87,7 @@ class Podcast {
 
 class Creator {
   const Creator({
+    this.userId = '',
     required this.id,
     required this.name,
     required this.handle,
@@ -97,6 +98,7 @@ class Creator {
     required this.podcasts,
   });
 
+  final String userId;
   final int id;
   final String name;
   final String handle;
@@ -110,6 +112,7 @@ class Creator {
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
+    'user_id': userId,
     'handle': handle,
     'avatar': avatar,
     'followers': followers,
@@ -119,6 +122,7 @@ class Creator {
   };
 
   factory Creator.fromJson(Map<String, dynamic> json) => Creator(
+    userId: json['user_id'] as String? ?? '',
     id: (json['id'] as num?)?.toInt() ?? 0,
     name: json['name'] as String? ?? '',
     handle: json['handle'] as String? ?? '',

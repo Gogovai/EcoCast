@@ -1,3 +1,5 @@
+import 'package:ecocast/core/widgets/creator_check.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -55,7 +57,9 @@ class _AdminUsersPageState extends ConsumerState<AdminUsersPage> {
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
+        ..showSnackBar(
+          SnackBar(content: Text('Something went wrong. Please try again.')),
+        );
     }
   }
 
@@ -321,8 +325,7 @@ class _UserCard extends StatelessWidget {
             spacing: AppSpacing.s,
             runSpacing: AppSpacing.s,
             children: [
-              if (user.isVerified)
-                _Chip(label: 'Verified', color: AppColors.sky, isDark: isDark),
+              if (user.isVerified) CreatorCheck(user.id, size: 20),
               if (user.isAdmin)
                 _Chip(
                   label: user.adminTier!,
@@ -387,7 +390,9 @@ class _VerificationCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.s),
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.l),
       ),
       child: Row(
