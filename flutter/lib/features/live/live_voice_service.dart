@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../../core/config/livekit_config.dart';
 import '../../core/config/supabase_config.dart';
@@ -240,7 +241,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   final Map<String, double> _speakerVolumes = {};
   bool _canPublish = false;
   int? _interruptedListenerRoom;
-  bool listenerTransportInterrupted(int roomId) => _interruptedListenerRoom == roomId;
+  bool listenerTransportInterrupted(int roomId) =>
+      _interruptedListenerRoom == roomId;
   AppUser? _lastUser;
   bool _disposed = false;
 
@@ -460,7 +462,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       return Future<void>.value();
     }
 
-    _interruptedListenerRoom = null;
+    if (canPublish || _interruptedListenerRoom != roomId) {
+      _interruptedListenerRoom = null;
+    }
     final generation = ++_connectGeneration;
     if (_speakerVolumeRoomId != roomId) {
       _speakerVolumeRoomId = roomId;
@@ -529,46 +533,53 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         ? ref.read(liveRepositoryProvider).roomUuid(roomId)
         : Future<String?>.value(null);
 
-    final results = await Future.wait([micFuture, uuidFuture]);
-    final micOk = results[0] as bool;
-    final uuid = results[1] as String?;
+    try {
+      final results = await Future.wait([
+        micFuture,
+        uuidFuture.timeout(const Duration(seconds: 8)),
+      ]);
+      final micOk = results[0] as bool;
+      final uuid = results[1] as String?;
 
-    if (stale()) return;
+      if (stale()) return;
 
-    if (!micOk) {
-      state = state.copyWith(
-        status: LiveVoiceStatus.error,
-        error:
-            'Microphone access failed. Please allow microphone access '
-            'and try again.',
-        canPublish: canPublish,
-        micEnabled: false,
-      );
-      return;
-    }
-
-    if (client == null) {
-      if (SupabaseConfig.env.label == 'production' || kReleaseMode) {
-        // Never present a successful simulated room in a production build.
-        state = LiveVoiceState(
+      if (!micOk) {
+        state = state.copyWith(
           status: LiveVoiceStatus.error,
-          error: 'Live audio service is not configured.',
-          micEnabled: false,
+          error:
+              'Microphone access failed. Please allow microphone access '
+              'and try again.',
           canPublish: canPublish,
+          micEnabled: false,
         );
         return;
       }
-      await _simulateConnection(canPublish, stale: stale);
-      return;
-    }
 
-    try {
+      if (client == null) {
+        if (SupabaseConfig.env.label == 'production' || kReleaseMode) {
+          // Never present a successful simulated room in a production build.
+          state = LiveVoiceState(
+            status: LiveVoiceStatus.error,
+            error: 'Live audio service is not configured.',
+            micEnabled: false,
+            canPublish: canPublish,
+          );
+          return;
+        }
+        await _simulateConnection(canPublish, stale: stale);
+        return;
+      }
+
       if (uuid == null) {
+        _interruptedListenerRoom = null;
         _fail('Live room not found. It may have already ended.');
         return;
       }
 
-      final token = await _fetchToken(uuid, canPublish: canPublish);
+      final token = await _fetchToken(
+        uuid,
+        canPublish: canPublish,
+      ).timeout(const Duration(seconds: 8));
       if (stale()) return;
       _log(
         'connecting url=${_sanitizeUrl(token.$1)} room=$uuid '
@@ -594,14 +605,13 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
       // Enumerate the device's microphones before publishing so a chosen
       // device (if any) is applied to the published track.
-      await refreshInputDevices();
-      final selected = state.selectedInputDevice;
-      if (stale()) return;
-
       // Publish the local microphone when allowed. The browser permission
       // prompt fires inside setMicrophoneEnabled on web; a denial throws and
       // is surfaced as a real error below.
       if (canPublish) {
+        await refreshInputDevices();
+        if (stale()) return;
+        final selected = state.selectedInputDevice;
         try {
           final local = room.localParticipant;
           if (local == null) {
@@ -641,6 +651,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
       if (stale()) return;
 
+      _interruptedListenerRoom = null;
       state = LiveVoiceState(
         status: LiveVoiceStatus.connected,
         micEnabled: canPublish,
@@ -685,6 +696,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
     } catch (e) {
       if (stale()) return;
+      if (e is FunctionException &&
+          const {401, 403, 404, 410}.contains(e.status)) {
+        _interruptedListenerRoom = null;
+      }
       _log('connect failed: $e');
       state = LiveVoiceState(
         status: LiveVoiceStatus.error,
@@ -1242,8 +1257,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     if (_disposed) return;
     switch (event) {
       case TranscriptionEvent e:
-        for(final segment in e.segments) {
-          if(segment.isFinal && segment.text.trim().isNotEmpty) _stageCaptions.add(segment.text);
+        for (final segment in e.segments) {
+          if (segment.isFinal && segment.text.trim().isNotEmpty)
+            _stageCaptions.add(segment.text);
         }
       case ActiveSpeakersChangedEvent _:
         state = state.copyWith(speaking: _speakingFrom(_room!));
@@ -1357,14 +1373,19 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         state = state.copyWith(status: LiveVoiceStatus.connected);
       case RoomDisconnectedEvent e:
         final recoverable = switch (e.reason) {
-          DisconnectReason.disconnected || DisconnectReason.signalClose ||
-          DisconnectReason.reconnectAttemptsExceeded || DisconnectReason.stateMismatch ||
+          DisconnectReason.disconnected ||
+          DisconnectReason.signalClose ||
+          DisconnectReason.reconnectAttemptsExceeded ||
+          DisconnectReason.stateMismatch ||
           DisconnectReason.signalingConnectionFailure => true,
           _ => false,
         };
         _interruptedListenerRoom = recoverable && !_canPublish ? _roomId : null;
         if (!_disposed) {
-          state = const LiveVoiceState(status: LiveVoiceStatus.error, error: 'Live audio disconnected. Retry audio to reconnect.');
+          state = const LiveVoiceState(
+            status: LiveVoiceStatus.error,
+            error: 'Live audio disconnected. Retry audio to reconnect.',
+          );
         }
       default:
         break;

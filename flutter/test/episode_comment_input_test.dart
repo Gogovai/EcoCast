@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ecocast/core/theme/app_spacing.dart';
+import 'package:ecocast/core/widgets/skeleton.dart';
 import 'package:ecocast/features/podcast/episode_detail_page.dart';
 import 'package:ecocast/repositories/comment_repository.dart';
 
@@ -191,19 +192,14 @@ void main() {
 
       await tester.enterText(_field, 'only once');
       await tester.pump();
-      await tester.tap(_sendButton);
+      final sendPosition = tester.getCenter(_sendButton);
+      await tester.tapAt(sendPosition);
       await tester.pump();
 
-      // Pending state: spinner shows, draft stays, second tap is a no-op.
-      expect(
-        find.descendant(
-          of: _sendButton,
-          matching: find.byType(CircularProgressIndicator),
-        ),
-        findsOneWidget,
-      );
+      // Pending state: the skeleton shows, the draft stays, and taps are ignored.
+      expect(find.byType(SkeletonBusy), findsOneWidget);
       expect(tester.widget<TextField>(_field).controller!.text, 'only once');
-      await tester.tap(_sendButton, warnIfMissed: false);
+      await tester.tapAt(sendPosition);
       await tester.pump();
       expect(repo.calls, 1);
 

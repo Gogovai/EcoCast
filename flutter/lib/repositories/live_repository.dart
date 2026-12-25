@@ -20,6 +20,7 @@ abstract class LiveRepository {
   });
   Future<LiveRoom> getLiveRoom(int id);
   Future<LiveRoom?> getActiveHostedRoom();
+
   /// Returns the stored host ID after validating this viewer’s access.
   Future<String?> authorizeRoomEntry(int roomId);
   Future<List<String>> getCategories();
@@ -52,14 +53,29 @@ class SupabaseLiveRepository implements LiveRepository {
   SupabaseLiveRepository({SupabaseClient? client})
     : _client = client ?? Supabase.instance.client;
   final SupabaseClient _client;
+  final _roomUuids = <int, String>{};
 
-  Future<String?> _uuid(int publicId) async =>
-      (await _client
-              .from('live_audio_rooms')
-              .select('"Id"')
-              .eq('PublicId', publicId)
-              .maybeSingle())?['Id']
-          as String?;
+  Future<String?> _uuid(int publicId) async {
+    final cached = _roomUuids[publicId];
+    if (cached != null) return cached;
+    final uuid =
+        (await _client
+                .from('live_audio_rooms')
+                .select('"Id"')
+                .eq('PublicId', publicId)
+                .maybeSingle())?['Id']
+            as String?;
+    if (uuid != null) _rememberRoomUuid(publicId, uuid);
+    return uuid;
+  }
+
+  void _rememberRoomUuid(int publicId, String uuid) {
+    // Cache the stable identifier only. Authorization and status stay fresh.
+    _roomUuids.remove(publicId);
+    _roomUuids[publicId] = uuid;
+    if (_roomUuids.length > 64) _roomUuids.remove(_roomUuids.keys.first);
+  }
+
   Future<LiveRoom> _mapRoom(Map<String, dynamic> r) async {
     final hostId = r['HostCreatorId'] as String?;
     String hostName = 'Host';
@@ -228,6 +244,7 @@ class SupabaseLiveRepository implements LiveRepository {
         'You do not have access to this live room.',
       );
     }
+    _rememberRoomUuid(roomId, roomUuid);
     return hostId;
   }
 
@@ -261,9 +278,11 @@ class SupabaseLiveRepository implements LiveRepository {
   @override
   Stream<String?> roomStatusStream(int roomId) {
     final c = StreamController<String?>.broadcast();
-    unawaited(_setupStatus(roomId, c).catchError((Object error) {
-      debugPrint('[live_room] room status lookup failed: $error');
-    }));
+    unawaited(
+      _setupStatus(roomId, c).catchError((Object error) {
+        debugPrint('[live_room] room status lookup failed: $error');
+      }),
+    );
     return c.stream;
   }
 
@@ -514,19 +533,28 @@ class SupabaseLiveRepository implements LiveRepository {
           if (stopped || fetching || timer?.isActive == true) return;
           timer = Timer(const Duration(milliseconds: 750), refresh);
         };
-        channel = _client.channel('live-stats:$roomId')
+        channel = _client
+            .channel('live-stats:$roomId')
             .onPostgresChanges(
               event: PostgresChangeEvent.all,
               schema: 'public',
               table: 'live_audio_rooms',
-              filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'Id', value: uuid),
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'Id',
+                value: uuid,
+              ),
               callback: (_) => schedule(),
             )
             .onPostgresChanges(
               event: PostgresChangeEvent.all,
               schema: 'public',
               table: 'live_room_members',
-              filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'RoomId', value: uuid),
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'RoomId',
+                value: uuid,
+              ),
               callback: (_) => schedule(),
             )
             .subscribe((status, _) {
