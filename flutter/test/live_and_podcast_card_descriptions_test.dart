@@ -1,3 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ecocast/features/live/widgets/live_identity.dart';
+import 'package:ecocast/core/widgets/creator_check.dart';
 import 'package:ecocast/features/discover/discovery_cards.dart' as cards;
 import 'package:ecocast/features/home/home_data.dart';
 import 'package:ecocast/features/home/home_models.dart';
@@ -31,16 +34,23 @@ const _podcast = Podcast(
   description: 'Daily thoughts on prayer and community life.',
 );
 
-Widget _wrap(Widget child) => MaterialApp(
-  home: Scaffold(
-    body: SingleChildScrollView(
-      child: Center(child: child),
+Widget _wrap(Widget child) => ProviderScope(
+  overrides: [
+    liveVerifiedProvider('host-id').overrideWith((ref) async => true),
+    goldCreatorsProvider.overrideWith((ref) async => {'host-id'}),
+  ],
+  child: MaterialApp(
+    home: Scaffold(
+      body: SingleChildScrollView(child: Center(child: child)),
     ),
   ),
 );
 
 void _expectTitleSummaryCreatorOrder(
-  WidgetTester tester, String title, String summary, String creator,
+  WidgetTester tester,
+  String title,
+  String summary,
+  String creator,
 ) {
   final t = find.text(title);
   final d = find.text(summary);
@@ -82,10 +92,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _wrap(const cards.PodcastCard(
-        podcast: _podcast,
-        width: 190,
-      )),
+      _wrap(const cards.PodcastCard(podcast: _podcast, width: 190)),
     );
     _expectTitleSummaryCreatorOrder(
       tester,
@@ -100,20 +107,24 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _wrap(const cards.LiveRoomCard(
-        width: 190,
-        room: HomeLiveRoom(
-          id: 5,
-          title: 'Live testimony',
-          description: 'A discussion on life and faith.',
-          hostId: 'host-id',
-          hostName: 'Ama Creator',
-          hostAvatar: '',
-          category: 'Faith',
-          listeners: 12,
+      _wrap(
+        const cards.LiveRoomCard(
+          width: 190,
+          room: HomeLiveRoom(
+            id: 5,
+            title: 'Live testimony',
+            description: 'A discussion on life and faith.',
+            hostId: 'host-id',
+            hostName: 'Ama Creator',
+            hostAvatar: '',
+            category: 'Faith',
+            listeners: 12,
+          ),
         ),
-      )),
+      ),
     );
+    await tester.pumpAndSettle();
+    expect(find.byType(CreatorCheck), findsOneWidget);
     _expectTitleSummaryCreatorOrder(
       tester,
       'Live testimony',
@@ -127,12 +138,14 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _wrap(const cards.DiscoveryCard(
-        coverUrl: '',
-        title: 'A new chapter',
-        description: 'An episode about sharing experiences.',
-        subtitle: 'Morning Reflections',
-      )),
+      _wrap(
+        const cards.DiscoveryCard(
+          coverUrl: '',
+          title: 'A new chapter',
+          description: 'An episode about sharing experiences.',
+          subtitle: 'Morning Reflections',
+        ),
+      ),
     );
     _expectTitleSummaryCreatorOrder(
       tester,
