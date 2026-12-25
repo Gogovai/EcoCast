@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
@@ -625,10 +627,7 @@ class ProfilePhotoTile extends StatelessWidget {
                     child: const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
+                      child: SkeletonBusy(),
                     ),
                   ),
                 ),

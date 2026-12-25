@@ -40,7 +40,7 @@ class _AdMarketplacePageState extends ConsumerState<AdMarketplacePage> {
         _stats[ad.id] = await _repo.getAdStats(ad.id);
       }
     } catch (e) {
-      _error = e.toString();
+      _error = 'Something went wrong. Please try again.';
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -324,7 +324,7 @@ class _AdMarketplacePageState extends ConsumerState<AdMarketplacePage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to pause: $e')),
+        SnackBar(content: Text('Something went wrong. Please try again.')),
       );
     }
   }
@@ -336,7 +336,7 @@ class _AdMarketplacePageState extends ConsumerState<AdMarketplacePage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to resume: $e')),
+        SnackBar(content: Text('Something went wrong. Please try again.')),
       );
     }
   }
@@ -437,7 +437,7 @@ class _AdMarketplacePageState extends ConsumerState<AdMarketplacePage> {
                       } catch (e) {
                         if (ctx.mounted) {
                           ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(content: Text('Create failed: $e')),
+                            SnackBar(content: Text('Something went wrong. Please try again.')),
                           );
                         }
                       }

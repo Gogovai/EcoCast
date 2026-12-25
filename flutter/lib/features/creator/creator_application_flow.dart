@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -228,7 +230,7 @@ class _CreatorApplicationFlowState
       future: ref.read(legalRepositoryProvider).getActiveDocuments(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: SkeletonBusy());
         }
         final documents = snapshot.data ?? [];
 
@@ -389,7 +391,7 @@ class _CreatorApplicationFlowState
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: SkeletonBusy(),
                         )
                       : const Icon(Icons.file_upload_rounded),
                   label: Text(
@@ -637,7 +639,7 @@ class _CreatorApplicationFlowState
     } catch (error) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Could not submit creator application: $error')),
+          SnackBar(content: Text('Something went wrong. Please try again.')),
         );
       }
       return;
@@ -710,7 +712,7 @@ class _CreatorApplicationFlowState
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Verification upload failed: $error')),
+          SnackBar(content: Text('Something went wrong. Please try again.')),
         );
       }
     } finally {

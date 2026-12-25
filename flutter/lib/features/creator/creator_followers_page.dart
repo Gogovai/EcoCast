@@ -229,10 +229,7 @@ class _CreatorFollowersPageState extends ConsumerState<CreatorFollowersPage> {
                       child: SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.eco,
-                        ),
+                        child: SkeletonBusy(),
                       ),
                     ),
                   )

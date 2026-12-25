@@ -129,7 +129,7 @@ class _AccountsForYouSection extends StatelessWidget {
     return SizedBox(
       height: 160,
       child: trendingAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.amber)),
+        loading: () => const Center(child: SkeletonBusy()),
         error: (_, _) => const SizedBox.shrink(),
         data: (trendingState) {
           final podcasts = trendingState.items;

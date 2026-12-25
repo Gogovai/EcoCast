@@ -323,7 +323,7 @@ class _ReportCard extends ConsumerWidget {
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
       }
     }
   }
@@ -342,7 +342,7 @@ class _ReportCard extends ConsumerWidget {
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
       }
     }
   }
@@ -361,7 +361,7 @@ class _ReportCard extends ConsumerWidget {
     } catch (e) {
       if (ref.context.mounted) {
         ScaffoldMessenger.of(ref.context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
       }
     }
   }

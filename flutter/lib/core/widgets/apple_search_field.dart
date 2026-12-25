@@ -1,3 +1,5 @@
+import 'skeleton.dart';
+
 import 'package:flutter/material.dart';
 
 import '../animations/app_animations.dart';
@@ -164,7 +166,7 @@ class _AppleSearchFieldState extends State<AppleSearchField> {
                 const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: SkeletonBusy(),
                 )
               else if (_hasText)
                 Semantics(

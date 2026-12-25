@@ -140,7 +140,7 @@ class _LiveRecordingEditorPageState
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = e.toString().replaceFirst('Bad state: ', '');
+          _error = 'Something went wrong. Please try again.';
         });
       }
     }

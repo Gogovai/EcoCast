@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -86,6 +88,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
   String? _voiceFailureMessage;
   String _failureMessage = 'Could not connect to the live room.';
   Timer? _heartbeat;
+  Timer? _audioReconnectTimer;
   Timer? _sessionWarningTimer;
   Timer? _sessionEndTimer;
   bool _sessionWarningShown = false;
@@ -282,14 +285,14 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
       _membershipJoined = true;
     });
 
+    _startRoomSubscriptions(room);
+    final voiceConnection = _connectVoice(room);
     try {
       await ref.read(liveHostRepositoryProvider).cancelRequestToSpeak(room.id);
     } catch (error) {
       debugPrint('[live_room] stale stage request cleanup failed: $error');
     }
-    if (!mounted || entryGeneration != _entryGeneration) return;
-    _startRoomSubscriptions(room);
-    await _connectVoice(room);
+    await voiceConnection;
   }
 
   void _startRoomSubscriptions(LiveRoom room) {
@@ -416,7 +419,17 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
     }
   }
 
+  void _recoverListenerAudio() {
+    final room = _room;
+    if (mounted && room != null && _membershipJoined && !_roomEnded &&
+        !_effectiveIsHost && !_stageCanPublish &&
+        _voice.listenerTransportInterrupted(room.id)) {
+      unawaited(_retryVoice());
+    }
+  }
+
   Future<void> _retryVoice() async {
+    _audioReconnectTimer?.cancel();
     final room = _room;
     if (room == null ||
         _resolving ||
@@ -460,16 +473,12 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final room = _room;
-    if (state == AppLifecycleState.resumed && room != null && mounted &&
-        _membershipJoined && !_roomEnded && !_effectiveIsHost && !_stageCanPublish &&
-        _voice.listenerTransportInterrupted(room.id)) {
-      unawaited(_retryVoice());
-    }
+    if (state == AppLifecycleState.resumed) _recoverListenerAudio();
   }
 
   @override
   void dispose() {
+    _audioReconnectTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     // Release exclusive Live Room audio focus; the podcast remains paused
     // until the user explicitly presses Play again.
@@ -986,6 +995,17 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
   Widget build(BuildContext context) {
     final transportError = ref.watch(liveVoiceProvider.select((voice) =>
         voice.status == LiveVoiceStatus.error ? voice.error : null));
+    ref.listen(liveVoiceProvider.select((voice) => voice.status), (_, status) {
+      final room = _room;
+      if (status == LiveVoiceStatus.error && room != null &&
+          _voice.listenerTransportInterrupted(room.id)) {
+        _audioReconnectTimer?.cancel();
+        _audioReconnectTimer = Timer(
+          const Duration(seconds: 1),
+          _recoverListenerAudio,
+        );
+      }
+    });
     final audioError = _voiceFailureMessage ?? transportError;
     final room = _room;
     if (_failed) {
@@ -1033,26 +1053,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
         ),
       );
     }
-    if (_resolving || room == null) {
-      return const Scaffold(
+    if (_resolving || room == null || !_roomVisible) {
+      return Scaffold(
         backgroundColor: AppColors.background,
-        body: Center(
-          child: CircularProgressIndicator(
-            color: Color(0xFFE63946),
-            strokeWidth: 2.5,
-          ),
-        ),
-      );
-    }
-    if (!_roomVisible) {
-      // Room resolved but not yet visible (defensive: should not normally happen).
-      return const Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(
-          child: CircularProgressIndicator(
-            color: Color(0xFFE63946),
-            strokeWidth: 2.5,
-          ),
+        body: SafeArea(
+          child: Semantics(label: 'Loading room', child: const SkeletonPage()),
         ),
       );
     }
@@ -1190,9 +1195,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen> with WidgetsBin
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        audioError,
-                        style: const TextStyle(color: Colors.white),
+                      child: const Text(
+                        'Something went wrong. Please try again.',
+                        style: TextStyle(color: Colors.white),
                       ),
                     ),
                     TextButton(

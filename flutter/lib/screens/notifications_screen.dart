@@ -1,3 +1,5 @@
+import '../core/widgets/skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -477,9 +479,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 Expanded(
                   child: _loading
                       ? const Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.evergreen,
-                          ),
+                          child: SkeletonBusy(),
                         )
                       : _error != null && _notifications.isEmpty
                           ? Center(

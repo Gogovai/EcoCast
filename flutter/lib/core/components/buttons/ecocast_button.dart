@@ -1,3 +1,5 @@
+import '../../widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../theme/design_tokens.dart';
@@ -54,10 +56,7 @@ class _EcoCastButtonState extends State<EcoCastButton> {
         ? SizedBox(
             width: btnTokens.iconSize ?? 20,
             height: btnTokens.iconSize ?? 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(fgColor),
-            ),
+            child: SkeletonBusy(),
           )
         : Row(
             mainAxisSize: MainAxisSize.min,

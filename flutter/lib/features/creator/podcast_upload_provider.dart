@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -206,12 +207,7 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
   }
 
   String _friendlyError(Object error, String fallback) {
-    final raw = error.toString();
-    if (raw.startsWith('Bad state: ')) return raw.substring(11);
-    if (raw.contains('StorageException') || raw.contains('StorageApiException'))
-      return 'Image upload failed. Check your connection and Storage permissions.';
-    if (raw.contains('PostgrestException'))
-      return 'The podcast could not be saved. Check your podcast details and try again.';
+    debugPrint('[upload] request failed: $error');
     return fallback;
   }
 

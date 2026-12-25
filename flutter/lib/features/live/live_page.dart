@@ -169,7 +169,7 @@ class _LivePageState extends ConsumerState<LivePage> {
                   ..hideCurrentSnackBar()
                   ..showSnackBar(
                     SnackBar(
-                      content: Text('Could not go live: $e'),
+                      content: Text('Something went wrong. Please try again.'),
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(AppRadius.m),
@@ -297,10 +297,7 @@ class _LivePageState extends ConsumerState<LivePage> {
               child: SizedBox(
                 width: 22,
                 height: 22,
-                child: CircularProgressIndicator(
-                  color: AppColors.eco,
-                  strokeWidth: 2.5,
-                ),
+                child: SkeletonBusy(),
               ),
             ),
           ),
@@ -814,10 +811,7 @@ class _GoLiveSetupSheetState extends State<_GoLiveSetupSheet> {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
+                        child: SkeletonBusy(),
                       )
                     : const Text('Go Live'),
               ),

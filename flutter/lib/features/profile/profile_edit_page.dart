@@ -429,10 +429,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.amber,
-                    ),
+                    child: SkeletonBusy(),
                   )
                 : Text(
                     'Save',
@@ -574,10 +571,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                     child: SizedBox(
                       width: 24,
                       height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: AppColors.amber,
-                      ),
+                      child: SkeletonBusy(),
                     ),
                   ),
                 ),
@@ -656,10 +650,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
                       child: SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.amber,
-                        ),
+                        child: SkeletonBusy(),
                       ),
                     )
                   : null,

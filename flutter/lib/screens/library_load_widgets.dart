@@ -1,3 +1,5 @@
+import '../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
@@ -15,7 +17,7 @@ class LibraryLoadingWidget extends StatelessWidget {
         const SizedBox(
           width: 18,
           height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2),
+          child: SkeletonBusy(),
         ),
         const SizedBox(width: 12),
         Text(

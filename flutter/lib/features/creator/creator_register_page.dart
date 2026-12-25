@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -749,7 +751,7 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
 
   Widget _buildApplicationForm(Color text, Color muted) {
     if (_applicationLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: SkeletonBusy());
     }
 
     if (_applicationError != null) {
@@ -1001,10 +1003,7 @@ class _CreatorRegisterPageState extends ConsumerState<CreatorRegisterPage> {
                   ? const SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white,
-                      ),
+                      child: SkeletonBusy(),
                     )
                   : const Text(
                       'Submit application for review',

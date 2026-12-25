@@ -1,3 +1,5 @@
+import '../../../core/widgets/skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -57,7 +59,7 @@ class CreatorLiveControlPanel extends ConsumerWidget {
     final comment = ref.watch(liveCommentProvider);
     final host = hostState.host;
     if (host == null) {
-      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+      return const Center(child: SkeletonBusy());
     }
     final isLive = host.isLive;
 
@@ -495,7 +497,7 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
               await notifier.approveSpeakerRequest(request.id);
               if (context.mounted) _toast(context, '${request.name} joined the stage');
             } catch (e) {
-              if (context.mounted) _toast(context, e.toString().replaceFirst('Bad state: ', ''));
+              if (context.mounted) _toast(context, 'Something went wrong. Please try again.');
             }
           },
           onReject: (request) async {
@@ -503,7 +505,7 @@ class _SpeakersCardState extends ConsumerState<_SpeakersCard> {
               await notifier.rejectSpeakerRequest(request.id);
               if (context.mounted) _toast(context, 'Request declined');
             } catch (e) {
-              if (context.mounted) _toast(context, e.toString().replaceFirst('Bad state: ', ''));
+              if (context.mounted) _toast(context, 'Something went wrong. Please try again.');
             }
           },
         ),
@@ -1362,7 +1364,7 @@ class _AudienceCard extends ConsumerWidget {
           ? const SizedBox(
               width: 14,
               height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: SkeletonBusy(),
             )
           : null,
       children: [

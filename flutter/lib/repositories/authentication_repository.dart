@@ -252,12 +252,22 @@ class SupabaseAuthenticationRepository implements AuthenticationRepository {
 
   @override
   Stream<AppUser?> authStateChanges() {
-    return _service.authStateChanges.asyncMap((state) async {
+    AppUser? lastUser;
+    return _service.authStateChanges.where((state) {
+      final user = state.session?.user;
+      return state.event != AuthChangeEvent.tokenRefreshed ||
+          user == null || user.id != lastUser?.id;
+    }).asyncMap((state) async {
       if (state.event == AuthChangeEvent.passwordRecovery) {
         _passwordRecoveryPending = true;
       }
-      if (state.event == AuthChangeEvent.signedOut) return null;
-      return _userWithRole(state.session?.user ?? _service.currentUser);
+      if (state.event == AuthChangeEvent.signedOut) {
+        lastUser = null;
+        return null;
+      }
+      final user = state.session?.user ?? _service.currentUser;
+      lastUser = await _userWithRole(user);
+      return lastUser;
     });
   }
 

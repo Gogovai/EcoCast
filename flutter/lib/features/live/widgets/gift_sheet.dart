@@ -1,3 +1,5 @@
+import '../../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -129,7 +131,7 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
                         ? const _LoadingShimmer()
                         : state.error != null && state.catalog.isEmpty
                             ? _ErrorRetry(
-                                message: state.error!,
+                                message: 'Something went wrong. Please try again.',
                                 onRetry: () => ref
                                     .read(giftProvider.notifier)
                                     .loadCatalog(),
@@ -415,7 +417,9 @@ class _GiftSheetHostState extends ConsumerState<_GiftSheetHost> {
 
     // A failed send surfaces inline (never silent) and clears when the user
     // picks another gift or sends again.
-    final sendError = state.error;
+    final sendError = state.error == null
+        ? null
+        : 'Something went wrong. Please try again.';
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -1272,10 +1276,7 @@ class _SendButton extends StatelessWidget {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.gold,
-                  ),
+                  child: SkeletonBusy(),
                 )
               : Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1318,10 +1319,7 @@ class _LoadingShimmer extends StatelessWidget {
           SizedBox(
             width: 24,
             height: 24,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: const Color(0xFFE63946).withValues(alpha: 0.5),
-            ),
+            child: SkeletonBusy(),
           ),
           const SizedBox(height: AppSpacing.m),
           Text(

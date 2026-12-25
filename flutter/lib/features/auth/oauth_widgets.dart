@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -50,10 +52,7 @@ class AuthActionButton extends StatelessWidget {
                   ? SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: isPrimary ? const Color(0xFF000000) : AppColors.amber,
-                      ),
+                      child: SkeletonBusy(),
                     )
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,

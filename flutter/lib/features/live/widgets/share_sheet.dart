@@ -1,3 +1,5 @@
+import '../../../core/widgets/skeleton.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -151,7 +153,7 @@ class _ShareSheetHostState extends ConsumerState<_ShareSheetHost> {
                                           size: 32, color: AppColors.onImageSecondary),
                                       const SizedBox(height: AppSpacing.m),
                                       Text(
-                                        state.errorMessage!,
+                                        'Something went wrong. Please try again.',
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
                                             color: AppColors.onImage),
@@ -1098,10 +1100,7 @@ class _LoadingShimmer extends StatelessWidget {
           SizedBox(
             width: 24,
             height: 24,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.eco.withValues(alpha: 0.5),
-            ),
+            child: SkeletonBusy(),
           ),
           const SizedBox(height: AppSpacing.m),
           Text(

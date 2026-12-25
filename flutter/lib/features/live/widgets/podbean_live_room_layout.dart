@@ -940,7 +940,7 @@ class _DesktopSidePanel extends StatelessWidget {
                 LiveVoiceStatus.idle => 'Audio disconnected',
                 LiveVoiceStatus.connecting => 'Connecting audio…',
                 LiveVoiceStatus.connected => 'Audio connected',
-                LiveVoiceStatus.error => 'Audio unavailable',
+                LiveVoiceStatus.error => 'Connection interrupted',
               }, style: _T.muted),
             ),
             const Spacer(),
@@ -1543,7 +1543,7 @@ class _BottomBarState extends ConsumerState<_BottomBar> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Could not update music volume: $error'),
+            content: Text('Something went wrong. Please try again.'),
             behavior: SnackBarBehavior.floating,
           ),
         );

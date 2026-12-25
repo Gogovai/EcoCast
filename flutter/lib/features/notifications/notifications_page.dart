@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -497,7 +499,7 @@ class _SearchField extends StatelessWidget {
                   child: SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: SkeletonBusy(),
                   ),
                 )
               : controller.text.isNotEmpty
@@ -1050,7 +1052,7 @@ class _LoadingMore extends StatelessWidget {
         child: SizedBox(
           width: 22,
           height: 22,
-          child: CircularProgressIndicator(strokeWidth: 2.4),
+          child: SkeletonBusy(),
         ),
       ),
     );

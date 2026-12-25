@@ -208,3 +208,18 @@ class SkeletonCardRow extends StatelessWidget {
     );
   }
 }
+
+/// A compact placeholder for controls waiting on an asynchronous action.
+class SkeletonBusy extends StatelessWidget {
+  const SkeletonBusy({super.key, this.label = 'Loading'});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: label,
+      child: const Center(child: SkeletonBlock(width: 36, height: 8)),
+    );
+  }
+}

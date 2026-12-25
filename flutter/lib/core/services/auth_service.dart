@@ -98,13 +98,16 @@ class AuthService {
   /// Returns the [User] on success, or throws an [AuthException].
   Future<User> signInWithGoogle() async {
     try {
-      await _client!.auth.signInWithOAuth(
+      final launched = await _client!.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: kIsWeb
             ? '${Uri.base.origin}/#/auth/callback'
             : 'io.ecocast.app://login-callback/',
         scopes: 'email profile',
       );
+      if (!launched) {
+        throw const AuthException('Could not start sign-in.');
+      }
       // After OAuth redirect, the session is restored automatically.
       // For mobile, the app resumes via deep link and the stream fires.
       // We return the current user after a brief wait for the stream.

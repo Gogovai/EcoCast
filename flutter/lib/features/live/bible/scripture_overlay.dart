@@ -1,3 +1,5 @@
+import '../../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -190,10 +192,7 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Color(0xFFE63946),
-                    ),
+                    child: SkeletonBusy(),
                   )
                 : const Icon(Icons.chevron_left, color: AppColors.textPrimary, size: 24),
             splashRadius: 20,
@@ -231,10 +230,7 @@ class _ScriptureOverlayState extends State<ScriptureOverlay>
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Color(0xFFE63946),
-                    ),
+                    child: SkeletonBusy(),
                   )
                 : const Icon(Icons.chevron_right, color: AppColors.textPrimary, size: 24),
             splashRadius: 20,

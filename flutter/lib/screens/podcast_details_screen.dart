@@ -87,7 +87,7 @@ Future<void> _confirmDeletePodcast(
   } catch (error) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Could not delete podcast: $error')),
+      SnackBar(content: Text('Something went wrong. Please try again.')),
     );
   }
 }
@@ -546,7 +546,7 @@ class _EpisodeTabs extends ConsumerWidget {
                         ref.invalidate(_podcastProvider(podcast.id));
                         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Episode deleted.')));
                       } catch (error) {
-                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete episode: $error')));
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Something went wrong. Please try again.')));
                       }
                     },
                     onTap: () {

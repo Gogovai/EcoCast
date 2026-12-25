@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -681,10 +683,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     child: SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.accent,
-                      ),
+                      child: SkeletonBusy(),
                     ),
                   ),
                 ),

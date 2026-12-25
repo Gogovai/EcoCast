@@ -664,11 +664,11 @@ void main() {
     expect(find.text('Live chat'), findsOneWidget);
     expect(find.text('Say something...'), findsOneWidget);
     expect(
-      find.text('Live audio is unavailable. The room is still open.'),
+      find.text('Something went wrong. Please try again.'),
       findsOneWidget,
     );
     expect(find.text('Retry audio'), findsOneWidget);
-    expect(find.text('Audio unavailable'), findsOneWidget);
+    expect(find.text('Connection interrupted'), findsOneWidget);
     expect(find.text('Audio connected'), findsNothing);
     expect(find.text('Could not join this live room'), findsNothing);
     expect(tester.takeException(), isNull);

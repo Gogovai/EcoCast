@@ -1,3 +1,5 @@
+import '../../../core/widgets/skeleton.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -254,10 +256,7 @@ class _SuperChatSheetState extends ConsumerState<_SuperChatSheet> {
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.onAccent,
-                            ),
+                            child: SkeletonBusy(),
                           )
                         : Text(
                             canAfford

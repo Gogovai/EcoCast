@@ -550,7 +550,7 @@ class _UniversalShareContentState
         );
       }
     } else {
-      _showError('Failed to copy link: ${result.error}');
+      _showError('Something went wrong. Please try again.');
     }
   }
 

@@ -1,3 +1,5 @@
+import '../../core/widgets/skeleton.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -34,9 +36,7 @@ class AdminAccessGate extends ConsumerWidget {
       return AdminPageFrame(
         title: title,
         child: const Center(
-          child: CircularProgressIndicator(
-            semanticsLabel: 'Checking admin permissions',
-          ),
+          child: SkeletonBusy(label: 'Checking admin permissions'),
         ),
       );
     }

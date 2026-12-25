@@ -1,3 +1,5 @@
+import '../../../core/widgets/skeleton.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,7 +103,7 @@ class _LiveRoomSettingsScreenState
       if (mounted) setState(() => _uploadingBackdrop = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not update backdrop: $e')),
+          SnackBar(content: Text('Something went wrong. Please try again.')),
         );
       }
     }
@@ -197,13 +199,8 @@ class _LiveRoomSettingsScreenState
       }
     } catch (e) {
       if (mounted) {
-        final message = e.toString().replaceFirst('Bad state: ', '');
-        _showMessage(
-          _pendingUploadedMusicUrl != null
-              ? 'Music uploaded, but room playback was not confirmed: '
-                    '$message. Use Retry playback without uploading again.'
-              : 'Could not upload music: $message',
-        );
+        debugPrint('[live_room] action failed: $e');
+        _showMessage('Something went wrong. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _musicUploading = false);
@@ -246,8 +243,8 @@ class _LiveRoomSettingsScreenState
       _showMessage('Background audio is live for room listeners');
     } catch (error) {
       if (mounted) {
-        final message = error.toString().replaceFirst('Bad state: ', '');
-        _showMessage('Playback is still unavailable: $message');
+        debugPrint('[live_room] action failed: $error');
+        _showMessage('Something went wrong. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _musicUploading = false);
@@ -816,11 +813,7 @@ class _LiveRoomSettingsScreenState
                                                         width: 14,
                                                         height: 14,
                                                         child:
-                                                            CircularProgressIndicator(
-                                                              strokeWidth: 2,
-                                                              color:
-                                                                  Colors.white,
-                                                            ),
+                                                            SkeletonBusy(),
                                                       )
                                                     : const Icon(
                                                         Icons.upload,
@@ -1011,11 +1004,7 @@ class _LiveRoomSettingsScreenState
                                                         width: 14,
                                                         height: 14,
                                                         child:
-                                                            CircularProgressIndicator(
-                                                              strokeWidth: 2,
-                                                              color:
-                                                                  Colors.white,
-                                                            ),
+                                                            SkeletonBusy(),
                                                       )
                                                     : const Icon(
                                                         Icons.play_arrow,
@@ -1110,8 +1099,7 @@ class _LiveRoomSettingsScreenState
                                           ),
                                           const SizedBox(height: CR.sp2),
                                           const Text(
-                                            'LiveKit has not confirmed that listeners can hear this track. '
-                                            'Retry without uploading it again.',
+                                            'Something went wrong. Please try again.',
                                             style: TextStyle(
                                               color: Color(0xFFB8B8BC),
                                             ),
