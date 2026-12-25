@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import '../../core/widgets/skeleton.dart';
 
 import 'dart:async';
@@ -1363,7 +1364,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         _SearchRowData(
           tag: 'Saved',
           title: podcast.title,
-          subtitle: podcast.creator,
+          creatorId: podcast.creatorId,subtitle: podcast.creator,
           cover: podcast.cover,
           onTap: () => _openPodcast(podcast.id),
         ),
@@ -1728,7 +1729,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                         radius: AppRadius.thumb,
                       ),
                       title: podcast.title,
-                      subtitle: podcast.creator,
+                      creatorId: podcast.creatorId,subtitle: podcast.creator,
                       trailing: _PlayCircle(
                         onTap: () => _openPodcast(podcast.id),
                       ),
@@ -2574,7 +2575,7 @@ class _LibraryRow extends StatelessWidget {
     required this.muted,
     required this.leading,
     required this.title,
-    required this.subtitle,
+    this.creatorId='',required this.subtitle,
     this.trailing,
     this.onTap,
     this.progress,
@@ -2585,7 +2586,7 @@ class _LibraryRow extends StatelessWidget {
   final Color muted;
   final Widget leading;
   final String title;
-  final String subtitle;
+  final String creatorId;final String subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -2620,7 +2621,7 @@ class _LibraryRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Text(
+                  LiveIdentity(creatorId, Text(
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -2630,7 +2631,7 @@ class _LibraryRow extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                       color: muted,
                     ),
-                  ),
+                  )),
                   if (progress != null) ...[
                     const SizedBox(height: AppSpacing.xsPlus),
                     _ProgressBar(percent: progress!, isDark: isDark),
@@ -2760,7 +2761,7 @@ class _SearchRowData {
   const _SearchRowData({
     required this.tag,
     required this.title,
-    required this.subtitle,
+    this.creatorId='',required this.subtitle,
     this.cover = '',
     required this.onTap,
     this.color,
@@ -2769,7 +2770,7 @@ class _SearchRowData {
 
   final String tag;
   final String title;
-  final String subtitle;
+  final String creatorId;final String subtitle;
   final String cover;
   final VoidCallback? onTap;
   final Color? color;
@@ -2834,7 +2835,7 @@ class _SearchRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
+                  LiveIdentity(data.creatorId, Text(
                     data.subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -2843,7 +2844,7 @@ class _SearchRow extends StatelessWidget {
                       fontSize: AppTypography.caption,
                       color: muted,
                     ),
-                  ),
+                  )),
                 ],
               ),
             ),

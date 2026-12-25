@@ -123,7 +123,7 @@ class EpisodeHit {
     this.description,
     this.creatorName = '',
     this.creatorAvatar = '',
-    this.creatorUsername = '',
+    this.creatorId='',this.creatorUsername = '',
   });
 
   final int episodeId;
@@ -138,7 +138,7 @@ class EpisodeHit {
   final String? description;
   final String creatorName;
   final String creatorAvatar;
-  final String creatorUsername;
+  final String creatorId; final String creatorUsername;
 
   Map<String, dynamic> toJson() => {
         'episode_id': episodeId,
@@ -153,7 +153,7 @@ class EpisodeHit {
         'description': description,
         'creator_name': creatorName,
         'creator_avatar': creatorAvatar,
-        'creator_username': creatorUsername,
+        'creator_id':creatorId,'creator_username': creatorUsername,
       };
 
   factory EpisodeHit.fromJson(Map<String, dynamic> json) => EpisodeHit(
@@ -176,7 +176,7 @@ class EpisodeHit {
             json['description'] as String?,
         creatorName: json['creator_name'] as String? ?? '',
         creatorAvatar: json['creator_avatar'] as String? ?? '',
-        creatorUsername: json['creator_username'] as String? ?? '',
+        creatorId:json['creator_id'] as String? ?? '', creatorUsername: json['creator_username'] as String? ?? '',
       );
 
   static int _intervalSeconds(Object? value) {
@@ -272,7 +272,7 @@ class DiscoverLiveRoom {
   const DiscoverLiveRoom({
     required this.id,
     required this.title,
-    required this.hostName,
+    this.hostId='',required this.hostName,
     required this.hostAvatar,
     required this.category,
     required this.listenerCount,
@@ -282,7 +282,7 @@ class DiscoverLiveRoom {
 
   final int id;
   final String title;
-  final String hostName;
+  final String hostId; final String hostName;
   final String hostAvatar;
   final String category;
   final int listenerCount;
@@ -301,7 +301,7 @@ class DiscoverLiveRoom {
         title: title,
         host: Creator(
           id: 0,
-          name: hostName,
+          userId:hostId, name: hostName,
           handle: '@host',
           avatar: hostAvatar,
           followers: '',
@@ -318,7 +318,7 @@ class DiscoverLiveRoom {
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
-        'host_name': hostName,
+        'host_id':hostId,'host_name': hostName,
         'host_avatar': hostAvatar,
         'category': category,
         'listener_count': listenerCount,
@@ -332,7 +332,7 @@ class DiscoverLiveRoom {
             (json['public_id'] as num?)?.toInt() ??
             0,
         title: json['title'] as String? ?? '',
-        hostName: json['host_name'] as String? ?? 'Host',
+        hostId:json['host_id'] as String? ?? '',hostName: json['host_name'] as String? ?? 'Host',
         hostAvatar: json['host_avatar'] as String? ?? '',
         category: json['category'] as String? ?? '',
         listenerCount: (json['listener_count'] as num?)?.toInt() ?? 0,

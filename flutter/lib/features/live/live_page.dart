@@ -14,11 +14,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/apple_search_field.dart';
 import '../../core/widgets/category_chip.dart';
 import '../../core/widgets/live_badge.dart';
-import '../../core/widgets/section_entrance.dart';
-import '../../core/widgets/shell_scope.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../repositories/authentication_repository.dart';
 import '../../repositories/live_host_repository.dart';
@@ -54,13 +51,9 @@ class LivePage extends ConsumerStatefulWidget {
 }
 
 class _LivePageState extends ConsumerState<LivePage> {
-  /// This tab's branch index inside the shell (Discover=0, Live=1, …).
-  static const int _tabIndex = 1;
-
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   Timer? _searchDebounce;
-  bool _active = false;
 
   @override
   void initState() {
@@ -74,18 +67,6 @@ class _LivePageState extends ConsumerState<LivePage> {
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final scope = context.dependOnInheritedWidgetOfExactType<ShellScope>();
-    final active = scope != null && scope.currentIndex == _tabIndex;
-    if (active && !_active) {
-      _active = true;
-    } else if (!active && _active) {
-      _active = false;
-    }
   }
 
   // ── Interactions ──────────────────────────────────────────────────
@@ -102,7 +83,7 @@ class _LivePageState extends ConsumerState<LivePage> {
 
   void _onSearchChanged(String query) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+    _searchDebounce = Timer(const Duration(milliseconds: 200), () {
       if (mounted) {
         ref.read(liveRoomListProvider.notifier).setSearch(query);
       }
@@ -242,11 +223,9 @@ class _LivePageState extends ConsumerState<LivePage> {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          _wrapEntrance(0, _buildHeader(isDark, 0, canHost)),
-          const SizedBox(height: AppSpacing.xl),
-          _wrapEntrance(1, _buildSearch()),
-          const SizedBox(height: AppSpacing.l),
-          _wrapEntrance(2, _buildCategoryChips(isDark)),
+          _buildHeader(isDark, 0, canHost),
+          _buildSearch(),
+          _buildCategoryChips(isDark),
           const SizedBox(height: AppSpacing.xl),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: AppSpacing.l),
@@ -278,13 +257,13 @@ class _LivePageState extends ConsumerState<LivePage> {
             AppSpacing.xxl,
       ),
       children: [
-        _wrapEntrance(0, _buildHeader(isDark, listState.rooms.length, canHost)),
-        _wrapEntrance(1, _buildSearch()),
-        _wrapEntrance(2, _buildCategoryChips(isDark)),
+        _buildHeader(isDark, listState.rooms.length, canHost),
+        _buildSearch(),
+        _buildCategoryChips(isDark),
         if (listState.isEmpty)
-          _wrapEntrance(3, _buildEmptyState(isDark, listState))
+          _buildEmptyState(isDark, listState)
         else
-          _wrapEntrance(3, _buildDiscoverySection(isDark)),
+          _buildDiscoverySection(isDark),
         if (listState.loadingMore)
           const Padding(
             padding: EdgeInsets.all(AppSpacing.xl),
@@ -300,7 +279,7 @@ class _LivePageState extends ConsumerState<LivePage> {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        _wrapEntrance(0, _buildHeader(isDark, 0, false)),
+        _buildHeader(isDark, 0, false),
         Padding(
           padding: const EdgeInsets.only(top: AppSpacing.xxxl * 2),
           child: Column(
@@ -370,13 +349,6 @@ class _LivePageState extends ConsumerState<LivePage> {
         ],
       ),
     );
-  }
-
-  /// Staggered fade-in-up entrance, replayed whenever this tab becomes the
-  /// active shell branch (the tab stays alive in the IndexedStack otherwise).
-  Widget _wrapEntrance(int index, Widget child) {
-    if (!_active) return child;
-    return SectionEntrance(index: index, child: child);
   }
 
   // ── Header ────────────────────────────────────────────────────────
@@ -484,24 +456,59 @@ class _LivePageState extends ConsumerState<LivePage> {
     );
   }
 
-  // ── Search (shared Apple-style frosted field) ───────────────────
-
-  Widget _buildSearch() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xl,
-        AppSpacing.l,
-        AppSpacing.xl,
-        0,
-      ),
-      child: AppleSearchField(
-        controller: _searchController,
-        hintText: 'Search live rooms, hosts, topics…',
-        onChanged: _onSearchChanged,
-        onClear: _clearSearch,
-      ),
-    );
-  }
+  Widget _buildSearch() => Padding(
+    padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 14, AppSpacing.xl, 0),
+    child: ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _searchController,
+      builder: (context, value, _) {
+        final border = OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        );
+        return TextField(
+          controller: _searchController,
+          onChanged: _onSearchChanged,
+          textInputAction: TextInputAction.search,
+          maxLines: 1,
+          textAlignVertical: TextAlignVertical.center,
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.25,
+            color: AppColors.textPrimary,
+          ),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: AppColors.surfaceSubtle,
+            isDense: true,
+            constraints: const BoxConstraints(minHeight: 44),
+            contentPadding: const EdgeInsets.symmetric(
+              vertical: 12,
+              horizontal: 12,
+            ),
+            hintText: 'Search rooms or hosts',
+            hintStyle: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              size: 21,
+              color: AppColors.textSecondary,
+            ),
+            suffixIcon: value.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: _clearSearch,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+            border: border,
+            enabledBorder: border,
+            focusedBorder: border.copyWith(
+              borderSide: BorderSide(color: AppColors.eco),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 
   // ── Category chips ────────────────────────────────────────────────
 

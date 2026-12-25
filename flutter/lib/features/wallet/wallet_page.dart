@@ -80,6 +80,10 @@ class _WalletPageState extends ConsumerState<WalletPage> {
     }
 
     final balance = state.balance!;
+    final creator =
+        ref.watch(currentUserProvider)?.isCreator == true ||
+        balance.available > 0 ||
+        state.history.isNotEmpty;
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
@@ -105,44 +109,49 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         ),
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.m)),
 
-        // Earnings
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          sliver: SliverToBoxAdapter(
-            child: _buildEarnings(
-              state.earnings,
-              isDark,
-              textPrimary,
-              textSecondary,
+        if (creator) ...[
+          // Earnings
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            sliver: SliverToBoxAdapter(
+              child: _buildEarnings(
+                state.earnings,
+                isDark,
+                textPrimary,
+                textSecondary,
+              ),
             ),
           ),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.m)),
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.m)),
 
-        // Patron Program
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          sliver: SliverToBoxAdapter(
-            child: _buildPatronProgram(isDark, textPrimary, textSecondary),
+          // Patron Program
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            sliver: SliverToBoxAdapter(
+              child: _buildPatronProgram(isDark, textPrimary, textSecondary),
+            ),
           ),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.m)),
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.m)),
 
-        // Quick actions
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          sliver: SliverToBoxAdapter(
-            child: _buildQuickActions(isDark, textPrimary),
+          SliverToBoxAdapter(
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xl,
+              ),
+              leading: const Icon(Icons.account_balance_outlined),
+              title: const Text('Payout methods'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _showPayoutMethodsSheet,
+            ),
           ),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.section)),
-
+          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+        ],
         // Transactions
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           sliver: SliverToBoxAdapter(
             child: _buildSectionHeader(
-              'Recent Transactions',
+              'Activity',
               '${state.transactions.length} total',
               textPrimary,
               textSecondary,
@@ -162,29 +171,31 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         ),
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.section)),
 
-        // Withdrawal history
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          sliver: SliverToBoxAdapter(
-            child: _buildSectionHeader(
-              'Withdrawal History',
-              'Payouts',
-              textPrimary,
-              textSecondary,
+        if (state.history.isNotEmpty) ...[
+          // Withdrawal history
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            sliver: SliverToBoxAdapter(
+              child: _buildSectionHeader(
+                'Withdrawals',
+                '',
+                textPrimary,
+                textSecondary,
+              ),
             ),
           ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          sliver: SliverToBoxAdapter(
-            child: _buildWithdrawalHistory(
-              state.history,
-              isDark,
-              textPrimary,
-              textSecondary,
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            sliver: SliverToBoxAdapter(
+              child: _buildWithdrawalHistory(
+                state.history,
+                isDark,
+                textPrimary,
+                textSecondary,
+              ),
             ),
           ),
-        ),
+        ],
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxxl)),
       ],
     );
@@ -351,16 +362,21 @@ class _WalletPageState extends ConsumerState<WalletPage> {
                     direction: stack ? Axis.vertical : Axis.horizontal,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(
-                        flex: stack ? 0 : 1,
-                        child: _buildHeroButton(
-                          label: 'Withdraw',
-                          icon: Icons.arrow_upward_rounded,
-                          filled: true,
-                          onTap: () => _showWithdrawSheet(balance),
+                      if (user?.isCreator == true || balance.available > 0) ...[
+                        Flexible(
+                          flex: stack ? 0 : 1,
+                          child: _buildHeroButton(
+                            label: 'Withdraw',
+                            icon: Icons.arrow_upward_rounded,
+                            filled: true,
+                            onTap: () => _showWithdrawSheet(balance),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: AppSpacing.m, height: AppSpacing.s),
+                        const SizedBox(
+                          width: AppSpacing.m,
+                          height: AppSpacing.s,
+                        ),
+                      ],
                       Flexible(
                         flex: stack ? 0 : 1,
                         child: _buildHeroButton(
@@ -769,110 +785,6 @@ class _WalletPageState extends ConsumerState<WalletPage> {
               ],
             ),
           ],
-        ),
-      ],
-    );
-  }
-
-  // ── Quick actions ─────────────────────────────────────────────────
-
-  Widget _buildQuickActions(bool isDark, Color textPrimary) {
-    final actions = [
-      _QuickAction(
-        kind: _QuickActionKind.withdraw,
-        icon: Icons.arrow_upward_rounded,
-        label: 'Withdraw',
-        color: AppColors.eco,
-      ),
-      _QuickAction(
-        kind: _QuickActionKind.addCoins,
-        icon: Icons.add_circle_rounded,
-        label: 'Add Coins',
-        color: AppColors.gold,
-      ),
-      _QuickAction(
-        kind: _QuickActionKind.bank,
-        icon: Icons.account_balance_rounded,
-        label: 'Bank Accounts',
-        color: AppColors.indigo,
-      ),
-      _QuickAction(
-        kind: _QuickActionKind.mobileMoney,
-        icon: Icons.smartphone_rounded,
-        label: 'Mobile Money',
-        color: AppColors.sky,
-      ),
-      _QuickAction(
-        kind: _QuickActionKind.cards,
-        icon: Icons.credit_card_rounded,
-        label: 'Cards',
-        color: AppColors.coral,
-      ),
-    ];
-
-    return Column(
-      children: [
-        _buildSectionHeader(
-          'Quick Actions',
-          'Tap to continue',
-          textPrimary,
-          AppColors.darkTextSecondary,
-        ),
-        const SizedBox(height: AppSpacing.m),
-        Row(
-          children: [
-            for (final a in actions) ...[
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    switch (a.kind) {
-                      case _QuickActionKind.withdraw:
-                        _showWithdrawSheet(ref.read(walletProvider).balance!);
-                      case _QuickActionKind.addCoins:
-                        _showCoinsSheet(ref.read(walletProvider).balance!);
-                      case _QuickActionKind.bank:
-                      case _QuickActionKind.mobileMoney:
-                      case _QuickActionKind.cards:
-                        _showPayoutMethodsSheet();
-                    }
-                  },
-                  child: _buildQuickActionTile(a, isDark, textPrimary),
-                ),
-              ),
-              if (a != actions.last) const SizedBox(width: AppSpacing.s),
-            ],
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQuickActionTile(_QuickAction a, bool isDark, Color textPrimary) {
-    return Column(
-      children: [
-        AnimatedContainer(
-          duration: AppAnimations.press,
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: a.color.withValues(alpha: isDark ? 0.18 : 0.12),
-            borderRadius: BorderRadius.circular(AppRadius.m),
-            border: Border.all(color: a.color.withValues(alpha: 0.25)),
-          ),
-          child: Icon(a.icon, size: 24, color: a.color),
-        ),
-        const SizedBox(height: AppSpacing.s),
-        Text(
-          a.label,
-          style: TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            fontSize: AppTypography.caption,
-            fontWeight: FontWeight.w600,
-            color: textPrimary,
-          ),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
         ),
       ],
     );
@@ -1359,21 +1271,5 @@ class _BreakdownTile {
   final IconData icon;
   final String label;
   final String value;
-  final Color color;
-}
-
-enum _QuickActionKind { withdraw, addCoins, bank, mobileMoney, cards }
-
-class _QuickAction {
-  const _QuickAction({
-    required this.kind,
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-
-  final _QuickActionKind kind;
-  final IconData icon;
-  final String label;
   final Color color;
 }

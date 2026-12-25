@@ -2,7 +2,6 @@ library;
 
 import '../../core/widgets/skeleton.dart';
 
-
 /// Episode Upload page — full form with audio upload, chapter markers,
 /// transcript, tags, visibility, and premium glass design.
 
@@ -285,6 +284,14 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                             ),
                             const SizedBox(height: AppSpacing.section),
 
+                            SwitchListTile.adaptive(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Allow comments'),
+                              value: state.draft.allowComments,
+                              onChanged: ref
+                                  .read(episodeUploadProvider.notifier)
+                                  .updateComments,
+                            ),
                             // Premium (subscriber-only)
                             _buildPremiumSection(
                               context,
@@ -834,12 +841,14 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
               onTap: () => _showPodcastSheet(context, isDark, state),
               child: Ink(
                 decoration: BoxDecoration(
-                  color: (isDark ? Colors.white : Colors.black)
-                      .withValues(alpha: 0.05),
+                  color: (isDark ? Colors.white : Colors.black).withValues(
+                    alpha: 0.05,
+                  ),
                   borderRadius: BorderRadius.circular(AppRadius.l),
                   border: Border.all(
-                    color: (isDark ? Colors.white : Colors.black)
-                        .withValues(alpha: 0.1),
+                    color: (isDark ? Colors.white : Colors.black).withValues(
+                      alpha: 0.1,
+                    ),
                   ),
                 ),
                 padding: const EdgeInsets.symmetric(
@@ -1518,9 +1527,8 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                     builder: (context, child) {
                       return Theme(
                         data: Theme.of(context).copyWith(
-                          colorScheme: Theme.of(
-                            context,
-                          ).colorScheme.copyWith(primary: AppColors.eco),
+                          colorScheme: Theme.of(context).colorScheme
+                              .copyWith(primary: AppColors.eco),
                         ),
                         child: child!,
                       );
@@ -1606,9 +1614,11 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
         child: GestureDetector(
           onTap: premiumEnabled
               ? () {
-            ref.read(episodeUploadProvider.notifier).updatePremium(!isPremium);
-            HapticFeedback.selectionClick();
-          }
+                  ref
+                      .read(episodeUploadProvider.notifier)
+                      .updatePremium(!isPremium);
+                  HapticFeedback.selectionClick();
+                }
               : null,
           child: AnimatedContainer(
             duration: AppAnimations.press,
@@ -1682,10 +1692,14 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                   value: isPremium,
                   activeTrackColor: AppColors.gold,
                   activeThumbColor: Colors.black,
-                  onChanged: premiumEnabled ? (v) {
-                    ref.read(episodeUploadProvider.notifier).updatePremium(v);
-                    HapticFeedback.selectionClick();
-                  } : null,
+                  onChanged: premiumEnabled
+                      ? (v) {
+                          ref
+                              .read(episodeUploadProvider.notifier)
+                              .updatePremium(v);
+                          HapticFeedback.selectionClick();
+                        }
+                      : null,
                 ),
               ],
             ),

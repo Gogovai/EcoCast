@@ -1,3 +1,4 @@
+import 'package:ecocast/features/admin/admin_hub_page.dart';
 import 'dart:async';
 
 import 'package:ecocast/core/router/app_router.dart';
@@ -65,7 +66,7 @@ void main() {
   ) async {
     await _open(tester, _Admin(), AppRoutes.admin);
     await tester.pumpAndSettle();
-    expect(find.text('Platform Administration'), findsOneWidget);
+    expect(find.byType(AdminHubPage), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Broadcast'), 180);
     expect(find.text('Broadcast'), findsOneWidget);
   });
@@ -123,6 +124,6 @@ void main() {
     admin.tier = () async => 'admin';
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('Platform Administration'), findsOneWidget);
+    expect(find.byType(AdminHubPage), findsOneWidget);
   });
 }

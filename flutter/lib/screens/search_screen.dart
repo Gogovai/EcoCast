@@ -1,3 +1,7 @@
+import '../repositories/authentication_repository.dart';
+import 'discover_screen.dart' show DiscoverCreatorTile;
+import '../features/live/widgets/live_identity.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -54,7 +58,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Timer? _debounce;
   bool _recorded = false;
 
-  static const _tabs = ['All Results', 'Podcasts', 'Creators', 'Live Rooms', 'Episodes'];
+  static const _tabs = [
+    'All Results',
+    'Podcasts',
+    'Creators',
+    'Live Rooms',
+    'Episodes',
+  ];
 
   @override
   void initState() {
@@ -123,19 +133,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _searchError =
-            'Search is temporarily unavailable. Check your connection and try again.';
+        _searchError = 'Search is temporarily unavailable. Check your connection and try again.';
       });
     }
   }
 
-  bool get _showPodcasts =>
-      _tabIndex == 0 || _tabIndex == 1;
-  bool get _showCreators =>
-      _tabIndex == 0 || _tabIndex == 2;
+  bool get _showPodcasts => _tabIndex == 0 || _tabIndex == 1;
+  bool get _showCreators => _tabIndex == 0 || _tabIndex == 2;
   bool get _showRooms => _tabIndex == 0 || _tabIndex == 3;
-  bool get _showEpisodes =>
-      _tabIndex == 0 || _tabIndex == 4;
+  bool get _showEpisodes => _tabIndex == 0 || _tabIndex == 4;
 
   void _openPodcast(Podcast podcast) {
     context.push(AppRoutes.podcast.replaceFirst(':id', '${podcast.id}'));
@@ -176,8 +182,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         );
       } else if (hit.podcastId > 0) {
         final episodes = await repository.getEpisodes(hit.podcastId);
-        episode =
-            episodes.where((item) => item.id == hit.episodeId).firstOrNull;
+        episode = episodes
+            .where((item) => item.id == hit.episodeId)
+            .firstOrNull;
       }
 
       if (!mounted) return;
@@ -202,12 +209,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         isLive: false,
         episodes: 1,
         description: hit.description ?? '',
+        creatorId: hit.creatorId,
         creatorUsername: hit.creatorUsername,
       );
       ref.read(playerProvider.notifier).start(podcast, episode);
       context.push(AppRoutes.player);
     } catch (error, stackTrace) {
-      debugPrint('[discover_search] could not open episode: $error\n$stackTrace');
+      debugPrint(
+        '[discover_search] could not open episode: $error\n$stackTrace',
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -226,226 +236,237 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         child: ResponsiveFrame(
           maxWidth: AppResponsive.maxColumnWidth,
           child: Stack(
-          children: [
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          GlassIconButton(
-                            icon: Icons.chevron_left,
-                            iconSize: 20,
-                            color: AppColors.textSecondary,
-                            onTap: () => Navigator.of(context).pop(),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Container(
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceSubtle.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: AppColors.evergreen.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
+            children: [
+              Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            const SizedBox(width: 16),
-                            const Icon(Icons.search, size: 18, color: AppColors.evergreen),
+                            GlassIconButton(
+                              icon: Icons.chevron_left,
+                              iconSize: 20,
+                              color: AppColors.textSecondary,
+                              onTap: () => Navigator.of(context).pop(),
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: TextField(
-                                controller: _searchController,
-                                onChanged: _onQueryChanged,
-                                onSubmitted: (_) => _search(),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textPrimary,
-                                ),
-                                decoration: InputDecoration(
-                                  hintText: 'Search',
-                                  hintStyle: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.textTertiary,
+                              child: Container(
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceSubtle.withValues(
+                                    alpha: 0.5,
                                   ),
-                                  border: InputBorder.none,
-                                  isCollapsed: true,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: AppColors.evergreen.withValues(
+                                      alpha: 0.3,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () {
-                                _searchController.clear();
-                                _search();
-                              },
-                              child: Padding(
-                                padding: EdgeInsets.only(right: 16),
-                                child: Icon(
-                                  Icons.close,
-                                  size: 18,
-                                  color: AppColors.textTertiary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                            ),
-                          ],
-                        ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        height: 40,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          children: [
-                            for (var i = 0; i < _tabs.length; i++) ...[
-                              IntrinsicWidth(
-                                child: GestureDetector(
-                                  onTap: () => setState(() => _tabIndex = i),
-                                  child: Column(
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                        child: Text(
-                                          _tabs[i],
-                                          style: TextStyle(
+                                child: Row(
+                                  children: [
+                                    const SizedBox(width: 16),
+                                    const Icon(
+                                      Icons.search,
+                                      size: 18,
+                                      color: AppColors.evergreen,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _searchController,
+                                        onChanged: _onQueryChanged,
+                                        onSubmitted: (_) => _search(),
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                        decoration: InputDecoration(
+                                          hintText: 'Search',
+                                          hintStyle: TextStyle(
                                             fontSize: 14,
-                                            fontWeight: i == _tabIndex
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: i == _tabIndex
-                                                ? Colors.white
-                                                : AppColors.textTertiary,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppColors.textTertiary,
+                                          ),
+                                          border: InputBorder.none,
+                                          isCollapsed: true,
+                                        ),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      onTap: () {
+                                        _searchController.clear();
+                                        _search();
+                                      },
+                                      child: Padding(
+                                        padding: EdgeInsets.only(right: 16),
+                                        child: Icon(
+                                          Icons.close,
+                                          size: 18,
+                                          color: AppColors.textTertiary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          height: 40,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              for (var i = 0; i < _tabs.length; i++) ...[
+                                IntrinsicWidth(
+                                  child: GestureDetector(
+                                    onTap: () => setState(() => _tabIndex = i),
+                                    child: Column(
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
+                                          child: Text(
+                                            _tabs[i],
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: i == _tabIndex
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: i == _tabIndex
+                                                  ? Colors.white
+                                                  : AppColors.textTertiary,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      Container(
-                                        height: 2,
-                                        width: double.infinity,
-                                        decoration: BoxDecoration(
-                                          color: i == _tabIndex
-                                              ? AppColors.evergreen
-                                              : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(2),
+                                        Container(
+                                          height: 2,
+                                          width: double.infinity,
+                                          decoration: BoxDecoration(
+                                            color: i == _tabIndex
+                                                ? AppColors.evergreen
+                                                : Colors.transparent,
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 24),
+                                const SizedBox(width: 24),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                      Container(height: 0.5, color: AppColors.border.withValues(alpha: 0.5)),
-                    ],
+                        Container(
+                          height: 0.5,
+                          color: AppColors.border.withValues(alpha: 0.5),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: _loading
-                      ? ListView(
-                          physics: const NeverScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(16),
-                          children: const [
-                            SkeletonListRow(),
-                            SkeletonListRow(),
-                            SkeletonListRow(),
-                            SkeletonListRow(),
-                            SkeletonListRow(),
-                            SkeletonListRow(),
-                          ],
-                        )
-                      : _searchError != null
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.search_off_rounded,
-                                      size: 32,
-                                      color: AppColors.textTertiary,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      _searchError!,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    TextButton.icon(
-                                      onPressed: _search,
-                                      icon: const Icon(Icons.refresh_rounded),
-                                      label: const Text('Try again'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : _results.isEmpty && _searchController.text.isEmpty
-                              ? _PreSearchPanel(
-                                  onQueryTap: (query) {
-                                    _searchController.text = query;
-                                    _recorded = false;
-                                    _search();
-                                  },
-                                )
-                              : ListView(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    20,
-                                    24,
-                                    20,
-                                    150,
+                  Expanded(
+                    child: _loading
+                        ? ListView(
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(16),
+                            children: const [
+                              SkeletonListRow(),
+                              SkeletonListRow(),
+                              SkeletonListRow(),
+                              SkeletonListRow(),
+                              SkeletonListRow(),
+                              SkeletonListRow(),
+                            ],
+                          )
+                        : _searchError != null
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.search_off_rounded,
+                                    size: 32,
+                                    color: AppColors.textTertiary,
                                   ),
-                                  children: [
-                                    if (_showPodcasts)
-                                      _PodcastResults(
-                                        podcasts: _results.podcasts,
-                                        onPodcastTap: _openPodcast,
-                                      ),
-                                    if (_showCreators)
-                                      _CreatorResults(
-                                        creators: _results.creators,
-                                        onCreatorTap: _openCreator,
-                                      ),
-                                    if (_showRooms)
-                                      _LiveRoomResults(
-                                        rooms: _results.liveRooms,
-                                        onJoin: _openRoom,
-                                      ),
-                                    if (_showEpisodes)
-                                      _EpisodeResults(
-                                        episodes: _results.episodes,
-                                        onEpisodeTap: _playEpisodeHit,
-                                      ),
-                                  ],
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _searchError!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextButton.icon(
+                                    onPressed: _search,
+                                    icon: const Icon(Icons.refresh_rounded),
+                                    label: const Text('Try again'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : _results.isEmpty && _searchController.text.isEmpty
+                        ? _PreSearchPanel(
+                            onQueryTap: (query) {
+                              _searchController.text = query;
+                              _recorded = false;
+                              _search();
+                            },
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 150),
+                            children: [
+                              if (_showPodcasts)
+                                _PodcastResults(
+                                  podcasts: _results.podcasts,
+                                  onPodcastTap: _openPodcast,
                                 ),
-                ),
-              ],
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: MiniPlayer(
-                onOpen: () => context.push(AppRoutes.player),
-                onClose: () => ref.read(playerProvider.notifier).stop(),
+                              if (_showCreators)
+                                _CreatorResults(
+                                  creators: _results.creators,
+                                  onCreatorTap: _openCreator,
+                                ),
+                              if (_showRooms)
+                                _LiveRoomResults(
+                                  rooms: _results.liveRooms,
+                                  onJoin: _openRoom,
+                                ),
+                              if (_showEpisodes)
+                                _EpisodeResults(
+                                  episodes: _results.episodes,
+                                  onEpisodeTap: _playEpisodeHit,
+                                ),
+                            ],
+                          ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: MiniPlayer(
+                  onOpen: () => context.push(AppRoutes.player),
+                  onClose: () => ref.read(playerProvider.notifier).stop(),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -463,16 +484,17 @@ class _PreSearchPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(_searchHistoryProvider).value ?? const [];
-    final trending =
-        ref.watch(_trendingSearchesProvider).value ?? const [];
+    final trending = ref.watch(_trendingSearchesProvider).value ?? const [];
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 150),
       children: [
-        if (trending.isNotEmpty) ...[          const Padding(
+        if (trending.isNotEmpty) ...[
+          const Padding(
             padding: EdgeInsets.only(bottom: 16),
             child: _SectionHeading(title: 'Trending Searches'),
           ),
-          for (final t in trending) ...[            GestureDetector(
+          for (final t in trending) ...[
+            GestureDetector(
               onTap: () => onQueryTap(t.query),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -509,11 +531,13 @@ class _PreSearchPanel extends ConsumerWidget {
           ],
           const SizedBox(height: 24),
         ],
-        if (history.isNotEmpty) ...[          const Padding(
+        if (history.isNotEmpty) ...[
+          const Padding(
             padding: EdgeInsets.only(bottom: 16),
             child: _SectionHeading(title: 'Recent Searches'),
           ),
-          for (final h in history) ...[            GestureDetector(
+          for (final h in history) ...[
+            GestureDetector(
               onTap: () => onQueryTap(h.query),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -597,10 +621,7 @@ class _SectionHeading extends StatelessWidget {
 }
 
 class _PodcastResults extends StatelessWidget {
-  const _PodcastResults({
-    required this.podcasts,
-    required this.onPodcastTap,
-  });
+  const _PodcastResults({required this.podcasts, required this.onPodcastTap});
 
   final List<Podcast> podcasts;
   final ValueChanged<Podcast> onPodcastTap;
@@ -626,7 +647,8 @@ class _PodcastResults extends StatelessWidget {
               child: _PodcastResult(
                 imageUrl: artworkUrl(podcast.cover),
                 title: podcast.title,
-                meta: 'by ${podcast.creator} • ${podcast.plays} plays',
+                creatorId: podcast.creatorId,
+                meta: podcast.creator,
                 tags: [podcast.category],
               ),
             ),
@@ -642,12 +664,14 @@ class _PodcastResult extends StatelessWidget {
   const _PodcastResult({
     required this.imageUrl,
     required this.title,
+    required this.creatorId,
     required this.meta,
     required this.tags,
   });
 
   final String imageUrl;
   final String title;
+  final String creatorId;
   final String meta;
   final List<String> tags;
 
@@ -675,9 +699,15 @@ class _PodcastResult extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  meta,
-                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                LiveIdentity(
+                  creatorId,
+                  Text(
+                    meta,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -685,7 +715,9 @@ class _PodcastResult extends StatelessWidget {
                     for (final tag in tags) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.border.withValues(alpha: 0.8),
                           borderRadius: BorderRadius.circular(4),
@@ -716,7 +748,11 @@ class _PodcastResult extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
             ),
-            child: const Icon(Icons.add, size: 18, color: AppColors.evergreenBright),
+            child: const Icon(
+              Icons.add,
+              size: 18,
+              color: AppColors.evergreenBright,
+            ),
           ),
         ],
       ),
@@ -725,10 +761,7 @@ class _PodcastResult extends StatelessWidget {
 }
 
 class _EpisodeResults extends StatelessWidget {
-  const _EpisodeResults({
-    required this.episodes,
-    required this.onEpisodeTap,
-  });
+  const _EpisodeResults({required this.episodes, required this.onEpisodeTap});
 
   final List<EpisodeHit> episodes;
   final ValueChanged<EpisodeHit> onEpisodeTap;
@@ -794,13 +827,16 @@ class _EpisodeResults extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              '${e.podcastId == 0 ? (e.creatorName.isEmpty ? 'Standalone episode' : e.creatorName) : e.podcastTitle} · ${_fmtDuration(e.durationSeconds)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textSecondary,
+                            LiveIdentity(
+                              e.creatorId,
+                              Text(
+                                '${e.podcastId == 0 ? (e.creatorName.isEmpty ? 'Standalone episode' : e.creatorName) : e.podcastTitle} · ${_fmtDuration(e.durationSeconds)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -842,17 +878,15 @@ class _EpisodeResults extends StatelessWidget {
   }
 }
 
-class _CreatorResults extends StatelessWidget {
-  const _CreatorResults({
-    required this.creators,
-    required this.onCreatorTap,
-  });
+class _CreatorResults extends ConsumerWidget {
+  const _CreatorResults({required this.creators, required this.onCreatorTap});
 
   final List<Creator> creators;
   final ValueChanged<Creator> onCreatorTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final viewer = ref.watch(currentUserProvider)?.id;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -866,143 +900,33 @@ class _CreatorResults extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
           )
         else
-          SizedBox(
-            height: 190,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: creators.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 16),
-              itemBuilder: (context, index) {
-                final c = creators[index];
-                return _CreatorCard(
-                  avatarId: c.avatar,
-                  name: c.name,
-                  role: c.category.isEmpty ? 'Creator' : c.category,
-                  verified: c.verified,
-                  onTap: () => onCreatorTap(c),
-                );
-              },
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final c in creators)
+                  if (c.userId != viewer && c.userId.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: DiscoverCreatorTile(
+                        key: ValueKey(c.userId),
+                        creator: c,
+                        width: 136,
+                        searchCreators: creators,
+                        onOpen: () => onCreatorTap(c),
+                      ),
+                    ),
+              ],
             ),
           ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 24),
       ],
     );
   }
 }
 
-class _CreatorCard extends StatelessWidget {
-  const _CreatorCard({
-    required this.avatarId,
-    required this.name,
-    required this.role,
-    required this.verified,
-    this.onTap,
-  });
-
-  final String avatarId;
-  final String name;
-  final String role;
-  final bool verified;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 160,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          children: [
-            Stack(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.evergreen.withValues(alpha: 0.3),
-                      width: 2,
-                    ),
-                  ),
-                  child: ClipOval(
-                    child: Image.network(
-                      avatarUrl(avatarId, width: 150),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          ColoredBox(color: AppColors.surfaceSubtle),
-                    ),
-                  ),
-                ),
-              if (verified)
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: AppColors.evergreen,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.background, width: 2),
-                    ),
-                    child: const Icon(Icons.check, size: 12, color: Colors.white),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            role,
-            style: TextStyle(fontSize: 10, color: AppColors.textTertiary),
-          ),
-          const Spacer(),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            decoration: BoxDecoration(
-              color: verified ? Colors.white : AppColors.border,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              'Follow',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: verified ? Colors.black : Colors.white,
-              ),
-            ),
-          ),
-        ],
-        ),
-      ),
-    );
-  }
-}
-
 class _LiveRoomResults extends StatelessWidget {
-  const _LiveRoomResults({
-    required this.rooms,
-    required this.onJoin,
-  });
+  const _LiveRoomResults({required this.rooms, required this.onJoin});
 
   final List<DiscoverLiveRoom> rooms;
   final ValueChanged<DiscoverLiveRoom> onJoin;
@@ -1057,7 +981,9 @@ class _LiveRoomResults extends StatelessWidget {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.4),
                             borderRadius: BorderRadius.circular(999),
@@ -1067,8 +993,11 @@ class _LiveRoomResults extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.group_outlined,
-                                  size: 10, color: Colors.white),
+                              const Icon(
+                                Icons.group_outlined,
+                                size: 10,
+                                color: Colors.white,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 '${room.listenersLabel} listeners',
@@ -1093,11 +1022,14 @@ class _LiveRoomResults extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      'Hosted by ${room.hostName}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+                    LiveIdentity(
+                      room.hostId,
+                      Text(
+                        'Hosted by ${room.hostName}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -1111,7 +1043,9 @@ class _LiveRoomResults extends StatelessWidget {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 6),
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(999),

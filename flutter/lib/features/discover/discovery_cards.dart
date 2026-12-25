@@ -97,16 +97,16 @@ class CreatorDiscoveryCard extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       ClipOval(
-                        child: Avatar(photoId: avatar.trim(), size: width),
+                        child: Avatar(
+                          photoId: avatar.trim(),
+                          size: width.clamp(72.0, 96.0).toDouble(),
+                        ),
                       ),
                       if (verified)
                         Positioned(
                           bottom: 0,
-                          right: width * .14,
-                          child: CreatorCheck(
-                            userId,
-                            size: (width * .15).clamp(22.0, 34.0).toDouble(),
-                          ),
+                          right: 9,
+                          child: CreatorCheck(userId, size: 19),
                         ),
                     ],
                   ),
@@ -207,6 +207,7 @@ class DiscoveryCard extends StatelessWidget {
     required this.coverUrl,
     required this.title,
     required this.subtitle,
+    this.creatorId = '',
     this.description,
     this.metadata,
     this.onTap,
@@ -218,6 +219,7 @@ class DiscoveryCard extends StatelessWidget {
 
   final String coverUrl;
   final String title;
+  final String creatorId;
   final String subtitle;
 
   /// Optional real episode summary / show notes.
@@ -353,16 +355,19 @@ class DiscoveryCard extends StatelessWidget {
                           ),
                         ],
                         const SizedBox(height: 3),
-                        Text(
-                          subtitle,
-                          maxLines: DiscoveryCardDimensions.subtitleMaxLines
-                              .toInt(),
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: AppTypography.caption,
-                            fontWeight: FontWeight.w400,
-                            color: AppColors.textTertiary,
-                            height: 1.3,
+                        LiveIdentity(
+                          creatorId,
+                          Text(
+                            subtitle,
+                            maxLines: DiscoveryCardDimensions.subtitleMaxLines
+                                .toInt(),
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: AppTypography.caption,
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.textTertiary,
+                              height: 1.3,
+                            ),
                           ),
                         ),
                         if (metadata != null) ...[
@@ -520,15 +525,18 @@ class EpisodeCard extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  podcast?.title ?? 'Unknown Podcast',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: compact ? 10 : AppTypography.caption,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textTertiary,
-                    height: 1.3,
+                LiveIdentity(
+                  podcast?.creatorId ?? '',
+                  Text(
+                    podcast?.creator ?? 'Unknown creator',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: compact ? 10 : AppTypography.caption,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textTertiary,
+                      height: 1.3,
+                    ),
                   ),
                 ),
                 if (!compact && hasProgress) ...[
@@ -745,14 +753,17 @@ class PodcastCard extends StatelessWidget {
                           ),
                         ],
                         const SizedBox(height: 4),
-                        Text(
-                          podcast.creator,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: AppTypography.caption,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textTertiary,
+                        LiveIdentity(
+                          podcast.creatorId,
+                          Text(
+                            podcast.creator,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: AppTypography.caption,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textTertiary,
+                            ),
                           ),
                         ),
                         if (showEpisodeCount && podcast.episodes > 0) ...[

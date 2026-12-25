@@ -23,6 +23,7 @@ class Podcast {
     required this.isLive,
     required this.episodes,
     required this.description,
+    this.creatorId = '',
     this.creatorUsername = '',
     this.ageRating = AgeRating.general,
     this.isExplicit = false,
@@ -42,6 +43,7 @@ class Podcast {
 
   /// Username of the podcast's creator (no `@`) — used to open the creator's
   /// public profile instead of the signed-in user's own profile.
+  final String creatorId;
   final String creatorUsername;
   final AgeRating ageRating;
   final bool isExplicit;
@@ -59,6 +61,7 @@ class Podcast {
     'is_live': isLive,
     'episodes': episodes,
     'description': description,
+    'creator_id': creatorId,
     'creator_username': creatorUsername,
     'age_rating': ageRating.name,
     'is_explicit': isExplicit,
@@ -76,6 +79,7 @@ class Podcast {
     isLive: json['is_live'] as bool? ?? false,
     episodes: (json['episodes'] as num?)?.toInt() ?? 0,
     description: json['description'] as String? ?? '',
+    creatorId: json['creator_id'] as String? ?? '',
     creatorUsername: json['creator_username'] as String? ?? '',
     ageRating: AgeRating.values.firstWhere(
       (rating) => rating.name == json['age_rating'],
@@ -138,6 +142,7 @@ class HeroItem {
   const HeroItem({
     required this.id,
     required this.title,
+    this.creatorId = '',
     required this.subtitle,
     required this.cover,
     required this.badge,
@@ -148,6 +153,7 @@ class HeroItem {
 
   final int id;
   final String title;
+  final String creatorId;
   final String subtitle;
   final String cover;
   final String badge;

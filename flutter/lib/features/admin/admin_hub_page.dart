@@ -31,31 +31,9 @@ class _HubBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = AppColors.textPrimary;
-    final muted = AppColors.textSecondary;
-
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.xl),
       children: [
-        Text(
-          'Platform Administration',
-          style: TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            fontSize: AppTypography.titleM,
-            fontWeight: FontWeight.w800,
-            color: text,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.s),
-        Text(
-          'Operate EcoCast: users, moderation, money and content.',
-          style: TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            fontSize: AppTypography.body,
-            color: muted,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xl),
         LayoutBuilder(
           builder: (context, constraints) {
             final sections = <Widget>[
@@ -64,7 +42,7 @@ class _HubBody extends StatelessWidget {
                   icon: Icons.shield_rounded,
                   color: AppColors.coral,
                   title: 'Moderation',
-                  subtitle: 'Reports queue and content removal',
+                  subtitle: 'Review reports and remove content',
                   onTap: () => context.push(AppRoutes.adminModeration),
                   isDark: isDark,
                 ),
@@ -73,16 +51,16 @@ class _HubBody extends StatelessWidget {
                   icon: Icons.dashboard_rounded,
                   color: AppColors.eco,
                   title: 'Dashboard',
-                  subtitle: 'KPIs, growth and platform health',
+                  subtitle: 'Audience growth and activity',
                   onTap: () => context.push(AppRoutes.adminDashboard),
                   isDark: isDark,
                 ),
               if (tier.allows(AdminTier.admin))
                 _AdminSectionCard(
                   icon: Icons.people_alt_rounded,
-                  color: AppColors.indigo,
+                  color: AppColors.eco,
                   title: 'Users',
-                  subtitle: 'Search, roles, suspensions and verification',
+                  subtitle: 'Roles, verification and suspensions',
                   onTap: () => context.push(AppRoutes.adminUsers),
                   isDark: isDark,
                 ),
@@ -90,8 +68,8 @@ class _HubBody extends StatelessWidget {
                 _AdminSectionCard(
                   icon: Icons.assignment_turned_in_rounded,
                   color: AppColors.coral,
-                  title: 'Creator Applications',
-                  subtitle: 'Review and approve creator applications',
+                  title: 'Creator applications',
+                  subtitle: 'Review verification requests',
                   onTap: () => context.push(AppRoutes.adminCreatorApplications),
                   isDark: isDark,
                 ),
@@ -107,14 +85,16 @@ class _HubBody extends StatelessWidget {
               if (tier.allows(AdminTier.superAdmin))
                 _AdminSectionCard(
                   icon: Icons.campaign_rounded,
-                  color: AppColors.violet,
+                  color: AppColors.eco,
                   title: 'Broadcast',
                   subtitle: 'Announcements and banners',
                   onTap: () => context.push(AppRoutes.adminBroadcast),
                   isDark: isDark,
                 ),
             ];
-            final width = constraints.maxWidth >= 640
+            final width =
+                constraints.maxWidth >=
+                    MediaQuery.textScalerOf(context).scale(680)
                 ? (constraints.maxWidth - AppSpacing.m) / 2
                 : constraints.maxWidth;
             return Wrap(
@@ -156,14 +136,14 @@ class _AdminSectionCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.group),
+          borderRadius: BorderRadius.circular(AppRadius.m),
           child: Container(
-            padding: const EdgeInsets.all(AppSpacing.mPlus),
+            padding: const EdgeInsets.all(AppSpacing.m),
             decoration: BoxDecoration(
               color: isDark
                   ? Colors.white.withValues(alpha: 0.06)
                   : AppColors.lightSurface,
-              borderRadius: BorderRadius.circular(AppRadius.group),
+              borderRadius: BorderRadius.circular(AppRadius.m),
               border: Border.all(
                 color: isDark
                     ? Colors.white.withValues(alpha: 0.08)
@@ -173,13 +153,13 @@ class _AdminSectionCard extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: isDark ? 0.2 : 0.12),
                     borderRadius: BorderRadius.circular(AppRadius.l),
                   ),
-                  child: Icon(icon, color: color, size: 22),
+                  child: Icon(icon, color: color, size: 19),
                 ),
                 const SizedBox(width: AppSpacing.m),
                 Expanded(
@@ -190,8 +170,8 @@ class _AdminSectionCard extends StatelessWidget {
                         title,
                         style: TextStyle(
                           fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.bodyL,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
                           color: isDark
                               ? AppColors.darkTextPrimary
                               : AppColors.lightTextPrimary,

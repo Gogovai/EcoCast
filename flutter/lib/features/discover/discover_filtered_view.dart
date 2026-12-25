@@ -1,3 +1,5 @@
+import '../live/widgets/live_identity.dart';
+
 import 'package:ecocast/core/widgets/creator_check.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -176,9 +178,14 @@ class _PodcastListCard extends StatelessWidget {
                     style: TextStyle(fontSize: 11, color: AppColors.zinc500),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    '${podcast.creator} • ${podcast.plays} plays',
-                    style: TextStyle(fontSize: 11, color: AppColors.zinc500),
+                  LiveIdentity(
+                    podcast.creatorId,
+                    Text(
+                      podcast.creator,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: AppColors.zinc500),
+                    ),
                   ),
                 ],
               ),

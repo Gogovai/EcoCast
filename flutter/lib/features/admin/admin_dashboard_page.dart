@@ -1,3 +1,7 @@
+import 'package:go_router/go_router.dart';
+
+import '../../core/router/app_routes.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -47,7 +51,7 @@ class AdminDashboardPage extends ConsumerWidget {
                       color: isDark
                           ? Colors.white.withValues(alpha: 0.05)
                           : AppColors.lightSurface,
-                      borderRadius: BorderRadius.circular(AppRadius.group),
+                      borderRadius: BorderRadius.circular(AppRadius.m),
                     ),
                   ),
                 ),
@@ -116,10 +120,44 @@ class _MetricsView extends StatelessWidget {
       children: [
         _KpiRow(metrics: metrics, isDark: isDark),
         const SizedBox(height: AppSpacing.m),
+        if (metrics.openReports > 0 || metrics.pendingWithdrawals > 0) ...[
+          Text(
+            'Needs review',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: text,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (metrics.pendingWithdrawals > 0)
+            InkWell(
+              onTap: () => context.push(AppRoutes.adminFinancials),
+              child: _StatRow(
+                label: 'Pending withdrawals',
+                value: '${metrics.pendingWithdrawals}',
+                icon: Icons.account_balance_wallet_rounded,
+                color: AppColors.amber,
+                isDark: isDark,
+              ),
+            ),
+          if (metrics.openReports > 0)
+            InkWell(
+              onTap: () => context.push(AppRoutes.adminModeration),
+              child: _StatRow(
+                label: 'Open reports',
+                value: '${metrics.openReports}',
+                icon: Icons.report_gmailerrorred_rounded,
+                color: AppColors.rose,
+                isDark: isDark,
+              ),
+            ),
+          const SizedBox(height: 12),
+        ],
         _GrowthCard(metrics: metrics, isDark: isDark),
         const SizedBox(height: AppSpacing.m),
         Text(
-          'Content & operations',
+          'Catalog',
           style: TextStyle(
             fontFamily: AppTypography.fontFamily,
             fontSize: AppTypography.titleS,
@@ -128,6 +166,13 @@ class _MetricsView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.m),
+        _StatRow(
+          label: 'Creators',
+          value: '${metrics.creators}',
+          icon: Icons.mic_none_rounded,
+          color: AppColors.eco,
+          isDark: isDark,
+        ),
         _StatRow(
           label: 'Podcasts',
           value: '${metrics.podcasts}',
@@ -149,20 +194,6 @@ class _MetricsView extends StatelessWidget {
           color: AppColors.coral,
           isDark: isDark,
         ),
-        _StatRow(
-          label: 'Pending withdrawals',
-          value: '${metrics.pendingWithdrawals}',
-          icon: Icons.account_balance_wallet_rounded,
-          color: AppColors.amber,
-          isDark: isDark,
-        ),
-        _StatRow(
-          label: 'Open reports',
-          value: '${metrics.openReports}',
-          icon: Icons.report_gmailerrorred_rounded,
-          color: AppColors.rose,
-          isDark: isDark,
-        ),
       ],
     );
   }
@@ -178,7 +209,7 @@ class _KpiRow extends StatelessWidget {
     return AdminMetricPair(
       children: [
         _KpiCard(
-          label: 'Daily users',
+          label: 'Active today',
           value: '${metrics.dau}',
           color: AppColors.eco,
           isDark: isDark,
@@ -215,7 +246,7 @@ class _KpiCard extends StatelessWidget {
         color: isDark
             ? Colors.white.withValues(alpha: 0.06)
             : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(AppRadius.group),
+        borderRadius: BorderRadius.circular(AppRadius.m),
         border: Border.all(
           color: isDark
               ? Colors.white.withValues(alpha: 0.08)
@@ -267,7 +298,7 @@ class _GrowthCard extends StatelessWidget {
         color: isDark
             ? Colors.white.withValues(alpha: 0.06)
             : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(AppRadius.group),
+        borderRadius: BorderRadius.circular(AppRadius.m),
         border: Border.all(
           color: isDark
               ? Colors.white.withValues(alpha: 0.08)

@@ -86,7 +86,8 @@ class ChapterMarker {
     final h = startTime.inHours;
     final m = startTime.inMinutes.remainder(60);
     final s = startTime.inSeconds.remainder(60);
-    if (h > 0) return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    if (h > 0)
+      return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 }
@@ -109,6 +110,7 @@ class EpisodeDraft {
     this.chapters = const [],
     this.tags = const [],
     this.visibility = EpisodeVisibility.public,
+    this.allowComments = true,
     this.isPremium = false,
     this.scheduledDate,
     this.createdAt,
@@ -133,6 +135,7 @@ class EpisodeDraft {
   /// Premium (subscriber-only) episode â€” mapped to `episodes.IsPremium`.
   /// Hidden behind the paywall for non-subscribers and excluded from the
   /// public RSS feed.
+  final bool allowComments;
   final bool isPremium;
   final DateTime? scheduledDate;
   final DateTime? createdAt;
@@ -171,6 +174,7 @@ class EpisodeDraft {
     List<ChapterMarker>? chapters,
     List<String>? tags,
     EpisodeVisibility? visibility,
+    bool? allowComments,
     bool? isPremium,
     DateTime? scheduledDate,
     DateTime? createdAt,
@@ -184,13 +188,18 @@ class EpisodeDraft {
       description: description ?? this.description,
       audioFilePath: clearAudio ? null : audioFilePath ?? this.audioFilePath,
       audioFileBytes: clearAudio ? null : audioFileBytes ?? this.audioFileBytes,
-      thumbnailPath: clearThumbnail ? null : thumbnailPath ?? this.thumbnailPath,
-      thumbnailBytes: clearThumbnail ? null : thumbnailBytes ?? this.thumbnailBytes,
+      thumbnailPath: clearThumbnail
+          ? null
+          : thumbnailPath ?? this.thumbnailPath,
+      thumbnailBytes: clearThumbnail
+          ? null
+          : thumbnailBytes ?? this.thumbnailBytes,
       duration: clearAudio ? null : duration ?? this.duration,
       transcript: transcript ?? this.transcript,
       chapters: chapters ?? this.chapters,
       tags: tags ?? this.tags,
       visibility: visibility ?? this.visibility,
+      allowComments: allowComments ?? this.allowComments,
       isPremium: isPremium ?? this.isPremium,
       scheduledDate: scheduledDate ?? this.scheduledDate,
       createdAt: createdAt ?? this.createdAt,
@@ -217,7 +226,8 @@ class EpisodeUploadProgress {
       status == EpisodeUploadStatus.uploadingThumbnail;
 
   bool get isComplete =>
-      status == EpisodeUploadStatus.success || status == EpisodeUploadStatus.error;
+      status == EpisodeUploadStatus.success ||
+      status == EpisodeUploadStatus.error;
 }
 
 /// Result after a successful episode publish.
@@ -232,4 +242,3 @@ class EpisodePublishResult {
   final String title;
   final DateTime publishedAt;
 }
-

@@ -81,7 +81,8 @@ class WalletNotifier extends Notifier<WalletState> {
   /// ISO country code from the device locale, uppercased; falls back to
   /// US when the locale has no country.
   static String _deviceCountry() {
-    final country = WidgetsBinding.instance.platformDispatcher.locale.countryCode;
+    final country =
+        WidgetsBinding.instance.platformDispatcher.locale.countryCode;
     return (country == null || country.isEmpty) ? 'US' : country.toUpperCase();
   }
 
@@ -99,8 +100,12 @@ class WalletNotifier extends Notifier<WalletState> {
   /// Null when unset or the backend is unavailable (demo mode / offline).
   Future<String?> _accountRegion() async {
     try {
-      final region = await ref.read(settingsRepositoryProvider).getPricingRegion();
-      return (region == null || region.trim().isEmpty) ? null : region.toUpperCase();
+      final region = await ref
+          .read(settingsRepositoryProvider)
+          .getPricingRegion();
+      return (region == null || region.trim().isEmpty)
+          ? null
+          : region.toUpperCase();
     } catch (_) {
       return null;
     }
@@ -120,7 +125,7 @@ class WalletNotifier extends Notifier<WalletState> {
         _repo.getTransactions(),
         _repo.getWithdrawalMethods(),
         _repo.getWithdrawalHistory(),
-        _repo.getCoinPackages(countryCode: region),
+        _repo.getCoinPackages(countryCode: 'GH'),
       ]);
       state = WalletState(
         balance: results[0] as WalletBalance,
@@ -135,7 +140,8 @@ class WalletNotifier extends Notifier<WalletState> {
     } catch (_) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Could not load your wallet. Check your connection and try again.',
+        error:
+            'Could not load your wallet. Check your connection and try again.',
       );
     }
   }
@@ -180,7 +186,7 @@ class WalletNotifier extends Notifier<WalletState> {
       await ref.read(settingsRepositoryProvider).savePricingRegion(region);
     } catch (_) {}
     try {
-      final packages = await _repo.getCoinPackages(countryCode: region);
+      final packages = await _repo.getCoinPackages(countryCode: 'GH');
       state = state.copyWith(packages: packages);
     } catch (_) {
       // Keep the previously loaded packages — region still recorded.
@@ -192,7 +198,10 @@ class WalletNotifier extends Notifier<WalletState> {
   /// stuck on an in-flight button.
   Future<WithdrawalResult> withdraw(WithdrawalRequest request) async {
     if (state.isSubmitting) {
-      return const WithdrawalResult(success: false, message: 'Already processing');
+      return const WithdrawalResult(
+        success: false,
+        message: 'Already processing',
+      );
     }
     state = state.copyWith(isSubmitting: true);
     try {
@@ -221,7 +230,7 @@ class WalletNotifier extends Notifier<WalletState> {
   }
 
   /// Purchase coins. Demo mode credits immediately; Supabase mode returns a
-  /// Stripe Checkout URL (credited by webhook). The follow-up refresh is
+  /// Paystack checkout URL (credited by webhook). The follow-up refresh is
   /// best-effort: a transient read failure after a successful credit must
   /// never turn a successful purchase into a reported failure.
   Future<CoinPurchaseResult> purchaseCoins({
@@ -231,16 +240,13 @@ class WalletNotifier extends Notifier<WalletState> {
     final result = await _repo.purchaseCoins(
       coins: coins,
       amountCents: amountCents,
-      countryCode: state.countryCode,
+      countryCode: 'GH',
     );
     if (result.purchased) {
       try {
         final balance = await _repo.getBalance();
         final transactions = await _repo.getTransactions();
-        state = state.copyWith(
-          balance: balance,
-          transactions: transactions,
-        );
+        state = state.copyWith(balance: balance, transactions: transactions);
       } catch (_) {
         // Coins are already credited — leave the stale balance in place
         // rather than reporting a failure for a completed purchase.
@@ -261,11 +267,17 @@ class WalletNotifier extends Notifier<WalletState> {
     required MobileMoneyProvider provider,
     required String phone,
   }) async {
+    final pack = state.packages
+        .where((p) => p.coins == coins && p.currency == 'GHS')
+        .firstOrNull;
+    if (pack == null || pack.amountCents < 100)
+      throw StateError('Package unavailable');
     final created = await _repo.purchaseCoinsMobileMoney(
+      amountCents: pack.amountCents,
       coins: coins,
       provider: provider,
       phone: phone,
-      countryCode: state.countryCode,
+      countryCode: 'GH',
     );
     final reference = created.mobileMoneyReference;
     if (reference == null) return created;
@@ -277,10 +289,7 @@ class WalletNotifier extends Notifier<WalletState> {
         try {
           final balance = await _repo.getBalance();
           final transactions = await _repo.getTransactions();
-          state = state.copyWith(
-            balance: balance,
-            transactions: transactions,
-          );
+          state = state.copyWith(balance: balance, transactions: transactions);
         } catch (_) {
           // Coins are already credited server-side — never report a failure
           // for a completed purchase because a refresh hiccuped.
@@ -299,7 +308,7 @@ final walletProvider = NotifierProvider<WalletNotifier, WalletState>(
   WalletNotifier.new,
 );
 
-/// Buys coins and, when the backend returns a Stripe Checkout URL, opens it
+/// Buys coins and, when the backend returns a Paystack checkout URL, opens it
 /// in the OS browser (coins arrive via the webhook once payment completes).
 /// Demo mode credits immediately and returns [CoinPurchaseResult.purchased].
 ///

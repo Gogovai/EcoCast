@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -485,17 +486,16 @@ class _FeaturedLiveRoom extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
+                          Flexible(child:LiveIdentity(room.host.userId, Text(
                             room.host.name,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
                             ),
-                          ),
+                          ))),
                           const SizedBox(width: 4),
-                          if (room.host.verified)
-                            const VerifiedBadge(size: 12),
+
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -947,7 +947,7 @@ class _PeopleYouFollow extends ConsumerWidget {
                         ),
                       ],
                       const SizedBox(height: 4),
-                      Text(
+                      LiveIdentity(room.host.userId, Text(
                         room.host.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -955,7 +955,7 @@ class _PeopleYouFollow extends ConsumerWidget {
                           fontSize: 11,
                           color: AppColors.textTertiary,
                         ),
-                      ),
+                      )),
                       const Spacer(),
                       Container(
                         padding: const EdgeInsets.symmetric(

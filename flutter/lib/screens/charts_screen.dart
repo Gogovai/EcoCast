@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -207,7 +208,7 @@ class _ChartTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 3),
-                  Text(
+                  LiveIdentity(podcast.creatorId, Text(
                     podcast.creator,
                     style: const TextStyle(
                       fontFamily: AppTypography.fontFamily,
@@ -216,7 +217,7 @@ class _ChartTile extends StatelessWidget {
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                  ),
+                  )),
                 ],
               ),
             ),

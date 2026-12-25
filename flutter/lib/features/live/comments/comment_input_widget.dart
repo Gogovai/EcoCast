@@ -213,6 +213,13 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
     // Reuse the existing backend send/reply/error logic; only the OLD
     // composer visuals are replaced. The real device owns its keyboard.
     ref.watch(roomFanClubMembershipProvider(widget.roomId));
+    final closed =
+        ref.watch(
+          liveCommentProvider.select((s) => s.chatMode == ChatMode.muted),
+        ) &&
+        widget.currentUserRole != CommentAuthorRole.host &&
+        widget.currentUserRole != CommentAuthorRole.moderator;
+    final canWrite = widget.roomJoined && !closed;
     final media = MediaQuery.of(context);
     final frameworkKeyboardInset = media.viewInsets.bottom;
     final viewKeyboardInset =
@@ -337,7 +344,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                             child: TextField(
                               controller: _controller,
                               focusNode: _focusNode,
-                              enabled: widget.roomJoined,
+                              enabled: canWrite,
                               keyboardType: TextInputType.multiline,
                               textInputAction: TextInputAction.send,
                               minLines: 1,
@@ -345,9 +352,7 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                               maxLength: 2000,
                               maxLengthEnforcement:
                                   MaxLengthEnforcement.enforced,
-                              onSubmitted: widget.roomJoined
-                                  ? (_) => _send()
-                                  : null,
+                              onSubmitted: canWrite ? (_) => _send() : null,
                               cursorColor: const Color(0xFFED1C24),
                               style: const TextStyle(
                                 fontFamily: AppTypography.fontFamily,
@@ -371,7 +376,9 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                                   minHeight: 44,
                                 ),
                                 hintMaxLines: 1,
-                                hintText: widget.roomJoined
+                                hintText: closed
+                                    ? "Comments off"
+                                    : canWrite
                                     ? 'Say something...'
                                     : 'Joining room...',
                                 hintStyle: const TextStyle(
@@ -398,11 +405,11 @@ class _CommentInputWidgetState extends ConsumerState<CommentInputWidget>
                         child: Semantics(
                           label: 'Send comment',
                           button: true,
-                          enabled: _hasText && !_sending && widget.roomJoined,
+                          enabled: _hasText && !_sending && canWrite,
                           child: GestureDetector(
                             key: const ValueKey('composer-send'),
                             behavior: HitTestBehavior.opaque,
-                            onTap: _hasText && !_sending && widget.roomJoined
+                            onTap: _hasText && !_sending && canWrite
                                 ? _send
                                 : null,
                             child: _CaptionedAction(

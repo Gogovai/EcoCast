@@ -192,25 +192,9 @@ class _ProfileHeader extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          Stack(
-            children: [
-              Container(
-                width: 120,
-                height: 120,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.evergreen.withValues(alpha: 0.3),
-                    width: 2,
-                  ),
-                ),
-                child: Avatar(photoId: avatar, size: 112),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          ClipOval(child: Avatar(photoId: avatar, size: 76)),
+          const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
@@ -224,7 +208,7 @@ class _ProfileHeader extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: AppFonts.display,
-                          fontSize: 24,
+                          fontSize: 20,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.5,
                           color: AppColors.textPrimary,
@@ -611,7 +595,7 @@ class _FollowedCreators extends ConsumerWidget {
           ),
         ),
         SizedBox(
-          height: 168,
+          height: 140,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -619,43 +603,20 @@ class _FollowedCreators extends ConsumerWidget {
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final c = followed[index];
-              final avatar = c.avatarUrl.trim().isEmpty
-                  ? '1494790108377-be9c29b29330'
-                  : c.avatarUrl.trim();
               return GestureDetector(
                 onTap: () => context.push(
                   AppRoutes.publicProfile.replaceFirst(':username', c.username),
                 ),
-                child: Container(
-                  width: 128,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppColors.border),
-                  ),
+                child: SizedBox(
+                  width: 116,
                   child: Column(
                     children: [
                       Stack(
                         children: [
-                          Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: c.verified
-                                    ? AppColors.evergreen.withValues(alpha: 0.3)
-                                    : Colors.white.withValues(alpha: 0.1),
-                              ),
-                            ),
-                            child: ClipOval(
-                              child: Image.network(
-                                avatarUrl(avatar, width: 100),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    ColoredBox(color: AppColors.surfaceSubtle),
-                              ),
+                          ClipOval(
+                            child: Avatar(
+                              photoId: c.avatarUrl.trim(),
+                              size: 64,
                             ),
                           ),
                           if (c.verified)
@@ -682,6 +643,8 @@ class _FollowedCreators extends ConsumerWidget {
                         c.followers.isEmpty
                             ? 'Following'
                             : '${c.followers} followers',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 10,
                           color: AppColors.textTertiary,

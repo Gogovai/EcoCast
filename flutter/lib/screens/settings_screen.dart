@@ -120,7 +120,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final adminAccess = ref.watch(adminTierProvider);
-    final showAdmin = !adminAccess.isLoading &&
+    final showAdmin =
+        !adminAccess.isLoading &&
         !adminAccess.hasError &&
         AdminTier.fromDatabase(adminAccess.value) != null;
     return Scaffold(
@@ -180,7 +181,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ? ''
                                 : (_user!.avatarUrl ?? ''),
                           ),
-                          if (showAdmin && AdminTier.fromDatabase(adminAccess.value)!.allows(AdminTier.admin)) ...[
+                          if (showAdmin &&
+                              AdminTier.fromDatabase(adminAccess.value)!
+                                  .allows(AdminTier.admin)) ...[
                             const SizedBox(height: 12),
                             GlassPanel(
                               radius: 24,
@@ -188,7 +191,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 title: 'Admin dashboard',
                                 subtitle: 'View platform activity',
                                 trailing: const Icon(Icons.dashboard_outlined),
-                                onTap: () => context.push(AppRoutes.adminDashboard),
+                                onTap: () =>
+                                    context.push(AppRoutes.adminDashboard),
                               ),
                             ),
                           ],
@@ -199,7 +203,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               child: _SettingRow(
                                 title: 'Admin Panel',
                                 subtitle: 'Manage EcoCast',
-                                trailing: const Icon(Icons.admin_panel_settings_outlined),
+                                trailing: const Icon(
+                                  Icons.admin_panel_settings_outlined,
+                                ),
                                 onTap: () => context.push(AppRoutes.admin),
                               ),
                             ),
@@ -352,9 +358,7 @@ class _CreatorSection extends StatelessWidget {
         children: [
           _SettingRow(
             title: isCreator ? 'Creator Dashboard' : 'Become a Creator',
-            subtitle: isCreator
-                ? 'Balance, analytics and your studio'
-                : 'Fill in your details and request approval to host live rooms and publish podcasts',
+            subtitle: isCreator ? 'Balance, analytics and your studio' : 'Fill in your details and request approval to host live rooms and publish podcasts',
             trailing: isCreator
                 ? const Icon(
                     Icons.chevron_right_rounded,
@@ -374,7 +378,7 @@ class _CreatorSection extends StatelessWidget {
             const SizedBox(height: 4),
             _SettingRow(
               title: 'Wallet',
-              subtitle: 'Coins, earnings, packages and withdrawals',
+              subtitle: 'Balance and payments',
               trailing: const Icon(
                 Icons.account_balance_wallet_rounded,
                 size: 18,
@@ -704,13 +708,7 @@ class _PlaybackCard extends StatelessWidget {
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           _SettingRow(
-            title: 'Streaming Quality',
-            subtitle: 'Set by the published audio file',
-            trailing: const SizedBox.shrink(),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'Autoplay Next Episode',
+            title: 'Play next episode',
             trailing: _Toggle(
               active: autoplay,
               label: 'Autoplay next episode',
@@ -766,10 +764,7 @@ class _DownloadsCard extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: clearingCache ? null : onClearCache,
             icon: clearingCache
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: SkeletonBusy(),
-                  )
+                ? const SizedBox.square(dimension: 18, child: SkeletonBusy())
                 : const Icon(Icons.delete_sweep_outlined),
             label: Text(
               clearingCache ? 'Clearing cache' : 'Clear temporary cache',
@@ -849,8 +844,8 @@ class _NotificationsCard extends StatelessWidget {
       child: Column(
         children: [
           _SettingRow(
-            title: 'Push Notifications',
-            subtitle: 'Master switch for device alerts',
+            title: 'Push notifications',
+
             trailing: _Toggle(
               active: pushEnabled,
               label: 'Push notifications',
@@ -858,103 +853,114 @@ class _NotificationsCard extends StatelessWidget {
             ),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'New Episodes',
-            trailing: _Toggle(
-              active: newEpisodes,
-              label: 'New episodes',
-              onChanged: onNewEpisodes,
+          ExpansionTile(
+            maintainState: false,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            title: const Text(
+              'Choose alerts',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'New Followers',
-            trailing: _Toggle(
-              active: newFollowers,
-              label: 'New followers',
-              onChanged: onNewFollowers,
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'Comments & Replies',
-            trailing: _Toggle(
-              active: comments,
-              label: 'Comments and replies',
-              onChanged: onComments,
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'Mentions',
-            trailing: _Toggle(
-              active: mentions,
-              label: 'Mentions',
-              onChanged: onMentions,
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'Live Room Invites',
-            trailing: _Toggle(
-              active: liveInvites,
-              label: 'Live room invites',
-              onChanged: onLiveInvites,
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'Creator Uploads',
-            trailing: _Toggle(
-              active: creatorUploads,
-              label: 'Creator uploads',
-              onChanged: onCreatorUploads,
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'Gifts & Coins',
-            trailing: _Toggle(
-              active: gifts,
-              label: 'Gifts and coins',
-              onChanged: onGifts,
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'Payments & Withdrawals',
-            trailing: _Toggle(
-              active: withdrawals,
-              label: 'Payments and withdrawals',
-              onChanged: onWithdrawals,
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'Account & Verification',
-            trailing: _Toggle(
-              active: verification,
-              label: 'Account and verification',
-              onChanged: onVerification,
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'System Announcements',
-            trailing: _Toggle(
-              active: systemAnnouncements,
-              label: 'System announcements',
-              onChanged: onSystemAnnouncements,
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.divider),
-          _SettingRow(
-            title: 'Weekly Digest',
-            trailing: _Toggle(
-              active: weeklyDigest,
-              label: 'Weekly digest',
-              onChanged: onWeeklyDigest,
-            ),
+            children: [
+              _SettingRow(
+                title: 'New Episodes',
+                trailing: _Toggle(
+                  active: newEpisodes,
+                  label: 'New episodes',
+                  onChanged: onNewEpisodes,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: AppColors.divider),
+              _SettingRow(
+                title: 'New Followers',
+                trailing: _Toggle(
+                  active: newFollowers,
+                  label: 'New followers',
+                  onChanged: onNewFollowers,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: AppColors.divider),
+              _SettingRow(
+                title: 'Comment and reply alerts',
+                trailing: _Toggle(
+                  active: comments,
+                  label: 'Comments and replies',
+                  onChanged: onComments,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: AppColors.divider),
+              _SettingRow(
+                title: 'Mentions',
+                trailing: _Toggle(
+                  active: mentions,
+                  label: 'Mentions',
+                  onChanged: onMentions,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: AppColors.divider),
+              _SettingRow(
+                title: 'Live Room Invites',
+                trailing: _Toggle(
+                  active: liveInvites,
+                  label: 'Live room invites',
+                  onChanged: onLiveInvites,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: AppColors.divider),
+              _SettingRow(
+                title: 'Creator Uploads',
+                trailing: _Toggle(
+                  active: creatorUploads,
+                  label: 'Creator uploads',
+                  onChanged: onCreatorUploads,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: AppColors.divider),
+              _SettingRow(
+                title: 'Gifts & Coins',
+                trailing: _Toggle(
+                  active: gifts,
+                  label: 'Gifts and coins',
+                  onChanged: onGifts,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: AppColors.divider),
+              _SettingRow(
+                title: 'Payments & Withdrawals',
+                trailing: _Toggle(
+                  active: withdrawals,
+                  label: 'Payments and withdrawals',
+                  onChanged: onWithdrawals,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: AppColors.divider),
+              _SettingRow(
+                title: 'Account & Verification',
+                trailing: _Toggle(
+                  active: verification,
+                  label: 'Account and verification',
+                  onChanged: onVerification,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: AppColors.divider),
+              _SettingRow(
+                title: 'System Announcements',
+                trailing: _Toggle(
+                  active: systemAnnouncements,
+                  label: 'System announcements',
+                  onChanged: onSystemAnnouncements,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: AppColors.divider),
+              _SettingRow(
+                title: 'Weekly Digest',
+                trailing: _Toggle(
+                  active: weeklyDigest,
+                  label: 'Weekly digest',
+                  onChanged: onWeeklyDigest,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1083,7 +1089,9 @@ Future<void> _shareEcoCastApp(BuildContext context) async {
   } catch (_) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open sharing. Please try again.')),
+      const SnackBar(
+        content: Text('Could not open sharing. Please try again.'),
+      ),
     );
   }
 }
@@ -1108,7 +1116,11 @@ class _AboutCard extends StatelessWidget {
           _SettingRow(
             title: 'Share EcoCast',
             subtitle: 'Invite someone to use the app',
-            trailing: Icon(Icons.ios_share_rounded, size: 18, color: AppColors.evergreenBright),
+            trailing: Icon(
+              Icons.ios_share_rounded,
+              size: 18,
+              color: AppColors.evergreenBright,
+            ),
             onTap: () => _shareEcoCastApp(context),
           ),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
@@ -1142,14 +1154,17 @@ class _AboutCard extends StatelessWidget {
             title: 'Request account deletion',
             trailing: const Icon(Icons.open_in_new, size: 16),
             onTap: () => launchUrl(
-              Uri.parse('https://ecocast.vercel.app/privacy.html#delete-account'),
+              Uri.parse(
+                'https://ecocast.vercel.app/privacy.html#delete-account',
+              ),
               mode: LaunchMode.externalApplication,
             ),
           ),
           _SettingRow(
             title: 'Contact Support',
             trailing: const Icon(Icons.email_outlined, size: 16),
-            onTap: () => launchUrl(Uri.parse('mailto:gogovisamuel622@gmail.com')),
+            onTap: () =>
+                launchUrl(Uri.parse('mailto:gogovisamuel622@gmail.com')),
           ),
         ],
       ),
