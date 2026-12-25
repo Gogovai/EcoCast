@@ -859,6 +859,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         return rows.map((r) {
           final row = Map<String, dynamic>.from(r as Map);
           return Creator(
+            userId: row['user_id'] as String? ?? '',
             id: 0,
             name: row['full_name'] as String? ?? 'Creator',
             handle: '@${row['username'] as String? ?? 'creator'}',
@@ -903,7 +904,9 @@ class SupabasePodcastRepository implements PodcastRepository {
         .from('profiles')
         .select('id,display_name,username,avatar_url')
         .inFilter('id', candidateIds);
-    final byId = {for (final profile in profileRows) profile['id'] as String: profile};
+    final byId = {
+      for (final profile in profileRows) profile['id'] as String: profile,
+    };
 
     // The canonical account follow graph is user_follows. Podcast FollowersCount
     // is a legacy content metric and must never be shown as creator followers.
@@ -915,14 +918,19 @@ class SupabasePodcastRepository implements PodcastRepository {
     for (final follow in followRows) {
       final creatorId = follow['following_id'] as String?;
       if (creatorId != null) {
-        followersByCreator.update(creatorId, (count) => count + 1, ifAbsent: () => 1);
+        followersByCreator.update(
+          creatorId,
+          (count) => count + 1,
+          ifAbsent: () => 1,
+        );
       }
     }
 
     final rankedIds = byId.keys.toList()
       ..sort((a, b) {
-        final followerOrder = (followersByCreator[b] ?? 0)
-            .compareTo(followersByCreator[a] ?? 0);
+        final followerOrder = (followersByCreator[b] ?? 0).compareTo(
+          followersByCreator[a] ?? 0,
+        );
         if (followerOrder != 0) return followerOrder;
         return (playsByCreator[b] ?? 0).compareTo(playsByCreator[a] ?? 0);
       });
@@ -930,6 +938,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     return [
       for (final id in rankedIds.take(12))
         Creator(
+          userId: id,
           id: 0,
           name: byId[id]!['display_name'] as String? ?? 'Creator',
           handle: '@${byId[id]!['username'] as String? ?? 'creator'}',
@@ -1007,9 +1016,7 @@ class SupabasePodcastRepository implements PodcastRepository {
         id: 0,
         title: 'Standalone episode',
         creator: creator?['display_name'] as String? ?? 'EcoCast Creator',
-        creatorAvatar: photoIdFromUrl(
-          creator?['avatar_url'] as String? ?? '',
-        ),
+        creatorAvatar: photoIdFromUrl(creator?['avatar_url'] as String? ?? ''),
         cover: episode.artworkUrl ?? '',
         duration: episode.duration,
         category: 'Episode',
@@ -1056,7 +1063,11 @@ class SupabasePodcastRepository implements PodcastRepository {
         .toList();
     final mappedPodcasts = await _mapPodcastRows(nestedPodcastRows);
     final podcastsByUuid = <String, Podcast>{};
-    for (var i = 0; i < nestedPodcastRows.length && i < mappedPodcasts.length; i++) {
+    for (
+      var i = 0;
+      i < nestedPodcastRows.length && i < mappedPodcasts.length;
+      i++
+    ) {
       final id = nestedPodcastRows[i]['Id'] as String?;
       if (id != null) podcastsByUuid[id] = mappedPodcasts[i];
     }
@@ -1235,6 +1246,7 @@ class SupabasePodcastRepository implements PodcastRepository {
   /// Maps a creator search row (`discover_search` / `get_popular_creators`)
   /// onto the UI [Creator] model.
   Creator _creatorFromRow(Map<String, dynamic> row) => Creator(
+    userId: row['user_id'] as String? ?? '',
     id: 0,
     name: row['full_name'] as String? ?? 'Creator',
     handle: '@${row['username'] as String? ?? 'creator'}',
@@ -1284,9 +1296,9 @@ class SupabasePodcastRepository implements PodcastRepository {
     final podcasts = await _mapPodcastRows(list('podcasts'));
     final creators = list('creators').map(_creatorFromRow).toList();
     final hashtags = list('hashtags').map(DiscoverHashtag.fromJson).toList();
-    final categories = list(
-      'categories',
-    ).map(DiscoverCategory.fromJson).toList();
+    final categories = list('categories')
+        .map(DiscoverCategory.fromJson)
+        .toList();
     final episodes = list('episodes').map(EpisodeHit.fromJson).toList();
     final standaloneResult = await _client.rpc(
       'get_standalone_episodes',
@@ -1303,9 +1315,9 @@ class SupabasePodcastRepository implements PodcastRepository {
         ),
       );
     }
-    final liveRooms = list(
-      'live_rooms',
-    ).map(DiscoverLiveRoom.fromJson).toList();
+    final liveRooms = list('live_rooms')
+        .map(DiscoverLiveRoom.fromJson)
+        .toList();
 
     return DiscoverSearchResults(
       podcasts: podcasts,

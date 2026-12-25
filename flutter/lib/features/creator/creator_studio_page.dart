@@ -49,7 +49,6 @@ String _formatCompact(int value) {
 //   • Recent notifications & transactions
 // ═══════════════════════════════════════════════════════════════════
 
-
 class CreatorStudioPage extends ConsumerStatefulWidget {
   const CreatorStudioPage({super.key});
 
@@ -83,7 +82,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
     super.dispose();
   }
 
-@override
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Fresh data whenever the app returns to the foreground.
     if (state == AppLifecycleState.resumed) {
@@ -101,8 +100,8 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
       final entry = repository is SupabasePodcastRepository
           ? await repository.getPublishedEpisodeForPlayback(episode.id)
           : (await repository.getNewEpisodes(limit: 100))
-              .where((item) => item.episode.id == episode.id)
-              .firstOrNull;
+                .where((item) => item.episode.id == episode.id)
+                .firstOrNull;
       if (!mounted) return;
       if (entry == null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -136,9 +135,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.coral,
-            ),
+            style: TextButton.styleFrom(foregroundColor: AppColors.coral),
             child: const Text('Delete'),
           ),
         ],
@@ -146,8 +143,9 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
     );
     if (ok != true || !mounted) return;
     try {
-      final deleted =
-          await ref.read(studioRepositoryProvider).deleteEpisode(episode.id);
+      final deleted = await ref
+          .read(studioRepositoryProvider)
+          .deleteEpisode(episode.id);
       if (deleted) {
         // A successful database DELETE is authoritative. Previously only the
         // Studio list refreshed, leaving a cached Discover/New Episodes list
@@ -219,23 +217,24 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
     final episodes = q.isEmpty
         ? state.latestEpisodes
         : state.latestEpisodes
-            .where((e) => _matches(q, e.title) || _matches(q, e.podcast))
-            .toList();
+              .where((e) => _matches(q, e.title) || _matches(q, e.podcast))
+              .toList();
     final liveSessions = q.isEmpty
         ? state.latestLiveSessions
         : state.latestLiveSessions
-            .where((s) => _matches(q, s.title) || _matches(q, s.category))
-            .toList();
-    final drafts =
-        q.isEmpty ? state.drafts : state.drafts.where((e) => _matches(q, e.title)).toList();
+              .where((s) => _matches(q, s.title) || _matches(q, s.category))
+              .toList();
+    final drafts = q.isEmpty
+        ? state.drafts
+        : state.drafts.where((e) => _matches(q, e.title)).toList();
     final scheduled = q.isEmpty
         ? state.scheduled
         : state.scheduled.where((e) => _matches(q, e.title)).toList();
     final notifications = q.isEmpty
         ? state.notifications
         : state.notifications
-            .where((n) => _matches(q, n.title) || _matches(q, n.body))
-            .toList();
+              .where((n) => _matches(q, n.title) || _matches(q, n.body))
+              .toList();
     final transactions = q.isEmpty
         ? state.transactions
         : state.transactions.where((t) => _matches(q, t.description)).toList();
@@ -278,22 +277,38 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
             ),
             // ── Latest live sessions ────────────────────────
             SliverToBoxAdapter(
-              child: _buildLatestLiveSessions(state, isDark, sessions: liveSessions),
+              child: _buildLatestLiveSessions(
+                state,
+                isDark,
+                sessions: liveSessions,
+              ),
             ),
             // ── Achievements ────────────────────────────────
             SliverToBoxAdapter(child: _buildAchievements(state, isDark)),
             // ── Drafts & Scheduled ──────────────────────────
             SliverToBoxAdapter(
-              child: _buildDraftsScheduled(state, isDark,
-                  drafts: drafts, scheduled: scheduled),
+              child: _buildDraftsScheduled(
+                state,
+                isDark,
+                drafts: drafts,
+                scheduled: scheduled,
+              ),
             ),
             // ── Notifications ───────────────────────────────
             SliverToBoxAdapter(
-              child: _buildNotifications(state, isDark, notifications: notifications),
+              child: _buildNotifications(
+                state,
+                isDark,
+                notifications: notifications,
+              ),
             ),
             // ── Transactions ────────────────────────────────
             SliverToBoxAdapter(
-              child: _buildTransactions(state, isDark, transactions: transactions),
+              child: _buildTransactions(
+                state,
+                isDark,
+                transactions: transactions,
+              ),
             ),
             if (nothingFound)
               SliverToBoxAdapter(
@@ -339,9 +354,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                 ),
               ),
             // ── Bottom padding ──────────────────────────────
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 120),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 120)),
           ],
         ),
       ),
@@ -445,17 +458,11 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.l),
-            borderSide: BorderSide(
-              color: AppColors.border,
-              width: 1,
-            ),
+            borderSide: BorderSide(color: AppColors.border, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.l),
-            borderSide: const BorderSide(
-              color: AppColors.eco,
-              width: 1,
-            ),
+            borderSide: const BorderSide(color: AppColors.eco, width: 1),
           ),
         ),
       ),
@@ -568,11 +575,11 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
       child: GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 180,
           mainAxisSpacing: AppSpacing.s,
           crossAxisSpacing: AppSpacing.s,
-          childAspectRatio: 1.0,
+          mainAxisExtent: 52 + MediaQuery.textScalerOf(context).scale(64),
         ),
         itemCount: stats.length,
         itemBuilder: (context, i) => _StatTile(stat: stats[i]),
@@ -608,7 +615,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                 crossAxisCount: columns,
                 mainAxisSpacing: AppSpacing.s,
                 crossAxisSpacing: AppSpacing.s,
-                childAspectRatio: 1.45,
+                mainAxisExtent: 64 + MediaQuery.textScalerOf(context).scale(52),
                 children: [
                   _ActionTile(
                     icon: Icons.upload_rounded,
@@ -626,13 +633,15 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                     icon: Icons.live_tv_rounded,
                     label: 'Go\nLive',
                     color: AppColors.coralHot,
-                    onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(1),
+                    onTap: () =>
+                        ref.read(mainShellTabProvider.notifier).switchTo(1),
                   ),
                   _ActionTile(
                     icon: Icons.library_music_rounded,
                     label: 'Manage\nPodcasts',
                     color: AppColors.indigo,
-                    onTap: () => ref.read(mainShellTabProvider.notifier).switchTo(3),
+                    onTap: () =>
+                        ref.read(mainShellTabProvider.notifier).switchTo(3),
                   ),
                   _ActionTile(
                     icon: Icons.attach_money_rounded,
@@ -932,12 +941,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
   Widget _buildAchievements(StudioState state, bool isDark) {
     if (state.achievements.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        0,
-        AppSpacing.section,
-        0,
-        0,
-      ),
+      padding: const EdgeInsets.fromLTRB(0, AppSpacing.section, 0, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -988,18 +992,20 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
               icon: Icons.edit_note_rounded,
               count: drafts.length,
               items: drafts
-                  .map((e) => _MiniEpisodeRow(
-                        episode: e,
-                        onEdit: e.isLiveRecording
-                            ? () => context.push(
-                                  AppRoutes.liveRecordingEditor.replaceFirst(
-                                    ':id',
-                                    '${e.id}',
-                                  ),
-                                )
-                            : null,
-                        onDelete: () => _confirmDeleteEpisode(e),
-                      ))
+                  .map(
+                    (e) => _MiniEpisodeRow(
+                      episode: e,
+                      onEdit: e.isLiveRecording
+                          ? () => context.push(
+                              AppRoutes.liveRecordingEditor.replaceFirst(
+                                ':id',
+                                '${e.id}',
+                              ),
+                            )
+                          : null,
+                      onDelete: () => _confirmDeleteEpisode(e),
+                    ),
+                  )
                   .toList(),
             ),
           ),
@@ -1011,10 +1017,12 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
               icon: Icons.schedule_rounded,
               count: scheduled.length,
               items: scheduled
-                  .map((e) => _MiniEpisodeRow(
-                        episode: e,
-                        onDelete: () => _confirmDeleteEpisode(e),
-                      ))
+                  .map(
+                    (e) => _MiniEpisodeRow(
+                      episode: e,
+                      onDelete: () => _confirmDeleteEpisode(e),
+                    ),
+                  )
                   .toList(),
             ),
           ),
@@ -1053,10 +1061,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
               children: [
                 for (var i = 0; i < notifications.length; i++) ...[
                   if (i > 0)
-                    Container(
-                      height: 1,
-                      color: AppColors.rowSeparator,
-                    ),
+                    Container(height: 1, color: AppColors.rowSeparator),
                   _NotificationRow(notification: notifications[i]),
                 ],
               ],
@@ -1097,10 +1102,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
               children: [
                 for (var i = 0; i < transactions.length; i++) ...[
                   if (i > 0)
-                    Container(
-                      height: 1,
-                      color: AppColors.rowSeparator,
-                    ),
+                    Container(height: 1, color: AppColors.rowSeparator),
                   _TransactionRow(transaction: transactions[i]),
                 ],
               ],
@@ -1218,6 +1220,8 @@ class _StatTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             stat.value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
               fontSize: AppTypography.body,
@@ -1228,11 +1232,11 @@ class _StatTile extends StatelessWidget {
           Text(
             stat.label,
             textAlign: TextAlign.center,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
-              fontSize: 9,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: AppColors.textTertiary,
             ),
@@ -1243,9 +1247,11 @@ class _StatTile extends StatelessWidget {
               stat.change!,
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
-                fontSize: 9,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: stat.changePositive ? AppColors.ecoLight : AppColors.coral,
+                color: stat.changePositive
+                    ? AppColors.ecoLight
+                    : AppColors.coral,
               ),
             ),
           ],
@@ -1315,7 +1321,7 @@ class _ActionTileState extends State<_ActionTile> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: AppTypography.fontFamily,
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
                   height: 1.2,
@@ -1352,10 +1358,7 @@ class _AnalyticsTile extends StatelessWidget {
               Icon(analytics.icon, size: 16, color: analytics.color),
               const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 1,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(
                   color: analytics.trendUp
                       ? AppColors.eco.withValues(alpha: 0x15 / 255)
@@ -1366,7 +1369,7 @@ class _AnalyticsTile extends StatelessWidget {
                   analytics.trend,
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: analytics.trendUp
                         ? AppColors.ecoLight
@@ -1392,7 +1395,7 @@ class _AnalyticsTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
-              fontSize: 9,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: AppColors.textTertiary,
             ),
@@ -1434,9 +1437,7 @@ class _MiniChart extends StatelessWidget {
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 600),
                   curve: Curves.easeOutCubic,
-                  height: maxVal > 0
-                      ? (data[i].value / maxVal) * 80
-                      : 0,
+                  height: maxVal > 0 ? (data[i].value / maxVal) * 80 : 0,
                   decoration: BoxDecoration(
                     color: AppColors.ecoLight,
                     borderRadius: BorderRadius.circular(3),
@@ -1447,7 +1448,7 @@ class _MiniChart extends StatelessWidget {
                   data[i].label,
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textTertiary,
                   ),
@@ -1714,11 +1715,9 @@ class _AchievementBadge extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
-              fontSize: 9,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: unlocked
-                  ? AppColors.textPrimary
-                  : AppColors.textTertiary,
+              color: unlocked ? AppColors.textPrimary : AppColors.textTertiary,
             ),
           ),
         ],
@@ -1767,14 +1766,12 @@ class _ContentSection extends StatelessWidget {
               ),
               const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 1,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(
                   color: AppColors.cardBorder,
                   borderRadius: BorderRadius.circular(AppRadius.circle),
-                ),                  child: Text(
+                ),
+                child: Text(
                   '$count',
                   style: TextStyle(
                     fontFamily: AppTypography.fontFamily,
@@ -1842,7 +1839,7 @@ class _MiniEpisodeRow extends StatelessWidget {
               _formatDate(episode.scheduledFor!),
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
-                fontSize: 9,
+                fontSize: 11,
                 color: AppColors.textTertiary,
               ),
             ),
@@ -1947,7 +1944,7 @@ class _NotificationRow extends StatelessWidget {
             notification.timeAgo,
             style: TextStyle(
               fontFamily: AppTypography.fontFamily,
-              fontSize: 9,
+              fontSize: 11,
               color: AppColors.textTertiary,
             ),
           ),

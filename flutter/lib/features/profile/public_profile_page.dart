@@ -1,3 +1,5 @@
+import 'package:ecocast/core/widgets/creator_check.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -106,10 +108,9 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
       List<Podcast> podcasts = const [];
       if (profile.isCreator && !isBlocked) {
         try {
-          podcasts =
-              await ref.read(podcastRepositoryProvider).getPodcastsForCreator(
-                    profile.userId,
-                  );
+          podcasts = await ref
+              .read(podcastRepositoryProvider)
+              .getPodcastsForCreator(profile.userId);
         } catch (_) {
           podcasts = const [];
         }
@@ -147,7 +148,8 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'We couldn\'t find @${widget.username.replaceFirst('@', '')}. '
+        _error =
+            'We couldn\'t find @${widget.username.replaceFirst('@', '')}. '
             'The profile may not exist.';
       });
     }
@@ -160,8 +162,8 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
         .read(followRepositoryProvider)
         .followStatusStream(userId)
         .listen((following) {
-      if (mounted) setState(() => _following = following);
-    });
+          if (mounted) setState(() => _following = following);
+        });
   }
 
   /// Keep both public counters in sync when anyone follows or unfollows
@@ -176,9 +178,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
 
   Future<void> _refreshFollowCounts(String userId) async {
     try {
-      final stats = await ref
-          .read(profileRepositoryProvider)
-          .getStats(userId);
+      final stats = await ref.read(profileRepositoryProvider).getStats(userId);
       if (!mounted || _profile?.userId != userId) return;
       setState(() {
         _stats = stats;
@@ -414,13 +414,11 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final text = AppColors.textPrimary;
-    final muted =
-        AppColors.textSecondary;
+    final muted = AppColors.textSecondary;
 
     if (_loading) {
       return Scaffold(
-        backgroundColor:
-            AppColors.background,
+        backgroundColor: AppColors.background,
         body: ListView(
           physics: const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
@@ -458,8 +456,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
 
     if (_error != null || profile == null) {
       return Scaffold(
-        backgroundColor:
-            AppColors.background,
+        backgroundColor: AppColors.background,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -499,8 +496,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
     }
 
     return Scaffold(
-      backgroundColor:
-          AppColors.background,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         top: true,
         bottom: false,
@@ -564,7 +560,12 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
     );
   }
 
-  Widget _buildIdentity(ProfileView profile, bool isDark, Color text, Color muted) {
+  Widget _buildIdentity(
+    ProfileView profile,
+    bool isDark,
+    Color text,
+    Color muted,
+  ) {
     final bg = AppColors.background;
 
     return Padding(
@@ -627,11 +628,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
               ),
               if (profile.verified) ...[
                 const SizedBox(width: 6),
-                const Icon(
-                  Icons.verified_rounded,
-                  color: AppColors.eco,
-                  size: 18,
-                ),
+                CreatorCheck(profile.userId, size: 18),
               ],
             ],
           ),
@@ -704,9 +701,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
   /// Prominent "LIVE NOW" banner — tapping it enters the room directly.
   Widget _buildLiveNowBanner(bool isDark, Color muted) {
     final room = _liveRoom!;
-    final bannerColor = isDark
-        ? AppColors.redDark
-        : AppColors.red;
+    final bannerColor = isDark ? AppColors.redDark : AppColors.red;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -749,11 +744,7 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.circle,
-                        size: 8,
-                        color: Color(0xFFE53935),
-                      ),
+                      Icon(Icons.circle, size: 8, color: Color(0xFFE53935)),
                       SizedBox(width: 4),
                       Text(
                         'LIVE NOW',
@@ -816,13 +807,17 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         ProfileStat(
-          value: profile.followers.isEmpty ? stats.followersLabel : profile.followers,
+          value: profile.followers.isEmpty
+              ? stats.followersLabel
+              : profile.followers,
           label: 'Followers',
           text: text,
           muted: muted,
         ),
         ProfileStat(
-          value: profile.following.isEmpty ? stats.followingLabel : profile.following,
+          value: profile.following.isEmpty
+              ? stats.followingLabel
+              : profile.following,
           label: 'Following',
           text: text,
           muted: muted,
@@ -843,7 +838,12 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
     );
   }
 
-  Widget _buildContent(ProfileView profile, bool isDark, Color text, Color muted) {
+  Widget _buildContent(
+    ProfileView profile,
+    bool isDark,
+    Color text,
+    Color muted,
+  ) {
     final isCreator = profile.isCreator;
 
     return Padding(
@@ -891,7 +891,9 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
 
   Future<void> _playFirst(Podcast podcast) async {
     try {
-      final episodes = await ref.read(podcastRepositoryProvider).getEpisodes(podcast.id);
+      final episodes = await ref
+          .read(podcastRepositoryProvider)
+          .getEpisodes(podcast.id);
       if (episodes.isEmpty || !mounted) return;
       ref.read(playerProvider.notifier).start(podcast, episodes.first);
       context.push(AppRoutes.player);
@@ -957,7 +959,11 @@ class _PublicProfilePageState extends ConsumerState<PublicProfilePage> {
         padding: const EdgeInsets.all(AppSpacing.l),
         child: Column(
           children: [
-            Icon(Icons.block_rounded, size: 36, color: muted.withValues(alpha: 0.7)),
+            Icon(
+              Icons.block_rounded,
+              size: 36,
+              color: muted.withValues(alpha: 0.7),
+            ),
             const SizedBox(height: AppSpacing.m),
             Text(
               'You blocked @${profile.username}',

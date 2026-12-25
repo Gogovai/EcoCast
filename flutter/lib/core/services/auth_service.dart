@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../router/app_routes.dart';
 import 'app_user.dart';
 
 /// Wraps Supabase Auth operations for EcoCast.
@@ -179,7 +180,7 @@ class AuthService {
       await _client!.auth.resetPasswordForEmail(
         email,
         redirectTo: kIsWeb
-            ? '${Uri.base.origin}/#/auth/reset-password'
+            ? '${Uri.base.origin}/#${AppRoutes.resetPassword}'
             : 'io.ecocast.app://login-callback/',
       );
     } on AuthException {
@@ -233,7 +234,9 @@ class AuthService {
   /// Signs out from all providers and clears the session.
   Future<void> signOut({bool allDevices = false}) async {
     try {
-      await _client!.auth.signOut(scope: allDevices ? SignOutScope.global : SignOutScope.local);
+      await _client!.auth.signOut(
+        scope: allDevices ? SignOutScope.global : SignOutScope.local,
+      );
     } catch (e) {
       debugPrint('Sign-out error: $e');
       rethrow;

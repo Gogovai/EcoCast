@@ -20,8 +20,7 @@ class ForgotPasswordPage extends ConsumerStatefulWidget {
   const ForgotPasswordPage({super.key});
 
   @override
-  ConsumerState<ForgotPasswordPage> createState() =>
-      _ForgotPasswordPageState();
+  ConsumerState<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
 }
 
 class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
@@ -38,7 +37,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   }
 
   Future<void> _handleReset() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isLoading ||
+        (!_emailSent && _formKey.currentState?.validate() != true))
+      return;
 
     setState(() {
       _isLoading = true;
@@ -88,9 +89,17 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
         height: double.infinity,
         color: AppColors.background,
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-            child: _emailSent ? _buildSuccessState(isDark) : _buildForm(isDark),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 408),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                child: _emailSent
+                    ? _buildSuccessState(isDark)
+                    : _buildForm(isDark),
+              ),
+            ),
           ),
         ),
       ),
@@ -146,6 +155,8 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           // Email field
           TextFormField(
             controller: _emailController,
+            autofillHints: const [AutofillHints.email],
+            onFieldSubmitted: (_) => _handleReset(),
             keyboardType: TextInputType.emailAddress,
             validator: (v) {
               if (v == null || v.trim().isEmpty) return 'Email is required';
@@ -197,8 +208,10 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.m),
-                borderSide:
-                    const BorderSide(color: AppColors.coral, width: 1.5),
+                borderSide: const BorderSide(
+                  color: AppColors.coral,
+                  width: 1.5,
+                ),
               ),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.l,
@@ -212,7 +225,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           // Send Reset Link button
           SizedBox(
             width: double.infinity,
-            height: AppSpacing.authButtonHeight,
+            height: 46,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: AppGradients.primary,
@@ -251,7 +264,9 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           // Back to sign in
           Center(
             child: GestureDetector(
-              onTap: () => context.pop(),
+              onTap: () => context.canPop()
+                  ? context.pop()
+                  : context.go(AppRoutes.login),
               child: Text(
                 'Remember your password? Log In',
                 style: TextStyle(
@@ -323,9 +338,10 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
 
         SizedBox(
           width: double.infinity,
-          height: AppSpacing.authButtonHeight,
+          height: 46,
           child: FilledButton(
-            onPressed: () => context.pop(),
+            onPressed: () =>
+                context.canPop() ? context.pop() : context.go(AppRoutes.login),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.amber,
               foregroundColor: AppColors.onAccent,
@@ -347,12 +363,13 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
 
         const SizedBox(height: AppSpacing.l),
 
+        if (_errorMessage != null) _buildErrorBanner(),
         // Resend email button
         Center(
           child: GestureDetector(
             onTap: _isLoading ? null : _handleReset,
             child: Text(
-              'Resend Email',
+              _isLoading ? 'Sending…' : 'Resend Email',
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.body,
@@ -379,7 +396,11 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded, color: AppColors.coral, size: 20),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.coral,
+            size: 20,
+          ),
           const SizedBox(width: AppSpacing.s),
           Expanded(
             child: Text(

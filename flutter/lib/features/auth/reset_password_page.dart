@@ -48,7 +48,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
   }
 
   Future<void> _handleReset() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isLoading || !_formKey.currentState!.validate()) return;
 
     setState(() {
       _isLoading = true;
@@ -56,9 +56,9 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
     });
 
     try {
-      await ref.read(authUserProvider.notifier).updatePassword(
-            _passwordController.text,
-          );
+      await ref
+          .read(authUserProvider.notifier)
+          .updatePassword(_passwordController.text);
       if (!mounted) return;
       // The new password is set — clear the recovery guard so the router
       // allows normal navigation again. (Done from the page, not the auth
@@ -70,7 +70,9 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
       // session, so the guard sends the user back to Login. Read the
       // repository synchronously — the auth stream emission is async and
       // could still be stale here.
-      final isAuthenticated = ref.read(authenticationRepositoryProvider).isAuthenticated;
+      final isAuthenticated = ref
+          .read(authenticationRepositoryProvider)
+          .isAuthenticated;
       context.go(isAuthenticated ? AppRoutes.home : AppRoutes.login);
     } catch (e) {
       if (mounted) {
@@ -105,11 +107,17 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
         height: double.infinity,
         color: AppColors.background,
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-            child: recoveryPending || _completed
-                ? _buildForm(isDark)
-                : _buildExpiredState(isDark),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 408),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                child: recoveryPending || _completed
+                    ? _buildForm(isDark)
+                    : _buildExpiredState(isDark),
+              ),
+            ),
           ),
         ),
       ),
@@ -160,10 +168,11 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
           // New password
           TextFormField(
             controller: _passwordController,
+            autofillHints: const [AutofillHints.newPassword],
             obscureText: _obscurePassword,
             validator: (v) {
               if (v == null || v.isEmpty) return 'Password is required';
-              if (v.length < 6) return 'Must be at least 6 characters';
+              if (v.length < 8) return 'Must be at least 8 characters';
               return null;
             },
             style: TextStyle(
@@ -202,9 +211,8 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                         : AppColors.lightTextTertiary,
                     size: 20,
                   ),
-                  onPressed: () => setState(
-                    () => _obscurePassword = !_obscurePassword,
-                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
                 ),
               ),
               filled: true,
@@ -227,8 +235,10 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.m),
-                borderSide:
-                    const BorderSide(color: AppColors.coral, width: 1.5),
+                borderSide: const BorderSide(
+                  color: AppColors.coral,
+                  width: 1.5,
+                ),
               ),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.l,
@@ -293,8 +303,10 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.m),
-                borderSide:
-                    const BorderSide(color: AppColors.coral, width: 1.5),
+                borderSide: const BorderSide(
+                  color: AppColors.coral,
+                  width: 1.5,
+                ),
               ),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.l,
@@ -308,7 +320,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
           // Save button
           SizedBox(
             width: double.infinity,
-            height: AppSpacing.authButtonHeight,
+            height: 46,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: AppGradients.primary,
@@ -394,7 +406,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
         const SizedBox(height: AppSpacing.xxl),
         SizedBox(
           width: double.infinity,
-          height: AppSpacing.authButtonHeight,
+          height: 46,
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: AppGradients.primary,
@@ -436,7 +448,11 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded, color: AppColors.coral, size: 20),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.coral,
+            size: 20,
+          ),
           const SizedBox(width: AppSpacing.s),
           Expanded(
             child: Text(

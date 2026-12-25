@@ -11,9 +11,7 @@ import '../../core/icons/icon_sizes.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/services/app_user.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_gradients.dart';
 import '../../core/theme/app_radius.dart';
-import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/apple_search_field.dart';
@@ -280,10 +278,7 @@ class _LivePageState extends ConsumerState<LivePage> {
             AppSpacing.xxl,
       ),
       children: [
-        _wrapEntrance(
-          0,
-          _buildHeader(isDark, listState.rooms.length, canHost),
-        ),
+        _wrapEntrance(0, _buildHeader(isDark, listState.rooms.length, canHost)),
         _wrapEntrance(1, _buildSearch()),
         _wrapEntrance(2, _buildCategoryChips(isDark)),
         if (listState.isEmpty)
@@ -294,11 +289,7 @@ class _LivePageState extends ConsumerState<LivePage> {
           const Padding(
             padding: EdgeInsets.all(AppSpacing.xl),
             child: Center(
-              child: SizedBox(
-                width: 22,
-                height: 22,
-                child: SkeletonBusy(),
-              ),
+              child: SizedBox(width: 22, height: 22, child: SkeletonBusy()),
             ),
           ),
       ],
@@ -466,44 +457,28 @@ class _LivePageState extends ConsumerState<LivePage> {
             ),
           ),
           // ── Go Live CTA uses the same roles as start_live_room ──
-          if (canHost)
-            Semantics(
-              label: 'Go live',
-              button: true,
-              child: GestureDetector(
-                onTap: _goLive,
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
-                  decoration: BoxDecoration(
-                    gradient: AppGradients.liveButton,
-                    borderRadius: BorderRadius.circular(AppRadius.control),
-                    boxShadow: AppShadows.buttonSmall(AppColors.eco),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.mic_rounded,
-                        color: Colors.white,
-                        size: AppIconSizes.compact,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        'Go Live',
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.cardTitle,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
+          Flexible(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+              ),
+              onPressed: canHost
+                  ? _goLive
+                  : () => context.push(AppRoutes.creatorRegister),
+              child: Text(
+                canHost ? 'Go Live' : 'Become a creator',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
                 ),
               ),
             ),
+          ),
         ],
       ),
     );

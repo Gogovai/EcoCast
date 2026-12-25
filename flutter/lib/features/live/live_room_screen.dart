@@ -1118,7 +1118,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
         next.whenData((status) {
           if (!_roomEnded && (status == 'ended' || status == 'ended_by_host')) {
             _roomEnded = true;
-            _toast('The host has ended the live room.');
+            _showEndedNotice();
             _leaveRoomView();
           }
         });
@@ -1281,6 +1281,59 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
         Positioned.fill(child: GiftRoomEventLayer(roomId: room.id)),
       ],
     );
+  }
+
+  void _showEndedNotice() {
+    // Keep the status visible across the room pop without blocking navigation.
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final entry = OverlayEntry(
+      builder: (context) => Positioned(
+        top: MediaQuery.paddingOf(context).top + 12,
+        left: 16,
+        right: 16,
+        child: IgnorePointer(
+          child: Center(
+            child: Material(
+              color: const Color(0xFF203330),
+              elevation: 4,
+              borderRadius: BorderRadius.circular(18),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Semantics(
+                  liveRegion: true,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.graphic_eq_rounded,
+                        size: 18,
+                        color: Color(0xFF78E3BF),
+                      ),
+                      SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Live ended',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(entry);
+    Timer(const Duration(seconds: 3), () {
+      if (entry.mounted) entry.remove();
+      entry.dispose();
+    });
   }
 
   void _toast(String message) {

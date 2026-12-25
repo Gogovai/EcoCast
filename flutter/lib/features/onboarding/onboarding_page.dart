@@ -153,8 +153,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
               child: SizedBox(
-                width: double.infinity,
-                height: AppSpacing.authButtonHeight,
+                width: _isLast ? 192 : 144,
+                height: 46,
                 child: FilledButton(
                   onPressed: _next,
                   style: FilledButton.styleFrom(

@@ -127,95 +127,92 @@ class _SplashPageState extends ConsumerState<SplashPage>
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // ── Logo mark + name (scale-in, delay 0.1s) ─────────
-              AnimatedBuilder(
-                animation: _entryController,
-                builder: (context, child) {
-                  return Transform.scale(
-                    scale: _logoScale.value,
-                    child: Opacity(
-                      opacity: _logoOpacity.value,
-                      child: child,
-                    ),
-                  );
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildLogoMark(isDark),
-                    const SizedBox(height: 16), // React: gap 16
-                    // React: fontSize 38, fontWeight 800, letterSpacing -2
-                    RichText(
-                      text: TextSpan(
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: AppTypography.display,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -2,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: 'Eco',
-                            style: TextStyle(color: AppColors.eco),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // ── Logo mark + name (scale-in, delay 0.1s) ─────────
+                AnimatedBuilder(
+                  animation: _entryController,
+                  builder: (context, child) {
+                    return Transform.scale(
+                      scale: _logoScale.value,
+                      child: Opacity(opacity: _logoOpacity.value, child: child),
+                    );
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildLogoMark(isDark),
+                      const SizedBox(height: 16), // React: gap 16
+                      // React: fontSize 38, fontWeight 800, letterSpacing -2
+                      RichText(
+                        text: TextSpan(
+                          style: TextStyle(
+                            fontFamily: AppTypography.fontFamily,
+                            fontSize: AppTypography.display,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -2,
                           ),
-                          TextSpan(
-                            text: 'Cast',
-                            style: TextStyle(
-                              color: isDark
-                                  ? AppColors.darkTextPrimary // #F0F0FF
-                                  : AppColors.lightTextPrimary, // #0D0D1A
+                          children: [
+                            TextSpan(
+                              text: 'Eco',
+                              style: TextStyle(color: AppColors.eco),
                             ),
-                          ),
-                        ],
+                            TextSpan(
+                              text: 'Cast',
+                              style: TextStyle(
+                                color: isDark
+                                    ? AppColors
+                                          .darkTextPrimary // #F0F0FF
+                                    : AppColors.lightTextPrimary, // #0D0D1A
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 28), // React: gap 28
-
-              // ── Waveform (fade-in-up, delay 0.4s) ──────────────────
-              AnimatedBuilder(
-                animation: _entryController,
-                builder: (context, child) {
-                  return Opacity(
-                    opacity: _waveOpacity.value,
-                    child: child,
-                  );
-                },
-                child: _buildWaveform(),
-              ),
-
-              const SizedBox(height: 28), // React: gap 28
-
-              // ── Tagline (fade-in-up, delay 0.7s) ───────────────────
-              AnimatedBuilder(
-                animation: _entryController,
-                builder: (context, child) {
-                  return Opacity(
-                    opacity: _taglineOpacity.value,
-                    child: child,
-                  );
-                },
-                child: Text(
-                  'LISTEN · CREATE · EARN',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: AppTypography.cardTitle,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 4,
-                    color: isDark
-                        ? AppColors.darkTextTertiary // #6666AA
-                        : AppColors.lightTextDim, // #AAAACC
+                    ],
                   ),
                 ),
-              ),
-            ],
+
+                const SizedBox(height: 28), // React: gap 28
+                // ── Waveform (fade-in-up, delay 0.4s) ──────────────────
+                AnimatedBuilder(
+                  animation: _entryController,
+                  builder: (context, child) {
+                    return Opacity(opacity: _waveOpacity.value, child: child);
+                  },
+                  child: _buildWaveform(),
+                ),
+
+                const SizedBox(height: 28), // React: gap 28
+                // ── Tagline (fade-in-up, delay 0.7s) ───────────────────
+                AnimatedBuilder(
+                  animation: _entryController,
+                  builder: (context, child) {
+                    return Opacity(
+                      opacity: _taglineOpacity.value,
+                      child: child,
+                    );
+                  },
+                  child: Text(
+                    'LISTEN · CREATE · SHARE',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: AppTypography.cardTitle,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 2,
+                      color: isDark
+                          ? AppColors
+                                .darkTextTertiary // #6666AA
+                          : AppColors.lightTextDim, // #AAAACC
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -267,8 +264,8 @@ class _SplashPageState extends ConsumerState<SplashPage>
             children: List.generate(count, (i) {
               // React height formula: 0.25 + 0.75 * abs(sin(t * PI * 1.7 + 0.3))
               final t = i / count;
-              final hs = 0.25 + 0.75 *
-                  (math.sin(t * math.pi * 1.7 + 0.3)).abs();
+              final hs =
+                  0.25 + 0.75 * (math.sin(t * math.pi * 1.7 + 0.3)).abs();
 
               // React delay: (i * 0.09) % 1.1
               final delay = (i * 0.09) % 1.1;
@@ -301,4 +298,3 @@ class _SplashPageState extends ConsumerState<SplashPage>
     );
   }
 }
-

@@ -27,7 +27,10 @@ double _discoveryCardWidth(double maxWidth) =>
     DiscoveryGridMetrics.cardWidthFor(maxWidth);
 
 final _discoverCategoriesProvider = FutureProvider<List<DiscoverCategory>>(
-  (ref) => ref.watch(podcastRepositoryProvider).getDiscoverCategories(),
+  (ref) async =>
+      (await ref.watch(podcastRepositoryProvider).getDiscoverCategories())
+          .where((category) => category.podcastCount > 0)
+          .toList(),
 );
 
 /// Discover is the single primary content surface. Personalized listening,
@@ -82,7 +85,11 @@ class DiscoverScreen extends ConsumerWidget {
               } catch (_) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Could not refresh all sections. Pull down to retry.')),
+                    const SnackBar(
+                      content: Text(
+                        'Could not refresh all sections. Pull down to retry.',
+                      ),
+                    ),
                   );
                 }
               }
@@ -223,26 +230,31 @@ class _Header extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'EcoCast',
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontFamily,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'EcoCast',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontFamily,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            'Discover',
+                            style: TextStyle(
+                              fontSize: AppTypography.micro,
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        'Discover',
-                        style: TextStyle(
-                          fontSize: AppTypography.micro,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -343,7 +355,7 @@ class _Header extends ConsumerWidget {
             onTap: () => context.push(AppRoutes.search),
             borderRadius: BorderRadius.circular(AppRadius.l),
             child: Ink(
-              height: 50,
+              height: 46,
               decoration: BoxDecoration(
                 color: AppColors.surfaceSubtle,
                 borderRadius: BorderRadius.circular(AppRadius.l),
@@ -360,7 +372,9 @@ class _Header extends ConsumerWidget {
                   const SizedBox(width: 11),
                   Expanded(
                     child: Text(
-                      'Search podcasts, creators, episodes',
+                      'Search podcasts and creators',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: AppTypography.body,
                         color: AppColors.textTertiary,
@@ -627,7 +641,7 @@ class _PodcastsGrid extends StatelessWidget {
   final List<Podcast> items;
   final VoidCallback? onSeeAll;
 
-@override
+  @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,7 +649,9 @@ class _PodcastsGrid extends StatelessWidget {
         DiscoverySectionHeader(title: title, onSeeAll: onSeeAll),
         LayoutBuilder(
           builder: (context, constraints) {
-            final availableWidth = (constraints.maxWidth - 40).clamp(0.0, double.infinity).toDouble();
+            final availableWidth = (constraints.maxWidth - 40)
+                .clamp(0.0, double.infinity)
+                .toDouble();
             final columns = availableWidth >= 1050
                 ? 5
                 : availableWidth >= 760
@@ -644,8 +660,7 @@ class _PodcastsGrid extends StatelessWidget {
                 ? 3
                 : 2;
             final gap = 14.0;
-            final width =
-                (availableWidth - gap * (columns - 1)) / columns;
+            final width = (availableWidth - gap * (columns - 1)) / columns;
             return DiscoveryGrid(
               spacing: gap,
               runSpacing: 18,
@@ -668,6 +683,7 @@ class _PodcastsGrid extends StatelessWidget {
     );
   }
 }
+
 class _EpisodesGrid extends ConsumerWidget {
   const _EpisodesGrid({
     required this.title,
@@ -743,7 +759,8 @@ class _NewEpisodesGrid extends ConsumerWidget {
                 children: entries.take(10).map((entry) {
                   final episodeArtwork = entry.episode.artworkUrl;
                   return DiscoveryCard(
-                    coverUrl: episodeArtwork != null && episodeArtwork.isNotEmpty
+                    coverUrl:
+                        episodeArtwork != null && episodeArtwork.isNotEmpty
                         ? episodeArtwork
                         : entry.podcast.cover,
                     title: entry.episode.title,
@@ -751,7 +768,9 @@ class _NewEpisodesGrid extends ConsumerWidget {
                     subtitle: entry.podcast.id == 0
                         ? entry.podcast.creator
                         : entry.podcast.title,
-                    metadata: _formatDuration(entry.episode.durationSeconds ?? 0),
+                    metadata: _formatDuration(
+                      entry.episode.durationSeconds ?? 0,
+                    ),
                     width: _discoveryCardWidth(constraints.maxWidth),
                     onTap: () => playEpisodeAndOpen(
                       context,
@@ -803,8 +822,10 @@ class _CreatorsGrid extends StatelessWidget {
         .replaceAll(RegExp(r'\s+'), ' ');
     final filteredItems = items.where((creator) {
       final creatorHandle = normalizeHandle(creator.handle);
-      final creatorName = creator.name.trim().toLowerCase()
-          .replaceAll(RegExp(r'\s+'), ' ');
+      final creatorName = creator.name.trim().toLowerCase().replaceAll(
+        RegExp(r'\s+'),
+        ' ',
+      );
       // Prefer the stable handle. If Google/OAuth profile setup has not yet
       // supplied a username, fall back to the current display name so a
       // creator is not prompted to follow their own account.
@@ -828,6 +849,7 @@ class _CreatorsGrid extends StatelessWidget {
             children: filteredItems
                 .map(
                   (c) => CreatorDiscoveryCard(
+                    userId: c.userId,
                     name: c.name,
                     handle: normalizeHandle(c.handle),
                     avatar: c.avatar,
@@ -870,7 +892,8 @@ class _CategoriesGrid extends StatelessWidget {
                   (c) => DiscoveryCard(
                     coverUrl: categoryPhotoUrl(c.slug, name: c.name),
                     title: c.name,
-                    subtitle: '${c.podcastCount} shows',
+                    subtitle:
+                        '${c.podcastCount} show${c.podcastCount == 1 ? '' : 's'}',
                     width: _discoveryCardWidth(constraints.maxWidth),
                     onTap: () => context.push(AppRoutes.search, extra: c.name),
                   ),

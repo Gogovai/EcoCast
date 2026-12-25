@@ -73,15 +73,24 @@ class _WithdrawSheetState extends State<WalletWithdrawSheet> {
           orElse: () => widget.methods.first,
         );
 
-Future<void> _submit() async {
+  Future<void> _submit() async {
     if (!_valid || _submitting) return;
     setState(() {
       _submitting = true;
       _error = null;
     });
-    final result = await widget.onSubmit(
+    final WithdrawalResult result;
+    try {
+      result = await widget.onSubmit(
       WithdrawalRequest(amount: _amount, methodId: _selectedMethodId),
-    );
+      );
+    } catch (_) {
+      if (mounted) setState(() {
+        _submitting = false;
+        _error = "Check your withdrawal history before trying again.";
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _submitting = false;
@@ -767,7 +776,8 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
         await Future.delayed(const Duration(milliseconds: 1200));
         if (mounted) Navigator.of(context).pop();
       } else {
-        // Production: the Stripe Checkout page was opened — coins arrive
+        if (result.checkoutUrl == null) throw StateError("Missing checkout");
+        // Production: the Paystack checkout page was opened — coins arrive
         // via the webhook once payment completes.
         setState(() {
           _submitting = false;
@@ -820,6 +830,8 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
         });
         await Future.delayed(const Duration(milliseconds: 2200));
         if (mounted) Navigator.of(context).pop();
+      } else {
+        throw StateError("Missing payment reference");
       }
     } catch (_) {
       if (!mounted) return;
@@ -962,13 +974,13 @@ class _CoinsSheetState extends ConsumerState<WalletCoinsSheet> {
                 _buildRegionRow(textPrimary, textSecondary),
                 const SizedBox(height: AppSpacing.l),
 
-                // Payment method: Card (Stripe checkout) or Mobile Money
+                // Payment method: Card (Paystack checkout) or Mobile Money
                 // (Paystack USSD/STK push).
                 Row(
                   children: [
                     Expanded(
                       child: _buildMethodChip(
-                        label: 'Paystack card',
+                        label: 'Card',
                         icon: Icons.credit_card_rounded,
                         selected: !_mobileMoney,
                         onTap: () => setState(() => _mobileMoney = false),

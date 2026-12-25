@@ -60,7 +60,11 @@ class AdminDashboardPage extends ConsumerWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.error, required this.isDark, required this.onRetry});
+  const _ErrorState({
+    required this.error,
+    required this.isDark,
+    required this.onRetry,
+  });
   final Object error;
   final bool isDark;
   final VoidCallback onRetry;
@@ -72,11 +76,7 @@ class _ErrorState extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.xl),
       children: [
         const SizedBox(height: AppSpacing.xl),
-        Icon(
-          Icons.cloud_off_rounded,
-          size: 40,
-          color: AppColors.textSecondary,
-        ),
+        Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.textSecondary),
         const SizedBox(height: AppSpacing.m),
         Center(
           child: Text(
@@ -178,13 +178,13 @@ class _KpiRow extends StatelessWidget {
     return AdminMetricPair(
       children: [
         _KpiCard(
-          label: 'DAU',
+          label: 'Daily users',
           value: '${metrics.dau}',
           color: AppColors.eco,
           isDark: isDark,
         ),
         _KpiCard(
-          label: 'New (7d)',
+          label: 'New this week',
           value: '${metrics.newUsers7d}',
           color: AppColors.indigo,
           isDark: isDark,
@@ -212,7 +212,9 @@ class _KpiCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.06) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -233,13 +235,16 @@ class _KpiCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontFamily: AppTypography.fontFamily,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
         ],
@@ -259,7 +264,9 @@ class _GrowthCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.mPlus),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.06) : AppColors.lightSurface,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(AppRadius.group),
         border: Border.all(
           color: isDark
@@ -372,9 +379,14 @@ class _StatRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.s),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.mPlus, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.mPlus,
+          vertical: 12,
+        ),
         decoration: BoxDecoration(
-          color: isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.lightSurface,
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.05)
+              : AppColors.lightSurface,
           borderRadius: BorderRadius.circular(AppRadius.l),
         ),
         child: Row(
@@ -391,13 +403,16 @@ class _StatRow extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              value,
-              style: TextStyle(
-                fontFamily: AppTypography.fontFamily,
-                fontSize: AppTypography.bodyL,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: AppTypography.bodyL,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
           ],
