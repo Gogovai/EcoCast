@@ -52,7 +52,7 @@ class CategoryChip extends StatelessWidget {
               height: 1.15,
               leadingDistribution: TextLeadingDistribution.even,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: selected ? AppColors.accent : muted,
+              color: selected ? AppColors.onAccent : muted,
             ),
           ),
         ),

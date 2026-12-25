@@ -117,6 +117,20 @@ void main() {
           ),
         ),
       );
+      final selected = tester.widget<AnimatedContainer>(
+        find.descendant(
+          of: find.byType(CategoryChip),
+          matching: find.byType(AnimatedContainer),
+        ),
+      );
+      final fill = (selected.decoration! as BoxDecoration).color!
+          .computeLuminance();
+      final ink = tester
+          .widget<Text>(find.text('Faith'))
+          .style!
+          .color!
+          .computeLuminance();
+      expect((fill + .05) / (ink + .05), greaterThanOrEqualTo(4.5));
       expect(
         tester.getCenter(find.text('Faith')).dy,
         closeTo(tester.getCenter(find.byType(CategoryChip)).dy, 0.5),
