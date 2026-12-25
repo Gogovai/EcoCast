@@ -189,7 +189,8 @@ class _LivePageState extends ConsumerState<LivePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final background = AppColors.background;
     final user = ref.watch(currentUserProvider);
-    final isCreator = user?.role == UserRole.creator;
+    final canHost =
+        user?.role == UserRole.creator || user?.role == UserRole.admin;
     final listState = ref.watch(liveRoomListProvider);
     // Show the mini player only while something is actually loaded in the
     // shared player (mirrors Home). Closing it stops playback entirely —
@@ -215,7 +216,7 @@ class _LivePageState extends ConsumerState<LivePage> {
                         ref.read(liveRoomListProvider.notifier).refresh(),
                     child: _buildBody(
                       isDark,
-                      isCreator,
+                      canHost,
                       listState,
                       showMiniPlayer: showMiniPlayer,
                     ),
@@ -231,7 +232,7 @@ class _LivePageState extends ConsumerState<LivePage> {
 
   Widget _buildBody(
     bool isDark,
-    bool isCreator,
+    bool canHost,
     LiveRoomListState listState, {
     required bool showMiniPlayer,
   }) {
@@ -243,7 +244,7 @@ class _LivePageState extends ConsumerState<LivePage> {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          _wrapEntrance(0, _buildHeader(isDark, 0, isCreator)),
+          _wrapEntrance(0, _buildHeader(isDark, 0, canHost)),
           const SizedBox(height: AppSpacing.xl),
           _wrapEntrance(1, _buildSearch()),
           const SizedBox(height: AppSpacing.l),
@@ -281,7 +282,7 @@ class _LivePageState extends ConsumerState<LivePage> {
       children: [
         _wrapEntrance(
           0,
-          _buildHeader(isDark, listState.rooms.length, isCreator),
+          _buildHeader(isDark, listState.rooms.length, canHost),
         ),
         _wrapEntrance(1, _buildSearch()),
         _wrapEntrance(2, _buildCategoryChips(isDark)),
@@ -392,7 +393,7 @@ class _LivePageState extends ConsumerState<LivePage> {
 
   // ── Header ────────────────────────────────────────────────────────
 
-  Widget _buildHeader(bool isDark, int roomCount, bool isCreator) {
+  Widget _buildHeader(bool isDark, int roomCount, bool canHost) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.xl,
@@ -465,8 +466,8 @@ class _LivePageState extends ConsumerState<LivePage> {
               ),
             ),
           ),
-          // ── Go Live CTA — creators only (role read from the DB) ──
-          if (isCreator)
+          // ── Go Live CTA uses the same roles as start_live_room ──
+          if (canHost)
             Semantics(
               label: 'Go live',
               button: true,
