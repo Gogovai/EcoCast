@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:ecocast/core/widgets/follow_button.dart';
+import 'package:ecocast/core/widgets/skeleton.dart';
 import 'package:ecocast/core/widgets/creator_check.dart';
 import 'package:ecocast/core/widgets/avatar.dart';
 import 'package:ecocast/features/live/widgets/live_identity.dart';
@@ -12,6 +16,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _Follows extends Fake implements FollowRepository {
   final ids = <String>{};
+  final result = Completer<bool>();
+  @override
+  Future<bool> isFollowingUser(String userId) => result.future;
+  @override
+  Stream<bool> followStatusStream(String userId) => const Stream.empty();
   @override
   Future<void> followUser(String id) async {
     ids.add(id);
@@ -24,6 +33,31 @@ class _Follows extends Fake implements FollowRepository {
 }
 
 void main() {
+  testWidgets(
+    'existing follower never sees a false Follow action while loading',
+    (tester) async {
+      final repo = _Follows();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [followRepositoryProvider.overrideWithValue(repo)],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: FollowButton(userId: 'creator', compact: true),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(SkeletonBlock), findsOneWidget);
+      expect(find.text('Follow'), findsNothing);
+      repo.result.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.text('Unfollow'), findsOneWidget);
+      expect(find.text('Follow'), findsNothing);
+    },
+  );
+
   for (final width in [132.0, 232.0]) {
     testWidgets('Portrait and UUID follow toggle stay separate at $width', (
       tester,

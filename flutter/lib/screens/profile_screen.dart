@@ -245,36 +245,44 @@ class _ProfileHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: onEditProfile,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: onEditProfile,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        backgroundColor: AppColors.surfaceSubtle,
+                        foregroundColor: AppColors.textPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: const Text(
+                        'Edit Profile',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
-                  child: const Text(
-                    'Edit Profile',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  const SizedBox(width: 12),
+                  GlassIconButton(
+                    icon: Icons.ios_share_outlined,
+                    size: 44,
+                    radius: 16,
+                    color: AppColors.textSecondary,
+                    backgroundColor: AppColors.surface,
+                    onTap: onShareProfile,
+                    tooltip: 'Share profile',
                   ),
-                ),
+                ],
               ),
-              const SizedBox(width: 12),
-              GlassIconButton(
-                icon: Icons.ios_share_outlined,
-                size: 48,
-                radius: 16,
-                color: AppColors.textSecondary,
-                backgroundColor: AppColors.surface,
-                onTap: onShareProfile,
-                tooltip: 'Share profile',
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 24),
         ],
