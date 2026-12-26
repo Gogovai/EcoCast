@@ -1,6 +1,12 @@
 import '../../features/home/home_data.dart';
 import '../../repositories/podcast_repository.dart';
 
+String libraryEpisodeTitle(LibraryHistoryEntry entry) {
+  final title = entry.episode.title.trim();
+  if (title.isNotEmpty) return title;
+  return entry.podcast?.title ?? 'Episode';
+}
+
 /// Standalone episodes have no PodcastId, but they are still playable.
 /// The player requires a Podcast object for its artwork/creator controls.
 /// Provide a non-public, ephemeral display model rather than ignoring taps.
@@ -11,7 +17,7 @@ Podcast podcastForLibraryEntry(LibraryHistoryEntry entry) {
   final episode = entry.episode;
   return Podcast(
     id: 0,
-    title: 'Standalone episode',
+    title: libraryEpisodeTitle(entry),
     creator: 'EcoCast Creator',
     creatorAvatar: '',
     cover: episode.artworkUrl ?? '',
