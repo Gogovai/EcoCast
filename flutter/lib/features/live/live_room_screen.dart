@@ -79,6 +79,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
   bool _membershipMayExist = false;
   bool _roomEnded = false;
   bool _endingRoom = false;
+  Future<void>? _recordOperation;
   VoidCallback? _stopRoomSubscriptions;
   bool _effectiveIsHost = false;
   bool _stageCanPublish = false;
@@ -600,10 +601,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     }
   }
 
-  /// Stops server-side Egress and finalizes its mixed audio before the room is
-  /// ended. A 409 means no server recording exists, so local fallback handling
+  /// Finalize the mixed recording using the retained room metadata. A 409 means no server recording exists, so local fallback handling
   /// can continue normally.
-  Future<int?> _finalizeServerRecordingBeforeEnd(int roomId) async {
+  Future<int?> _finalizeServerRecording(int roomId) async {
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) return null;
 
@@ -755,7 +755,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     }
   }
 
-  Future<void> _stopBackgroundAudioBeforeEnd(int roomId) async {
+  Future<void> _stopBackgroundAudio(int roomId) async {
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) return;
     try {
@@ -817,10 +817,50 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
   }
 
   Future<void> _finishHostRoom(int roomId, {required bool automatic}) async {
+    // End admission and notify listeners first. The server retains recording
+    // metadata after ending, so a slow upload cannot hold the room open.
+    try {
+      await ref.read(liveHostRepositoryProvider).confirmRoomEnd(roomId);
+    } catch (endError) {
+      debugPrint('[live_room] end live failed: $endError');
+      if (!mounted) return;
+      final start = _sessionStartedAt;
+      if (automatic ||
+          (start != null &&
+              DateTime.now().difference(start) >= const Duration(hours: 2))) {
+        _sessionEndTimer = Timer(const Duration(seconds: 30), () {
+          if (mounted && !_roomEnded) unawaited(_endHostRoom(automatic: true));
+        });
+      } else {
+        _startSessionTimers();
+      }
+      if (mounted) {
+        _toast(
+          'Could not end the live room. Check your connection and try again.',
+        );
+      }
+      return;
+    }
+
+    _roomEnded = true;
+    _heartbeat?.cancel();
+    _sessionWarningTimer?.cancel();
+    _sessionEndTimer?.cancel();
+    unawaited(_voice.disconnectRoom(roomId));
+    unawaited(_stopBackgroundAudio(roomId));
+    if (mounted) setState(() {});
+
+    // Record may have been tapped just before End. Wait for its metadata
+    // before deciding whether a draft needs to be recovered.
+    try {
+      await _recordOperation;
+    } catch (_) {
+      // The retained metadata is authoritative even on a failed response.
+    }
     int? reviewEpisodeId;
     var serverRecordingRecoveryNeeded = false;
     try {
-      reviewEpisodeId = await _finalizeServerRecordingBeforeEnd(roomId);
+      reviewEpisodeId = await _finalizeServerRecording(roomId);
     } catch (error) {
       debugPrint(
         '[live_room] server recording finalization before room end failed: $error',
@@ -829,18 +869,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       // server Egress metadata intact, end the room for all participants, and
       // make a best-effort recovery attempt after LiveKit has been closed.
       serverRecordingRecoveryNeeded = true;
-      _toast(
-        automatic
-            ? 'The session limit was reached. The room will close; its recording may need recovery.'
-            : 'The room will close now. The mixed recording could not be finalized and will need recovery.',
-      );
     }
-
-    await _stopBackgroundAudioBeforeEnd(roomId);
-    _roomEnded = true;
-    _heartbeat?.cancel();
-    _sessionWarningTimer?.cancel();
-    _sessionEndTimer?.cancel();
 
     // Server Egress is the mixed room recording. Do not also publish the
     // local host-microphone capture as a second, incomplete episode.
@@ -861,7 +890,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
         // or upload prevent the room status update and LiveKit disconnection.
         serverRecordingRecoveryNeeded = true;
         debugPrint('[live_room] local recording finalization failed: $error');
-        _toast('The room will close, but its recording needs recovery.');
+        _toast('The recording needs recovery.');
       }
     } else if (LiveRecorder.instance.isRecording) {
       // The server Egress is the authoritative mixed recording. Stop any
@@ -874,49 +903,15 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       }
     }
 
-    await ref.read(liveHostProvider.notifier).endLive();
-    final endError = ref.read(liveHostProvider).error;
-    if (endError != null) {
-      debugPrint('[live_room] end live failed: $endError');
-      _roomEnded = false;
-      _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) {
-        if (mounted && !_roomEnded) {
-          final activeRoomId = _room?.id;
-          if (activeRoomId != null)
-            _repo.heartbeatRoom(activeRoomId).catchError((_) {});
-        }
-      });
-      final start = _sessionStartedAt;
-      if (automatic ||
-          (start != null &&
-              DateTime.now().difference(start) >= const Duration(hours: 2))) {
-        _sessionEndTimer = Timer(const Duration(seconds: 30), () {
-          if (mounted && !_roomEnded) unawaited(_endHostRoom(automatic: true));
-        });
-      } else {
-        _startSessionTimers();
-      }
-      if (mounted) {
-        _toast(
-          'Could not end the live room. Check your connection and try again.',
-        );
-      }
-      return;
-    }
-
-    // Marking the room ended first blocks fresh tokens; then deleting the
-    // LiveKit room disconnects participants who were already connected.
-    final liveKitRoomClosed = await _closeLiveKitRoom(roomId);
-    if (!liveKitRoomClosed) {
-      _toast(
-        'The room ended. Some listeners may take a moment to disconnect.',
-      );
-    }
+    // Stop the mixed recording before deleting its transport. The room is
+    // already closed, so draft lookup need not wait for the deletion request.
+    final shutdown = _closeLiveKitRoom(roomId);
     if (serverRecordingRecoveryNeeded) {
+      await shutdown;
       // The room has now ended and LiveKit shutdown has been attempted. Retry
       // the retained Egress path while the host session is still available.
       try {
-        reviewEpisodeId = await _finalizeServerRecordingBeforeEnd(roomId);
+        reviewEpisodeId = await _finalizeServerRecording(roomId);
       } catch (error) {
         debugPrint('[live_room] post-end recording recovery failed: $error');
         _toast(
@@ -1142,7 +1137,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       ) {
         if (!mounted) return;
         next.whenData((status) {
-          if (!_roomEnded && (status == 'ended' || status == 'ended_by_host')) {
+          if (!_roomEnded && !_endingRoom && (status == 'ended' || status == 'ended_by_host')) {
             _roomEnded = true;
             _showEndedNotice();
             _leaveRoomView();
@@ -1157,12 +1152,14 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       children: [
         Positioned.fill(
           child: AbsorbPointer(
-            absorbing: membershipRequired,
+            absorbing: membershipRequired || _endingRoom,
             child: _effectiveIsHost
                 ? CreatorLiveRoomLayout(
                     room: room,
                     onExitRequest: _handleExitRequest,
                     onEndRequest: () => _endHostRoom(),
+                    ending: _endingRoom,
+                    onRecordingOperation: (operation) => _recordOperation = operation,
                   )
                 : PodbeanLiveRoomLayout(
                     room: room,
@@ -1172,6 +1169,24 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
                   ),
           ),
         ),
+        if (_endingRoom)
+          Positioned.fill(
+            child: Material(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(_roomEnded ? Icons.check_circle_outline : Icons.stop_circle_outlined, size: 36),
+                    const SizedBox(height: 12),
+                    Text(_roomEnded ? 'Live ended' : 'Ending live…'),
+                    if (_roomEnded)
+                      TextButton(onPressed: _leaveRoomView, child: const Text('Close')),
+                  ],
+                ),
+              ),
+            ),
+          ),
         if (membershipRequired)
           Positioned(
             top: MediaQuery.paddingOf(context).top + 8,

@@ -51,6 +51,7 @@ abstract class LiveHostRepository {
 
   Future<LiveHostState> startLive(int roomId);
   Future<LiveHostState> endLive(int roomId);
+  Future<void> confirmRoomEnd(int roomId);
   Future<LiveHostState> setMicMuted(int roomId, bool muted);
   Future<LiveHostState> setRecording(int roomId, bool recording);
   Future<LiveHostState> setRoomLocked(int roomId, bool locked);
@@ -693,6 +694,17 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
 
   @override
   Future<LiveHostState> endLive(int roomId) async {
+    final uuid = await _endRoom(roomId);
+    return _fetchHostState(roomId, uuid);
+  }
+
+  // Closing the room must not depend on reading the audience after ending.
+  @override
+  Future<void> confirmRoomEnd(int roomId) async {
+    await _endRoom(roomId);
+  }
+
+  Future<String> _endRoom(int roomId) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null) throw StateError('Live room $roomId not found.');
     // Delegate to end_live_room which cleans presence, updates analytics,
@@ -705,7 +717,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           ? 'Could not end live room: ${response['reason']}'
           : 'Could not confirm that the room ended.');
     }
-    return _fetchHostState(roomId, uuid);
+    return uuid;
   }
 
   @override

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ecocast/features/live/bible/bible_models.dart';
 import 'package:ecocast/features/live/bible/bible_repository.dart';
 import 'package:ecocast/features/live/bible/scripture_broadcast_provider.dart';
@@ -95,7 +97,46 @@ Future<void> _pumpScreen(
   await tester.pumpAndSettle();
 }
 
+class _SlowShare extends ScriptureBroadcastNotifier {
+  final saved = Completer<void>();
+  @override
+  Future<void> broadcast(ScripturePassage passage) {
+    state = passage;
+    return saved.future;
+  }
+}
+
 void main() {
+  testWidgets('Select verse returns to the room before the write completes', (tester) async {
+    final share = _SlowShare();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        bibleRepositoryProvider.overrideWithValue(_TestBibleRepository()),
+        scriptureBroadcastProvider.overrideWith(() => share),
+      ],
+      child: MaterialApp(home: Scaffold(body: Consumer(
+        builder: (context, ref, _) => TextButton(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => const BibleVerseShieldScreen(roomId: 1),
+          )),
+          child: Text(ref.watch(scriptureBroadcastProvider)?.reference ?? 'Open Bible'),
+        ),
+      ))),
+    ));
+    await tester.tap(find.text('Open Bible'));
+    await tester.pumpAndSettle();
+    final select = find.text('Select verse').first;
+    await tester.ensureVisible(select);
+    await tester.pumpAndSettle();
+    await tester.tap(select);
+    await tester.pumpAndSettle();
+    expect(find.byType(BibleVerseShieldScreen), findsNothing);
+    expect(find.text('Open Bible'), findsNothing);
+    expect(share.saved.isCompleted, isFalse);
+    share.saved.complete();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('browse versions lists and applies a translation', (
     tester,
   ) async {

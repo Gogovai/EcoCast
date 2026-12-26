@@ -44,12 +44,15 @@ class CreatorLiveRoomLayout extends ConsumerStatefulWidget {
     required this.room,
     required this.onExitRequest,
     required this.onEndRequest,
+    this.ending = false,
+    this.onRecordingOperation,
   });
 
   final LiveRoom room;
   final VoidCallback onExitRequest;
 
-  /// The parent owns the full Egress-finalize → room-end → LiveKit-close flow.
+  final bool ending;
+  final ValueChanged<Future<void>>? onRecordingOperation;
   final Future<void> Function() onEndRequest;
 
   @override
@@ -207,7 +210,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                         if (!compactComposer)
                           ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxHeight: constraints.maxHeight * (scripture == null ? 0.43 : 0.61),
+                              maxHeight: constraints.maxHeight * (scripture == null ? 0.43 : 0.39),
                             ),
                             child: SingleChildScrollView(
                               primary: false,
@@ -232,27 +235,6 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                                         onPressed: () => setState(
                                           () => _captionReference = null,
                                         ),
-                                      ),
-                                    ),
-                                  // Keep the shared verse visible above the stage.
-                                  if (scripture != null)
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        CR.sp3,
-                                        CR.sp2,
-                                        CR.sp3,
-                                        0,
-                                      ),
-                                      child: _BibleVerseCard(
-                                        passage: scripture,
-                                        onPrevious: () => _prevVerse(),
-                                        onNext: () => _nextVerse(),
-                                        onClose: () => ref
-                                            .read(
-                                              scriptureBroadcastProvider
-                                                  .notifier,
-                                            )
-                                            .clear(),
                                       ),
                                     ),
                                   _HostHeader(
@@ -298,6 +280,22 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                          ),
+                        if (scripture != null && !compactComposer)
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: constraints.maxHeight * 0.29,
+                            ),
+                            child: SingleChildScrollView(
+                              primary: false,
+                              padding: const EdgeInsets.fromLTRB(CR.sp3, CR.sp2, CR.sp3, 0),
+                              child: _BibleVerseCard(
+                                passage: scripture,
+                                onPrevious: _prevVerse,
+                                onNext: _nextVerse,
+                                onClose: () => ref.read(scriptureBroadcastProvider.notifier).clear(),
                               ),
                             ),
                           ),
@@ -391,10 +389,12 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     // Ignore rapid repeat taps while Egress is starting/stopping or a saved
     // recording is being finalized. Duplicate start calls can orphan Egress
     // jobs and make the UI's recording state diverge from the server.
-    if (_recordOperationPending) return;
+    if (_recordOperationPending || widget.ending) return;
     _recordOperationPending = true;
     try {
-      await _toggleRecordImpl();
+      final operation = _toggleRecordImpl();
+      widget.onRecordingOperation?.call(operation);
+      await operation;
     } finally {
       _recordOperationPending = false;
       if (mounted) setState(() {});
@@ -523,7 +523,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     final ready = await ref
         .read(liveVoiceProvider.notifier)
         .waitForRecordingSource(widget.room.id);
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (!mounted || widget.ending || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     if (!ready) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Unmute a speaker to record.')),
@@ -547,6 +547,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
       }
     }
 
+    if (!mounted || widget.ending) return;
     if (!serverStarted && kReleaseMode) {
       // Production recordings must include the whole room mix (host, guests,
       // and published music). Never silently save a microphone-only substitute.
@@ -591,6 +592,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         return;
       }
     }
+    if (!mounted || widget.ending) return;
     _serverRecordingActive = serverStarted;
     ref.read(liveHostProvider.notifier).setRecording(true);
     setState(() => _recordingStartedAt = DateTime.now());
@@ -672,7 +674,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
         'The recording server did not return a valid episode ID.',
       );
     }
-    if (!mounted) return;
+    if (!mounted || widget.ending) return;
     final mins = duration ~/ 60;
     final secs = duration % 60;
     _navigate(context, LiveRecordingEditorPage(episodeId: episodeId));
@@ -754,7 +756,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
             onPressed: () async {
               Navigator.pop(ctx);
               // Never end the database room directly here. The parent must
-              // save any active mixed recording and close LiveKit first.
+              // coordinate the end request and save any mixed recording.
               await widget.onEndRequest();
             },
             child: const Text(

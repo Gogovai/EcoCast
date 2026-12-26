@@ -2,7 +2,7 @@
     "name": "EcoCast",
     "short_name": "EcoCast",
     "start_url": ".",
-    "display": "browser",
+    "display": "minimal-ui",
     "background_color": "#0D0D0D",
     "theme_color": "#FFC400",
     "description": "EcoCast - premium podcast and live audio streaming platform.",

@@ -203,14 +203,16 @@ class _BibleControlSheetState extends ConsumerState<_BibleControlSheet> {
   Future<void> _publish(ScripturePassage passage) async {
     if (_publishing) return;
     _publishing = true;
+    final messenger = ScaffoldMessenger.of(context);
+    final request = ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+    if (ModalRoute.of(context)?.isCurrent == true && Navigator.canPop(context)) {
+      Navigator.of(context).pop();
+    }
     try {
-      await ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
-      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-        Navigator.of(context).pop();
-      }
+      await request;
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      if (messenger.mounted) {
+        messenger.showSnackBar(
           const SnackBar(content: Text('Could not share this verse. Try again.')),
         );
       }

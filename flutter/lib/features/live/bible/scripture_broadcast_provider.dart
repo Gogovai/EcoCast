@@ -90,7 +90,15 @@ class ScriptureBroadcastNotifier extends Notifier<ScripturePassage?> {
   }
 
   Future<void> broadcast(ScripturePassage passage) async {
-    await _persist(_passageToJson(passage), passage);
+    final previous = state;
+    final room = _roomId;
+    state = passage;
+    try {
+      await _persist(_passageToJson(passage), passage);
+    } catch (_) {
+      if (_roomId == room && identical(state, passage)) state = previous;
+      rethrow;
+    }
   }
 
   Future<void> clear() => _persist(null, null);
