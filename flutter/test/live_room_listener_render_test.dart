@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/creator/creator_live_room_layout.dart';
 import 'package:ecocast/features/live/bible/scripture_broadcast_provider.dart';
 import 'package:ecocast/features/live/widgets/floating_reactions_layer.dart';
 import 'package:ecocast/features/live/widgets/live_identity.dart';
@@ -173,6 +174,13 @@ class _FailedJoinLiveRepository implements LiveRepository {
 /// Host repository double: the room screen only needs the realtime streams
 /// to open; every write path fails loud if a test ever reaches it.
 class _StubLiveHostRepository implements LiveHostRepository {
+  int ends = 0;
+
+  @override
+  Future<void> confirmRoomEnd(int roomId) async {
+    ends++;
+  }
+
   @override
   Stream<LiveHostState> hostStateStream(int roomId) =>
       const Stream<LiveHostState>.empty();
@@ -534,10 +542,42 @@ void main() {
         ),
         findsWidgets,
       );
+      final container = ProviderScope.containerOf(tester.element(find.byType(LiveRoomScreen)), listen: false);
+      container.read(scriptureBroadcastProvider.notifier).applySharedPayload({
+        'book': 'Matthew', 'chapter': 3, 'verseStart': 4, 'verseEnd': 4,
+        'version': 'KJV', 'fullText': 'Shared stage verse',
+      });
+      await tester.pump();
+      final verse = find.textContaining('Shared stage verse');
+      expect(verse.hitTestable(), findsOneWidget);
+      final badge = find.byWidgetPredicate((w) => w is CreatorCheck && w.userId == 'guest-id');
+      expect(tester.getTopLeft(verse).dy, greaterThan(tester.getTopLeft(badge.first).dy));
       expect(tester.takeException(), isNull);
       await _unmount(tester);
     });
   }
+  testWidgets('host ends once before a pending recording finishes', (tester) async {
+    await _pumpRoom(tester, repo: _FakeLiveRepository(
+      ownerError: false, ownerId: 'user-1', stats: stageWithHost(profileAvatar),
+    ));
+    final target = find.byType(CreatorLiveRoomLayout);
+    final host = tester.widget<CreatorLiveRoomLayout>(target);
+    final container = ProviderScope.containerOf(tester.element(target), listen: false);
+    final repo = container.read(liveHostRepositoryProvider) as _StubLiveHostRepository;
+    final pending = Completer<void>();
+    host.onRecordingOperation!(pending.future);
+    final end = host.onEndRequest();
+    await host.onEndRequest();
+    await tester.pump();
+    await tester.pump();
+    expect(repo.ends, 1);
+    expect(find.text('Live ended'), findsOneWidget);
+    expect(find.text('Retry audio'), findsNothing);
+    pending.complete();
+    await end;
+    await _unmount(tester);
+  });
+
   testWidgets('host header and stage refresh a stale room photo', (
     tester,
   ) async {

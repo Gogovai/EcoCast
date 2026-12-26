@@ -788,8 +788,6 @@ class _DesktopRoom extends StatelessWidget {
                                 isHost: isHost,
                                 onExit: onExit,
                               ),
-                      // Keep shared scripture outside the scrollable seats.
-                      _BibleVerseCard(roomId: room.id, isHost: isHost),
                       Flexible(
                         fit: FlexFit.loose,
                         child: SingleChildScrollView(
@@ -824,6 +822,7 @@ class _DesktopRoom extends StatelessWidget {
                           ),
                         ),
                       ),
+                      _BibleVerseCard(roomId: room.id, isHost: isHost),
                       if (chatVisible)
                         Expanded(
                           child: _ChatSection(

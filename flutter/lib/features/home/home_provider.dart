@@ -260,16 +260,9 @@ Future<List<ContinueEntry>> _fetchContinue(
 // ── Popular creators (real ranking) ─────────────────────────────────
 
 final popularCreatorsProvider = FutureProvider<List<Creator>>((ref) async {
-  final repo = ref.watch(podcastRepositoryProvider);
-  try {
-    final creators = await repo.getPopularCreators();
-    unawaited(_updateCachedSection(ref, creators: creators));
-    return creators;
-  } catch (_) {
-    final cached = ref.watch(homeCacheProvider).value?.creators;
-    if (cached != null && cached.isNotEmpty) return cached;
-    rethrow;
-  }
+  // The directory is scoped to the signed-in viewer and their block list.
+  if (ref.watch(currentUserProvider)?.id == null) return const [];
+  return ref.watch(podcastRepositoryProvider).getPopularCreators();
 });
 
 // ── Live Now (realtime, priority-ordered) ───────────────────────────

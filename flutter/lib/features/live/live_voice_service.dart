@@ -138,6 +138,28 @@ class LiveVoiceState {
         : !micEnabled;
   }
 
+  bool get microphoneBlocked => micRestricted || micPermanentlyDenied ||
+      (error?.startsWith('Microphone access') ?? false);
+
+  bool showAudioRecovery({
+    required bool closing,
+    required bool host,
+    required bool retryPending,
+    required bool failedAttempt,
+  }) {
+    if (closing || status == LiveVoiceStatus.connecting) return false;
+    if (status == LiveVoiceStatus.connected) {
+      // A listener join can throw before replacing an earlier room's state.
+      // Keep recovery available unless there is evidence of active audio.
+      return !host && failedAttempt && !needsAudioUnlock &&
+          !localAudioPublished && !remoteAudioPlaying;
+    }
+    if (microphoneBlocked) return true;
+    if (localAudioPublished || remoteAudioPlaying) return false;
+    if (host && retryPending) return false;
+    return status == LiveVoiceStatus.error || failedAttempt;
+  }
+
   /// Sentinel for [copyWith] to explicitly clear [selectedInputDevice] back
   /// to null (a plain null argument would be ignored by the `??` fallback).
   static const MediaDevice clearInputDevice = MediaDevice('', '', '', null);
@@ -655,7 +677,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       // explicit "Enable audio" control instead of a silently dead room.
       final hasRemoteAudio = _hasRemoteAudioTrack(room);
       if (hasRemoteAudio && !room.canPlaybackAudio) {
-        await room.startAudio();
+        // Browser autoplay is independent of the microphone and transport.
+        unawaited(unlockAudio());
       }
       if (stale()) return;
 
@@ -698,7 +721,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           }
           // Also resume audio context if suspended (browser autoplay policy).
           if (!_room!.canPlaybackAudio) {
-            _room!.startAudio();
+            unawaited(unlockAudio());
           }
         });
       }
@@ -758,6 +781,28 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       error: message,
       canPublish: _canPublish,
     );
+  }
+
+  // The server recorder can hear published tracks even if this browser
+  // requires a gesture to play them locally.
+  bool hasRecordingSource(int roomId) {
+    final active = _room;
+    if (_roomId != roomId || active == null) return false;
+    return _localAudioPublished(active, _canPublish) ||
+        active.remoteParticipants.values.any((p) =>
+            p.audioTrackPublications.any((track) => !track.muted));
+  }
+
+  Future<bool> waitForRecordingSource(int roomId) async {
+    final pending = _connectFuture;
+    if (pending != null && _pendingConnectRoomId == roomId) {
+      try {
+        await pending.timeout(const Duration(seconds: 8));
+      } catch (_) {
+        return false;
+      }
+    }
+    return !_disposed && hasRecordingSource(roomId);
   }
 
   /// Whether at least one remote participant is publishing audio.
@@ -830,6 +875,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     }
     try {
       await room.startAudio();
+      if (_disposed || !identical(room, _room)) return;
       final hasRemoteAudio = _hasRemoteAudioTrack(room);
       final audioPlaying = hasRemoteAudio && room.canPlaybackAudio;
       state = state.copyWith(
@@ -841,11 +887,13 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         _log('Audio unlock requested but LiveKit playback is not active');
       }
     } catch (e) {
+      if (_disposed || !identical(room, _room)) return;
       _log('unlockAudio failed: $e');
+      final hasRemote = _hasRemoteAudioTrack(room);
       state = state.copyWith(
-        remoteAudioPlaying: false,
-        needsAudioUnlock: _hasRemoteAudioTrack(room),
-        remoteAudioFailed: true,
+        remoteAudioPlaying: hasRemote && room.canPlaybackAudio,
+        needsAudioUnlock: hasRemote && !room.canPlaybackAudio,
+        remoteAudioFailed: false,
       );
     }
   }
@@ -1292,7 +1340,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             // Attempt playback as soon as the host track arrives. Browsers
             // that allow autoplay begin immediately; blocked browsers keep
             // the transport listen-only without ever granting the mic.
-            unawaited(room.startAudio());
+            unawaited(unlockAudio());
           }
           _log(
             'remote audio subscribed from=${e.participant.identity} isBackgroundAudio=$isBackgroundAudio',
@@ -1376,8 +1424,19 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         // should not lose their publish grant or mic setting.
         state = state.copyWith(status: LiveVoiceStatus.connecting);
       case RoomReconnectedEvent _:
-        state = state.copyWith(status: LiveVoiceStatus.connected);
+        state = state.copyWith(
+          status: LiveVoiceStatus.connected,
+          error: LiveVoiceState.clearError,
+        );
       case RoomDisconnectedEvent e:
+        // A normal room deletion can arrive before the database end event.
+        // There is no transport to retry once the host has closed the room.
+        if (e.reason == DisconnectReason.roomDeleted) {
+          _interruptedListenerRoom = null;
+          _micHealthTimer?.cancel();
+          state = const LiveVoiceState();
+          return;
+        }
         final recoverable = switch (e.reason) {
           DisconnectReason.disconnected ||
           DisconnectReason.signalClose ||

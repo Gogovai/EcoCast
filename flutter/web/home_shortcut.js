@@ -1,23 +1,26 @@
 (() => {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const android = /Android/.test(navigator.userAgent);
+  const android = /Android/i.test(navigator.userAgent) || navigator.userAgentData?.platform === 'Android';
   if ((!ios && !android) || navigator.standalone ||
-      matchMedia('(display-mode: standalone)').matches) return;
+      matchMedia('(display-mode: standalone)').matches ||
+      matchMedia('(display-mode: minimal-ui)').matches) return;
 
-  const key = 'ecocast.homeShortcutReminder';
+  const key = android ? 'ecocast.androidInstall.v2' : 'ecocast.homeShortcutReminder';
   const week = 7 * 24 * 60 * 60 * 1000;
   function hideUntil(value) {
     try { localStorage.setItem(key, String(value)); } catch (_) {}
   }
-  try {
-    if (Number(localStorage.getItem(key)) > Date.now()) return;
-  } catch (_) {}
+  function dismissed() {
+    try { return Number(localStorage.getItem(key)) > Date.now(); }
+    catch (_) { return false; }
+  }
 
   let installPrompt;
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     installPrompt = event;
+    if (android && visible && !removePanel && !prompting) show(true);
   });
   window.addEventListener('appinstalled', () => {
     installPrompt = undefined;
@@ -25,12 +28,19 @@
     removePanel?.();
   });
 
+  let visible = false;
+  let prompting = false;
   let shown = false;
   let removePanel;
-  function show() {
-    if (shown) return;
-    if (/live-room|callback|reset-password/.test(location.href) ||
-        new URLSearchParams(location.search).has('code')) return;
+  function show(nativeReady = false) {
+    if (android && nativeReady) {
+      // Chrome only offers installation when the app is no longer installed.
+      try {
+        if (Number(localStorage.getItem(key)) === Number.MAX_SAFE_INTEGER) localStorage.removeItem(key);
+      } catch (_) {}
+    }
+    if (removePanel || prompting || (shown && !nativeReady) || dismissed()) return;
+    if (document.visibilityState === 'hidden') return;
     shown = true;
     const panel = document.createElement('aside');
     panel.setAttribute('aria-label', 'EcoCast home screen shortcut');
@@ -71,14 +81,15 @@
       removePanel = undefined;
     };
     function close(until) { hideUntil(until); removePanel?.(); }
-    dismiss.onclick = () => close(Date.now() + week);
+    dismiss.onclick = () => close(Date.now() + (android ? 86400000 : week));
     done.onclick = () => close(Number.MAX_SAFE_INTEGER);
     add.onclick = async () => {
       if (installPrompt) {
         const prompt = installPrompt;
         installPrompt = undefined;
+        prompting = true;
         try {
-          const choice = await prompt.prompt();
+          const choice = (await prompt.prompt()) || await prompt.userChoice;
           if (choice.outcome === 'accepted') {
             close(Number.MAX_SAFE_INTEGER);
             return;
@@ -86,7 +97,7 @@
           return;
         } catch (_) {
           if (!panel.isConnected) return;
-        }
+        } finally { prompting = false; }
       }
       window.clearTimeout(timer);
       help.hidden = !help.hidden;
@@ -95,7 +106,13 @@
     document.head.append(style);
     document.body.append(panel);
   }
-  window.addEventListener('ecocast-show-shortcut', show);
-  window.addEventListener('ecocast-hide-shortcut', () => removePanel?.());
-  if (document.documentElement.dataset.ecocastDiscover === 'true') show();
+  function enterDiscover() {
+    if (visible) return;
+    visible = true;
+    show(Boolean(installPrompt));
+  }
+  document.addEventListener('visibilitychange', () => { if (visible) show(); });
+  window.addEventListener('ecocast-show-shortcut', enterDiscover);
+  window.addEventListener('ecocast-hide-shortcut', () => { visible = false; shown = false; removePanel?.(); });
+  if (document.documentElement.dataset.ecocastDiscover === 'true') enterDiscover();
 })();

@@ -56,7 +56,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final podcast = player.podcast;
 
     final title = episode?.title ?? 'Nothing playing';
-    final podcastName = podcast?.title ?? '';
+    final description = episode?.description?.trim() ?? '';
     final creator = podcast?.creator ?? 'EcoCast';
     final artwork = artworkUrl(
       episode?.artworkUrl ?? podcast?.cover ?? '',
@@ -79,7 +79,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   children: [
                     _buildArtwork(artwork),
                     const SizedBox(height: 28),
-                    _buildTitleSection(title, podcastName, creator, podcast),
+                    _buildTitleSection(title, description, creator, podcast),
                     if (player.error != null) ...[
                       const SizedBox(height: 12),
                       Semantics(
@@ -212,7 +212,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   Widget _buildTitleSection(
     String title,
-    String podcastName,
+    String description,
     String creator,
     Podcast? podcast,
   ) {
@@ -231,20 +231,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 8),
-        if (podcastName.isNotEmpty)
-          Text(
-            podcastName,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: AppTypography.fontFamily,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-            ),
-          ),
+        if (description.isNotEmpty)
+          _EpisodeDescription(key: ValueKey(description), text: description),
         const SizedBox(height: 4),
         GestureDetector(
           onTap: () {
@@ -1146,6 +1134,55 @@ class _QueueBottomSheetState extends ConsumerState<_QueueBottomSheet> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _EpisodeDescription extends StatefulWidget {
+  const _EpisodeDescription({super.key, required this.text});
+  final String text;
+
+  @override
+  State<_EpisodeDescription> createState() => _EpisodeDescriptionState();
+}
+
+class _EpisodeDescriptionState extends State<_EpisodeDescription> {
+  bool expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontFamily: AppTypography.fontFamily,
+      fontSize: 14,
+      height: 1.4,
+      color: AppColors.textSecondary,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: widget.text, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 3,
+        )..layout(maxWidth: constraints.maxWidth);
+        final long = painter.didExceedMaxLines;
+        painter.dispose();
+        return Column(children: [
+          Text(
+            widget.text,
+            textAlign: TextAlign.center,
+            maxLines: expanded ? null : 3,
+            overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+            style: style,
+          ),
+          if (long)
+            TextButton(
+              onPressed: () => setState(() => expanded = !expanded),
+              child: Text(expanded ? 'Show less' : 'Read more'),
+            ),
+        ]);
+      }),
     );
   }
 }

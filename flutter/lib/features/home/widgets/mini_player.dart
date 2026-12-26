@@ -26,6 +26,10 @@ class MiniPlayer extends ConsumerWidget {
     final podcast = player.podcast;
     if (podcast == null) return const SizedBox.shrink();
 
+    final episodeTitle = player.episode?.title.trim() ?? '';
+    final title = episodeTitle.isNotEmpty
+        ? episodeTitle
+        : podcast.id == 0 ? podcast.creator : podcast.title;
     final isPlaying = player.isPlaying;
     final engineSeconds = player.engineDurationSeconds ?? 0;
     final totalSeconds = engineSeconds > 0
@@ -66,7 +70,7 @@ class MiniPlayer extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              podcast.title,
+                              title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(

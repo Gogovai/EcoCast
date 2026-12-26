@@ -150,8 +150,7 @@ abstract class PodcastRepository {
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Home dashboard Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
-  /// Creators ranked by followers / plays / likes / activity for the Home
-  /// "Popular Creators" section (real ranking, no mock order).
+  /// All visible creators, including those without a published show.
   Future<List<Creator>> getPopularCreators();
 
   /// Personalized podcast recommendations built from the signed-in user's
@@ -861,103 +860,34 @@ class SupabasePodcastRepository implements PodcastRepository {
 
   @override
   Future<List<Creator>> getPopularCreators() async {
-    try {
-      final rows = await _client.rpc(
-        'get_popular_creators',
-        params: {'p_limit': 12},
-      );
-      if (rows is List && rows.isNotEmpty) {
-        return rows.map((r) {
-          final row = Map<String, dynamic>.from(r as Map);
-          return Creator(
-            userId: row['user_id'] as String? ?? '',
-            id: 0,
-            name: row['full_name'] as String? ?? 'Creator',
-            handle: '@${row['username'] as String? ?? 'creator'}',
-            avatar: photoIdFromUrl(row['avatar_url'] as String? ?? ''),
-            followers: _formatCount((row['followers'] as num?)?.toInt() ?? 0),
-            category: '',
-            verified: row['is_verified'] as bool? ?? false,
-            podcasts: (row['podcast_count'] as num?)?.toInt() ?? 0,
-          );
-        }).toList();
-      }
-    } catch (_) {
-      // RPC not applied yet Ã¢â‚¬â€ fall back to the client-side ranking below.
+    final rows = <Map<String, dynamic>>[];
+    String? after;
+    while (true) {
+      final page = await _client.rpc(
+        'discover_creators',
+        params: {'p_after': after},
+      ).order('user_id') as List;
+      rows.addAll(page.cast<Map<String, dynamic>>());
+      if (page.length < 100) break;
+      after = rows.last['user_id'] as String;
     }
-    return _popularCreatorsFallback();
-  }
-
-  /// Client-side ranking used when the `get_popular_creators` RPC is not
-  /// deployed yet: aggregates published podcasts per creator (plays +
-  /// followers), then orders by followers then plays.
-  Future<List<Creator>> _popularCreatorsFallback() async {
-    final rows = await _client
-        .from('podcasts')
-        .select('"CreatorId","TotalPlays"')
-        .eq('Status', 'published');
-    if (rows.isEmpty) return const [];
-
-    final playsByCreator = <String, int>{};
-    for (final row in rows) {
-      final creatorId = row['CreatorId'] as String?;
-      if (creatorId == null) continue;
-      playsByCreator.update(
-        creatorId,
-        (value) => value + ((row['TotalPlays'] as num?)?.toInt() ?? 0),
-        ifAbsent: () => (row['TotalPlays'] as num?)?.toInt() ?? 0,
-      );
-    }
-    if (playsByCreator.isEmpty) return const [];
-
-    final candidateIds = playsByCreator.keys.take(100).toList();
-    final profileRows = await _client
-        .from('profiles')
-        .select('id,display_name,username,avatar_url')
-        .inFilter('id', candidateIds);
-    final byId = {
-      for (final profile in profileRows) profile['id'] as String: profile,
-    };
-
-    // The canonical account follow graph is user_follows. Podcast FollowersCount
-    // is a legacy content metric and must never be shown as creator followers.
-    final followRows = await _client
-        .from('user_follows')
-        .select('following_id')
-        .inFilter('following_id', candidateIds);
-    final followersByCreator = <String, int>{};
-    for (final follow in followRows) {
-      final creatorId = follow['following_id'] as String?;
-      if (creatorId != null) {
-        followersByCreator.update(
-          creatorId,
-          (count) => count + 1,
-          ifAbsent: () => 1,
-        );
-      }
-    }
-
-    final rankedIds = byId.keys.toList()
-      ..sort((a, b) {
-        final followerOrder = (followersByCreator[b] ?? 0).compareTo(
-          followersByCreator[a] ?? 0,
-        );
-        if (followerOrder != 0) return followerOrder;
-        return (playsByCreator[b] ?? 0).compareTo(playsByCreator[a] ?? 0);
-      });
-
+    // Page by immutable ID so a follow during loading cannot skip a person.
+    rows.sort((a, b) {
+      final rank = (b['followers'] as int).compareTo(a['followers'] as int);
+      return rank != 0 ? rank : (a['full_name'] as String).compareTo(b['full_name'] as String);
+    });
     return [
-      for (final id in rankedIds.take(12))
+      for (final row in rows)
         Creator(
-          userId: id,
+          userId: row['user_id'] as String,
           id: 0,
-          name: byId[id]!['display_name'] as String? ?? 'Creator',
-          handle: '@${byId[id]!['username'] as String? ?? 'creator'}',
-          avatar: photoIdFromUrl(byId[id]!['avatar_url'] as String? ?? ''),
-          followers: _formatCount(followersByCreator[id] ?? 0),
+          name: row['full_name'] as String,
+          handle: '@${row['username']}',
+          avatar: photoIdFromUrl(row['avatar_url'] as String),
+          followers: _formatCount(row['followers'] as int),
           category: '',
-          verified: false,
-          podcasts: 0,
+          verified: row['is_verified'] as bool,
+          podcasts: row['podcast_count'] as int,
         ),
     ];
   }

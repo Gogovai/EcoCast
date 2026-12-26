@@ -310,11 +310,22 @@ class _BibleVerseShieldScreenState
   Future<void> _shareAndClose(ScripturePassage passage) async {
     if (_sharing) return;
     setState(() => _sharing = true);
-    final route = ModalRoute.of(context);
-    final ok = await _putOnScreen(passage);
-    if (!mounted) return;
-    setState(() => _sharing = false);
-    if (ok && route?.isCurrent == true) Navigator.pop(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final request = ref.read(scriptureBroadcastProvider.notifier).broadcast(passage);
+    if (ModalRoute.of(context)?.isCurrent == true && Navigator.canPop(context)) {
+      Navigator.pop(context);
+    }
+    try {
+      await request;
+    } catch (_) {
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Could not share this verse. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 
   Future<bool> _putOnScreen(ScripturePassage passage) async {
