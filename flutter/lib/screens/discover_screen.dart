@@ -583,25 +583,28 @@ class DiscoverShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final behavior = ScrollConfiguration.of(context);
-    return ScrollConfiguration(
-      behavior: behavior.copyWith(
-        dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
-      ),
-      child: height != null
-          ? DiscoveryRail(height: height!, spacing: spacing, children: children)
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var i = 0; i < children.length; i++) ...[
-                    if (i > 0) SizedBox(width: spacing),
-                    children[i],
+    return SizedBox(
+      width: double.infinity,
+      child: ScrollConfiguration(
+        behavior: behavior.copyWith(
+          dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+        ),
+        child: height != null
+            ? DiscoveryRail(height: height!, spacing: spacing, children: children)
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < children.length; i++) ...[
+                      if (i > 0) SizedBox(width: spacing),
+                      children[i],
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }
