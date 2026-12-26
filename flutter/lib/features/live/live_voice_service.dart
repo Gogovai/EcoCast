@@ -316,6 +316,19 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     return const LiveVoiceState();
   }
 
+  /// A hidden browser tab can defer device enumeration until it becomes
+  /// visible. A default microphone needs no device ID. Only wait when we
+  /// need to validate a specific selection before publishing.
+  @visibleForTesting
+  Future<MediaDevice?> prepareMicrophoneInput() async {
+    if (state.selectedInputDevice == null) {
+      unawaited(refreshInputDevices());
+      return null;
+    }
+    await refreshInputDevices();
+    return _disposed ? null : state.selectedInputDevice;
+  }
+
   /// Enumerates every microphone connected to this device and keeps the
   /// list fresh as devices are plugged/unplugged. On platforms without
   /// enumeration (most mobile/web setups) this resolves to an empty list
@@ -628,15 +641,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
       if (stale()) return;
 
-      // Enumerate the device's microphones before publishing so a chosen
-      // device (if any) is applied to the published track.
-      // Publish the local microphone when allowed. The browser permission
-      // prompt fires inside setMicrophoneEnabled on web; a denial throws and
-      // is surfaced as a real error below.
       if (publishMic) {
-        await refreshInputDevices();
+        final selected = await prepareMicrophoneInput();
         if (stale()) return;
-        final selected = state.selectedInputDevice;
         try {
           final local = room.localParticipant;
           if (local == null) {

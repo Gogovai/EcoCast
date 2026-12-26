@@ -1134,22 +1134,24 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
             .whenData((stage) => unawaited(_syncStageAudio(stage)));
       }
     }
-    // Auto-close when host ends room
-    if (!_effectiveIsHost) {
-      ref.listen<AsyncValue<String?>>(liveRoomStatusProvider(room.id), (
-        prev,
-        next,
-      ) {
-        if (!mounted) return;
-        next.whenData((status) {
-          if (!_roomEnded && !_endingRoom && (status == 'ended' || status == 'ended_by_host')) {
-            _roomEnded = true;
-            _showEndedNotice();
-            _leaveRoomView();
-          }
-        });
+    // Another host device can end this broadcast too. The initiating
+    // device keeps control of its own recording and draft review flow.
+    ref.listen<AsyncValue<String?>>(liveRoomStatusProvider(room.id), (
+      prev,
+      next,
+    ) {
+      if (!mounted || _roomEnded || _endingRoom) return;
+      next.whenData((status) {
+        if (status != 'ended' && status != 'ended_by_host') return;
+        _roomEnded = true;
+        // Background tabs may not receive a disposal frame for some time.
+        _heartbeat?.cancel();
+        _audioReconnectTimer?.cancel();
+        unawaited(_voice.disconnectRoom(room.id));
+        _showEndedNotice();
+        _leaveRoomView();
       });
-    }
+    });
     // While listener membership is still pending, show a lightweight status
     // bar so the room content is visible instead of a spinner that hides it.
     final membershipRequired = !_effectiveIsHost && !_membershipJoined;

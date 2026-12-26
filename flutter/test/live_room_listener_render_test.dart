@@ -567,8 +567,11 @@ void main() {
       await _unmount(tester);
     });
   }
-  for (final backgrounded in [false, true]) {
-    testWidgets('remote end returns desktop listener to Live exactly once (hidden: $backgrounded)', (tester) async {
+  for (final (backgrounded, hostSession) in [
+    (false, false), (true, false),
+    (false, true), (true, true),
+  ]) {
+    testWidgets('remote end returns desktop session (host: $hostSession) to Live exactly once (hidden: $backgrounded)', (tester) async {
       final status = StreamController<String?>.broadcast();
       addTearDown(status.close);
       final router = GoRouter(routes: [
@@ -578,12 +581,13 @@ void main() {
       ]);
       addTearDown(router.dispose);
       await _pumpRoom(tester, viewport: const Size(1366, 624), router: router,
-          repo: _FakeLiveRepository(status: status.stream, ownerError: false, ownerId: 'host'));
+          repo: _FakeLiveRepository(status: status.stream, ownerError: false, ownerId: hostSession ? 'user-1' : 'host'));
       unawaited(router.push<void>('/room'));
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.byType(LiveRoomScreen), findsOneWidget);
+      expect(find.byType(CreatorLiveRoomLayout), hostSession ? findsOneWidget : findsNothing);
       status.add('ended');
       status.add('ended_by_host');
       await tester.idle();

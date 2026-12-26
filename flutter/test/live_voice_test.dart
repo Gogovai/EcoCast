@@ -86,6 +86,26 @@ void main() {
     expect(visible(failed.copyWith(micPermanentlyDenied: true)), isTrue);
   });
 
+  test('default mic can publish while device discovery is pending', () async {
+    final devices = Completer<List<MediaDevice>>();
+    final container = ProviderContainer(
+      overrides: [
+        liveVoiceProvider.overrideWith(
+          () => LiveVoiceNotifier(inputDevicesSource: () => devices.future),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(liveVoiceProvider.notifier);
+    final selected = await notifier.prepareMicrophoneInput().timeout(
+      const Duration(seconds: 1),
+    );
+    expect(selected, isNull);
+    devices.complete([_builtIn]);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(liveVoiceProvider).inputDevices, [_builtIn]);
+  });
+
   test(
     'refreshInputDevices lists and keeps selection across refreshes',
     () async {
@@ -113,7 +133,7 @@ void main() {
       );
 
       // A refresh keeps the selection when the device is still connected.
-      await notifier.refreshInputDevices();
+      expect(await notifier.prepareMicrophoneInput(), _usb);
       expect(
         container.read(liveVoiceProvider).selectedInputDevice?.deviceId,
         'usb',
