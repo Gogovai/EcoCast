@@ -100,7 +100,7 @@ class _LiveRoomCardState extends State<LiveRoomCard> {
                             fit: BoxFit.cover,
                           )
                         else
-                          _ArtworkFallback(title: room.title),
+                          const _ArtworkFallback(),
                         const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -334,37 +334,25 @@ class LiveRoomGridCard extends StatelessWidget {
 }
 
 class _ArtworkFallback extends StatelessWidget {
-  const _ArtworkFallback({required this.title});
-  final String title;
+  const _ArtworkFallback();
 
   @override
-  Widget build(BuildContext context) => Container(
-    color: const Color(0xFF282A35),
-    alignment: Alignment.center,
-    padding: const EdgeInsets.all(20),
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(
-          Icons.graphic_eq_rounded,
-          size: 42,
-          color: _purple.withValues(alpha: .9),
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: RadialGradient(
+        colors: [Color(0xFF3B335A), Color(0xFF202232)],
+        radius: .8,
+      ),
+    ),
+    // The title already appears below the cover. Reserve both badge rows.
+    child: Padding(
+      padding: EdgeInsets.symmetric(vertical: 44),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Icon(Icons.graphic_eq_rounded, size: 56, color: _purple),
         ),
-        const SizedBox(height: 12),
-        Flexible(
-          child: Text(
-            title,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
+      ),
     ),
   );
 }
