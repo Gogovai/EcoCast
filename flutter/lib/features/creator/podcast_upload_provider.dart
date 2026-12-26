@@ -31,7 +31,7 @@ class PodcastUploadState {
       progress?.status == UploadStatus.publishing ||
       progress?.status == UploadStatus.uploadingCover ||
       progress?.status == UploadStatus.uploadingBanner;
-  bool get isSavingDraft => progress?.status == UploadStatus.savingDraft;
+  bool get isSavingDraft => progress?.status == UploadStatus.savingDraft && progress!.progress < 1;
   bool get isSuccess => progress?.status == UploadStatus.success;
   bool get hasError => progress?.status == UploadStatus.error;
 
@@ -214,7 +214,7 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
   }
 
   Future<void> saveDraft() async {
-    if (state.isSavingDraft) return;
+    if (state.isSavingDraft || state.isPublishing) return;
     if (state.draft.title.trim().isEmpty) {
       _setError('Add a podcast title before saving the draft.');
       return;
@@ -229,7 +229,7 @@ class PodcastUploadNotifier extends Notifier<PodcastUploadState> {
   }
 
   Future<void> publish() async {
-    if (state.isPublishing) return;
+    if (state.isSavingDraft || state.isPublishing) return;
     if (state.hasErrors) {
       _setError(state.errors.values.first);
       return;

@@ -207,7 +207,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                         if (!compactComposer)
                           ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxHeight: constraints.maxHeight * 0.43,
+                              maxHeight: constraints.maxHeight * (scripture == null ? 0.43 : 0.61),
                             ),
                             child: SingleChildScrollView(
                               primary: false,

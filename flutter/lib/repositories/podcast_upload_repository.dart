@@ -176,7 +176,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       'Country': d.country.isEmpty ? null : d.country,
       'CoverImageUrl': coverUrl,
       'BannerImageUrl': bannerUrl,
-      'IsPublic': d.visibility == PodcastVisibility.public,
+      'IsPublic': status == 'published' && d.visibility == PodcastVisibility.public,
       'IsVerified': false,
       'FollowersCount': 0,
       'EpisodeCount': 0,
@@ -326,7 +326,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
         : await _update(draft.id!, row);
     _progressController.add(
       const UploadProgress(
-        status: UploadStatus.savingDraft,
+        status: UploadStatus.idle,
         progress: 1.0,
         message: 'Draft saved!',
       ),

@@ -179,7 +179,7 @@ class _BibleVerseShieldScreenState
     }
   }
 
-  Future<void> _search(String query) async {
+  Future<void> _search(String query, {bool share = false}) async {
     if (query.trim().isEmpty) return;
     setState(() {
       _searching = true;
@@ -201,6 +201,10 @@ class _BibleVerseShieldScreenState
             _searchError = 'Could not find that passage. Check the reference or your connection, then retry.';
           });
         } else {
+          if (share) {
+            await _shareAndClose(result);
+            return;
+          }
           setState(() {
             _activePassage = result;
             _loadingSuggestions = false;
@@ -398,7 +402,8 @@ class _BibleVerseShieldScreenState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Active verse card
-                    _ActiveVerseCard(
+                    if (active != null) _ActiveVerseCard(
+                      isLive: livePassage?.reference == active.reference && livePassage?.version == active.version,
                       passage: active,
                       onPrev: _navigatingVerse ? null : () => _navVerse(-1),
                       onNext: _navigatingVerse ? null : () => _navVerse(1),
@@ -465,14 +470,14 @@ class _BibleVerseShieldScreenState
                         dense: true,
                         title: Text(reference, style: CR.body),
                         subtitle: const Text(
-                          'Possible verse · tap to preview',
+                          'Tap to display in room',
                           style: CR.caption,
                         ),
                         onTap: () {
                           _searchController.text = reference;
                           ++_inputRevision;
                           setState(() => _matches = []);
-                          _search(reference);
+                          _search(reference, share: true);
                         },
                       ),
                     if (_searching)
@@ -675,7 +680,9 @@ class _BibleVerseShieldScreenState
 // ─── Active Verse Card ──────────────────────────────────────
 
 class _ActiveVerseCard extends StatelessWidget {
+  final bool isLive;
   const _ActiveVerseCard({
+    required this.isLive,
     required this.passage,
     required this.onPrev,
     required this.onNext,
@@ -713,15 +720,15 @@ class _ActiveVerseCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Currently on screen', style: CR.bodyBold),
-                    const Text(
+                    Text(isLive ? 'Currently on screen' : 'Preview', style: CR.bodyBold),
+                    if (isLive) const Text(
                       'Shown to everyone in your live room',
                       style: CR.caption,
                     ),
                   ],
                 ),
               ),
-              if (passage != null)
+              if (isLive)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,

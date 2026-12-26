@@ -114,7 +114,9 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
           ? _buildSuccessView(context, isDark, state)
           : Stack(
               children: [
-                Form(
+                Center(child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 780),
+                  child: Form(
                   key: _formKey,
                   child: CustomScrollView(
                     controller: _scrollController,
@@ -221,7 +223,7 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
                       ),
                     ],
                   ),
-                ),
+                ))),
 
                 // Upload progress overlay
                 if (state.isPublishing || state.isSavingDraft)
@@ -1074,11 +1076,11 @@ class _PodcastUploadPageState extends ConsumerState<PodcastUploadPage>
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 190,
                 mainAxisSpacing: AppSpacing.s,
                 crossAxisSpacing: AppSpacing.s,
-                childAspectRatio: 2.2,
+                mainAxisExtent: 28 + MediaQuery.textScalerOf(context).scale(18),
               ),
               itemCount: state.categories.length,
               itemBuilder: (context, index) {

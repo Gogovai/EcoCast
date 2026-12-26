@@ -21,6 +21,8 @@ import '../../data/ecocast.dart' show playEpisodeAndOpen;
 import '../../repositories/episode_upload_repository.dart';
 import 'episode_upload_provider.dart';
 import 'studio_data.dart';
+import 'live_recording_editor_page.dart';
+import '../../core/config/supabase_config.dart';
 import 'studio_provider.dart';
 
 /// `1247` → `'1.2K'`, `2300000` → `'2.3M'`.
@@ -590,6 +592,27 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
 
   // ── Quick actions ─────────────────────────────────────────────────
 
+  Future<void> _previewDraft(int id) async {
+    try {
+      final client = SupabaseConfig.tryResolveClient();
+      final owner = client?.auth.currentUser?.id;
+      if (client == null || owner == null) throw StateError('Sign in');
+      final row = await client.from('episodes').select('AudioUrl')
+          .eq('PublicId', id).eq('CreatorId', owner).eq('Status', 'draft').single();
+      final locator = row['AudioUrl'] as String?;
+      if (locator == null || !locator.startsWith('recording-drafts/')) throw StateError('Unavailable');
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context, showDragHandle: true,
+        builder: (_) => SafeArea(child: RecordingPreview(locator: locator)),
+      );
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No private preview is available for this draft.')),
+      );
+    }
+  }
+
   Future<void> _managePodcasts() async {
     final podcasts = ref.read(episodeUploadRepositoryProvider).getMyPodcasts();
     await showModalBottomSheet<void>(
@@ -1076,7 +1099,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                                 '${e.id}',
                               ),
                             )
-                          : null,
+                          : () => _previewDraft(e.id),
                       onDelete: () => _confirmDeleteEpisode(e),
                     ),
                   )
@@ -1920,16 +1943,16 @@ class _MiniEpisodeRow extends StatelessWidget {
           if (onEdit != null) ...[
             const SizedBox(width: AppSpacing.xs),
             Tooltip(
-              message: 'Review live recording and choose destination',
+              message: episode.isLiveRecording ? 'Review live recording and choose destination' : 'Play draft',
               child: InkWell(
-                key: ValueKey('review-live-recording-${episode.id}'),
+                key: ValueKey(episode.isLiveRecording ? 'review-live-recording-${episode.id}' : 'preview-draft-${episode.id}'),
                 onTap: onEdit,
                 borderRadius: BorderRadius.circular(AppRadius.xs),
-                child: const Padding(
-                  padding: EdgeInsets.all(3),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
                   child: Icon(
-                    Icons.edit_note_rounded,
-                    size: 18,
+                    episode.isLiveRecording ? Icons.edit_note_rounded : Icons.play_circle_outline,
+                    size: 20,
                     color: AppColors.textSecondary,
                   ),
                 ),

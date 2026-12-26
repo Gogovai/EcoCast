@@ -8,6 +8,7 @@ import '../core/config/supabase_config.dart';
 import '../core/theme/app_colors.dart';
 import '../features/creator/studio_data.dart';
 import '../features/creator/live_recording_draft_lookup.dart';
+import '../features/creator/live_recording_storage.dart';
 
 // Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // Creator Studio repository Ã¢â‚¬â€ abstract interface + implementations.
@@ -560,12 +561,16 @@ class SupabaseStudioRepository implements StudioRepository {
 
     // Database deletion is authoritative. Clean up the creator-owned media
     // afterwards; a Storage outage must not make a deleted episode reappear.
+    final draftPath = privateRecordingPath(episode['AudioUrl'] as String? ?? '', _userId);
     final audioPath = _ownedStoragePath(episode['AudioUrl'], 'audio');
     final thumbnailPath = _ownedStoragePath(
       episode['ThumbnailUrl'],
       'thumbnails',
     );
     try {
+      if (draftPath != null) {
+        await _client.storage.from('recording-drafts').remove([draftPath]);
+      }
       if (audioPath != null) {
         await _client.storage.from('audio').remove([audioPath]);
       }

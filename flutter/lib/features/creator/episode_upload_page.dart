@@ -1794,6 +1794,8 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                         ? 'Uploading...'
                         : state.draft.visibility == EpisodeVisibility.scheduled
                         ? 'Schedule'
+                        : state.draft.visibility == EpisodeVisibility.private
+                        ? 'Save privately'
                         : 'Upload & Publish',
                     style: TextStyle(
                       fontFamily: AppTypography.fontFamily,
@@ -1882,7 +1884,7 @@ class _EpisodeUploadPageState extends ConsumerState<EpisodeUploadPage>
                 _buildActionChip(
                   context,
                   icon: Icons.podcasts_rounded,
-                  label: 'View Episode',
+                  label: 'Back to Studio',
                   onTap: () => context.pop(),
                   isDark: isDark,
                 ),
