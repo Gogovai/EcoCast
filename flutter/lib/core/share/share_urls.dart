@@ -2,6 +2,7 @@
 library;
 
 import 'share_models.dart';
+import 'content_key.dart';
 
 const String _productionBaseUrl = String.fromEnvironment(
   'ECOCAST_BASE_URL',
@@ -47,7 +48,7 @@ Uri _contentUri(ShareContent content) {
     throw ArgumentError.value(content.id, 'content.id', 'Invalid public content ID');
   }
   return _origin.replace(
-    pathSegments: [content.type.pathSegment, content.id],
+    pathSegments: [content.type.pathSegment, ContentKey.forId(content.type.pathSegment, content.id)],
   );
 }
 

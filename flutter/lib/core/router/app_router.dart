@@ -64,6 +64,7 @@ import '../../screens/search_screen.dart';
 import '../../screens/settings_screen.dart';
 import '../widgets/detail_scaffold.dart';
 import '../config/supabase_config.dart';
+import '../share/content_key.dart';
 import 'app_routes.dart';
 import 'app_transitions.dart';
 
@@ -149,7 +150,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         // across sign-in, never an arbitrary external redirect URL.
         pendingRedirectPath = state.uri.path +
             (state.uri.hasQuery ? '?${state.uri.query}' : '');
-        pending_live.remember(state.uri.path);
+        pending_live.remember(pendingRedirectPath!);
         return AppRoutes.welcome;
       }
       if (isAuthenticated && isAuthRoute && location != AppRoutes.splash) {
@@ -157,6 +158,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         final redirect = pendingRedirectPath ?? savedRoom;
         pendingRedirectPath = null;
         return redirect ?? AppRoutes.home;
+      }
+      final parts = state.uri.pathSegments;
+      if (parts.length == 2 && ContentKey.tables.containsKey(parts.first) &&
+          parts.last.startsWith('s_')) {
+        return _resolveSharedContent(state.uri);
       }
       const creatorOnly = {
         AppRoutes.dashboard,
@@ -266,3 +272,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+// Resolve with the signed-in client's RLS, then reuse normal page access checks.
+Future<String> _resolveSharedContent(Uri uri) async {
+  final kind = uri.pathSegments.first;
+  final uuid = ContentKey.uuidFor(uri.pathSegments.last);
+  final client = SupabaseConfig.tryResolveClient();
+  final fallback = kind == 'live-room' ? AppRoutes.live : AppRoutes.home;
+  if (uuid == null || client == null) return fallback;
+  try {
+    var query = client.from(ContentKey.tables[kind]!).select('"PublicId"').eq('Id', uuid);
+    if (kind == 'live-room') query = query.eq('Status', 'live');
+    if (kind == 'podcast') query = query.eq('IsPublic', true).eq('Status', 'published');
+    if (kind == 'episode') query = query.eq('IsPublished', true).eq('Status', 'published');
+    final row = await query.maybeSingle();
+    final id = ContentKey.remember(kind, row?['PublicId'], uuid);
+    if (id == null || id <= 0) return fallback;
+    final seconds = int.tryParse(uri.queryParameters['t'] ?? '');
+    final suffix = kind == 'episode' && seconds != null && seconds > 0 &&
+        seconds < 1000000000 ? '?t=$seconds' : '';
+    return '/$kind/$id$suffix';
+  } catch (_) {
+    return fallback;
+  }
+}

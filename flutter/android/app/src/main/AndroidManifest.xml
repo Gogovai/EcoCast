@@ -69,7 +69,7 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="io.ecocast.app"/>
+                <data android:scheme="io.ecocast.app" android:host="login-callback"/>
             </intent-filter>
         </activity>
         <!-- AudioService: media notification + lockscreen/headset controls -->

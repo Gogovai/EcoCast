@@ -193,7 +193,7 @@ class ProductionShareService implements ShareService {
       await Clipboard.setData(ClipboardData(text: canonicalUrl));
       return ShareResult.copied();
     } catch (e) {
-      return ShareResult.failure('Failed to share: ${e.toString()}');
+      return ShareResult.failure('Could not share. Please try again.');
     }
   }
 
@@ -204,7 +204,7 @@ class ProductionShareService implements ShareService {
       await Clipboard.setData(ClipboardData(text: url));
       return ShareResult.copied();
     } catch (e) {
-      return ShareResult.failure('Failed to copy link: ${e.toString()}');
+      return ShareResult.failure('Could not copy the link. Please try again.');
     }
   }
 

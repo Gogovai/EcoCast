@@ -6,7 +6,21 @@
       matchMedia('(display-mode: standalone)').matches ||
       matchMedia('(display-mode: minimal-ui)').matches) return;
 
-  const key = android ? 'ecocast.androidInstall.v2' : 'ecocast.homeShortcutReminder';
+  const apk = '/downloads/EcoCast.apk';
+  let apkReady = false;
+  if (android) {
+    fetch(apk, {method: 'HEAD', redirect: 'error', cache: 'no-store'})
+      .then(response => {
+        if (!response.ok || !response.headers.get('Content-Type')?.includes('application/vnd.android.package-archive') ||
+            Number(response.headers.get('Content-Length')) < 1000000) return;
+        apkReady = true;
+        if (visible && removePanel && !prompting) {
+          removePanel();
+          show(true);
+        }
+      }).catch(() => {});
+  }
+  const key = android ? 'ecocast.androidInstall.v3' : 'ecocast.homeShortcutReminder';
   const week = 7 * 24 * 60 * 60 * 1000;
   function hideUntil(value) {
     try { localStorage.setItem(key, String(value)); } catch (_) {}
@@ -33,7 +47,7 @@
   let shown = false;
   let removePanel;
   function show(nativeReady = false) {
-    if (android && nativeReady) {
+    if (android && nativeReady && !apkReady) {
       // Chrome only offers installation when the app is no longer installed.
       try {
         if (Number(localStorage.getItem(key)) === Number.MAX_SAFE_INTEGER) localStorage.removeItem(key);
@@ -47,8 +61,8 @@
     panel.innerHTML = `
       <div class="ec-shortcut-row">
         <img src="icons/Icon-192.png" width="22" height="22" alt="">
-        <strong>EcoCast shortcut</strong>
-        <button type="button" class="ec-shortcut-add" aria-expanded="false">Install</button>
+        <strong>${apkReady ? 'EcoCast for Android' : 'EcoCast shortcut'}</strong>
+        <button type="button" class="ec-shortcut-add" aria-expanded="false">${apkReady ? 'Download APK' : 'Install'}</button>
         <button type="button" class="ec-shortcut-close" aria-label="Dismiss shortcut reminder">×</button>
       </div>
       <div class="ec-shortcut-help" hidden><p></p><button type="button">Already added</button></div>`;
@@ -64,7 +78,7 @@
       .ec-shortcut button{cursor:pointer;border:0;background:transparent;color:#fff;
         font:inherit;min-height:44px;padding:0 8px}
       .ec-shortcut .ec-shortcut-close{min-width:36px;font-size:18px;color:#bbb}
-      .ec-shortcut-add{color:#ffc400!important;font-weight:700}
+      .ec-shortcut-add{color:#35cf71!important;font-weight:700}
       .ec-shortcut-help{max-width:230px;padding:0 10px}
       .ec-shortcut-help p{margin:0}.ec-shortcut-help button{text-decoration:underline}`;
     panel.className = 'ec-shortcut';
@@ -84,6 +98,16 @@
     dismiss.onclick = () => close(Date.now() + (android ? 86400000 : week));
     done.onclick = () => close(Number.MAX_SAFE_INTEGER);
     add.onclick = async () => {
+      if (apkReady) {
+        const download = document.createElement('a');
+        download.href = apk;
+        download.download = 'EcoCast.apk';
+        document.body.append(download);
+        download.click();
+        download.remove();
+        close(Date.now() + 86400000);
+        return;
+      }
       if (installPrompt) {
         const prompt = installPrompt;
         installPrompt = undefined;
