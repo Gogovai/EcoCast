@@ -10,6 +10,8 @@ import '../home/home_provider.dart' show newEpisodesProvider;
 import '../discover/discover_provider.dart' show discoverShelvesProvider;
 import 'studio_provider.dart' show studioProvider;
 import 'episode_upload_data.dart';
+import 'picked_duration.dart'
+    if (dart.library.js_interop) 'picked_duration_web.dart';
 
 class EpisodeUploadState {
   const EpisodeUploadState({
@@ -281,8 +283,9 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     try {
       // The native duration parser uses the actual local path; web duration
       // parsing is optional and must not block an otherwise valid MP3.
-      final duration = await _repo.parseAudioDuration(file.path);
-      if (ref.mounted && duration > Duration.zero) {
+      final duration = await pickedDuration(file, bytes, _repo.parseAudioDuration);
+      if (ref.mounted && identical(state.draft.audioFileBytes, bytes) &&
+          duration > Duration.zero) {
         state = state.copyWith(draft: state.draft.copyWith(duration: duration));
       }
     } catch (_) {
@@ -294,7 +297,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     if (bytes.isEmpty)
       throw ArgumentError.value(bytes, 'bytes', 'Must not be empty');
     state = state.copyWith(
-      draft: state.draft.copyWith(audioFilePath: path, audioFileBytes: bytes),
+      draft: state.draft.copyWith(clearAudio: true).copyWith(audioFilePath: path, audioFileBytes: bytes),
       clearProgress: true,
     );
   }
