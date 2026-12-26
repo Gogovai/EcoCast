@@ -193,7 +193,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.emailVerification, pageBuilder: (_, state) => instantPage(EmailVerificationPage(email: state.extra as String? ?? ''), state.uri.toString())),
       GoRoute(path: AppRoutes.profileSetup, pageBuilder: (_, state) => instantPage(const ProfileSetupPage(), state.uri.toString())),
       GoRoute(path: AppRoutes.callback, pageBuilder: (_, state) => instantPage(const OAuthCallbackPage(), state.uri.toString())),
-      GoRoute(path: AppRoutes.publicProfile, pageBuilder: (_, state) => instantPage(CreatorProfileScreen(username: state.pathParameters['username']!), state.uri.toString())),
+      GoRoute(path: AppRoutes.publicProfile, pageBuilder: (_, state) => instantPage(CreatorProfileScreen(username: ContentKey.profileHandle(state.pathParameters['username']!)), state.uri.toString())),
       GoRoute(
         path: AppRoutes.podcast,
         pageBuilder: (_, state) {
@@ -281,7 +281,8 @@ Future<String> _resolveSharedContent(Uri uri) async {
   final fallback = kind == 'live-room' ? AppRoutes.live : AppRoutes.home;
   if (uuid == null || client == null) return fallback;
   try {
-    var query = client.from(ContentKey.tables[kind]!).select('"PublicId"').eq('Id', uuid);
+    var query = client.from(ContentKey.tables[kind]!).select('"PublicId"').eq(ContentKey.idColumn(kind), uuid);
+    if (kind == 'playlist') query = query.eq('is_public', true);
     if (kind == 'live-room') query = query.eq('Status', 'live');
     if (kind == 'podcast') query = query.eq('IsPublic', true).eq('Status', 'published');
     if (kind == 'episode') query = query.eq('IsPublished', true).eq('Status', 'published');

@@ -4,6 +4,7 @@ import 'dart:convert';
 /// Only immutable ID pairs are cached. Access is checked on every open.
 class ContentKey {
   static const tables = {
+    'playlist': 'playlists',
     'podcast': 'podcasts',
     'episode': 'episodes',
     'live-room': 'live_audio_rooms',
@@ -14,16 +15,33 @@ class ContentKey {
   );
   static final _alias = RegExp(r'^s_[A-Za-z0-9_-]{22}$');
 
+  static String fromUuid(String uuid) {
+    if (!_uuid.hasMatch(uuid))
+      throw const FormatException('Invalid content ID');
+    final hex = uuid.replaceAll('-', '');
+    final bytes = [
+      for (int i = 0; i < 32; i += 2)
+        int.parse(hex.substring(i, i + 2), radix: 16),
+    ];
+    return 's_${base64Url.encode(bytes).substring(0, 22)}';
+  }
+
+  static String idColumn(String kind) => kind == 'playlist' ? 'id' : 'Id';
+
+  static bool needsLookup(String kind, String id) {
+    final n = int.tryParse(id);
+    return n != null &&
+        tables.containsKey(kind) &&
+        !_known.containsKey((kind, n));
+  }
+
   static int? remember(String kind, Object? publicId, Object? uuid) {
     final id = (publicId as num?)?.toInt();
     if (id != null &&
         uuid is String &&
         _uuid.hasMatch(uuid) &&
         tables.containsKey(kind)) {
-      final hex = uuid.replaceAll('-', '');
-      final key =
-          's_${base64Url.encode([for (int i = 0; i < 32; i += 2) int.parse(hex.substring(i, i + 2), radix: 16)]).substring(0, 22)}';
-      _known[(kind, id)] = key;
+      _known[(kind, id)] = fromUuid(uuid);
       if (_known.length > 4096) _known.remove(_known.keys.first);
     }
     return id;
@@ -31,7 +49,15 @@ class ContentKey {
 
   static String forId(String kind, String id) {
     final n = int.tryParse(id);
-    return n == null ? id : _known[(kind, n)] ?? id;
+    if (kind == 'profile' && _uuid.hasMatch(id)) return fromUuid(id);
+    if (n == null || !tables.containsKey(kind)) return id;
+    return _known[(kind, n)] ??
+        (throw StateError('Missing public content key'));
+  }
+
+  static String profileHandle(String value) {
+    final uuid = uuidFor(value);
+    return uuid == null ? value : '~$uuid';
   }
 
   static String? uuidFor(String key) {

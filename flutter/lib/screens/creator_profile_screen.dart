@@ -37,7 +37,7 @@ void _shareCreatorProfile(BuildContext context, ProfileView profile) {
   showUniversalShare(
     context,
     content: ShareContent.creatorProfile(
-      id: profile.username.replaceFirst('@', ''),
+      id: profile.userId,
       title: profile.displayName,
       description: profile.bio,
       thumbnailUrl: profile.avatarUrl,

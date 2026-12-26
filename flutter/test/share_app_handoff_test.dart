@@ -1,3 +1,4 @@
+import 'package:ecocast/core/share/content_key.dart';
 import 'package:ecocast/core/share/share_models.dart';
 import 'package:ecocast/core/share/share_service.dart';
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  ContentKey.remember('episode', 49, '25a600ff-90d8-4c2b-b400-8080ab1fffff');
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const episode = ShareContent(
@@ -38,7 +41,7 @@ void main() {
     expect(opened.single.host, 'send');
     expect(
       opened.single.queryParameters['text'],
-      contains('https://ecocast.vercel.app/episode/49?t=90'),
+      contains('https://ecocast.vercel.app/episode/s_JaYA_5DYTCu0AICAqx___w?t=90'),
     );
   });
 
@@ -67,7 +70,7 @@ void main() {
     expect(opened[1].host, 'wa.me');
     expect(
       opened[1].queryParameters['text'],
-      contains('https://ecocast.vercel.app/episode/49'),
+      contains('https://ecocast.vercel.app/episode/s_JaYA_5DYTCu0AICAqx___w'),
     );
   });
 
@@ -93,7 +96,7 @@ void main() {
     expect(opened.single.host, 't.me');
     expect(
       opened.single.queryParameters['url'],
-      'https://ecocast.vercel.app/episode/49',
+      'https://ecocast.vercel.app/episode/s_JaYA_5DYTCu0AICAqx___w',
     );
   });
 
@@ -118,7 +121,7 @@ void main() {
     expect(opened.single.scheme, 'tg');
     expect(opened.single.host, 'msg_url');
     expect(opened.single.queryParameters['url'],
-        'https://ecocast.vercel.app/episode/49');
+        'https://ecocast.vercel.app/episode/s_JaYA_5DYTCu0AICAqx___w');
     expect(opened.single.queryParameters['text'], 'Live & Loud');
   });
 
@@ -145,7 +148,7 @@ void main() {
     expect(opened[1].scheme, 'https');
     expect(opened[1].host, 't.me');
     expect(opened[1].queryParameters['url'],
-        'https://ecocast.vercel.app/episode/49');
+        'https://ecocast.vercel.app/episode/s_JaYA_5DYTCu0AICAqx___w');
   });
 
   test('unavailable destination copies the safe link instead', () async {
@@ -180,6 +183,6 @@ void main() {
     expect(result.success, isTrue);
     expect(result.copiedToClipboard, isTrue);
     expect(opened, hasLength(2));
-    expect(clipboardText, 'https://ecocast.vercel.app/episode/49');
+    expect(clipboardText, 'https://ecocast.vercel.app/episode/s_JaYA_5DYTCu0AICAqx___w');
   });
 }
