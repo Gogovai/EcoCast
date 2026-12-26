@@ -804,6 +804,11 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       return;
     setState(() => _endingRoom = true);
     _audioReconnectTimer?.cancel();
+    // Stop sending microphone audio immediately, even on a slow end request.
+    // A rejected end request leaves the mic muted until the host opts back in.
+    if (ref.read(liveVoiceProvider).micEnabled) {
+      unawaited(_voice.setMicrophoneEnabled(false));
+    }
     try {
       await _finishHostRoom(roomId, automatic: automatic);
     } finally {

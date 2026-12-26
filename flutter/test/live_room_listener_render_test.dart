@@ -552,6 +552,12 @@ void main() {
       expect(verse.hitTestable(), findsOneWidget);
       final badge = find.byWidgetPredicate((w) => w is CreatorCheck && w.userId == 'guest-id');
       expect(tester.getTopLeft(verse).dy, greaterThan(tester.getTopLeft(badge.first).dy));
+      tester.view.physicalSize = const Size(1240, 535);
+      await tester.pump();
+      await tester.pump();
+      expect(verse.hitTestable(), findsOneWidget);
+      expect(badge.hitTestable(), findsWidgets);
+      expect(tester.getTopLeft(verse).dy, greaterThan(tester.getBottomLeft(badge.first).dy));
       expect(tester.takeException(), isNull);
       await _unmount(tester);
     });

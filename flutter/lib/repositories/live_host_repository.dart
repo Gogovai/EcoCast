@@ -12,6 +12,7 @@ import '../features/live/live_data.dart';
 import '../features/live/live_host_data.dart';
 import 'podcast_repository.dart' show photoIdFromUrl;
 import 'background_audio_confirmation.dart';
+import 'live_repository.dart' show liveRepositoryProvider;
 
 /// Abstract interface for host/co-host live-room controls.
 ///
@@ -121,10 +122,11 @@ abstract class LiveHostRepository {
 /// policies) or a SECURITY DEFINER RPC (`approve_speaker_request`,
 /// `reject_speaker_request`, `invite_speaker`, `request_to_speak`).
 class SupabaseLiveHostRepository implements LiveHostRepository {
-  SupabaseLiveHostRepository({SupabaseClient? client})
+  SupabaseLiveHostRepository({SupabaseClient? client, this.resolveRoom})
     : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
+  final Future<String?> Function(int)? resolveRoom;
 
   /// Live stage-status controllers, cached per room so the room screen's
   /// stream survives rebuilds and the repository can push optimistic updates
@@ -140,6 +142,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
 
   /// Resolves the app-facing PublicId to the DB uuid used by the live tables.
   Future<String?> _roomUuidByPublicId(int publicId) async {
+    final resolve = resolveRoom;
+    if (resolve != null) return resolve(publicId);
     final row = await _client
         .from('live_audio_rooms')
         .select('"Id"')
@@ -1421,7 +1425,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
 final liveHostRepositoryProvider = Provider<LiveHostRepository>((ref) {
   final client = SupabaseConfig.tryResolveClient();
   if (client != null) {
-    return SupabaseLiveHostRepository(client: client);
+    return SupabaseLiveHostRepository(
+      client: client,
+      resolveRoom: ref.watch(liveRepositoryProvider).roomUuid,
+    );
   }
   if (!SupabaseConfig.isConfigured) {
     throw StateError(
