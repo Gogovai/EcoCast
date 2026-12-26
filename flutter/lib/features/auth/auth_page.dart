@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../widgets/brand_logo.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_gradients.dart';
 import '../../core/theme/app_radius.dart';
-import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/router/app_routes.dart';
@@ -199,22 +198,7 @@ class _AuthPageState extends ConsumerState<AuthPage>
 
   // ── Widget builders ──────────────────────────────────────────────────
 
-  Widget _buildLogo(bool isDark) {
-    return Container(
-      width: 88,
-      height: 88,
-      decoration: BoxDecoration(
-        gradient: AppGradients.primary,
-        borderRadius: BorderRadius.circular(AppRadius.xxl),
-        boxShadow: AppShadows.logoLarge,
-      ),
-      child: const Icon(
-        Icons.podcasts_rounded,
-        size: 46,
-        color: Colors.white,
-      ),
-    );
-  }
+  Widget _buildLogo(bool isDark) => const BrandLogo(size: 72);
 
   Widget _buildErrorBanner(bool isDark) {
     return Container(

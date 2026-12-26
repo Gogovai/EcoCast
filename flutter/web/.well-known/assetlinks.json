@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.ecocast.ecocast",
+    "sha256_cert_fingerprints": ["24:5D:B3:30:4B:AF:58:87:05:AE:8E:4C:83:F5:96:1A:BF:BD:E8:25:E1:70:8B:11:CF:BD:41:84:21:EE:F1:0C"]
+  }
+}]

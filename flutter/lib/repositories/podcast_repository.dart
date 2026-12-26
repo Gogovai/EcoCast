@@ -1,3 +1,4 @@
+import '../core/share/content_key.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -579,6 +580,7 @@ class SupabasePodcastRepository implements PodcastRepository {
     return rows.map((row) {
       final creator = creators[row['CreatorId'] as String? ?? ''];
       final pid = row['Id'] as String;
+      ContentKey.remember('podcast', row['PublicId'], pid);
       return Podcast(
         id: (row['PublicId'] as num).toInt(),
         title: row['Title'] as String? ?? '',
@@ -658,7 +660,7 @@ class SupabasePodcastRepository implements PodcastRepository {
   }
 
   Episode _episodeFromRow(Map<String, dynamic> row) => Episode(
-    id: (row['PublicId'] as num?)?.toInt(),
+    id: ContentKey.remember('episode', row['PublicId'], row['Id']),
     number: (row['EpisodeNumber'] as num?)?.toInt() ?? 0,
     title: row['Title'] as String? ?? '',
     duration: _formatMinutes(_intervalMinutes(row['Duration'])),

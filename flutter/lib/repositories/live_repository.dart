@@ -1,3 +1,4 @@
+import '../core/share/content_key.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -71,6 +72,7 @@ class SupabaseLiveRepository implements LiveRepository {
 
   void _rememberRoomUuid(int publicId, String uuid) {
     // Cache the stable identifier only. Authorization and status stay fresh.
+    ContentKey.remember('live-room', publicId, uuid);
     _roomUuids.remove(publicId);
     _roomUuids[publicId] = uuid;
     if (_roomUuids.length > 64) _roomUuids.remove(_roomUuids.keys.first);

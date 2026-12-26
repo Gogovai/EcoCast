@@ -1,6 +1,7 @@
 /// Extended Share Repository for all content types.
 library;
 
+import '../core/share/content_key.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -51,14 +52,16 @@ class SupabaseUniversalShareRepository implements UniversalShareRepository {
   Future<String> _getLiveRoomShareLink(String roomId) async {
     final room = await _client
         .from('live_audio_rooms')
-        .select('"PublicId","Status"')
+        .select('"Id","PublicId","Status"')
         .eq('PublicId', roomId)
         .maybeSingle();
     if (room == null || room['Status'] != 'live') {
       throw StateError('This live room is no longer active.');
     }
     final publicId = (room['PublicId'] as num).toInt();
-    return 'https://ecocast.vercel.app/live-room/$publicId';
+    ContentKey.remember('live-room', publicId, room['Id']);
+    final key = ContentKey.forId('live-room', publicId.toString());
+    return 'https://ecocast.vercel.app/live-room/$key';
   }
 
   @override

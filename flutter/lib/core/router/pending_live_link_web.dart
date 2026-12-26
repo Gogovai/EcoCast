@@ -1,7 +1,7 @@
 import 'package:web/web.dart' as web;
 
 const _key = 'ecocast.pendingLiveRoom';
-final _roomPath = RegExp(r'^/live-room/[1-9][0-9]*$');
+final _roomPath = RegExp(r'^/(?:live-room|episode|podcast)/(?:[1-9][0-9]{0,14}|s_[A-Za-z0-9_-]{22})(?:[?]t=[0-9]{1,9})?$');
 
 void remember(String path) {
   try {

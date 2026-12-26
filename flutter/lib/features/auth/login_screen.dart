@@ -1,6 +1,7 @@
 import '../../core/widgets/skeleton.dart';
 
 import 'package:flutter/material.dart';
+import '../../widgets/brand_logo.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -100,21 +101,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Back button
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: GestureDetector(
-                      onTap: () => context.go(AppRoutes.welcome),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: AuthT.circleBtnDec(),
-                        child: const Icon(
-                          Icons.arrow_back,
-                          size: 20,
-                          color: AuthT.textPrimary,
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      const BrandLogo(size: 40),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          tooltip: 'Back',
+                          icon: const Icon(Icons.arrow_back, size: 20, color: AuthT.textPrimary),
+                          onPressed: () => context.canPop() ? context.pop() : context.go(AppRoutes.welcome),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                   const SizedBox(height: 24),
                   // Title
