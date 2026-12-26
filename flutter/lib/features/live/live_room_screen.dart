@@ -439,6 +439,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     _audioReconnectTimer?.cancel();
     final room = _room;
     if (room == null ||
+        _endingRoom || _roomEnded ||
         _resolving ||
         (!_effectiveIsHost && !_membershipJoined)) {
       return;
@@ -801,11 +802,17 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     final roomId = _room?.id ?? widget.roomId;
     if (roomId == null || !_effectiveIsHost || _roomEnded || _endingRoom)
       return;
-    _endingRoom = true;
+    setState(() => _endingRoom = true);
+    _audioReconnectTimer?.cancel();
     try {
       await _finishHostRoom(roomId, automatic: automatic);
     } finally {
-      _endingRoom = false;
+      if (mounted) {
+        setState(() => _endingRoom = false);
+        if (!_roomEnded && ref.read(liveVoiceProvider).status == LiveVoiceStatus.error) {
+          unawaited(_retryVoice());
+        }
+      }
     }
   }
 
@@ -1000,10 +1007,17 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
 
   @override
   Widget build(BuildContext context) {
-    final transportError = ref.watch(
-      liveVoiceProvider.select(
-        (voice) => voice.status == LiveVoiceStatus.error ? voice.error : null,
-      ),
+    // Speaking levels change frequently. Only rebuild the room shell for
+    // transitions relevant to recovery.
+    ref.watch(liveVoiceProvider.select((v) => (
+      v.status, v.microphoneBlocked, v.localAudioPublished, v.remoteAudioPlaying,
+    )));
+    final voice = ref.read(liveVoiceProvider);
+    final audioUnavailable = voice.showAudioRecovery(
+      closing: _endingRoom || _roomEnded,
+      host: _effectiveIsHost,
+      retryPending: _audioReconnectTimer?.isActive ?? false,
+      failedAttempt: _voiceFailureMessage != null,
     );
     ref.listen(liveVoiceProvider.select((voice) => voice.status), (_, status) {
       if (status == LiveVoiceStatus.connected) {
@@ -1015,9 +1029,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       }
       final room = _room;
       if (status == LiveVoiceStatus.error &&
-          room != null &&
+          !_roomEnded && !_endingRoom && room != null &&
           _audioReconnectAttempts < 6 &&
-          !((ref.read(liveVoiceProvider).error ?? '').startsWith('Microphone access')) &&
+          !ref.read(liveVoiceProvider).microphoneBlocked &&
           (_effectiveIsHost || _voice.listenerTransportInterrupted(room.id))) {
         const retryDelays = [1, 2, 4, 8, 8, 8];
         final delay = retryDelays[_audioReconnectAttempts++];
@@ -1025,7 +1039,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
         _audioReconnectTimer = Timer(
           Duration(seconds: delay),
           () {
-            if (!mounted || _roomEnded || _room?.id != room.id ||
+            if (!mounted || _roomEnded || _endingRoom || _room?.id != room.id ||
                 ref.read(liveVoiceProvider).status != LiveVoiceStatus.error) return;
             if (_effectiveIsHost) {
               unawaited(_retryVoice());
@@ -1036,8 +1050,6 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
         );
       }
     });
-    final audioError = _voiceFailureMessage ?? (transportError == null ? null :
-      'Audio is unavailable. Please try again.');
     final room = _room;
     if (_failed) {
       return Scaffold(
@@ -1156,7 +1168,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
                     room: room,
                     isHost: false,
                     onExitRequest: _handleExitRequest,
-                    audioUnavailable: audioError != null,
+                    audioUnavailable: audioUnavailable,
                   ),
           ),
         ),
@@ -1207,7 +1219,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
               ),
             ),
           ),
-        if (audioError != null)
+        if (audioUnavailable)
           Positioned(
             top: MediaQuery.paddingOf(context).top + 8,
             left: 12,

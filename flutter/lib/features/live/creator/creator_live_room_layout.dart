@@ -319,6 +319,12 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                             ),
                           ),
                         ),
+                        if (voice.needsAudioUnlock && !voice.remoteAudioPlaying)
+                          TextButton.icon(
+                            onPressed: () => ref.read(liveVoiceProvider.notifier).unlockAudio(),
+                            icon: const Icon(Icons.volume_up_rounded, size: 18),
+                            label: const Text('Enable sound'),
+                          ),
                         CommentInputWidget(
                           key: ValueKey(room.id),
                           roomId: room.id,
@@ -514,11 +520,13 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
     // Prefer LiveKit Egress: it mixes the host, stage speakers and published
     // background-music track into one server-side audio file.
     var serverStarted = false;
-    final voice = ref.read(liveVoiceProvider);
-    if (voice.status != LiveVoiceStatus.connected ||
-        (!voice.localAudioPublished && !voice.remoteAudioPlaying)) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Connect audio and unmute a speaker before recording.')),
+    final ready = await ref
+        .read(liveVoiceProvider.notifier)
+        .waitForRecordingSource(widget.room.id);
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (!ready) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unmute a speaker to record.')),
       );
       return;
     }

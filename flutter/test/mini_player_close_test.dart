@@ -1,13 +1,15 @@
 import 'package:ecocast/features/home/home_data.dart';
 import 'package:ecocast/features/home/widgets/mini_player.dart';
 import 'package:ecocast/features/player/player_provider.dart';
+import 'package:ecocast/features/podcast/podcast_data.dart';
+import 'package:ecocast/screens/player_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _samplePodcast = Podcast(
-  id: 12,
-  title: 'A sample episode',
+  id: 0,
+  title: 'Standalone episode',
   creator: 'Creator',
   creatorAvatar: '',
   cover: '',
@@ -21,13 +23,32 @@ const _samplePodcast = Podcast(
 
 class _SamplePlayerNotifier extends PlayerNotifier {
   @override
-  PlayerState build() => const PlayerState(podcast: _samplePodcast);
+  PlayerState build() => const PlayerState(
+    podcast: _samplePodcast,
+    episode: Episode(
+      number: 1, title: 'A sample episode', duration: '3 min', date: '',
+      plays: '0', description: 'A description from the uploader.',
+    ),
+  );
 
   @override
   void stop() => state = const PlayerState();
 }
 
 void main() {
+  testWidgets('player orders episode title, description and creator', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [playerProvider.overrideWith(_SamplePlayerNotifier.new)],
+      child: const MaterialApp(home: PlayerScreen()),
+    ));
+    final title = find.text('A sample episode');
+    final notes = find.text('A description from the uploader.');
+    final creator = find.text('Creator');
+    expect(find.text('Standalone episode'), findsNothing);
+    expect(tester.getTopLeft(title).dy, lessThan(tester.getTopLeft(notes).dy));
+    expect(tester.getTopLeft(notes).dy, lessThan(tester.getTopLeft(creator).dy));
+  });
+
   testWidgets('X closes mini player without opening full player', (tester) async {
     var opened = false;
     await tester.pumpWidget(
@@ -45,6 +66,8 @@ void main() {
         ),
       ),
     );
+    expect(find.text('Standalone episode'), findsNothing);
+    expect(find.text('A sample episode'), findsOneWidget);
     expect(find.byKey(const Key('mini_player_close_button')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('mini_player_close_button')));

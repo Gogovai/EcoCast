@@ -72,6 +72,20 @@ class _BlockingBackgroundAudioPublisher implements BackgroundAudioPublisher {
 }
 
 void main() {
+  test('host recovery ignores stale errors, shutdown and pending retries', () {
+    bool visible(LiveVoiceState voice, {bool closing = false, bool pending = false}) =>
+        voice.showAudioRecovery(closing: closing, host: true, retryPending: pending, failedAttempt: true);
+    const failed = LiveVoiceState(status: LiveVoiceStatus.error);
+    expect(visible(failed), isTrue);
+    expect(visible(failed, closing: true), isFalse);
+    expect(visible(failed, pending: true), isFalse);
+    expect(visible(failed.copyWith(status: LiveVoiceStatus.connected)), isFalse);
+    expect(visible(failed.copyWith(status: LiveVoiceStatus.connecting)), isFalse);
+    expect(visible(failed.copyWith(localAudioPublished: true)), isFalse);
+    expect(visible(failed.copyWith(remoteAudioPlaying: true)), isFalse);
+    expect(visible(failed.copyWith(micPermanentlyDenied: true)), isTrue);
+  });
+
   test(
     'refreshInputDevices lists and keeps selection across refreshes',
     () async {
