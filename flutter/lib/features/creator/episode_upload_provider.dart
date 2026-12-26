@@ -156,10 +156,13 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     }
   }
 
+  int _showRevision = 0;
+
   Future<void> _loadMyPodcasts() async {
+    final revision = ++_showRevision;
     try {
       final podcasts = await _repo.getMyPodcasts();
-      if (!ref.mounted) return;
+      if (!ref.mounted || revision != _showRevision) return;
       final hasPodcasts = podcasts.isNotEmpty;
       // Default to first podcast if user has podcasts and not explicitly standalone
       final wasStandalone = state.isStandaloneEpisode;
@@ -178,15 +181,19 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
             : state.draft.copyWith(podcastId: selected),
       );
     } catch (error) {
-      if (ref.mounted) {
+      if (ref.mounted && revision == _showRevision) {
         state = state.copyWith(podcastsLoaded: true);
         _setError(_friendlyError(error, 'Could not load your podcasts.'));
       }
     }
   }
 
-  void selectPodcast(String id) {
+  void selectPodcast(String id, {List<PodcastChoice>? availableShows}) {
+    // Studio fetched these choices after a show was created or removed.
+    if (availableShows != null) _showRevision++;
     state = state.copyWith(
+      myPodcasts: availableShows,
+      podcastsLoaded: availableShows != null ? true : state.podcastsLoaded,
       selectedPodcastId: id,
       isStandaloneEpisode: false,
       draft: state.draft.copyWith(podcastId: id),

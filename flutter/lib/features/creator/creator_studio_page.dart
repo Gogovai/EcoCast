@@ -675,7 +675,7 @@ class _CreatorStudioPageState extends ConsumerState<CreatorStudioPage>
                       Navigator.pop(sheet);
                       ref
                           .read(episodeUploadProvider.notifier)
-                          .selectPodcast(show.id);
+                          .selectPodcast(show.id, availableShows: shows);
                       context.push(AppRoutes.episodeUpload);
                     },
                   ),
