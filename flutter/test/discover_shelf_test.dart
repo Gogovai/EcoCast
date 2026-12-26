@@ -4,6 +4,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('a centered column keeps one card at the Discover inset', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              DiscoverShelf(
+                children: [SizedBox(width: 150, child: Text('One'))],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(tester.getTopLeft(find.text('One')).dx, 20);
+  });
+
   for (final height in <double?>[null, 202]) {
     for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
       testWidgets('Discover keeps cards on one row ($height, $kind)', (
