@@ -19,6 +19,10 @@ void main() {
         (tester) async {
           await tester.binding.setSurfaceSize(Size(width, 720));
           addTearDown(() => tester.binding.setSurfaceSize(null));
+          tester.view.padding = FakeViewPadding(
+            bottom: 48 * tester.view.devicePixelRatio,
+          );
+          addTearDown(tester.view.resetPadding);
           await tester.pumpWidget(
             ProviderScope(
               overrides: [
@@ -43,6 +47,10 @@ void main() {
             await tester.tap(button);
             await tester.pumpAndSettle();
             expect(find.text('Topic'), findsOneWidget);
+            final start = find.text('Go Live').last;
+            await tester.ensureVisible(start);
+            await tester.pumpAndSettle();
+            expect(tester.getBottomLeft(start).dy, lessThan(720 - 48));
           } else {
             expect(button, findsNothing);
             expect(find.text('Become a creator'), findsOneWidget);

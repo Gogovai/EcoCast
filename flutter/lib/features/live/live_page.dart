@@ -110,6 +110,7 @@ class _LivePageState extends ConsumerState<LivePage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => _GoLiveSetupSheet(
         initialCategory: initialCategory,
@@ -670,7 +671,9 @@ class _GoLiveSetupSheetState extends State<_GoLiveSetupSheet> {
         left: AppSpacing.xl,
         right: AppSpacing.xl,
         top: AppSpacing.xl,
-        bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.xl,
+        bottom: MediaQuery.viewInsetsOf(context).bottom +
+            MediaQuery.paddingOf(context).bottom +
+            AppSpacing.m,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -701,7 +704,7 @@ class _GoLiveSetupSheetState extends State<_GoLiveSetupSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Set up your room — it starts the moment you tap Go Live.',
+              'Tap Go Live to start immediately.',
               style: TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.caption,
@@ -738,6 +741,7 @@ class _GoLiveSetupSheetState extends State<_GoLiveSetupSheet> {
             // ── Description ──────────────────────────────────────
             TextField(
               controller: _descriptionController,
+              minLines: 1,
               maxLines: 3,
               maxLength: 300,
               decoration: const InputDecoration(
