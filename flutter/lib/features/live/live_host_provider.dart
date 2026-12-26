@@ -50,6 +50,7 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
   StreamSubscription<LiveHostState>? _stateSub;
   StreamSubscription<SpeakerRequest>? _requestSub;
   int _roomId = 0;
+  int get activeRoomId => _roomId;
   int _session = 0;
   bool _disposed = false;
 

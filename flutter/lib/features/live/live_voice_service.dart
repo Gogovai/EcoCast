@@ -707,7 +707,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
       // Start microphone health check: ensure the mic track stays published.
       // On web, browsers may stop silent tracks or suspend audio context.
-      if (canPublish && kIsWeb) {
+      if (canPublish) {
         _micHealthTimer?.cancel();
         _micHealthTimer = Timer.periodic(const Duration(seconds: 10), (_) {
           if (_disposed || _room == null) {
@@ -715,12 +715,12 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             return;
           }
           final published = _localAudioPublished(_room!, true);
-          if (!published) {
+          if (!published && _userMicEnabled && state.status == LiveVoiceStatus.connected) {
             _log('Mic track lost — attempting to re-publish');
             _republishMicrophone();
           }
           // Also resume audio context if suspended (browser autoplay policy).
-          if (!_room!.canPlaybackAudio) {
+          if (kIsWeb && !_room!.canPlaybackAudio) {
             unawaited(unlockAudio());
           }
         });
@@ -820,8 +820,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   bool _localAudioPublished(Room room, bool canPublish) {
     if (!canPublish) return false;
     final pubs = room.localParticipant?.audioTrackPublications ?? const [];
-    return pubs.isNotEmpty &&
-        pubs.any((p) => p.track != null && p.muted == false);
+    return pubs.any((p) => p.source == TrackSource.microphone &&
+        p.track != null && p.track!.mediaStreamTrack.enabled && !p.muted);
   }
 
   /// Attempts to re-publish the microphone track if it was lost.
@@ -829,7 +829,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   Future<void> _republishMicrophone() async {
     final room = _room;
     final local = room?.localParticipant;
-    if (local == null || _disposed || !state.canPublish) return;
+    if (room == null || local == null || _disposed || !state.canPublish) return;
     // Respect the user's explicit mute — never force-unpublish-and-republish
     // a mic the host intentionally turned off.
     if (!_userMicEnabled) return;
@@ -839,7 +839,13 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         true,
         audioCaptureOptions: _audioCaptureOptions(selected?.deviceId),
       );
-      _log('Mic track re-published successfully');
+      if (_disposed || !identical(_room,room) || !state.canPublish) return;
+      if (!_userMicEnabled) {
+        await local.setMicrophoneEnabled(false);
+        return;
+      }
+      final published = _localAudioPublished(room, true);
+      state = state.copyWith(micEnabled: published, localAudioPublished: published);
     } catch (e) {
       _log('Failed to re-publish microphone: $e');
     }

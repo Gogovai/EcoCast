@@ -114,21 +114,24 @@ class MiniPlayer extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       // ── Next (20px, white) ───────────────────
-                      IconButton(
-                        tooltip: 'Skip forward',
-                        onPressed: () {
-                          HapticFeedback.selectionClick();
-                          ref.read(playerProvider.notifier).skipForward();
-                        },
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 36,
-                          minHeight: 44,
-                        ),
-                        icon: const Icon(
-                          Icons.skip_next_rounded,
-                          size: 20,
-                          color: Colors.white,
+                      Semantics(
+                        button: true,
+                        label: 'Next episode',
+                        onLongPressHint: 'Skip forward 15 seconds',
+                        child: InkResponse(
+                          radius: 22,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            ref.read(playerProvider.notifier).nextEpisode();
+                          },
+                          onLongPress: () {
+                            HapticFeedback.lightImpact();
+                            ref.read(playerProvider.notifier).skipForward();
+                          },
+                          child: const SizedBox(
+                            width: 40, height: 44,
+                            child: Icon(Icons.skip_next_rounded, size: 22, color: Colors.white),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 2),

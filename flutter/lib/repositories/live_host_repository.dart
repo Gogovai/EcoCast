@@ -1069,6 +1069,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           rethrow;
         }
         await waitForBackgroundAudioConfirmation(
+          maxAttempts: url?.contains('/bg-music/') == true ? 180 : 20,
           check: () async {
             final status = await _client.functions.invoke(
               'livekit-background-audio',
@@ -1103,11 +1104,13 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   /// `live_room_members` + `live_speaker_requests`.
   @override
   Stream<LiveStageStatus> stageStatusStream(int roomId) {
-    final controller = _stageControllers.putIfAbsent(
-      roomId,
-      () => StreamController<LiveStageStatus>.broadcast(),
-    );
-    _setupStageStatusChannel(roomId, controller);
+    final controller = _stageControllers.putIfAbsent(roomId, () {
+      late final StreamController<LiveStageStatus> stream;
+      stream = StreamController<LiveStageStatus>.broadcast(
+        onListen: () => unawaited(_setupStageStatusChannel(roomId, stream)),
+      );
+      return stream;
+    });
     return controller.stream;
   }
 
@@ -1133,9 +1136,13 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       '[stage] setup room=$roomId uuid=$uuid user=$userId '
       'closed=${controller.isClosed}',
     );
-    if (uuid == null || userId == null || controller.isClosed) return;
+    if (uuid == null || userId == null || controller.isClosed || !controller.hasListener) return;
 
+    var revision = 0;
+    bool disposed = false;
     Future<void> emitCurrent() async {
+      final current = ++revision;
+      bool stale() => disposed || current != revision || controller.isClosed || !controller.hasListener;
       if (!controller.hasListener || controller.isClosed) return;
       try {
         // The join RPC closes prior memberships, but defensive: a legacy
@@ -1150,6 +1157,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             .order('"JoinedAt"', ascending: false)
             .limit(1)
             .maybeSingle();
+        if (stale()) return;
         final role = member?['Role'] as String?;
         if (role == 'host' || role == 'co_host' || role == 'speaker') {
           debugPrint('[stage] emit room=$roomId role=$role');
@@ -1171,6 +1179,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             .order('created_at', ascending: false)
             .limit(1)
             .maybeSingle();
+        if (stale()) return;
         debugPrint(
           '[stage] emit room=$roomId role=$role pending=${pending != null}',
         );
@@ -1181,11 +1190,11 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
         );
       } catch (error) {
         debugPrint('[stage] emit failed room=$roomId: $error');
-        rethrow;
+        // A transient read must not prevent realtime subscription.
       }
     }
 
-    await emitCurrent();
+    unawaited(emitCurrent());
     if (controller.isClosed) return;
 
     void onMemberChange(Map<String, dynamic> record) {
@@ -1275,12 +1284,21 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
           // Cancelled / withdrawn requests delete the row Ã¢â€ â€™ back to listener.
           callback: (payload) {
             if (payload.oldRecord['user_id'] == userId) {
-              controller.add(const LiveStageStatus(StageStatus.listener));
+              unawaited(emitCurrent());
             }
           },
         )
-        .subscribe();
+        .subscribe((status, error) {
+          if (status == RealtimeSubscribeStatus.subscribed) unawaited(emitCurrent());
+        });
+    // Also reconcile missed notifications after a mobile network handoff.
+    final reconciliation = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!disposed && controller.hasListener) unawaited(emitCurrent());
+    });
     controller.onCancel = () {
+      disposed = true;
+      reconciliation.cancel();
+      _stageControllers.remove(roomId);
       _client.removeChannel(channel);
     };
   }
