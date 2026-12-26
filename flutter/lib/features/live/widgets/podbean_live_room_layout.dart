@@ -782,18 +782,20 @@ class _DesktopRoom extends StatelessWidget {
                 child: _GlassPanel(
                   child: Column(
                     children: [
-                      Flexible(
-                        fit: FlexFit.loose,
-                        child: SingleChildScrollView(
-                          primary: false,
-                          child: Column(
-                            children: [
                               _Header(
                                 room: room,
                                 stats: stats,
                                 isHost: isHost,
                                 onExit: onExit,
                               ),
+                      // Keep shared scripture outside the scrollable seats.
+                      _BibleVerseCard(roomId: room.id, isHost: isHost),
+                      Flexible(
+                        fit: FlexFit.loose,
+                        child: SingleChildScrollView(
+                          primary: false,
+                          child: Column(
+                            children: [
                               const SizedBox(height: 8),
                               _LiveStageHeader(speakers: speakers),
                               const SizedBox(height: 10),
@@ -808,7 +810,7 @@ class _DesktopRoom extends StatelessWidget {
                                   ),
                                 ),
                               const SizedBox(height: 14),
-                              _BibleVerseCard(roomId: room.id, isHost: isHost),
+
                               const SizedBox(height: 10),
                               if (showGreeting &&
                                   (hostState?.greetingMessage.isNotEmpty ??

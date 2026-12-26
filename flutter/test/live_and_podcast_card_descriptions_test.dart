@@ -96,6 +96,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('A long title for a live room with several lines'), findsOneWidget);
       final card = tester.getRect(find.byType(LiveRoomCard));
       expect(
         card.contains(tester.getCenter(find.byType(CreatorCheck))),

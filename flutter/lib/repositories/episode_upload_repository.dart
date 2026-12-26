@@ -161,7 +161,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     if (bytes.isEmpty) {
       throw StateError('The selected file is empty.');
     }
-    final isAudio = bucket == 'audio' || bucket == 'premium-audio';
+    final isAudio = const {'audio', 'premium-audio', 'recording-drafts'}.contains(bucket);
     final maxBytes = isAudio ? 200 * 1024 * 1024 : 10 * 1024 * 1024;
     if (bytes.lengthInBytes > maxBytes) {
       throw StateError('The selected file exceeds the upload size limit.');
@@ -205,7 +205,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     // Premium audio must never expose a public enclosure or long-lived URL.
     // A stable private object reference is stored, never a signed URL or a
     // publicly fetchable enclosure. Playback signs it only after RLS checks.
-    if (bucket == 'premium-audio') return 'premium-audio/$path';
+    if (bucket == 'premium-audio' || bucket == 'recording-drafts') return '$bucket/$path';
     return _client.storage.from(bucket).getPublicUrl(path);
   }
 
@@ -217,6 +217,14 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     if (oldUrl == null || oldUrl.isEmpty || oldUrl == newUrl) return true;
     final uri = Uri.tryParse(oldUrl);
     if (uri == null) return false;
+    if (oldUrl.startsWith('recording-drafts/')) {
+      final path = oldUrl.substring('recording-drafts/'.length);
+      if (!path.startsWith('$_userId/') || path.split('/').length != 2 || path.contains('..')) return false;
+      try {
+        await _client.storage.from('recording-drafts').remove([path]);
+        return true;
+      } catch (_) { return false; }
+    }
     if (oldUrl.startsWith('premium-audio/')) {
       if (bucket != 'premium-audio') return false;
       try {
@@ -297,6 +305,18 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     };
   }
 
+  Future<String> _storeEpisodeAudio(EpisodeDraft draft, String ext, {required bool private}) {
+    if (!private || draft.isPremium) {
+      return uploadAudioBytes(draft.audioFileBytes!, ext, isPremium: draft.isPremium);
+    }
+    return _uploadBytes(
+      draft.audioFileBytes!, ext, 'recording-drafts',
+      contentType: _audioContentType(ext),
+      status: EpisodeUploadStatus.uploadingAudio,
+      message: 'Saving private audio...',
+    );
+  }
+
   @override
   Future<String> uploadAudioBytes(
     Uint8List bytes,
@@ -349,11 +369,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     String? audioUrl = existing?['AudioUrl'] as String?;
     if (draft.audioFileBytes != null && draft.audioFileBytes!.isNotEmpty) {
       final ext = draft.audioFilePath?.split('.').lastOrNull ?? 'mp3';
-      audioUrl = await uploadAudioBytes(
-        draft.audioFileBytes!,
-        ext,
-        isPremium: draft.isPremium,
-      );
+      audioUrl = await _storeEpisodeAudio(draft, ext, private: true);
     }
     // Prevent changing a premium episode to public (or vice versa) without
     // re-uploading audio into the appropriate storage bucket.
@@ -450,11 +466,7 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
     }
     if (draft.audioFileBytes != null && draft.audioFileBytes!.isNotEmpty) {
       final audioExt = draft.audioFilePath?.split('.').lastOrNull ?? 'mp3';
-      audioUrl = await uploadAudioBytes(
-        draft.audioFileBytes!,
-        audioExt,
-        isPremium: draft.isPremium,
-      );
+      audioUrl = await _storeEpisodeAudio(draft, audioExt, private: status == 'draft');
     }
     if (draft.thumbnailBytes != null && draft.thumbnailBytes!.isNotEmpty) {
       final thumbExt = draft.thumbnailPath?.split('.').lastOrNull ?? 'jpg';
@@ -469,6 +481,9 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
       throw StateError(
         'Changing premium visibility requires re-uploading the audio file.',
       );
+    }
+    if (status != 'draft' && (audioUrl?.startsWith('recording-drafts/') ?? false)) {
+      throw StateError('Select the audio again before publishing a private draft.');
     }
     if ((status == 'published' || status == 'scheduled') &&
         (audioUrl == null || audioUrl.isEmpty)) {
@@ -662,13 +677,16 @@ class SupabaseEpisodeUploadRepository implements EpisodeUploadRepository {
   @override
   Future<Duration> parseAudioDuration(String filePath) async {
     // Web has no local-file path; desktop/mobile reads the real metadata.
-    if (kIsWeb) return Duration.zero;
-    final file = File(filePath);
-    if (!await file.exists()) return Duration.zero;
+    if (kIsWeb && !filePath.startsWith('blob:')) return Duration.zero;
+    if (!kIsWeb && !await File(filePath).exists()) return Duration.zero;
     final player = ja.AudioPlayer();
     try {
       // Read the real duration from the file's metadata (just_audio).
-      await player.setFilePath(filePath);
+      if (kIsWeb) {
+        await player.setUrl(filePath).timeout(const Duration(seconds: 8));
+      } else {
+        await player.setFilePath(filePath);
+      }
       return player.duration ?? Duration.zero;
     } catch (_) {
       return Duration.zero;

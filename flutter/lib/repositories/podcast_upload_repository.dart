@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
 import '../features/creator/podcast_upload_data.dart';
+import '../features/creator/live_recording_storage.dart';
 
 // Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 // Abstract repository
@@ -176,7 +177,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       'Country': d.country.isEmpty ? null : d.country,
       'CoverImageUrl': coverUrl,
       'BannerImageUrl': bannerUrl,
-      'IsPublic': d.visibility == PodcastVisibility.public,
+      'IsPublic': status == 'published' && d.visibility == PodcastVisibility.public,
       'IsVerified': false,
       'FollowersCount': 0,
       'EpisodeCount': 0,
@@ -326,7 +327,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
         : await _update(draft.id!, row);
     _progressController.add(
       const UploadProgress(
-        status: UploadStatus.savingDraft,
+        status: UploadStatus.idle,
         progress: 1.0,
         message: 'Draft saved!',
       ),
@@ -471,6 +472,7 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
       'covers': <String>{},
       'banners': <String>{},
       'audio': <String>{},
+      'recording-drafts': <String>{},
       'thumbnails': <String>{},
     };
     void collect(String bucket, dynamic rawUrl) {
@@ -495,7 +497,13 @@ class SupabasePodcastUploadRepository implements PodcastUploadRepository {
     collect('covers', podcast['CoverImageUrl']);
     collect('banners', podcast['BannerImageUrl']);
     for (final episode in episodeRows) {
-      collect('audio', episode['AudioUrl']);
+      final audio = episode['AudioUrl'] as String? ?? '';
+      if (audio.startsWith(privateRecordingPrefix)) {
+        final path = privateRecordingPath(audio, _userId);
+        if (path != null) removals['recording-drafts']!.add(path);
+      } else {
+        collect('audio', audio);
+      }
       collect('thumbnails', episode['ThumbnailUrl']);
     }
 

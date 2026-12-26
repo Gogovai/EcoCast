@@ -1,3 +1,4 @@
+import 'package:ecocast/features/live/bible/scripture_broadcast_provider.dart';
 import 'package:ecocast/features/live/widgets/floating_reactions_layer.dart';
 import 'package:ecocast/features/live/widgets/live_identity.dart';
 import 'package:ecocast/core/widgets/platform_icon.dart';
@@ -808,6 +809,18 @@ void main() {
     expect(find.text('Connection interrupted'), findsOneWidget);
     expect(find.text('Audio connected'), findsNothing);
     expect(find.text('Could not join this live room'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // A shared verse must be visible without scrolling past the stage.
+    tester.view.physicalSize = const Size(1240, 536);
+    container.read(scriptureBroadcastProvider.notifier).applySharedPayload({
+      'book': 'Matthew', 'chapter': 3, 'verseStart': 4, 'verseEnd': 4,
+      'version': 'KJV', 'fullText': 'Desktop shared verse',
+    });
+    await tester.pump();
+    expect(find.text('Desktop shared verse').hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(find.text('Desktop shared verse')).dy,
+        lessThan(tester.getTopLeft(find.text('Live chat')).dy));
     expect(tester.takeException(), isNull);
 
     await _unmount(tester);

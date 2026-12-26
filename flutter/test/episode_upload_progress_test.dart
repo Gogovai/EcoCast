@@ -12,6 +12,23 @@ import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
+  test('Studio can select a newly created show after a standalone upload', () async {
+    final container = ProviderContainer(overrides: [
+      episodeUploadRepositoryProvider.overrideWithValue(_PendingEpisodeRepository()),
+    ]);
+    addTearDown(container.dispose);
+    final notifier = container.read(episodeUploadProvider.notifier);
+    await Future<void>.delayed(Duration.zero);
+    notifier.selectStandaloneEpisode();
+    notifier.selectPodcast('new', availableShows: const [
+      PodcastChoice(id: 'new', publicId: 2, title: 'New show'),
+    ]);
+    final state = container.read(episodeUploadProvider);
+    expect(state.selectedPodcast?.title, 'New show');
+    expect(state.draft.podcastId, 'new');
+    expect(state.isStandaloneEpisode, isFalse);
+  });
+
   test('picked MP3 keeps original filename for web-safe Storage extension', () async {
     final repository = _PendingEpisodeRepository();
     final container = ProviderContainer(

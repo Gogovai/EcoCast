@@ -10,6 +10,8 @@ import '../home/home_provider.dart' show newEpisodesProvider;
 import '../discover/discover_provider.dart' show discoverShelvesProvider;
 import 'studio_provider.dart' show studioProvider;
 import 'episode_upload_data.dart';
+import 'picked_duration.dart'
+    if (dart.library.js_interop) 'picked_duration_web.dart';
 
 class EpisodeUploadState {
   const EpisodeUploadState({
@@ -154,10 +156,13 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     }
   }
 
+  int _showRevision = 0;
+
   Future<void> _loadMyPodcasts() async {
+    final revision = ++_showRevision;
     try {
       final podcasts = await _repo.getMyPodcasts();
-      if (!ref.mounted) return;
+      if (!ref.mounted || revision != _showRevision) return;
       final hasPodcasts = podcasts.isNotEmpty;
       // Default to first podcast if user has podcasts and not explicitly standalone
       final wasStandalone = state.isStandaloneEpisode;
@@ -176,15 +181,19 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
             : state.draft.copyWith(podcastId: selected),
       );
     } catch (error) {
-      if (ref.mounted) {
+      if (ref.mounted && revision == _showRevision) {
         state = state.copyWith(podcastsLoaded: true);
         _setError(_friendlyError(error, 'Could not load your podcasts.'));
       }
     }
   }
 
-  void selectPodcast(String id) {
+  void selectPodcast(String id, {List<PodcastChoice>? availableShows}) {
+    // Studio fetched these choices after a show was created or removed.
+    if (availableShows != null) _showRevision++;
     state = state.copyWith(
+      myPodcasts: availableShows,
+      podcastsLoaded: availableShows != null ? true : state.podcastsLoaded,
       selectedPodcastId: id,
       isStandaloneEpisode: false,
       draft: state.draft.copyWith(podcastId: id),
@@ -281,8 +290,9 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     try {
       // The native duration parser uses the actual local path; web duration
       // parsing is optional and must not block an otherwise valid MP3.
-      final duration = await _repo.parseAudioDuration(file.path);
-      if (ref.mounted && duration > Duration.zero) {
+      final duration = await pickedDuration(file, bytes, _repo.parseAudioDuration);
+      if (ref.mounted && identical(state.draft.audioFileBytes, bytes) &&
+          duration > Duration.zero) {
         state = state.copyWith(draft: state.draft.copyWith(duration: duration));
       }
     } catch (_) {
@@ -294,7 +304,7 @@ class EpisodeUploadNotifier extends Notifier<EpisodeUploadState> {
     if (bytes.isEmpty)
       throw ArgumentError.value(bytes, 'bytes', 'Must not be empty');
     state = state.copyWith(
-      draft: state.draft.copyWith(audioFilePath: path, audioFileBytes: bytes),
+      draft: state.draft.copyWith(clearAudio: true).copyWith(audioFilePath: path, audioFileBytes: bytes),
       clearProgress: true,
     );
   }

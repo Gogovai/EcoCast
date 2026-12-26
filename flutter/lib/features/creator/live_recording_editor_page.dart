@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:just_audio/just_audio.dart' as audio;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -63,7 +65,7 @@ class _LiveRecordingEditorPageState
     if (client == null) {
       setState(() {
         _loading = false;
-        _error = 'Supabase is not available.';
+        _error = 'Recording unavailable. Please try again.';
       });
       return;
     }
@@ -336,7 +338,7 @@ class _LiveRecordingEditorPageState
       if (mounted) {
         setState(() {
           _saving = false;
-          _error = 'Could not save recording: $e';
+          _error = 'Could not save this recording. Please try again.';
         });
       }
     }
@@ -513,8 +515,12 @@ class _LiveRecordingEditorPageState
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Edit Live Recording')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+        padding: EdgeInsets.fromLTRB(
+          ((MediaQuery.sizeOf(context).width - 720) / 2).clamp(20.0, double.infinity).toDouble(), 16,
+          ((MediaQuery.sizeOf(context).width - 720) / 2).clamp(20.0, double.infinity).toDouble(), 40),
         children: [
+          if (!_published && _originalAudioUrl != null)
+            RecordingPreview(locator: _originalAudioUrl!),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -603,4 +609,79 @@ class _LiveRecordingEditorPageState
       ),
     );
   }
+}
+
+
+class RecordingPreview extends StatefulWidget {
+  const RecordingPreview({super.key, required this.locator});
+  final String locator;
+  @override
+  State<RecordingPreview> createState() => RecordingPreviewState();
+}
+
+class RecordingPreviewState extends State<RecordingPreview> {
+  final _player = audio.AudioPlayer();
+  bool _loading = false;
+  bool _failed = false;
+
+  Future<void> _toggle() async {
+    if (_loading) return;
+    setState(() { _loading = true; _failed = false; });
+    try {
+      if (_player.playing && _player.processingState != audio.ProcessingState.completed) {
+        await _player.pause();
+        return;
+      }
+      final client = SupabaseConfig.tryResolveClient();
+      final owner = client?.auth.currentUser?.id;
+      final path = privateRecordingPath(widget.locator, owner ?? '');
+      if (client == null || path == null) throw StateError('Unavailable');
+      if (_player.processingState == audio.ProcessingState.idle) {
+        final url = await client.storage.from('recording-drafts').createSignedUrl(path, 600);
+        if (!mounted) return;
+        await _player.setUrl(url);
+      }
+      if (!mounted) return;
+      if (_player.processingState == audio.ProcessingState.completed) {
+        await _player.seek(Duration.zero);
+      }
+      if (!mounted) return;
+      setState(() => _loading = false);
+      await _player.play();
+    } catch (_) {
+      if (mounted) {
+        await _player.stop();
+        if (mounted) setState(() => _failed = true);
+      }
+    } finally {
+      if (mounted && _loading) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_player.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<audio.PlayerState>(
+    stream: _player.playerStateStream,
+    builder: (context, snapshot) {
+      final playing = snapshot.data?.playing == true &&
+          snapshot.data?.processingState != audio.ProcessingState.completed;
+      return ListTile(
+        onTap: _loading ? null : _toggle,
+        leading: Icon(playing ? Icons.pause_circle : Icons.play_circle, color: AppColors.eco),
+        title: Text(_failed ? 'Retry preview' : playing ? 'Pause preview' : 'Play recording'),
+        subtitle: _loading ? const SkeletonBlock(height: 8) : StreamBuilder<Duration>(
+          stream: _player.positionStream,
+          builder: (_, position) => LinearProgressIndicator(
+            value: ((position.data?.inMilliseconds ?? 0) /
+                ((_player.duration?.inMilliseconds ?? 0) + 1)).clamp(0.0, 1.0),
+          ),
+        ),
+      );
+    },
+  );
 }
