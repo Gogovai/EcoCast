@@ -134,7 +134,10 @@ class _LiveRoomSettingsScreenState
 
   Future<void> _uploadSong() async {
     if (_musicUploading || ref.read(liveHostProvider).busy) return;
-    setState(() => _musicUploading = true);
+    setState(() {
+      _percent = 0;
+      _musicUploading = true;
+    });
     try {
       final file = await openFile(
         acceptedTypeGroups: const [liveMusicFileTypes],
@@ -143,6 +146,7 @@ class _LiveRoomSettingsScreenState
       if (!mounted) return;
       final client = SupabaseConfig.tryResolveClient();
       if (client == null) throw StateError('No connection.');
+      setState(() => _pendingUploadedMusicUrl = null);
       final hostController = ref.read(liveHostProvider.notifier);
       final id = hostController.activeRoomId;
       final url = await uploadLiveTrack(client,id,file,

@@ -124,7 +124,7 @@ class _CallInRequestsScreenState extends ConsumerState<CallInRequestsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${allRequests.length} listener${allRequests.length == 1 ? '' : 's'} are waiting',
+                                    '${allRequests.length} listener${allRequests.length == 1 ? ' is' : 's are'} waiting',
                                     style: CR.bodyBold,
                                   ),
                                   const Text(

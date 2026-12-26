@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 // Kept in sync with the Android package by the release regression test.
-const installedBuild = 4;
+const installedBuild = 5;
 const _host = 'ecocast.vercel.app';
 bool _checked = false;
 

@@ -1391,7 +1391,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     );
     overlay.insert(entry);
     Timer(const Duration(seconds: 3), () {
-      if (entry.mounted) entry.remove();
+      // A background tab can run this timer before Flutter paints the
+      // notice. It still belongs to the overlay even when not mounted.
+      entry.remove();
       entry.dispose();
     });
   }

@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:ecocast/core/router/app_transitions.dart';
 import 'package:ecocast/features/live/creator/creator_live_room_layout.dart';
 import 'package:ecocast/features/live/bible/scripture_broadcast_provider.dart';
 import 'package:ecocast/features/live/widgets/floating_reactions_layer.dart';
@@ -32,11 +34,13 @@ import 'test_helpers.dart';
 /// [ownerId] lets a test assert the non-owner path.
 class _FakeLiveRepository implements LiveRepository {
   _FakeLiveRepository({
+    this.status,
     this.ownerError = true,
     this.ownerId,
     this.authorizationError,
     this.stats,
   });
+  final Stream<String?>? status;
   final bool ownerError;
   final String? ownerId;
   final Object? authorizationError;
@@ -80,7 +84,7 @@ class _FakeLiveRepository implements LiveRepository {
       const Stream<LiveViewerEvent>.empty();
 
   @override
-  Stream<String?> roomStatusStream(int roomId) => const Stream<String?>.empty();
+  Stream<String?> roomStatusStream(int roomId) => status ?? const Stream<String?>.empty();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -315,6 +319,7 @@ Future<void> _pumpRoom(
   LiveRoom? room,
   Size viewport = const Size(390, 844),
   LiveVoiceNotifier? voice,
+  GoRouter? router,
   String? goldId,
 }) async {
   tester.view.physicalSize = viewport;
@@ -351,7 +356,7 @@ Future<void> _pumpRoom(
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(
+      child: router != null ? MaterialApp.router(routerConfig: router) : MaterialApp(
         home: roomId == null
             ? LiveRoomScreen(room: room ?? _room())
             : LiveRoomScreen(roomId: roomId),
@@ -562,6 +567,43 @@ void main() {
       await _unmount(tester);
     });
   }
+  for (final backgrounded in [false, true]) {
+    testWidgets('remote end returns desktop listener to Live exactly once (hidden: $backgrounded)', (tester) async {
+      final status = StreamController<String?>.broadcast();
+      addTearDown(status.close);
+      final router = GoRouter(routes: [
+        GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('Live feed'))),
+        GoRoute(path: '/room', pageBuilder: (_, s) =>
+            instantPage(LiveRoomScreen(room: _room()), s.uri.toString())),
+      ]);
+      addTearDown(router.dispose);
+      await _pumpRoom(tester, viewport: const Size(1366, 624), router: router,
+          repo: _FakeLiveRepository(status: status.stream, ownerError: false, ownerId: 'host'));
+      unawaited(router.push<void>('/room'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(LiveRoomScreen), findsOneWidget);
+      status.add('ended');
+      status.add('ended_by_host');
+      await tester.idle();
+      if (backgrounded) {
+        // Chrome can suspend frames while timers and room events still run.
+        await tester.pump(const Duration(seconds: 5));
+      }
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.text('Live feed'), findsOneWidget);
+      expect(find.text('Live ended'), backgrounded ? findsNothing : findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump();
+      expect(find.text('Live ended'), findsNothing);
+      await _unmount(tester);
+    });
+  }
+
   testWidgets('host ends once before a pending recording finishes', (tester) async {
     await _pumpRoom(tester, repo: _FakeLiveRepository(
       ownerError: false, ownerId: 'user-1', stats: stageWithHost(profileAvatar),
