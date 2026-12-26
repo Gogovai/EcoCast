@@ -349,7 +349,10 @@ class _RecentActivity extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             )
           else
-            for (final entry in entries.take(4)) _entryRow(context, entry),
+            for (final entry in entries.take(4)) ...[
+              if (entry != entries.first) const SizedBox(height: 8),
+              _entryRow(context, entry),
+            ],
         ],
       ),
     );
@@ -377,7 +380,7 @@ class _RecentActivity extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    podcast?.title ?? 'Standalone episode',
+                    libraryEpisodeTitle(entry),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -388,7 +391,9 @@ class _RecentActivity extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${entry.episode.title} • ${entry.episode.duration}',
+                    podcast == null || podcast.id == 0
+                        ? entry.episode.duration
+                        : '${podcast.title} • ${entry.episode.duration}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -655,7 +660,9 @@ class _RecentlyDownloaded extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '${d.podcast.title} • ${d.episode.duration}',
+                                  d.podcast.id == 0
+                                      ? d.episode.duration
+                                      : '${d.podcast.title} • ${d.episode.duration}',
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: AppColors.textTertiary,

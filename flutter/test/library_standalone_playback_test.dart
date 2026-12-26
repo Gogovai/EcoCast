@@ -23,7 +23,8 @@ void main() {
     );
     final podcast = podcastForLibraryEntry(entry);
     expect(podcast.id, 0);
-    expect(podcast.title, 'Standalone episode');
+    expect(podcast.title, episode.title);
+    expect(libraryEpisodeTitle(entry), episode.title);
     expect(podcast.isLive, isFalse);
   });
 
