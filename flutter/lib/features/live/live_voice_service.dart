@@ -1151,6 +1151,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
             ? _audioCaptureOptions(selected?.deviceId)
             : null,
       );
+      if (_disposed || !identical(room, _room)) return;
       final published = _localAudioPublished(room, state.canPublish);
       state = state.copyWith(
         micEnabled: published,
@@ -1159,6 +1160,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       );
     } catch (e) {
       _log('setMicrophoneEnabled($enabled) failed: $e');
+      if (_disposed || !identical(room, _room)) return;
       final published = _localAudioPublished(room, state.canPublish);
       state = state.copyWith(
         micEnabled: published,

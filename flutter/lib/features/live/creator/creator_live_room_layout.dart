@@ -210,7 +210,7 @@ class _CreatorLiveRoomLayoutState extends ConsumerState<CreatorLiveRoomLayout> {
                         if (!compactComposer)
                           ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxHeight: constraints.maxHeight * (scripture == null ? 0.43 : 0.39),
+                              maxHeight: constraints.maxHeight * 0.43,
                             ),
                             child: SingleChildScrollView(
                               primary: false,
@@ -1094,6 +1094,7 @@ class _StageGridCard extends StatelessWidget {
     }
 
     // Empty seats — all say "Call in", no red styling until someone joins
+    // Preserve access to every seat on short desktop screens.
     final emptyCount = 10 - cells.length;
     for (var i = 0; i < emptyCount; i++) {
       cells.add(_StageSeat(isEmpty: true, name: 'Call in', onTap: onCallInTap));
@@ -1116,7 +1117,7 @@ class _StageGridCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            '${speakers.length + 1} voices in conversation',
+            '${speakers.length + 1} ${speakers.isEmpty ? 'voice' : 'voices'} in conversation',
             style: const TextStyle(
               fontFamily: CR.font,
               fontSize: 11,
@@ -1125,19 +1126,30 @@ class _StageGridCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: CR.sp1),
-          GridView.builder(
-            shrinkWrap: true,
-            primary: false,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 5,
-              crossAxisSpacing: 4,
-              mainAxisSpacing: 6,
-              mainAxisExtent: 60,
+          if (MediaQuery.sizeOf(context).height < 680)
+            SizedBox(
+              height: 60,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: cells.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 4),
+                itemBuilder: (_, i) => SizedBox(width: 82, child: cells[i]),
+              ),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              primary: false,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 5,
+                crossAxisSpacing: 4,
+                mainAxisSpacing: 6,
+                mainAxisExtent: 60,
+              ),
+              itemCount: cells.length,
+              itemBuilder: (_, i) => cells[i],
             ),
-            itemCount: cells.length,
-            itemBuilder: (_, i) => cells[i],
-          ),
         ],
       ),
     );

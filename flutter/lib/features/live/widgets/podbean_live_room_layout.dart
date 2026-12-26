@@ -714,7 +714,7 @@ class _MobileRoom extends StatelessWidget {
 }
 
 // ── Desktop Room ───────────────────────────────────────────────────────────
-class _DesktopRoom extends StatelessWidget {
+class _DesktopRoom extends ConsumerWidget {
   const _DesktopRoom({
     required this.room,
     required this.stats,
@@ -764,7 +764,8 @@ class _DesktopRoom extends StatelessWidget {
   final bool showStats;
   final VoidCallback onToggleStats;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sharing = ref.watch(scriptureBroadcastProvider.select((verse) => verse != null));
     final composerRole = isHost
         ? CommentAuthorRole.host
         : (stage?.status == StageStatus.speaker
@@ -798,7 +799,11 @@ class _DesktopRoom extends StatelessWidget {
                               _LiveStageHeader(speakers: speakers),
                               const SizedBox(height: 10),
                               if (speakers != null)
-                                _SpeakerGrid(speakers: speakers!, slots: 10)
+                                _SpeakerGrid(
+                                  speakers: speakers!,
+                                  slots: 10,
+                                  compact: sharing && MediaQuery.sizeOf(context).height < 750,
+                                )
                               else
                                 const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 8),
