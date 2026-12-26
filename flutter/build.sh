@@ -54,3 +54,6 @@ fi
 flutter build web --release \
   --no-tree-shake-icons \
   "${DEFINES[@]}"
+
+mkdir -p build/web/.well-known
+cp web/.well-known/assetlinks.json build/web/.well-known/assetlinks.json
