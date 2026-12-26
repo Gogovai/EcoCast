@@ -131,12 +131,15 @@ class SupabaseProfileRepository implements ProfileRepository {
     final handle = username.replaceFirst('@', '').trim();
     if (handle.isEmpty) throw StateError('profile_not_found');
     // Public identity is read from profiles, not the owner-only users table.
-    final user = await _client
-        .from('profiles')
-        .select(
-          'id,display_name,username,bio,avatar_url,cover_url,website,country,created_at',
-        )
-        .ilike('username', handle)
+    final byId = RegExp(
+      r'^~[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$',
+    ).hasMatch(handle);
+    final profiles = _client.from('profiles').select(
+      'id,display_name,username,bio,avatar_url,cover_url,website,country,created_at',
+    );
+    final user = await (byId
+            ? profiles.eq('id', handle.substring(1))
+            : profiles.ilike('username', handle))
         .maybeSingle();
     if (user == null) throw StateError('profile_not_found');
 
@@ -202,7 +205,7 @@ class SupabaseProfileRepository implements ProfileRepository {
     return ProfileView(
       userId: userId,
       displayName: user['display_name'] as String? ?? 'EcoCast member',
-      username: user['username'] as String? ?? handle,
+      username: user['username'] as String? ?? (byId ? '' : handle),
       avatarUrl: photoUrlOrId(user['avatar_url'] as String? ?? ''),
       coverUrl: photoUrlOrId(user['cover_url'] as String? ?? ''),
       bio: user['bio'] as String? ?? '',

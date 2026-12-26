@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import '../widgets/brand_logo.dart';
 import 'package:ecocast/features/live/widgets/live_identity.dart';
 
@@ -177,7 +178,6 @@ class DiscoverScreen extends ConsumerWidget {
                     child: _EpisodesGrid(
                       title: 'Recently played',
                       items: recent,
-                      maxItems: 5,
                     ),
                   ),
                 if (creatorMode
@@ -398,7 +398,7 @@ class _Header extends ConsumerWidget {
                 icon: Icons.graphic_eq_rounded,
                 onTap: () => context.push(AppRoutes.live),
               ),
-              for (final category in categories.take(8)) ...[
+              for (final category in categories) ...[
                 const SizedBox(width: 8),
                 _Chip(
                   label: category.name,
@@ -567,6 +567,45 @@ class _Hero extends StatelessWidget {
   );
 }
 
+/// Keep cards at their natural height. Long creator rows build on demand.
+class DiscoverShelf extends StatelessWidget {
+  const DiscoverShelf({
+    super.key,
+    required this.children,
+    this.spacing = 14,
+    this.height,
+  });
+
+  final List<Widget> children;
+  final double spacing;
+  final double? height;
+
+  @override
+  Widget build(BuildContext context) {
+    final behavior = ScrollConfiguration.of(context);
+    return ScrollConfiguration(
+      behavior: behavior.copyWith(
+        dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+      ),
+      child: height != null
+          ? DiscoveryRail(height: height!, spacing: spacing, children: children)
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < children.length; i++) ...[
+                    if (i > 0) SizedBox(width: spacing),
+                    children[i],
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+}
+
 class _LiveRoomsGrid extends ConsumerWidget {
   const _LiveRoomsGrid({required this.rooms});
 
@@ -587,9 +626,8 @@ class _LiveRoomsGrid extends ConsumerWidget {
             final width = DiscoveryGridMetrics.cardWidthFor(
               constraints.maxWidth,
             );
-            return DiscoveryGrid(
+            return DiscoverShelf(
               spacing: gap,
-              runSpacing: 18,
               children: rooms.map((room) {
                 return LiveRoomCard(
                   room: room,
@@ -651,9 +689,8 @@ class _PodcastsGrid extends StatelessWidget {
           builder: (context, constraints) {
             const gap = 14.0;
             final width = _discoveryCardWidth(constraints.maxWidth);
-            return DiscoveryGrid(
+            return DiscoverShelf(
               spacing: gap,
-              runSpacing: 18,
               children: items
                   .map(
                     (p) => PodcastCard(
@@ -678,25 +715,19 @@ class _EpisodesGrid extends ConsumerWidget {
   const _EpisodesGrid({
     required this.title,
     required this.items,
-    this.maxItems,
   });
 
   final String title;
   final List<ContinueEntry> items;
-  final int? maxItems;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final displayItems = maxItems != null
-        ? items.take(maxItems!).toList()
-        : items;
-
     return Column(
       children: [
         DiscoverySectionHeader(title: title),
         LayoutBuilder(
-          builder: (context, constraints) => DiscoveryGrid(
-            children: displayItems
+          builder: (context, constraints) => DiscoverShelf(
+            children: items
                 .map(
                   (e) => EpisodeCard(
                     episode: e.episode,
@@ -745,8 +776,8 @@ class _NewEpisodesGrid extends ConsumerWidget {
           children: [
             const DiscoverySectionHeader(title: 'New episodes'),
             LayoutBuilder(
-              builder: (context, constraints) => DiscoveryGrid(
-                children: entries.take(10).map((entry) {
+              builder: (context, constraints) => DiscoverShelf(
+                children: entries.map((entry) {
                   final episodeArtwork = entry.episode.artworkUrl;
                   return DiscoveryCard(
                     coverUrl:
@@ -809,12 +840,17 @@ Future<Set<String>> _readFollows(String? viewer, List<Creator> creators) async {
       .toSet();
   final client = SupabaseConfig.tryResolveClient();
   if (viewer == null || client == null || ids.isEmpty) return {};
-  final rows = await client
-      .from('user_follows')
-      .select('following_id')
-      .eq('follower_id', viewer)
-      .inFilter('following_id', ids.toList());
-  return rows.map((r) => r['following_id'] as String).toSet();
+  final following = <String>{};
+  final keys = ids.toList();
+  for (var start = 0; start < keys.length; start += 80) {
+    final rows = await client
+        .from('user_follows')
+        .select('following_id')
+        .eq('follower_id', viewer)
+        .inFilter('following_id', keys.skip(start).take(80).toList());
+    following.addAll(rows.map((r) => r['following_id'] as String));
+  }
+  return following;
 }
 
 class _CreatorsGrid extends ConsumerWidget {
@@ -879,13 +915,15 @@ class _CreatorsGrid extends ConsumerWidget {
                   key: ValueKey((viewer, c.userId, c.handle)),
                   creator: c,
                   width: width,
-                  onOpen: normalizeHandle(c.handle).isEmpty
+                  onOpen: normalizeHandle(c.handle).isEmpty && c.userId.isEmpty
                       ? null
                       : () async {
                           await context.push(
                             AppRoutes.publicProfile.replaceFirst(
                               ':username',
-                              Uri.encodeComponent(normalizeHandle(c.handle)),
+                              normalizeHandle(c.handle).isEmpty
+                                  ? '~${c.userId}'
+                                  : Uri.encodeComponent(normalizeHandle(c.handle)),
                             ),
                           );
                           if (context.mounted)
@@ -893,20 +931,10 @@ class _CreatorsGrid extends ConsumerWidget {
                         },
                 ),
             ];
-            if (showAll)
-              return Padding(padding: const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing: gap, runSpacing: 18, children: tiles));
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var i = 0; i < tiles.length; i++) ...[
-                    if (i > 0) SizedBox(width: gap),
-                    tiles[i],
-                  ],
-                ],
-              ),
+            return DiscoverShelf(
+              spacing: gap,
+              height: 146 + MediaQuery.textScalerOf(context).scale(56),
+              children: tiles,
             );
           },
         ),
@@ -1006,7 +1034,7 @@ class _CategoriesGrid extends StatelessWidget {
       children: [
         const DiscoverySectionHeader(title: 'Browse categories'),
         LayoutBuilder(
-          builder: (context, constraints) => DiscoveryGrid(
+          builder: (context, constraints) => DiscoverShelf(
             children: items
                 .map(
                   (c) => SizedBox.square(
