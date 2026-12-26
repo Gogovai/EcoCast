@@ -148,7 +148,12 @@ class LiveVoiceState {
     required bool failedAttempt,
   }) {
     if (closing || status == LiveVoiceStatus.connecting) return false;
-    if (status == LiveVoiceStatus.connected) return false;
+    if (status == LiveVoiceStatus.connected) {
+      // A listener join can throw before replacing an earlier room's state.
+      // Keep recovery available unless there is evidence of active audio.
+      return !host && failedAttempt && !needsAudioUnlock &&
+          !localAudioPublished && !remoteAudioPlaying;
+    }
     if (microphoneBlocked) return true;
     if (localAudioPublished || remoteAudioPlaying) return false;
     if (host && retryPending) return false;

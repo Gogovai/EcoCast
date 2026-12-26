@@ -26,30 +26,87 @@ class _SamplePlayerNotifier extends PlayerNotifier {
   PlayerState build() => const PlayerState(
     podcast: _samplePodcast,
     episode: Episode(
-      number: 1, title: 'A sample episode', duration: '3 min', date: '',
-      plays: '0', description: 'A description from the uploader.',
+      number: 1,
+      title: 'A sample episode',
+      duration: '3 min',
+      date: '',
+      plays: '0',
+      description: 'A description from the uploader.',
     ),
   );
+
+  void changeNotes(String? notes) {
+    state = PlayerState(
+      podcast: _samplePodcast,
+      episode: Episode(
+        number: 2,
+        title: 'Another episode',
+        duration: '3 min',
+        date: '',
+        plays: '0',
+        description: notes,
+      ),
+    );
+  }
 
   @override
   void stop() => state = const PlayerState();
 }
 
 void main() {
-  testWidgets('player orders episode title, description and creator', (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [playerProvider.overrideWith(_SamplePlayerNotifier.new)],
-      child: const MaterialApp(home: PlayerScreen()),
-    ));
+  testWidgets('player orders episode title, description and creator', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [playerProvider.overrideWith(_SamplePlayerNotifier.new)],
+        child: const MaterialApp(home: PlayerScreen()),
+      ),
+    );
     final title = find.text('A sample episode');
     final notes = find.text('A description from the uploader.');
     final creator = find.text('Creator');
     expect(find.text('Standalone episode'), findsNothing);
     expect(tester.getTopLeft(title).dy, lessThan(tester.getTopLeft(notes).dy));
-    expect(tester.getTopLeft(notes).dy, lessThan(tester.getTopLeft(creator).dy));
+    expect(
+      tester.getTopLeft(notes).dy,
+      lessThan(tester.getTopLeft(creator).dy),
+    );
   });
 
-  testWidgets('X closes mini player without opening full player', (tester) async {
+  testWidgets('long notes expand and missing notes leave no subtitle', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [playerProvider.overrideWith(_SamplePlayerNotifier.new)],
+    );
+    addTearDown(container.dispose);
+    final notifier =
+        container.read(playerProvider.notifier) as _SamplePlayerNotifier;
+    const longNotes = 'First line\nSecond line\nThird line\nFourth line';
+    notifier.changeNotes(longNotes);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: PlayerScreen()),
+      ),
+    );
+    expect(tester.widget<Text>(find.text(longNotes)).maxLines, 3);
+    await tester.ensureVisible(find.text('Read more'));
+    await tester.tap(find.text('Read more'));
+    await tester.pump();
+    expect(tester.widget<Text>(find.text(longNotes)).maxLines, isNull);
+    expect(find.text('Show less'), findsOneWidget);
+    notifier.changeNotes(null);
+    await tester.pump();
+    expect(find.text('Standalone episode'), findsNothing);
+    expect(find.text('Show less'), findsNothing);
+    expect(find.text('Creator'), findsOneWidget);
+  });
+
+  testWidgets('X closes mini player without opening full player', (
+    tester,
+  ) async {
     var opened = false;
     await tester.pumpWidget(
       ProviderScope(
