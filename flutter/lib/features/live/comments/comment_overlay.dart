@@ -60,7 +60,7 @@ class LiveCommentOverlay extends ConsumerStatefulWidget {
 }
 
 class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
-  final GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
+  GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
   final ScrollController _scrollController = ScrollController();
   final List<LiveComment> _displayedComments = [];
 
@@ -95,6 +95,21 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
 
     // Comments persist — no auto-cleanup timer.
     // Listeners scroll up to see history; newest always at bottom.
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveCommentOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.roomId == widget.roomId) return;
+    _listKey = GlobalKey<AnimatedListState>();
+    _displayedComments.clear();
+    _renderedKeys.clear();
+    _lastPresenceEvent = null;
+    if (widget.manageSubscription) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _commentNotifier.startListening(widget.roomId);
+      });
+    }
   }
 
   @override
@@ -133,6 +148,8 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
     // delivered by the telemetry stream below, so the two sources never
     // double-announce the same listener.
     for (final comment in state.comments) {
+      // The previous room can still be in the provider on the first frame.
+      if (comment.roomId != widget.roomId) continue;
       if (_renderedKeys.add(comment.feedKey)) {
         if (comment.isJoin) continue;
         _insertEntry(comment);
@@ -197,7 +214,7 @@ class _LiveCommentOverlayState extends ConsumerState<LiveCommentOverlay> {
       mainAxisSize: MainAxisSize.min,
       children: [
         // ── Pinned comment banner (if any) ───────────────────────
-        if (state.pinnedComment != null)
+        if (state.pinnedComment?.roomId == widget.roomId)
           PinnedCommentBanner(
             comment: state.pinnedComment!,
             onUnpin: widget.isHost

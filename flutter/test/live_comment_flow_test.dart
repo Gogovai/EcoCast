@@ -185,6 +185,21 @@ ProviderContainer _containerFor(_ServerEchoCommentRepository repo) {
 }
 
 void main() {
+  testWidgets('opening a room never copies the previous room feed', (tester) async {
+    final repo = _ServerEchoCommentRepository();
+    final container = _containerFor(repo);
+    container.read(liveCommentProvider.notifier).startListening(6);
+    await _send(container, text: 'Prior room only');
+    await tester.idle();
+    expect(container.read(liveCommentProvider).comments, isNotEmpty);
+    await _pumpOverlay(tester, container);
+    await _settle(tester);
+    expect(find.textContaining('Prior room only'), findsNothing);
+    await _send(container, text: 'Current room only');
+    await _settle(tester);
+    expect(find.textContaining('Current room only'), findsOneWidget);
+  });
+
   test('an old send failure leaves a new room send in progress', () async {
     final repo = _ServerEchoCommentRepository();
     final container = ProviderContainer(
