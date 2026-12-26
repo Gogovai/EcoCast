@@ -122,11 +122,12 @@ class DiscoverScreen extends ConsumerWidget {
                   ),
                 if (!creatorMode && live.isNotEmpty)
                   SliverToBoxAdapter(child: _LiveRoomsGrid(rooms: live)),
-                if (!creatorMode && recommended.isNotEmpty)
+                if (!creatorMode && (recommended.isNotEmpty || (newEpisodes.value?.isNotEmpty ?? false)))
                   SliverToBoxAdapter(
                     child: _PodcastsGrid(
                       title: 'For you',
                       items: recommended,
+                      picks: episodePicks(newEpisodes.value ?? const [], recommended, recent),
                       onSeeAll: () =>
                           context.push(AppRoutes.search, extra: 'For you'),
                     ),
@@ -671,19 +672,37 @@ class _LiveRoomsGrid extends ConsumerWidget {
   }
 }
 
-class _PodcastsGrid extends StatelessWidget {
+List<NewEpisodeEntry> episodePicks(List<NewEpisodeEntry> entries,
+    List<Podcast> shows, List<ContinueEntry> history) {
+  final showIds = shows.map((s) => s.id).where((id) => id > 0).toSet();
+  final played = history.map((e) => e.episode.id).toSet();
+  final creators = history.map((e) => e.podcast?.creatorId).whereType<String>().where((id) => id.isNotEmpty).toSet();
+  int rank(NewEpisodeEntry e) =>
+      (played.contains(e.episode.id) ? -4 : 0) +
+      (showIds.contains(e.podcast.id) ? 2 : 0) +
+      (creators.contains(e.podcast.creatorId) ? 1 : 0);
+  final ranked = entries.indexed.toList()..sort((a,b) {
+    final order = rank(b.$2).compareTo(rank(a.$2));
+    return order == 0 ? a.$1.compareTo(b.$1) : order;
+  });
+  return ranked.take(6).map((pair) => pair.$2).toList();
+}
+
+class _PodcastsGrid extends ConsumerWidget {
   const _PodcastsGrid({
     required this.title,
     required this.items,
     this.onSeeAll,
+    this.picks = const [],
   });
 
   final String title;
   final List<Podcast> items;
+  final List<NewEpisodeEntry> picks;
   final VoidCallback? onSeeAll;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -694,17 +713,17 @@ class _PodcastsGrid extends StatelessWidget {
             final width = _discoveryCardWidth(constraints.maxWidth);
             return DiscoverShelf(
               spacing: gap,
-              children: items
-                  .map(
-                    (p) => PodcastCard(
-                      podcast: p,
+              children: [
+                for (int i = 0; i < items.length || i < picks.length; i++) ...[
+                  if (i < items.length)
+                    PodcastCard(podcast: items[i], width: width,
+                      onTap: () => context.push(AppRoutes.podcast.replaceFirst(':id', '${items[i].id}'))),
+                  if (i < picks.length)
+                    EpisodeCard(episode: picks[i].episode, podcast: picks[i].podcast,
                       width: width,
-                      onTap: () => context.push(
-                        AppRoutes.podcast.replaceFirst(':id', '${p.id}'),
-                      ),
-                    ),
-                  )
-                  .toList(),
+                      onTap: () => playEpisodeAndOpen(context,ref,picks[i].podcast,picks[i].episode)),
+                ],
+              ],
             );
           },
         ),

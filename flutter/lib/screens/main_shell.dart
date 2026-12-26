@@ -1,4 +1,5 @@
 import '../repositories/authentication_repository.dart';
+import '../core/services/android_updates.dart';
 import 'discover_shortcut_stub.dart'
     if (dart.library.js_interop) 'discover_shortcut_web.dart';
 
@@ -66,6 +67,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      checkAndroidUpdate(context);
       _initNotifications();
     });
   }

@@ -502,10 +502,49 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
   }
 
+  bool _advancing = false;
+
+  Future<void> nextEpisode() async {
+    final podcast = state.podcast;
+    final current = state.episode;
+    if (_advancing || podcast == null || current == null || state.isPlayingAd) return;
+    _advancing = true;
+    final generation = _playbackGeneration;
+    try {
+      final repo = ref.read(podcastRepositoryProvider);
+      if (podcast.id > 0) {
+        final show = await repo.getEpisodes(podcast.id).catchError((_) => <Episode>[]);
+        if (!_isCurrentPlayback(generation)) return;
+        final index = show.indexWhere((e) => e.id == current.id);
+        for (final item in show.skip(index + 1)) {
+          if (canAdvanceTo(current,item)) {
+            await start(podcast,item);
+            return;
+          }
+        }
+      }
+      final feed = await repo.getNewEpisodes(limit: 30);
+      if (!_isCurrentPlayback(generation)) return;
+      final index = feed.indexWhere((e) => e.episode.id == current.id);
+      for (var i = 1; i <= feed.length; i++) {
+        final item = feed[(index + i) % feed.length];
+        if (canAdvanceTo(current,item.episode)) {
+          await start(item.podcast,item.episode);
+          return;
+        }
+      }
+      if (ref.mounted) state = state.copyWith(error: 'No other episodes available.');
+    } catch (_) {
+      if (_isCurrentPlayback(generation)) state = state.copyWith(error: 'Unable to play the next episode.');
+    } finally {
+      _advancing = false;
+    }
+  }
+
   void skipForward() {
     final next = state.positionSeconds + 15;
-    final max = state.durationSeconds;
-    final seconds = next > max ? max : next;
+    final max = state.engineDurationSeconds ?? state.durationSeconds;
+    final seconds = max > 0 && next > max ? max : next;
     state = state.copyWith(positionSeconds: seconds);
     _recordEngagement('seek_forward');
     if (_engineActive) {
@@ -1125,3 +1164,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Duration _durationOf(Episode? episode) =>
       Duration(seconds: state.durationSeconds);
 }
+
+bool canAdvanceTo(Episode current, Episode candidate) =>
+    candidate.id != null && candidate.id != current.id &&
+    !candidate.isPremium && (candidate.audioUrl?.trim().isNotEmpty ?? false);

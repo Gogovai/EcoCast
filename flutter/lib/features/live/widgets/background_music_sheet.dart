@@ -1,9 +1,8 @@
-import '../../../core/widgets/skeleton.dart';
+
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_config.dart';
 import '../../../core/theme/app_colors.dart'
@@ -37,6 +36,7 @@ class BackgroundMusicSheet extends ConsumerStatefulWidget {
 
 class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
   double? _volume;
+  int _percent = 0;
   bool _isUploading = false;
 
   String? _customTrackName;
@@ -51,43 +51,13 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
         acceptedTypeGroups: const [liveMusicFileTypes],
       );
       if (file == null || !mounted) return;
-      if (await file.length() > liveMusicMaxBytes) {
-        throw StateError('Audio file is too large. Maximum size is 25 MB.');
-      }
-
-      final bytes = await file.readAsBytes();
-      if (!mounted) return;
-      if (bytes.isEmpty) {
-        throw StateError(
-          'The selected audio file is empty. Please choose a different file.',
-        );
-      }
-      if (bytes.length > liveMusicMaxBytes) {
-        throw StateError('Audio file is too large. Maximum size is 25 MB.');
-      }
-
       final client = SupabaseConfig.tryResolveClient();
-      if (client == null) {
-        throw StateError(
-          'Uploads are unavailable right now. Check your connection and try again.',
-        );
-      }
-      final userId = client.auth.currentUser?.id;
-      if (userId == null) {
-        throw StateError('Sign in to upload background music.');
-      }
-
-      final extension = _extensionOf(file.name);
-      final path =
-          '$userId/bg-music/${DateTime.now().millisecondsSinceEpoch}.$extension';
-      await client.storage
-          .from('audio')
-          .uploadBinary(
-            path,
-            bytes,
-            fileOptions: FileOptions(contentType: _contentTypeFor(extension)),
-          );
-      final url = client.storage.from('audio').getPublicUrl(path);
+      if (client == null) throw StateError('No connection.');
+      final hostController = ref.read(liveHostProvider.notifier);
+      final id = hostController.activeRoomId;
+      final url = await uploadLiveTrack(client,id,file,
+          () => mounted && hostController.activeRoomId == id && ref.read(liveHostProvider).host?.isLive == true,
+          (percent) => setState(() => _percent = percent));
       rememberLiveMusicName(url, file.name);
       if (!mounted) return;
       // The object is already uploaded; preserve its URL before asking the
@@ -138,28 +108,8 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
     }
   }
 
-  static String _extensionOf(String name) {
-    final dot = name.lastIndexOf('.');
-    if (dot < 0 || dot == name.length - 1) {
-      throw StateError('Choose an MP3, WAV, M4A, AAC or OGG audio file.');
-    }
-    final extension = name.substring(dot + 1).toLowerCase();
-    if (!const {'mp3', 'wav', 'm4a', 'aac', 'ogg'}.contains(extension)) {
-      throw StateError('Unsupported background audio file type: $extension');
-    }
-    return extension;
-  }
-
-  static String _contentTypeFor(String extension) => switch (extension) {
-    'mp3' => 'audio/mpeg',
-    'wav' => 'audio/wav',
-    'm4a' => 'audio/mp4',
-    'aac' => 'audio/aac',
-    'ogg' => 'audio/ogg',
-    _ => throw StateError('Unsupported background audio format: $extension'),
-  };
-
   String _friendlyError(Object error) {
+    if(error is FormatException && error.message.startsWith('Select audio')) return 'Choose an audio file up to 500 MB.';
     debugPrint('[live_room] action failed: $error');
     return 'Something went wrong. Please try again.';
   }
@@ -443,11 +393,7 @@ class _BackgroundMusicSheetState extends ConsumerState<BackgroundMusicSheet> {
                             borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                           child: _isUploading
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: SkeletonBusy(),
-                                )
+                              ? Text('$_percent%', style: const TextStyle(fontSize:11))
                               : const Icon(
                                   Icons.upload_rounded,
                                   size: 15,

@@ -12,6 +12,7 @@ import logging
 import math
 import os
 import tempfile
+import re
 import time
 from collections.abc import AsyncIterator
 from contextlib import aclosing
@@ -30,7 +31,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("ecocast-background-audio")
 server = AgentServer()
 
-MAX_TRACK_BYTES = 25 * 1024 * 1024
+MAX_TRACK_BYTES = 500 * 1024 * 1024
+PART_BYTES = 5 * 1024 * 1024
 ALLOWED_SUPABASE_HOST = "rxhtbajuimtfnjbqhfji.supabase.co"
 ALLOWED_EXTENSIONS = {".mp3", ".wav", ".m4a", ".aac", ".ogg"}
 ALLOWED_CONTENT_TYPES = {
@@ -162,8 +164,24 @@ def _is_allowed_audio_url(value: Any) -> bool:
 
 
 def _can_reuse_audio_file(requested_url: str, current_url: str, path: str | None) -> bool:
-    """Avoid downloading a 25 MB track again on pause/resume or repeat play."""
+    """Avoid downloading a cached track again on pause/resume or repeat play."""
     return requested_url == current_url and bool(path) and os.path.isfile(path)
+
+
+def _parts(url: str):
+    """Derive sibling keys locally. Never fetch alternate hosts or user manifests."""
+    match = re.fullmatch(
+        r"(https://rxhtbajuimtfnjbqhfji[.]supabase[.]co/storage/v1/object/public/audio/"
+        r"[a-f0-9-]{36}/bg-music/[1-9][0-9]{0,14}/[a-f0-9-]{36}_)([1-9][0-9]{0,8})_0([.](?:mp3|aac|ogg|wav|m4a))", url)
+    if not match:
+        yield url, None
+        return
+    base, size, ext = match.groups()
+    total = int(size)
+    if total > MAX_TRACK_BYTES:
+        raise ValueError("Track exceeds 500 MB")
+    for i, offset in enumerate(range(0, total, PART_BYTES)):
+        yield f"{base}{size}_{i}{ext}", min(PART_BYTES, total - offset)
 
 
 async def _download_audio(url: str) -> str:
@@ -177,26 +195,30 @@ async def _download_audio(url: str) -> str:
         # Open the descriptor before any network I/O so every error path closes it.
         with os.fdopen(fd, "wb") as output:
             async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
-                async with client.stream("GET", url) as response:
-                    if 300 <= response.status_code < 400:
-                        raise ValueError("Audio storage redirects are not allowed.")
-                    response.raise_for_status()
-                    content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-                    if content_type and content_type not in ALLOWED_CONTENT_TYPES:
-                        raise ValueError("The selected file is not a supported audio type.")
-                    declared_length = response.headers.get("content-length")
-                    if declared_length:
-                        try:
-                            declared_size = int(declared_length)
-                        except ValueError as error:
-                            raise ValueError("Invalid audio content length.") from error
-                        if declared_size > MAX_TRACK_BYTES:
-                            raise ValueError("Background audio exceeds the 25 MB limit.")
-                    async for chunk in response.aiter_bytes():
-                        total += len(chunk)
-                        if total > MAX_TRACK_BYTES:
-                            raise ValueError("Background audio exceeds the 25 MB limit.")
-                        output.write(chunk)
+                for part_url, expected in _parts(url):
+                    before = total
+                    async with client.stream("GET", part_url) as response:
+                        if 300 <= response.status_code < 400:
+                            raise ValueError("Audio storage redirects are not allowed.")
+                        response.raise_for_status()
+                        content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                        if content_type and content_type not in ALLOWED_CONTENT_TYPES:
+                            raise ValueError("The selected file is not a supported audio type.")
+                        declared_length = response.headers.get("content-length")
+                        if declared_length:
+                            try:
+                                declared_size = int(declared_length)
+                            except ValueError as error:
+                                raise ValueError("Invalid audio content length.") from error
+                            if declared_size > MAX_TRACK_BYTES - total:
+                                raise ValueError("Background audio exceeds the 500 MB limit.")
+                        async for chunk in response.aiter_bytes():
+                            total += len(chunk)
+                            if total > MAX_TRACK_BYTES or (expected is not None and total - before > expected):
+                                raise ValueError("Background audio exceeds the 500 MB limit.")
+                            output.write(chunk)
+                    if expected is not None and total - before != expected:
+                        raise ValueError("Incomplete music upload")
         if total == 0:
             raise ValueError("The selected audio file is empty.")
         return path

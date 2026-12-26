@@ -22,6 +22,18 @@ const _samplePodcast = Podcast(
 );
 
 class _SamplePlayerNotifier extends PlayerNotifier {
+  int nextCalls = 0;
+  int seekCalls = 0;
+  @override
+  Future<void> nextEpisode() async {
+    nextCalls++;
+  }
+
+  @override
+  void skipForward() {
+    seekCalls++;
+  }
+
   @override
   PlayerState build() => const PlayerState(
     podcast: _samplePodcast,
@@ -54,6 +66,32 @@ class _SamplePlayerNotifier extends PlayerNotifier {
 }
 
 void main() {
+  testWidgets('next taps advance and holds seek without opening the player', (
+    tester,
+  ) async {
+    final notifier = _SamplePlayerNotifier();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [playerProvider.overrideWith(() => notifier)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MiniPlayer(
+              onOpen: () => fail('opened'),
+              onClose: () => fail('closed'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final next = find.byIcon(Icons.skip_next_rounded);
+    await tester.tap(next);
+    expect(notifier.nextCalls, 1);
+    expect(notifier.seekCalls, 0);
+    await tester.longPress(next);
+    expect(notifier.nextCalls, 1);
+    expect(notifier.seekCalls, 1);
+  });
+
   testWidgets('player orders episode title, description and creator', (
     tester,
   ) async {

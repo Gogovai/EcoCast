@@ -9,7 +9,6 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_config.dart';
 import '../../../core/widgets/avatar.dart';
@@ -59,6 +58,7 @@ class _LiveRoomSettingsScreenState
   String? _backdropName;
 
   // Background music state
+  int _percent = 0;
   bool _musicUploading = false;
   String? _musicName;
   String? _pendingUploadedMusicUrl;
@@ -141,48 +141,13 @@ class _LiveRoomSettingsScreenState
       );
       if (file == null) return;
       if (!mounted) return;
-      if (await file.length() > liveMusicMaxBytes) {
-        throw StateError('Audio file is too large. Maximum 25 MB.');
-      }
-      final bytes = await file.readAsBytes();
-      if (!mounted) return;
-      if (bytes.isEmpty)
-        throw StateError('The selected background music file is empty.');
-      if (bytes.length > liveMusicMaxBytes) {
-        throw StateError('Audio file is too large. Maximum 25 MB.');
-      }
       final client = SupabaseConfig.tryResolveClient();
-      if (client == null)
-        throw StateError('Uploads unavailable — check connection.');
-      final userId = client.auth.currentUser?.id;
-      if (userId == null) throw StateError('Sign in to upload music.');
-
-      final dot = file.name.lastIndexOf('.');
-      if (dot < 0 || dot == file.name.length - 1) {
-        throw StateError('Choose an MP3, WAV, M4A, AAC or OGG audio file.');
-      }
-      final ext = file.name.substring(dot + 1).toLowerCase();
-      if (!const {'mp3', 'wav', 'm4a', 'aac', 'ogg'}.contains(ext)) {
-        throw StateError('Unsupported background audio file type: $ext');
-      }
-      final contentType = switch (ext) {
-        'mp3' => 'audio/mpeg',
-        'wav' => 'audio/wav',
-        'm4a' => 'audio/mp4',
-        'aac' => 'audio/aac',
-        'ogg' => 'audio/ogg',
-        _ => throw StateError('Unsupported background audio format: $ext'),
-      };
-      final path =
-          '$userId/bg-music/${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await client.storage
-          .from('audio')
-          .uploadBinary(
-            path,
-            bytes,
-            fileOptions: FileOptions(contentType: contentType),
-          );
-      final url = client.storage.from('audio').getPublicUrl(path);
+      if (client == null) throw StateError('No connection.');
+      final hostController = ref.read(liveHostProvider.notifier);
+      final id = hostController.activeRoomId;
+      final url = await uploadLiveTrack(client,id,file,
+          () => mounted && hostController.activeRoomId == id && ref.read(liveHostProvider).host?.isLive == true,
+          (percent) => setState(() => _percent = percent));
       rememberLiveMusicName(url, file.name);
       if (!mounted) return;
       // A successful upload must not be discarded if the independent
@@ -1021,7 +986,7 @@ class _LiveRoomSettingsScreenState
                                                   _musicUploading
                                                       ? (_pendingUploadedMusicUrl ==
                                                                 null
-                                                            ? 'Uploading…'
+                                                            ? '$_percent%'
                                                             : 'Starting playback…')
                                                       : audioUrl == null
                                                       ? 'Choose track'

@@ -377,3 +377,18 @@ class DecodePacketTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TrackPartTests(unittest.TestCase):
+    def test_segment_boundaries(self):
+        from agent import _parts, PART_BYTES, MAX_TRACK_BYTES
+        base = ('https://rxhtbajuimtfnjbqhfji.supabase.co/storage/v1/object/public/audio/'
+                '12345678-1234-1234-1234-123456789abc/bg-music/456/'
+                '12345678-1234-1234-1234-123456789abc_')
+        for size in (1, PART_BYTES, PART_BYTES+1, 78*1024*1024, MAX_TRACK_BYTES):
+            parts = list(_parts(f'{base}{size}_0.mp3'))
+            self.assertEqual(sum(n for _, n in parts), size)
+            self.assertLessEqual(len(parts), 100)
+            self.assertEqual(parts[-1][0], f'{base}{size}_{len(parts)-1}.mp3')
+        with self.assertRaises(ValueError):
+            list(_parts(f'{base}{MAX_TRACK_BYTES+1}_0.mp3'))
