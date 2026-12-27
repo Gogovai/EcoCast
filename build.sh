@@ -54,3 +54,6 @@ flutter build web --release \
 
 mkdir -p build/web/.well-known
 cp web/.well-known/assetlinks.json build/web/.well-known/assetlinks.json
+
+# Fail deployment if the signed installer is missing or changed.
+(cd build/web && sha256sum -c ../../android-release.sha256)
