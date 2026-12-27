@@ -89,8 +89,8 @@ class ProfileScreen extends ConsumerWidget {
                   showUniversalShare(
                     context,
                     content: ShareContent.creatorProfile(
-                      id: username,
-                      title: user!.displayName,
+                      id: user!.id,
+                      title: user.displayName,
                       thumbnailUrl: user.avatarUrl,
                       creatorName: user.displayName,
                       creatorHandle: username,

@@ -1,3 +1,4 @@
+import '../core/share/content_key.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -91,6 +92,9 @@ class SupabasePlaylistRepository implements PlaylistRepository {
         ? 0
         : ((row['playlist_items'] as List).first['count'] as num?)?.toInt() ??
             0;
+    if (row['is_public'] == true) {
+      ContentKey.remember('playlist', row['PublicId'], row['id']);
+    }
     return Playlist(
       id: (row['PublicId'] as num).toInt(),
       name: row['name'] as String? ?? 'Untitled',
@@ -142,7 +146,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   Future<List<PlaylistItem>> getPlaylistItems(int id) async {
     final playlistRow = await _client
         .from('playlists')
-        .select('"Id"')
+        .select('id')
         .eq('PublicId', id)
         .maybeSingle();
     if (playlistRow == null) return const [];
@@ -150,14 +154,16 @@ class SupabasePlaylistRepository implements PlaylistRepository {
         .from('playlist_items')
         .select(
           'position, '
-          'episodes("PublicId","EpisodeNumber","Title","Duration","AudioUrl",'
-          '"PodcastId", podcasts("PublicId","Title","CoverImageUrl"))',
+          'episodes("Id","PublicId","EpisodeNumber","Title","Duration","AudioUrl",'
+          '"PodcastId", podcasts("Id","PublicId","Title","CoverImageUrl"))',
         )
-        .eq('playlist_id', playlistRow['Id'])
+        .eq('playlist_id', playlistRow['id'])
         .order('position');
     return rows.map((row) {
       final episode = row['episodes'] as Map<String, dynamic>? ?? {};
       final podcast = episode['podcasts'] as Map<String, dynamic>? ?? {};
+      ContentKey.remember('episode', episode['PublicId'], episode['Id']);
+      ContentKey.remember('podcast', podcast['PublicId'], podcast['Id']);
       return PlaylistItem(
         episodeId: (episode['PublicId'] as num?)?.toInt() ?? 0,
         podcastId: (podcast['PublicId'] as num?)?.toInt() ?? 0,
@@ -248,7 +254,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   Future<void> addEpisode(int playlistId, int episodePublicId) async {
     final playlistRow = await _client
         .from('playlists')
-        .select('"Id"')
+        .select('id')
         .eq('PublicId', playlistId)
         .maybeSingle();
     final episodeRow = await _client
@@ -261,7 +267,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
     final last = await _client
         .from('playlist_items')
         .select('position')
-        .eq('playlist_id', playlistRow['Id'])
+        .eq('playlist_id', playlistRow['id'])
         .order('position', ascending: false)
         .limit(1)
         .maybeSingle();
@@ -269,7 +275,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
 
     await _client.from('playlist_items').upsert(
       {
-        'playlist_id': playlistRow['Id'],
+        'playlist_id': playlistRow['id'],
         'episode_id': episodeRow['Id'],
         'position': next,
       },
@@ -281,7 +287,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   Future<void> removeEpisode(int playlistId, int episodePublicId) async {
     final playlistRow = await _client
         .from('playlists')
-        .select('"Id"')
+        .select('id')
         .eq('PublicId', playlistId)
         .maybeSingle();
     final episodeRow = await _client
@@ -293,7 +299,7 @@ class SupabasePlaylistRepository implements PlaylistRepository {
     await _client
         .from('playlist_items')
         .delete()
-        .eq('playlist_id', playlistRow['Id'])
+        .eq('playlist_id', playlistRow['id'])
         .eq('episode_id', episodeRow['Id']);
   }
 
@@ -312,26 +318,26 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   Future<bool> toggleFollow(int playlistId) async {
     final playlistRow = await _client
         .from('playlists')
-        .select('"Id"')
+        .select('id')
         .eq('PublicId', playlistId)
         .maybeSingle();
     if (playlistRow == null) return false;
     final existing = await _client
         .from('playlist_followers')
         .select('playlist_id')
-        .eq('playlist_id', playlistRow['Id'])
+        .eq('playlist_id', playlistRow['id'])
         .eq('user_id', _userId)
         .maybeSingle();
     if (existing != null) {
       await _client
           .from('playlist_followers')
           .delete()
-          .eq('playlist_id', playlistRow['Id'])
+          .eq('playlist_id', playlistRow['id'])
           .eq('user_id', _userId);
       return false;
     }
     await _client.from('playlist_followers').insert({
-      'playlist_id': playlistRow['Id'],
+      'playlist_id': playlistRow['id'],
       'user_id': _userId,
     });
     return true;
@@ -341,14 +347,14 @@ class SupabasePlaylistRepository implements PlaylistRepository {
   Future<bool> isFollowing(int playlistId) async {
     final playlistRow = await _client
         .from('playlists')
-        .select('"Id"')
+        .select('id')
         .eq('PublicId', playlistId)
         .maybeSingle();
     if (playlistRow == null) return false;
     final row = await _client
         .from('playlist_followers')
         .select('playlist_id')
-        .eq('playlist_id', playlistRow['Id'])
+        .eq('playlist_id', playlistRow['id'])
         .eq('user_id', _userId)
         .maybeSingle();
     return row != null;

@@ -9,6 +9,8 @@
 library;
 
 import 'dart:async';
+import '../config/supabase_config.dart';
+import 'content_key.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,6 +53,26 @@ abstract class ShareService {
 
   /// Generates a QR code data URL for the share link.
   Future<String> generateQrCodeDataUrl(ShareContent content);
+}
+
+/// A cold link or a long session may leave the numeric route outside the
+/// bounded cache. Resolve it as the current user before opening any chooser.
+Future<void> prepareShareKey(ShareContent content) async {
+  if (!content.isPublic) throw StateError('Private content');
+  final kind = content.type.pathSegment;
+  if (!ContentKey.needsLookup(kind, content.id)) return;
+  final client = SupabaseConfig.tryResolveClient();
+  if (client == null) throw StateError('Unavailable');
+  final id = int.parse(content.id);
+  final column = ContentKey.idColumn(kind);
+  var query = client.from(ContentKey.tables[kind]!).select(column).eq('PublicId', id);
+  if (kind == 'playlist') query = query.eq('is_public', true);
+  if (kind == 'live-room') query = query.eq('Status', 'live');
+  if (kind == 'podcast') query = query.eq('IsPublic', true).eq('Status', 'published');
+  if (kind == 'episode') query = query.eq('IsPublished', true).eq('Status', 'published');
+  final row = await query.maybeSingle().timeout(const Duration(seconds: 6));
+  if (row == null) throw StateError('Unavailable');
+  ContentKey.remember(kind, id, row[column]);
 }
 
 /// Production share service implementation.
@@ -99,6 +121,9 @@ class ProductionShareService implements ShareService {
     String? referrerId,
   }) async {
     try {
+      if (ContentKey.needsLookup(content.type.pathSegment, content.id)) {
+        await prepareShareKey(content);
+      }
       // Build the destination intent from the canonical link. Previously a
       // timestamp/referral URL bypassed platform.buildUrl and opened EcoCast
       // instead of the selected sharing app.
@@ -200,6 +225,7 @@ class ProductionShareService implements ShareService {
   @override
   Future<ShareResult> copyLink(ShareContent content) async {
     try {
+      await prepareShareKey(content);
       final url = generateShareUrl(content);
       await Clipboard.setData(ClipboardData(text: url));
       return ShareResult.copied();
@@ -224,6 +250,7 @@ class ProductionShareService implements ShareService {
 
   @override
   Future<String> generateQrCodeDataUrl(ShareContent content) async {
+    await prepareShareKey(content);
     final url = generateShareUrl(content);
     // Return the URL - QR code generation will be handled by a QR code widget
     return url;

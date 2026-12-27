@@ -28,6 +28,12 @@ android {
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
+    // Compress native libraries in direct downloads. Keep all three Flutter
+    // ABIs in a single APK below the hosting limit, including x86_64.
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
+
     signingConfigs {
         if (releaseSigningReady) {
             create("release") {

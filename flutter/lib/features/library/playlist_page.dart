@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../../core/share/share.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -218,12 +218,17 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
     );
   }
 
-  void _share() {
+  Future<void> _share() async {
     final playlist = _playlist;
     if (playlist == null) return;
-    final link = 'https://ecocast.vercel.app/playlist/${playlist.id}';
-    Clipboard.setData(ClipboardData(text: link));
-    _toast(context, 'Playlist link copied');
+    if (!playlist.isPublic) {
+      _toast(context, 'Make this playlist public before sharing.');
+      return;
+    }
+    final result = await ref.read(shareServiceProvider).copyLink(
+      ShareContent.playlist(id: playlist.id.toString(), title: playlist.name),
+    );
+    if (mounted) _toast(context, result.success ? 'Playlist link copied' : 'Could not copy link');
   }
 
   /// Deep-copies the playlist (items + visibility) and opens the copy.

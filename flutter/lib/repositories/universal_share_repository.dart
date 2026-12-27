@@ -40,13 +40,14 @@ class SupabaseUniversalShareRepository implements UniversalShareRepository {
   final SupabaseClient _client;
 
   @override
-  Future<String> getShareLink(ShareContent content) {
+  Future<String> getShareLink(ShareContent content) async {
     // For live rooms, use existing logic
     if (content.type == ShareContentType.liveRoom) {
       return _getLiveRoomShareLink(content.id);
     }
     // For other content types, generate canonical URL
-    return Future.value(generateShareUrl(content));
+    await prepareShareKey(content);
+    return generateShareUrl(content);
   }
 
   Future<String> _getLiveRoomShareLink(String roomId) async {
