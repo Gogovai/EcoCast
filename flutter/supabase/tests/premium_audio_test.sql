@@ -35,7 +35,7 @@ SELECT ok(
   'premium episodes enforce canonical private storage references'
 );
 SELECT ok(
-  pg_get_functiondef('public.has_active_premium()'::regprocedure)
+  pg_get_functiondef('rpc_internal.has_active_premium()'::regprocedure)
     LIKE '%current_period_end IS NOT NULL%',
   'subscription without a period end cannot unlock premium'
 );
