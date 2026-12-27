@@ -72,6 +72,19 @@ class _BlockingBackgroundAudioPublisher implements BackgroundAudioPublisher {
 }
 
 void main() {
+  test('transport timeouts retry without evicting another device', () {
+    for (final cause in [DisconnectReason.connectionTimeout,
+        DisconnectReason.signalClose, DisconnectReason.joinFailure,
+        DisconnectReason.stateMismatch]) {
+      expect(LiveVoiceNotifier.canResumeTransport(cause), isTrue);
+    }
+    for (final cause in [DisconnectReason.duplicateIdentity,
+        DisconnectReason.participantRemoved, DisconnectReason.roomDeleted,
+        DisconnectReason.clientInitiated, null]) {
+      expect(LiveVoiceNotifier.canResumeTransport(cause), isFalse);
+    }
+  });
+
   test('host recovery ignores stale errors, shutdown and pending retries', () {
     bool visible(LiveVoiceState voice, {bool closing = false, bool pending = false}) =>
         voice.showAudioRecovery(closing: closing, host: true, retryPending: pending, failedAttempt: true);

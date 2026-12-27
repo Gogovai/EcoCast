@@ -263,6 +263,22 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   final Map<String, double> _speakerVolumes = {};
   bool _canPublish = false;
   int? _interruptedRoom;
+  int? _replacedRoom;
+  bool sessionReplaced(int id) => _replacedRoom == id;
+
+  static bool canResumeTransport(DisconnectReason? reason) => switch (reason) {
+    DisconnectReason.connectionTimeout ||
+    DisconnectReason.joinFailure ||
+    DisconnectReason.serverShutdown ||
+    DisconnectReason.migration ||
+    DisconnectReason.disconnected ||
+    DisconnectReason.signalClose ||
+    DisconnectReason.reconnectAttemptsExceeded ||
+    DisconnectReason.stateMismatch ||
+    DisconnectReason.signalingConnectionFailure => true,
+    _ => false,
+  };
+
   bool listenerTransportInterrupted(int roomId) =>
       _interruptedRoom == roomId;
   AppUser? _lastUser;
@@ -501,6 +517,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       return Future<void>.value();
     }
 
+    _replacedRoom = null;
     if (_interruptedRoom != roomId) {
       _interruptedRoom = null;
     }
@@ -740,7 +757,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
     } catch (e) {
       if (stale()) return;
-      if (e is TimeoutException ||
+      if (e is MediaConnectException || e is TimeoutException ||
           (e is FunctionException && (e.status >= 500 || e.status == 429))) {
         _interruptedRoom = roomId;
       }
@@ -993,6 +1010,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   }) async {
     if (invalidatePending) {
       _muteOnResumeRoom = null;
+      _replacedRoom = null;
       _interruptedRoom = null;
       _connectGeneration++;
       _speakerVolumes.clear();
@@ -1463,14 +1481,14 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           state = const LiveVoiceState();
           return;
         }
-        final recoverable = switch (e.reason) {
-          DisconnectReason.disconnected ||
-          DisconnectReason.signalClose ||
-          DisconnectReason.reconnectAttemptsExceeded ||
-          DisconnectReason.stateMismatch ||
-          DisconnectReason.signalingConnectionFailure => true,
-          _ => false,
-        };
+        // A newer tab or device owns this identity. An automatic retry
+        // from the previous tab would kick the new one off the stage.
+        _replacedRoom = e.reason == DisconnectReason.duplicateIdentity ||
+                e.reason == DisconnectReason.participantRemoved
+            ? _roomId
+            : null;
+        _micHealthTimer?.cancel();
+        final recoverable = canResumeTransport(e.reason);
         _interruptedRoom = recoverable ? _roomId : null;
         if (!_disposed) {
           state = const LiveVoiceState(
