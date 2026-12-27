@@ -1,5 +1,5 @@
 begin;
-select plan(2);
+SELECT plan(2);
 INSERT INTO auth.users (id, instance_id, email, encrypted_password, email_confirmed_at,
                           raw_user_meta_data, aud, role, created_at, updated_at)
   VALUES ('aaaa0000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000000',
@@ -60,7 +60,7 @@ update public.live_audio_rooms set "Status"='ended' where "PublicId"=i;
 if exists(select from private.live_health_sample where room='bbbb0000-0000-0000-0000-000000000001') then raise exception 'cleanup';end if;
 raise notice 'Health checks passed';
 end $test$;
-select pass('Room health membership, access control, rate limit and cleanup');
-select ok(not has_function_privilege('anon','public.admin_room_health()','execute'), 'Anonymous dashboard access denied');
+SELECT ok(not has_table_privilege('authenticated','private.live_health_sample','select'), 'Device reports are private');
+SELECT ok(not has_function_privilege('anon','public.admin_room_health()','execute'), 'Anonymous dashboard access denied');
 select * from finish();
 rollback;
