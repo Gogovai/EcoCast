@@ -87,6 +87,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       (initialAuth.isLoading && ref.read(authenticationRepositoryProvider).isAuthenticated);
   var isCreator = ref.read(authUserProvider).value?.isCreator ?? false;
   String? pendingRedirectPath;
+  var reloadRoom = pending_live.takeReload(ref.read(currentUserProvider)?.id);
   final recoveryRefresh = ValueNotifier<bool>(ref.read(passwordRecoveryProvider));
   final authRefresh = ValueNotifier<bool>(false);
   ref.listen(authUserProvider, (previous, next) {
@@ -130,6 +131,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final location = state.matchedLocation;
       final recoveryPending = recoveryRefresh.value;
+      final resume = reloadRoom;
+      reloadRoom = null;
+      if (resume != null && isAuthenticated && !recoveryPending &&
+          !state.uri.hasQuery && !state.uri.hasFragment &&
+          const {'/', AppRoutes.splash, AppRoutes.home, AppRoutes.discover,
+            AppRoutes.live, AppRoutes.liveRoom}.contains(location)) {
+        return resume;
+      }
       final isAuthRoute = location == AppRoutes.login ||
           location == AppRoutes.register ||
           location == AppRoutes.welcome ||

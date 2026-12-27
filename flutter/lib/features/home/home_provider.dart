@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../repositories/live_refresh.dart';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' show Color, Icons;
@@ -309,6 +310,7 @@ final liveNowProvider = StreamProvider<List<HomeLiveRoom>>((ref) {
 
     // Realtime: refetch on any live-room change so ended lives disappear
     // immediately and new ones appear without a manual refresh.
+    final changes = RoomChanges.catalog();
     final channel = client
         .channel('home-live-now')
         .onPostgresChanges(
@@ -326,12 +328,9 @@ final liveNowProvider = StreamProvider<List<HomeLiveRoom>>((ref) {
           event: PostgresChangeEvent.update,
           schema: 'public',
           table: 'live_audio_rooms',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'Status',
-            value: 'live',
-          ),
-          callback: (_) => scheduleRefresh(),
+          callback: (payload) {
+            if (changes.changed(payload.newRecord)) scheduleRefresh();
+          },
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.delete,

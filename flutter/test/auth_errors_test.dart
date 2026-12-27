@@ -2,6 +2,13 @@ import 'package:ecocast/core/utils/auth_errors.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('new passwords match the production minimum', () {
+    expect(AuthErrors.tooShort('12345678901234'), isTrue);
+    expect(AuthErrors.tooShort('123456789012345'), isFalse);
+    expect(AuthErrors.map('Password should be at least 15 characters'),
+        'Password must be at least 15 characters.');
+  });
+
   group('AuthErrors.map', () {
     test(
       'maps the empty HTTP 405 response without exposing exception detail',

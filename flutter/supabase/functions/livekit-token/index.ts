@@ -44,6 +44,9 @@ async function userFromToken(token: string | null) {
     },
   );
   const { data, error } = await client.auth.getUser();
+  if (error && (!error.status || error.status >= 500 || error.status === 429)) {
+    return 'unavailable' as const;
+  }
   return error ? null : data.user;
 }
 
@@ -101,6 +104,7 @@ Deno.serve(async (req) => {
   const user = await userFromToken(
     authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null,
   );
+  if (user === 'unavailable') return json(503, { error: 'Temporarily unavailable' });
   if (!user) return json(401, { error: 'Invalid or missing session' });
 
   let body: Record<string, unknown>;
@@ -120,7 +124,8 @@ Deno.serve(async (req) => {
     .select('"Id","Status","HostCreatorId","IsLocked","FollowersOnly"')
     .eq('Id', roomName)
     .maybeSingle();
-  if (roomError || !room) return json(403, { error: 'Room not found' });
+  if (roomError) return json(503, { error: 'Could not verify room access' });
+  if (!room) return json(403, { error: 'Room not found' });
   if (room['Status'] !== 'live') return json(403, { error: 'Room is not live' });
 
   const isHost = room['HostCreatorId'] === user.id;
@@ -166,7 +171,8 @@ Deno.serve(async (req) => {
       .order('JoinedAt', { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (membershipError || !membership) {
+    if (membershipError) return json(503, { error: 'Could not verify membership' });
+    if (!membership) {
       return json(403, { error: 'Join this live room before requesting an audio token' });
     }
     memberRole = typeof membership['Role'] === 'string' ? membership['Role'] : null;
@@ -185,6 +191,8 @@ Deno.serve(async (req) => {
     .from('users')
     .select('full_name, avatar_url')
     .eq('id', user.id)
+    // Cosmetic data must not hold up audio admission during a traffic spike.
+    .abortSignal(AbortSignal.timeout(900))
     .maybeSingle();
 
   const at = new AccessToken(livekitApiKey, livekitApiSecret, {

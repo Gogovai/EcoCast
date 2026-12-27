@@ -51,9 +51,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       );
       return;
     }
-    if (password.length < 8) {
+    if (AuthErrors.tooShort(password)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password must be at least 8 characters')),
+        const SnackBar(content: Text(AuthErrors.passwordMessage)),
       );
       return;
     }
@@ -148,7 +148,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     autofillHints: const [AutofillHints.newPassword],
                     obscureText: _obscurePassword,
                     style: AuthT.inputText,
-                    decoration: AuthT.inputDec(hint: 'At least 8 characters')
+                    decoration: AuthT.inputDec(hint: AuthErrors.passwordHint)
                         .copyWith(
                           suffixIcon: IconButton(
                             tooltip: _obscurePassword

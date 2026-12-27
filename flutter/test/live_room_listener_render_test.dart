@@ -178,6 +178,8 @@ class _FailedJoinLiveRepository implements LiveRepository {
 /// Host repository double: the room screen only needs the realtime streams
 /// to open; every write path fails loud if a test ever reaches it.
 class _StubLiveHostRepository implements LiveHostRepository {
+  _StubLiveHostRepository({this.stage = const Stream.empty()});
+  final Stream<LiveStageStatus> stage;
   int ends = 0;
 
   @override
@@ -195,7 +197,7 @@ class _StubLiveHostRepository implements LiveHostRepository {
 
   @override
   Stream<LiveStageStatus> stageStatusStream(int roomId) =>
-      const Stream<LiveStageStatus>.empty();
+      stage;
 
   @override
   Future<List<AudienceMember>> getAudience(int roomId) async => const [];
@@ -259,6 +261,7 @@ class _FailedLiveVoiceNotifier extends LiveVoiceNotifier {
 
 class _InterruptedLiveVoiceNotifier extends LiveVoiceNotifier {
   bool interrupted = false;
+  bool? lastPublish;
   int connectAttempts = 0;
 
   @override
@@ -282,6 +285,7 @@ class _InterruptedLiveVoiceNotifier extends LiveVoiceNotifier {
     required AppUser user,
     bool forceReconnect = false,
   }) async {
+    lastPublish = canPublish;
     connectAttempts++;
     state = const LiveVoiceState(status: LiveVoiceStatus.connecting);
     await Future<void>.value();
@@ -320,6 +324,7 @@ Future<void> _pumpRoom(
   Size viewport = const Size(390, 844),
   LiveVoiceNotifier? voice,
   GoRouter? router,
+  Stream<LiveStageStatus> stage = const Stream.empty(),
   String? goldId,
 }) async {
   tester.view.physicalSize = viewport;
@@ -334,7 +339,7 @@ Future<void> _pumpRoom(
         liveVerifiedProvider(goldId).overrideWith((ref) async => true),
       ],
       liveRepositoryProvider.overrideWithValue(repo),
-      liveHostRepositoryProvider.overrideWithValue(_StubLiveHostRepository()),
+      liveHostRepositoryProvider.overrideWithValue(_StubLiveHostRepository(stage: stage)),
       liveCommentRepositoryProvider.overrideWithValue(comments),
       reactionRepositoryProvider.overrideWithValue(_StubReactionRepository()),
       giftRepositoryProvider.overrideWithValue(_StubGiftRepository()),
@@ -823,6 +828,25 @@ void main() {
     expect(find.text('Sunset Bible Study'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    await _unmount(tester);
+  });
+
+  testWidgets('promoted speaker retries with publish after transport loss', (tester) async {
+    final stage = StreamController<LiveStageStatus>();
+    addTearDown(stage.close);
+    final voice = _InterruptedLiveVoiceNotifier();
+    await _pumpRoom(tester, repo: _FakeLiveRepository(), voice: voice, stage: stage.stream);
+    stage.add(const LiveStageStatus(StageStatus.speaker));
+    await tester.pump();
+    await tester.pump();
+    voice.interrupt();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(voice.lastPublish, isTrue);
+    expect(voice.interrupted, isFalse);
     await _unmount(tester);
   });
 

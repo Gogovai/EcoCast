@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'live_refresh.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -238,6 +239,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
       }
     }
 
+    return _mapRoomState(room, stage);
+  }
+
+  LiveHostState _mapRoomState(Map<String, dynamic> room, List<LiveSpeaker> stage) {
     return LiveHostState(
       isLive: room['Status'] == 'live',
       micMuted: room['HostMicMuted'] as bool? ?? false,
@@ -392,14 +397,71 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     return controller.stream;
   }
 
+  // Guests already get the stage from telemetry. Never ask the owner-only
+  // media endpoint for guest settings or reload the roster on every event.
+  Stream<LiveHostState> guestSettings(int roomId) {
+    const fields = [
+      'Status', 'Title', 'Category', 'HostMicMuted', 'IsRecording', 'IsLocked',
+      'GiftsEnabled', 'StageRequestsEnabled', 'MaxSpeakers', 'GreetingMessage',
+      'CoverImageUrl',
+    ];
+    final changes = RoomChanges(fields);
+    final controller = StreamController<LiveHostState>();
+    RealtimeChannel? channel;
+    var stopped = false;
+    late final RoomRefresh refresh;
+    refresh = RoomRefresh(() async {
+      try {
+        final room = await _client.from('live_audio_rooms')
+            .select(fields.join(',')).eq('PublicId', roomId).maybeSingle();
+        if (!stopped && room != null) controller.add(_mapRoomState(room, const []));
+      } catch (_) {
+        // Keep the last settings snapshot during a transient failure.
+      }
+    });
+    controller.onListen = () {
+      channel = _client.channel('live-guest-settings:$roomId')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'live_audio_rooms',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'PublicId',
+              value: roomId,
+            ),
+            callback: (payload) {
+              if (changes.changed(payload.newRecord)) refresh.schedule();
+            },
+          )
+          .subscribe((status, _) {
+            if (status == RealtimeSubscribeStatus.subscribed) refresh.schedule();
+          });
+      unawaited(refresh.run());
+    };
+    controller.onCancel = () async {
+      stopped = true;
+      refresh.dispose();
+      final active = channel;
+      if (active != null) await _client.removeChannel(active);
+    };
+    return controller.stream;
+  }
+
   Future<void> _setupHostStateChannel(
     int roomId,
     StreamController<LiveHostState> controller,
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null || controller.isClosed) return;
-    await _emitHostState(roomId, uuid, controller);
-    if (controller.isClosed) return;
+    if (!controller.hasListener) return;
+    final changes = RoomChanges(const [
+      'Status','Title','Category','HostMicMuted','IsRecording','IsLocked',
+      'GiftsEnabled','StageRequestsEnabled','MaxSpeakers','GreetingMessage',
+      'CoverImageUrl','BackgroundAudioUrl','BackgroundAudioVolume',
+      'BackgroundAudioPlaying',
+    ]);
+    final refresh = RoomRefresh(() => _emitHostState(roomId, uuid, controller));
     final channel = _client
         .channel('live-host:$roomId')
         .onPostgresChanges(
@@ -411,8 +473,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             column: 'Id',
             value: uuid,
           ),
-          callback: (payload) async {
-            await _emitHostState(roomId, uuid, controller);
+          callback: (payload) {
+            if (changes.changed(payload.newRecord)) refresh.schedule();
           },
         )
         .onPostgresChanges(
@@ -424,9 +486,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             column: 'RoomId',
             value: uuid,
           ),
-          callback: (payload) async {
-            await _emitHostState(roomId, uuid, controller);
-          },
+          callback: (_) => refresh.schedule(),
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
@@ -437,9 +497,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             column: 'RoomId',
             value: uuid,
           ),
-          callback: (payload) async {
-            await _emitHostState(roomId, uuid, controller);
-          },
+          callback: (_) => refresh.schedule(),
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.delete,
@@ -450,14 +508,16 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             column: 'RoomId',
             value: uuid,
           ),
-          callback: (payload) async {
-            await _emitHostState(roomId, uuid, controller);
-          },
+          callback: (_) => refresh.schedule(),
         )
-        .subscribe();
+        .subscribe((status, _) {
+          if (status == RealtimeSubscribeStatus.subscribed) refresh.schedule();
+        });
     controller.onCancel = () {
+      refresh.dispose();
       _client.removeChannel(channel);
     };
+    await refresh.run();
   }
 
   Future<void> _emitHostState(
