@@ -7,6 +7,17 @@ revoke all on schema rpc_internal from public, anon, authenticated;
 grant usage on schema rpc_internal to anon, authenticated, service_role;
 alter default privileges in schema rpc_internal revoke execute on functions from public;
 
+-- Fresh installs inherit EXECUTE from PUBLIC and anon on the uuid
+-- overload. Normalize the documented signed-in policy before the strict check.
+revoke execute on function public.is_admin(uuid) from public, anon;
+grant execute on function public.is_admin(uuid) to authenticated;
+
+-- These are trigger implementations, not directly callable APIs.
+revoke execute on function public.fn_notify_on_comment(), public.fn_notify_on_episode(),
+  public.fn_notify_on_follow(), public.fn_notify_on_gift(), public.fn_notify_on_live(),
+  public.fn_notify_on_topup(), public.fn_notify_on_withdrawal(), public.fn_notify_push(),
+  public.touch_hashtags() from public, anon, authenticated;
+
 do $isolate$
 declare
   target record;

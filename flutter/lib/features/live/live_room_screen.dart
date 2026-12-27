@@ -96,6 +96,40 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
   Timer? _heartbeat;
   Timer? _audioReconnectTimer;
   int _audioReconnectAttempts = 0;
+  int _healthRetries = 0;
+  Timer? _healthTimer;
+  bool _reporting = false;
+  DateTime? _lastReport;
+
+  // Never send audio, names, diagnostic strings or credentials. A delayed
+  // sample must not queue behind an earlier one or delay an audio retry.
+  Future<void> _reportHealth() async {
+    if (!mounted || _endingRoom || _roomEnded || _reporting ||
+        !_roomVisible || (!_membershipJoined && !_effectiveIsHost)) return;
+    final room = _room;
+    final client = SupabaseConfig.tryResolveClient();
+    if (room == null || client == null || _voice.sessionReplaced(room.id)) return;
+    final now = DateTime.now();
+    if (_lastReport != null && now.difference(_lastReport!) < const Duration(seconds: 12)) return;
+    final audio = ref.read(liveVoiceProvider);
+    if (audio.isSimulated) return;
+    _reporting = true;
+    _lastReport = now;
+    try {
+      await client.rpc('report_room_health', params: {
+        'p_id': room.id,
+        'p_state': audio.needsAudioUnlock || audio.remoteAudioFailed ? 'blocked' : audio.status.name,
+        'p_poor': const {'poor', 'fair'}.contains(audio.connectionQuality?.name),
+        'p_mic': audio.microphoneBlocked || (audio.micEnabled && !audio.localAudioPublished)
+            ? 'failed' : audio.localAudioPublished ? 'publishing' : 'off',
+        'p_retries': _healthRetries.clamp(0, 9999),
+      }).timeout(const Duration(seconds: 7));
+    } catch (_) {
+      // Monitoring is optional during an outage. Retry on the normal tick.
+    } finally {
+      _reporting = false;
+    }
+  }
   Timer? _sessionWarningTimer;
   Timer? _sessionEndTimer;
   bool _sessionWarningShown = false;
@@ -309,6 +343,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
   }
 
   void _startRoomSubscriptions(LiveRoom room) {
+    if (SupabaseConfig.tryResolveClient() != null) {
+      _healthTimer?.cancel();
+      _healthTimer = Timer.periodic(const Duration(seconds: 45), (_) => unawaited(_reportHealth()));
+    }
     final comments = ref.read(liveCommentProvider.notifier);
     final reactions = ref.read(liveReactionProvider.notifier);
     final host = ref.read(liveHostProvider.notifier);
@@ -456,6 +494,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
         (!_effectiveIsHost && !_membershipJoined)) {
       return;
     }
+    _healthRetries++;
     setState(() => _voiceFailureMessage = null);
     await _connectVoice(room);
   }
@@ -499,6 +538,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
   @override
   void dispose() {
     _audioReconnectTimer?.cancel();
+    _healthTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     // Release exclusive Live Room audio focus; the podcast remains paused
     // until the user explicitly presses Play again.
@@ -1032,6 +1072,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       failedAttempt: _voiceFailureMessage != null,
     );
     ref.listen(liveVoiceProvider.select((voice) => voice.status), (_, status) {
+      if (status == LiveVoiceStatus.error || status == LiveVoiceStatus.connected) {
+        unawaited(_reportHealth());
+      }
       if (status == LiveVoiceStatus.connected) {
         _audioReconnectTimer?.cancel();
         _audioReconnectAttempts = 0;

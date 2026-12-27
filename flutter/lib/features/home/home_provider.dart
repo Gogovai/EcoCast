@@ -151,7 +151,7 @@ class TrendingNotifier extends AsyncNotifier<TrendingState> {
       return TrendingState(items: fetched, hasMore: !_reachedEnd);
     } catch (e) {
       if (cached.isNotEmpty) {
-        return TrendingState(items: cached, hasMore: false, error: e);
+        return TrendingState(items: cached, hasMore: false, fromCache: true, error: e);
       }
       rethrow;
     }
@@ -390,12 +390,15 @@ Future<List<HomeLiveRoom>> _fetchRooms(
         : client
             .from('profiles')
             .select('id,display_name,avatar_url')
-            .inFilter('id', hostIds),
+            .inFilter('id', hostIds)
+            .timeout(const Duration(seconds: 4))
+            .catchError((_) => const <Map<String, dynamic>>[]),
     if (uid != null)
       client
           .from('user_follows')
           .select('following_id')
           .eq('follower_id', uid)
+          .timeout(const Duration(seconds: 4))
           .catchError((_) => const <Map<String, dynamic>>[])
     else
       Future.value(const <Map<String, dynamic>>[]),
@@ -634,6 +637,8 @@ final unreadNotificationsProvider = StreamProvider<int>((ref) {
 
 // ── Cache write helpers ─────────────────────────────────────────────
 
+final _cacheWrites = Expando<Future<void>>();
+
 Future<void> _updateCachedSection(
   Ref ref, {
   HomeUserInfo? user,
@@ -647,6 +652,9 @@ Future<void> _updateCachedSection(
   if (!ref.mounted) return;
   try {
     final cache = ref.read(offlineCacheRepositoryProvider);
+    final previous = _cacheWrites[cache] ?? Future<void>.value();
+    final write = previous.then((_) async {
+    if (!ref.mounted) return;
     final current = await loadHomeCache(cache);
     final payload = HomeCachePayload(
       user: user ?? current?.user,
@@ -657,6 +665,9 @@ Future<void> _updateCachedSection(
       cachedAt: DateTime.now(),
     );
     await saveHomeCache(cache, payload);
+    });
+    _cacheWrites[cache] = write.catchError((_) {});
+    await write;
   } catch (_) {
     // Cache persistence is best-effort — never surface an unhandled async
     // error from a fire-and-forget write (e.g. Hive teardown mid-flight).
