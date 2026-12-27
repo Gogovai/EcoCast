@@ -145,19 +145,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (location == AppRoutes.resetPassword) {
         return isAuthenticated ? AppRoutes.home : AppRoutes.welcome;
       }
+      final entry = location == '/' || location == AppRoutes.home;
       if (!isAuthenticated && !isAuthRoute) {
+        // OAuth may return to the origin before session restoration.
+        if (entry || state.uri.hasAuthority || state.uri.path.startsWith('//')) {
+          return AppRoutes.welcome;
+        }
         // Keep the original in-app path and safe query (e.g. episode t=93)
         // across sign-in, never an arbitrary external redirect URL.
-        pendingRedirectPath = state.uri.path +
-            (state.uri.hasQuery ? '?${state.uri.query}' : '');
+        pendingRedirectPath = state.uri.path.startsWith('/live-room/')
+            ? state.uri.path
+            : state.uri.path +
+                (state.uri.hasQuery ? '?${state.uri.query}' : '');
         pending_live.remember(pendingRedirectPath!);
         return AppRoutes.welcome;
       }
-      if (isAuthenticated && isAuthRoute && location != AppRoutes.splash) {
+      if (isAuthenticated && (isAuthRoute || entry)) {
         final savedRoom = pending_live.take();
         final redirect = pendingRedirectPath ?? savedRoom;
         pendingRedirectPath = null;
-        return redirect ?? AppRoutes.home;
+        if (redirect != null && redirect != state.uri.toString()) return redirect;
+        if (entry || location == AppRoutes.splash) return null;
+        return AppRoutes.home;
       }
       final parts = state.uri.pathSegments;
       if (parts.length == 2 && ContentKey.tables.containsKey(parts.first) &&
@@ -221,7 +230,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: AppRoutes.player, pageBuilder: (_, state) => instantPage(PlayerScreen(podcast: (state.extra as PlayerRouteArgs?)?.podcast, episode: (state.extra as PlayerRouteArgs?)?.episode), state.uri.toString())),
       GoRoute(path: AppRoutes.liveRoom, pageBuilder: (_, state) => instantPage(LiveRoomScreen(room: (state.extra as LiveRoomRouteArgs?)?.room, isHost: (state.extra as LiveRoomRouteArgs?)?.isHost ?? false), state.uri.toString())),
-      GoRoute(path: '${AppRoutes.liveRoom}/:id', pageBuilder: (_, state) => instantPage(LiveRoomScreen(roomId: int.tryParse(state.pathParameters['id'] ?? ''), isHost: (state.extra as LiveRoomDeepLinkArgs?)?.isHost ?? false), state.uri.toString())),
+      GoRoute(path: '${AppRoutes.liveRoom}/:id', pageBuilder: (_, state) => instantPage(LiveRoomScreen(roomId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0, isHost: (state.extra as LiveRoomDeepLinkArgs?)?.isHost ?? false), state.uri.toString())),
       GoRoute(path: AppRoutes.discover, pageBuilder: (_, state) => instantPage(DiscoverScreen(initialFilter: state.uri.queryParameters['filter']), state.uri.toString())),
       GoRoute(path: AppRoutes.live, pageBuilder: (_, state) => instantPage(const LivePage(), state.uri.toString())),
       GoRoute(path: AppRoutes.search, pageBuilder: (_, state) => instantPage(SearchScreen(initialQuery: state.extra as String?), state.uri.toString())),

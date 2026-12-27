@@ -611,9 +611,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     // The server records Egress metadata only after an explicit Record tap.
     // An already-finalized draft is reviewed separately, never recreated.
     final roomRecording = await client
-        .from('live_audio_rooms')
+        .rpc('my_live_room_media', params: {'p_room': roomId})
         .select('"RecordingMetadata"')
-        .eq('PublicId', roomId)
         .maybeSingle();
     if (!hasUnfinalizedServerRecording(roomRecording?['RecordingMetadata'])) {
       return null;
@@ -727,9 +726,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     if (client == null || userId == null) return null;
     try {
       final room = await client
-          .from('live_audio_rooms')
+          .rpc('my_live_room_media', params: {'p_room': roomId})
           .select('"RecordingMetadata"')
-          .eq('PublicId', roomId)
           .maybeSingle();
       final metadata = room?['RecordingMetadata'];
       if (metadata is! Map) return null;

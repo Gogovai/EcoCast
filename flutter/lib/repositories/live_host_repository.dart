@@ -174,11 +174,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
 
   Future<LiveHostState> _fetchHostState(int roomId, String uuid) async {
     final room = await _client
-        .from('live_audio_rooms')
+        .rpc('my_live_room_media', params: {'p_room': roomId})
         .select(
           '"Status","Title","Category","HostMicMuted","IsRecording","IsLocked","GiftsEnabled","StageRequestsEnabled","MaxSpeakers","GreetingMessage","CoverImageUrl","BackgroundAudioUrl","BackgroundAudioVolume","BackgroundAudioPlaying"',
         )
-        .eq('Id', uuid)
         .maybeSingle();
     if (room == null) {
       throw StateError('Live room $roomId not found.');
@@ -1018,11 +1017,10 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
     if (uuid == null) throw StateError('Live room $roomId not found.');
 
     final previous = await _client
-        .from('live_audio_rooms')
+        .rpc('my_live_room_media', params: {'p_room': roomId})
         .select(
           '"BackgroundAudioUrl","BackgroundAudioPlaying"',
         )
-        .eq('Id', uuid)
         .maybeSingle();
 
     final previousUrl = previous?['BackgroundAudioUrl'] as String?;
