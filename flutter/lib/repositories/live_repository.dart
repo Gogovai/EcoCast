@@ -79,6 +79,8 @@ class SupabaseLiveRepository implements LiveRepository {
   }
 
   Future<LiveRoom> _mapRoom(Map<String, dynamic> r) async {
+    final uuid = r['Id'];
+    if (uuid is String) _rememberRoomUuid((r['PublicId'] as num).toInt(), uuid);
     final hostId = r['HostCreatorId'] as String?;
     String hostName = 'Host';
     String hostAvatar = '';
@@ -145,7 +147,7 @@ class SupabaseLiveRepository implements LiveRepository {
       var q = _client
           .from('live_audio_rooms')
           .select(
-            '"PublicId","HostCreatorId","Title","Category","CoverImageUrl","ListenerCount","Description","Language","StartedAt"',
+            '"Id","PublicId","HostCreatorId","Title","Category","CoverImageUrl","ListenerCount","Description","Language","StartedAt"',
           )
           .eq('Status', 'live');
       if (category != null && category != 'All') q = q.eq('Category', category);

@@ -507,9 +507,8 @@ class SupabaseStudioRepository implements StudioRepository {
         // Owner-scoped live-room metadata identifies genuine saved recordings;
         // do not offer the recording editor for unrelated episode drafts.
         final rooms = await _client
-            .from('live_audio_rooms')
-            .select('"RecordingMetadata"')
-            .eq('HostCreatorId', _userId);
+            .rpc('my_live_room_media')
+            .select('"RecordingMetadata"');
         recordedIds.addAll(recordedDraftIdsFromOwnedRoomRows(rooms));
       } catch (error) {
         // A temporarily unavailable room-metadata lookup must not hide the
