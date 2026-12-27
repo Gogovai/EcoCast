@@ -400,6 +400,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       return;
     }
 
+    if (_voice.sessionReplaced(_room!.id)) return;
     final target = _stageCanPublish;
     if (_voice.isReadyForPublishRole(target)) {
       return;
@@ -508,13 +509,15 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     _sessionWarningTimer?.cancel();
     _sessionEndTimer?.cancel();
     final roomId = _room?.id;
+    final leaveMembership = roomId != null && _membershipMayExist &&
+        !_voice.sessionReplaced(roomId);
     if (roomId != null) tab.leaveRoom(roomId);
     final stopRoomSubscriptions = _stopRoomSubscriptions;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       stopRoomSubscriptions?.call();
       if (roomId != null && roomId != 0) {
         unawaited(_voice.disconnectRoom(roomId));
-        if (_membershipMayExist) unawaited(_leaveRoomSafely(roomId));
+        if (leaveMembership) unawaited(_leaveRoomSafely(roomId));
       }
     });
     super.dispose();
@@ -1041,7 +1044,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
           !_roomEnded && !_endingRoom && room != null &&
           _audioReconnectAttempts < 9 &&
           !ref.read(liveVoiceProvider).microphoneBlocked &&
-          (_effectiveIsHost || _voice.listenerTransportInterrupted(room.id))) {
+          _voice.listenerTransportInterrupted(room.id)) {
         const retryDelays = [1, 2, 4, 8, 8, 8, 12, 15, 20];
         final delay = retryDelays[_audioReconnectAttempts++];
         _audioReconnectTimer?.cancel();
