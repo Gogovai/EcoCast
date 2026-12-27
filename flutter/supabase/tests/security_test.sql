@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(147);
+SELECT plan(148);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -547,6 +547,13 @@ RESET ROLE;
 -- ═════════════════════════════════════════════════════════════════════
 SELECT set_config('request.jwt.claims',
   '{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is(public.request_withdrawal(100, 'bank', 'acc-123') ->> 'reason', 'currency_unavailable',
+  'a USD wallet cannot fund a GHS withdrawal');
+RESET ROLE;
+UPDATE public.coins SET "Currency"='GHS'
+ WHERE "UserId"='aaaa0000-0000-0000-0000-000000000003';
 SET LOCAL ROLE authenticated;
 
 SELECT is((public.request_withdrawal(100, 'bank', 'acc-123') ->> 'ok')::boolean, true,
