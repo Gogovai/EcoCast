@@ -14,6 +14,7 @@ import '../../core/theme/app_typography.dart';
 import 'admin_page_frame.dart';
 import 'admin_data.dart';
 import 'admin_provider.dart';
+import 'live_health.dart';
 
 /// Platform KPIs + a 14-day growth chart, refreshable.
 class AdminDashboardPage extends ConsumerWidget {
@@ -118,6 +119,8 @@ class _MetricsView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(AppSpacing.xl),
       children: [
+        const LiveHealth(),
+        const SizedBox(height: AppSpacing.m),
         _KpiRow(metrics: metrics, isDark: isDark),
         const SizedBox(height: AppSpacing.m),
         if (metrics.openReports > 0 || metrics.pendingWithdrawals > 0) ...[

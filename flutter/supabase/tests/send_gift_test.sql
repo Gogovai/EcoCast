@@ -270,31 +270,31 @@ SELECT is(
 --     debit (single UPDATE with "Balance" >= v_cost + IF NOT FOUND) and
 --     must NOT contain the old check-then-act pattern.
 SELECT ok(
-  pg_get_functiondef('public.send_gift(uuid,uuid,integer)'::regprocedure)
+  pg_get_functiondef('rpc_internal.send_gift(uuid,uuid,integer)'::regprocedure)
     LIKE '%"UserId" = v_uid AND "Balance" >= v_cost%'
-    AND pg_get_functiondef('public.send_gift(uuid,uuid,integer)'::regprocedure)
+    AND pg_get_functiondef('rpc_internal.send_gift(uuid,uuid,integer)'::regprocedure)
         LIKE '%IF NOT FOUND THEN%',
   'function uses atomic guarded debit (WHERE Balance >= v_cost + IF NOT FOUND)'
 );
 SELECT ok(
-  NOT pg_get_functiondef('public.send_gift(uuid,uuid,integer)'::regprocedure)
+  NOT pg_get_functiondef('rpc_internal.send_gift(uuid,uuid,integer)'::regprocedure)
       LIKE '%IF NOT EXISTS (SELECT 1 FROM public.coins WHERE "UserId" = v_uid AND "Balance" >= v_cost)%',
   'function does NOT use the check-then-act balance pattern'
 );
 SELECT ok(
-  pg_get_functiondef('public.send_gift(uuid,uuid,integer)'::regprocedure)
+  pg_get_functiondef('rpc_internal.send_gift(uuid,uuid,integer)'::regprocedure)
     LIKE '%gift_rate_limit%',
   'function contains the 40/min gift_rate_limit guard'
 );
 SELECT ok(
-  pg_get_functiondef('public.send_gift(uuid,uuid,integer)'::regprocedure)
+  pg_get_functiondef('rpc_internal.send_gift(uuid,uuid,integer)'::regprocedure)
     LIKE '%gifts_disabled%',
   'function contains the GiftsEnabled gifts_disabled guard'
 );
 SELECT ok(
-  pg_get_functiondef('public.send_gift(uuid,uuid,integer)'::regprocedure)
+  pg_get_functiondef('rpc_internal.send_gift(uuid,uuid,integer)'::regprocedure)
     LIKE '%round(v_cost * 0.70, 2)%'
-    AND pg_get_functiondef('public.send_gift(uuid,uuid,integer)'::regprocedure)
+    AND pg_get_functiondef('rpc_internal.send_gift(uuid,uuid,integer)'::regprocedure)
         LIKE '%round(v_cost * 0.30, 2)%',
   'function splits the FULL cost 70/30'
 );

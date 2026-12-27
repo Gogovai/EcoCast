@@ -202,7 +202,7 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
-SELECT plan(147);
+SELECT plan(148);
 
 -- ═════════════════════════════════════════════════════════════════════
 -- A. PAYMENTS — Stripe idempotency
@@ -417,8 +417,8 @@ SELECT is((SELECT count(*) FROM public.push_tokens), 0::bigint,
   'anon sees no push_tokens (RLS)');
 SELECT is((SELECT count(*) FROM public.coin_purchases), 0::bigint,
   'anon sees no coin_purchases (RLS)');
-SELECT ok((SELECT count(*) FROM public.live_audio_rooms) >= 2,
-  'anon can still read public room listings (positive control)');
+SELECT ok(not has_any_column_privilege('anon','public.live_audio_rooms','select'),
+  'anonymous visitors cannot read any live room column');
 SELECT is(has_function_privilege('anon', 'join_live_room(uuid)', 'EXECUTE'), false,
   'anon cannot execute room RPCs');
 SELECT is(has_function_privilege('anon', 'public.cancel_fan_club_membership(uuid)', 'EXECUTE'), false,
@@ -547,6 +547,13 @@ RESET ROLE;
 -- ═════════════════════════════════════════════════════════════════════
 SELECT set_config('request.jwt.claims',
   '{"sub":"aaaa0000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT is(public.request_withdrawal(100, 'bank', 'acc-123') ->> 'reason', 'currency_unavailable',
+  'a USD wallet cannot fund a GHS withdrawal');
+RESET ROLE;
+UPDATE public.coins SET "Currency"='GHS'
+ WHERE "UserId"='aaaa0000-0000-0000-0000-000000000003';
 SET LOCAL ROLE authenticated;
 
 SELECT is((public.request_withdrawal(100, 'bank', 'acc-123') ->> 'ok')::boolean, true,
@@ -853,7 +860,7 @@ SELECT is((SELECT count(*) FROM public.live_room_members
 --    function definitions (regression protection for future edits)
 -- ═════════════════════════════════════════════════════════════════════
 SELECT ok(
-  pg_get_functiondef('public.admin_set_role(uuid,text)'::regprocedure) LIKE '%has_admin_permission%',
+  pg_get_functiondef('rpc_internal.admin_set_role(uuid,text)'::regprocedure) LIKE '%has_admin_permission%',
   'admin RPCs are gated on has_admin_permission'
 );
 SELECT is(has_function_privilege('authenticated', 'end_stale_rooms(interval)', 'EXECUTE'), false,
@@ -861,15 +868,15 @@ SELECT is(has_function_privilege('authenticated', 'end_stale_rooms(interval)', '
 SELECT is(has_function_privilege('service_role', 'end_stale_rooms(interval)', 'EXECUTE'), true,
   'end_stale_rooms is executable by service_role (pg_cron sweeps rooms)');
 SELECT ok(
-  pg_get_functiondef('public.start_live_room(text,text,text,text,text)'::regprocedure) LIKE '%not_creator%',
+  pg_get_functiondef('rpc_internal.start_live_room(text,text,text,text,text)'::regprocedure) LIKE '%not_creator%',
   'start_live_room is server-side creator-gated (not just UI-hidden)'
 );
 SELECT ok(
-  pg_get_functiondef('public.request_withdrawal(numeric,text,text)'::regprocedure) LIKE '%AvailableBalance% >= p_amount%',
+  pg_get_functiondef('rpc_internal.request_withdrawal(numeric,text,text)'::regprocedure) LIKE '%AvailableBalance% >= p_amount%',
   'request_withdrawal debits atomically with a guarded reserve'
 );
 SELECT ok(
-  pg_get_functiondef('public.approve_speaker_request(uuid,uuid)'::regprocedure) LIKE '%v_req.room_id <> p_room_id%',
+  pg_get_functiondef('rpc_internal.approve_speaker_request(uuid,uuid)'::regprocedure) LIKE '%v_req.room_id <> p_room_id%',
   'approve_speaker_request rejects cross-room request approval'
 );
 SELECT is((SELECT count(*) FROM pg_constraint c
@@ -882,11 +889,11 @@ SELECT is((SELECT count(*) FROM pg_constraint c
   'coins/creator_wallets carry non-negative balance CHECKs (Phase 4)'
 );
 SELECT ok(
-  pg_get_functiondef('public.request_to_speak(uuid)'::regprocedure) LIKE '%not_live%',
+  pg_get_functiondef('rpc_internal.request_to_speak(uuid)'::regprocedure) LIKE '%not_live%',
   'request_to_speak guards against non-live rooms'
 );
 SELECT ok(
-  pg_get_functiondef('public.send_live_message(uuid,text,text,uuid)'::regprocedure) LIKE '%not_live%',
+  pg_get_functiondef('rpc_internal.send_live_message(uuid,text,text,uuid)'::regprocedure) LIKE '%not_live%',
   'send_live_message guards against non-live rooms'
 );
 SELECT ok(

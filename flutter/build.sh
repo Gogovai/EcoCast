@@ -15,7 +15,7 @@ flutter pub get
 # environment variables are unset OR empty. Baking an EMPTY define here
 # overrides the Dart fallback in supabase_config.dart (defaultValue only
 # applies when the define is absent) and previously produced a build whose
-# auth client pointed at the app's own origin — sign-in then POSTed to the
+# auth client pointed at the app's own origin â€” sign-in then POSTed to the
 # SPA catch-all rewrite and failed with `405 Method Not Allowed`.
 node scripts/check-public-auth-key.cjs
 USE_SUPABASE_OVERRIDES=false
@@ -57,3 +57,6 @@ flutter build web --release \
 
 mkdir -p build/web/.well-known
 cp web/.well-known/assetlinks.json build/web/.well-known/assetlinks.json
+
+# Fail deployment if the signed installer is missing or changed.
+(cd build/web && sha256sum -c ../../android-release.sha256)

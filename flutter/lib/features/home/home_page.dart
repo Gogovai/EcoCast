@@ -345,10 +345,19 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     final userAsync = ref.watch(homeUserProvider);
     final trendingAsync = ref.watch(trendingProvider);
-    final continueAsync = ref.watch(continueListeningProvider);
+    // The Hive repository is scoped by signed-in account. Use its last
+    // snapshot while refreshes are pending, never a cached live admission.
+    final cached = ref.watch(homeCacheProvider).value;
+    final history = ref.watch(continueListeningProvider);
+    final continueAsync = history.value == null &&
+        cached != null && cached.continueEntries.isNotEmpty
+        ? AsyncData(cached.continueEntries) : history;
     final creatorsAsync = ref.watch(popularCreatorsProvider);
     final liveAsync = ref.watch(liveNowProvider);
-    final recommendationsAsync = ref.watch(recommendationsProvider);
+    final suggestions = ref.watch(recommendationsProvider);
+    final recommendationsAsync = suggestions.value == null &&
+        cached != null && cached.recommendations.isNotEmpty
+        ? AsyncData(cached.recommendations) : suggestions;
     final newEpisodesAsync = ref.watch(newEpisodesProvider);
     final heroAsync = ref.watch(homeHeroProvider);
     final player = ref.watch(playerProvider);

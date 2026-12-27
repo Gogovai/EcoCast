@@ -228,7 +228,7 @@ jobs:
         id: setup-supabase
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.117.0
 
       - name: Start local Supabase stack and apply migrations
         working-directory: flutter
