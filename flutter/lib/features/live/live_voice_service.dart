@@ -262,9 +262,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   int _speakerVolumeRoomId = 0;
   final Map<String, double> _speakerVolumes = {};
   bool _canPublish = false;
-  int? _interruptedListenerRoom;
+  int? _interruptedRoom;
   bool listenerTransportInterrupted(int roomId) =>
-      _interruptedListenerRoom == roomId;
+      _interruptedRoom == roomId;
   AppUser? _lastUser;
   bool _disposed = false;
 
@@ -278,6 +278,10 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
 
   /// User's explicit mic intent — survives LiveKit track events so a muted
   /// mic is never force-unpublished-and-republished by the health check.
+  // Browser reload must never turn a previously muted mic on. The user
+  // can unmute using the usual stage control after reauthorization.
+  int? _muteOnResumeRoom;
+  void muteOnResume(int roomId) => _muteOnResumeRoom = roomId;
   bool _userMicEnabled = true;
 
   /// Optional crowded-room preset. Disables AGC's amplification of quiet
@@ -497,8 +501,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       return Future<void>.value();
     }
 
-    if (canPublish || _interruptedListenerRoom != roomId) {
-      _interruptedListenerRoom = null;
+    if (_interruptedRoom != roomId) {
+      _interruptedRoom = null;
     }
     final generation = ++_connectGeneration;
     if (_speakerVolumeRoomId != roomId) {
@@ -532,7 +536,9 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     required int generation,
   }) async {
     // A transport retry must never unmute a host who muted earlier.
-    final publishMic = canPublish && (_roomId != roomId || !_canPublish || _userMicEnabled);
+    final publishMic = canPublish && _muteOnResumeRoom != roomId &&
+        (_roomId != roomId || !_canPublish || _userMicEnabled);
+    if (canPublish || _muteOnResumeRoom != roomId) _muteOnResumeRoom = null;
     // A newer connection request supersedes this attempt. Disconnect the
     // old transport without invalidating the generation owned by this call.
     await _disconnectCurrent(
@@ -609,7 +615,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
 
       if (uuid == null) {
-        _interruptedListenerRoom = null;
+        _interruptedRoom = null;
         _fail('Live room not found. It may have already ended.');
         return;
       }
@@ -689,7 +695,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
       if (stale()) return;
 
-      _interruptedListenerRoom = null;
+      _interruptedRoom = null;
       state = LiveVoiceState(
         status: LiveVoiceStatus.connected,
         micEnabled: publishMic,
@@ -734,9 +740,13 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       }
     } catch (e) {
       if (stale()) return;
+      if (e is TimeoutException ||
+          (e is FunctionException && (e.status >= 500 || e.status == 429))) {
+        _interruptedRoom = roomId;
+      }
       if (e is FunctionException &&
           const {401, 403, 404, 410}.contains(e.status)) {
-        _interruptedListenerRoom = null;
+        _interruptedRoom = null;
       }
       _log('connect failed: $e');
       state = LiveVoiceState(
@@ -982,7 +992,8 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     int? expectedGeneration,
   }) async {
     if (invalidatePending) {
-      _interruptedListenerRoom = null;
+      _muteOnResumeRoom = null;
+      _interruptedRoom = null;
       _connectGeneration++;
       _speakerVolumes.clear();
       _speakerVolumeRoomId = 0;
@@ -1447,7 +1458,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
         // A normal room deletion can arrive before the database end event.
         // There is no transport to retry once the host has closed the room.
         if (e.reason == DisconnectReason.roomDeleted) {
-          _interruptedListenerRoom = null;
+          _interruptedRoom = null;
           _micHealthTimer?.cancel();
           state = const LiveVoiceState();
           return;
@@ -1460,7 +1471,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
           DisconnectReason.signalingConnectionFailure => true,
           _ => false,
         };
-        _interruptedListenerRoom = recoverable && !_canPublish ? _roomId : null;
+        _interruptedRoom = recoverable ? _roomId : null;
         if (!_disposed) {
           state = const LiveVoiceState(
             status: LiveVoiceStatus.error,

@@ -172,7 +172,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
             obscureText: _obscurePassword,
             validator: (v) {
               if (v == null || v.isEmpty) return 'Password is required';
-              if (v.length < 8) return 'Must be at least 8 characters';
+              if (AuthErrors.tooShort(v)) return AuthErrors.passwordMessage;
               return null;
             },
             style: TextStyle(
@@ -184,6 +184,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
             ),
             decoration: InputDecoration(
               labelText: 'New Password',
+              helperText: AuthErrors.passwordHint,
               labelStyle: TextStyle(
                 fontFamily: AppTypography.fontFamily,
                 fontSize: AppTypography.body,

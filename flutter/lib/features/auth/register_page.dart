@@ -247,7 +247,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     ),
                     validator: (v) {
                       if (v == null || v.isEmpty) return 'Password is required';
-                      if (v.length < 6) return 'Must be at least 6 characters';
+                      if (AuthErrors.tooShort(v)) return AuthErrors.passwordMessage;
                       return null;
                     },
                   ),

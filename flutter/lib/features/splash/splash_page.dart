@@ -95,7 +95,10 @@ class _SplashPageState extends ConsumerState<SplashPage>
   Future<void> _navigateWhenReady() async {
     if (!mounted) return;
     try {
-      await ref.read(authUserProvider.future);
+      // A restored session can enter while optional profile data loads.
+      if (ref.read(currentUserProvider) == null) {
+        await ref.read(authUserProvider.future);
+      }
     } catch (_) {
       // Route to the signed-out flow if session restoration failed.
     }

@@ -1,5 +1,7 @@
 import 'widgets/floating_reactions_layer.dart';
 import '../../core/widgets/skeleton.dart';
+import '../../core/router/pending_live_link_stub.dart'
+    if (dart.library.js_interop) '../../core/router/pending_live_link_web.dart' as tab;
 
 import 'dart:async';
 import 'dart:typed_data';
@@ -82,6 +84,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
   Future<void>? _recordOperation;
   VoidCallback? _stopRoomSubscriptions;
   bool _effectiveIsHost = false;
+  bool _reload = false;
   bool _stageCanPublish = false;
   int? _stageStatusSyncRoomId;
   int _stageAudioSyncGeneration = 0;
@@ -155,6 +158,9 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       });
 
       final user = ref.read(currentUserProvider);
+      _reload = tab.consumeReload(liveRoom.id);
+      if (_reload) _voice.muteOnResume(liveRoom.id);
+      if (user != null) tab.enterRoom(liveRoom.id, user.id);
       _effectiveIsHost = user?.id != null && ownerId == user?.id;
 
       if (_effectiveIsHost) {
@@ -208,7 +214,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       _membershipFailureMessage = null;
     });
 
-    final joinRequest = _repo.joinRoom(room.id);
+    final repo = _repo;
+    final joinRequest = _reload && repo is SupabaseLiveRepository
+        ? repo.resumeOrJoin(room.id)
+        : repo.joinRoom(room.id);
     try {
       await joinRequest.timeout(_roomOperationTimeout);
     } catch (error) {
@@ -312,7 +321,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     };
     comments.startListening(room.id);
     reactions.startListening(room.id);
-    host.startListening(room.id);
+    host.startListening(room.id, manageRoom: _effectiveIsHost);
     telemetry.startListening(room.id);
   }
 
@@ -430,7 +439,8 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
         _membershipJoined &&
         !_roomEnded &&
         !_effectiveIsHost &&
-        !_stageCanPublish &&
+        !_endingRoom &&
+        ref.read(liveVoiceProvider).status == LiveVoiceStatus.error &&
         _voice.listenerTransportInterrupted(room.id)) {
       unawaited(_retryVoice());
     }
@@ -498,6 +508,7 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
     _sessionWarningTimer?.cancel();
     _sessionEndTimer?.cancel();
     final roomId = _room?.id;
+    if (roomId != null) tab.leaveRoom(roomId);
     final stopRoomSubscriptions = _stopRoomSubscriptions;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       stopRoomSubscriptions?.call();
@@ -1028,10 +1039,10 @@ class _LiveRoomScreenState extends ConsumerState<LiveRoomScreen>
       final room = _room;
       if (status == LiveVoiceStatus.error &&
           !_roomEnded && !_endingRoom && room != null &&
-          _audioReconnectAttempts < 6 &&
+          _audioReconnectAttempts < 9 &&
           !ref.read(liveVoiceProvider).microphoneBlocked &&
           (_effectiveIsHost || _voice.listenerTransportInterrupted(room.id))) {
-        const retryDelays = [1, 2, 4, 8, 8, 8];
+        const retryDelays = [1, 2, 4, 8, 8, 8, 12, 15, 20];
         final delay = retryDelays[_audioReconnectAttempts++];
         _audioReconnectTimer?.cancel();
         _audioReconnectTimer = Timer(

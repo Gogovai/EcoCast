@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'live_refresh.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -398,8 +399,14 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
   ) async {
     final uuid = await _roomUuidByPublicId(roomId);
     if (uuid == null || controller.isClosed) return;
-    await _emitHostState(roomId, uuid, controller);
-    if (controller.isClosed) return;
+    if (!controller.hasListener) return;
+    final changes = RoomChanges(const [
+      'Status','Title','Category','HostMicMuted','IsRecording','IsLocked',
+      'GiftsEnabled','StageRequestsEnabled','MaxSpeakers','GreetingMessage',
+      'CoverImageUrl','BackgroundAudioUrl','BackgroundAudioVolume',
+      'BackgroundAudioPlaying',
+    ]);
+    final refresh = RoomRefresh(() => _emitHostState(roomId, uuid, controller));
     final channel = _client
         .channel('live-host:$roomId')
         .onPostgresChanges(
@@ -411,8 +418,8 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             column: 'Id',
             value: uuid,
           ),
-          callback: (payload) async {
-            await _emitHostState(roomId, uuid, controller);
+          callback: (payload) {
+            if (changes.changed(payload.newRecord)) refresh.schedule();
           },
         )
         .onPostgresChanges(
@@ -424,9 +431,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             column: 'RoomId',
             value: uuid,
           ),
-          callback: (payload) async {
-            await _emitHostState(roomId, uuid, controller);
-          },
+          callback: (_) => refresh.schedule(),
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
@@ -437,9 +442,7 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             column: 'RoomId',
             value: uuid,
           ),
-          callback: (payload) async {
-            await _emitHostState(roomId, uuid, controller);
-          },
+          callback: (_) => refresh.schedule(),
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.delete,
@@ -450,14 +453,16 @@ class SupabaseLiveHostRepository implements LiveHostRepository {
             column: 'RoomId',
             value: uuid,
           ),
-          callback: (payload) async {
-            await _emitHostState(roomId, uuid, controller);
-          },
+          callback: (_) => refresh.schedule(),
         )
-        .subscribe();
+        .subscribe((status, _) {
+          if (status == RealtimeSubscribeStatus.subscribed) refresh.schedule();
+        });
     controller.onCancel = () {
+      refresh.dispose();
       _client.removeChannel(channel);
     };
+    await refresh.run();
   }
 
   Future<void> _emitHostState(

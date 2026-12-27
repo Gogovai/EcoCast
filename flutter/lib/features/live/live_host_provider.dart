@@ -64,7 +64,7 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
     return const LiveHostPanelState();
   }
 
-  void startListening(int roomId) {
+  void startListening(int roomId, {bool manageRoom = true}) {
     if (_stateSub != null && _roomId == roomId) return;
     stopListening();
     _roomId = roomId;
@@ -82,13 +82,14 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
               // audience roster is loaded separately. Refresh it on each roster
               // update so newly joined listeners immediately appear in Invite to
               // Stage instead of waiting for a host action or reopening the panel.
-              unawaited(_loadAudience());
+              if (manageRoom) unawaited(_loadAudience());
             },
             onError: (Object error, StackTrace stack) {
               if (!_isCurrent(session)) return;
               state = state.copyWith(error: _friendlyError(error));
             },
           );
+      if (!manageRoom) return;
       _requestSub = repo
           .speakerRequestStream(roomId)
           .listen(
@@ -120,8 +121,7 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
       state = state.copyWith(error: _friendlyError(error));
     }
 
-    _loadAudience();
-    _loadAnalytics();
+    if (manageRoom) _loadAnalytics();
   }
 
   String _friendlyError(Object error) {

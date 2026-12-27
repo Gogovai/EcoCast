@@ -1,5 +1,6 @@
 import '../core/share/content_key.dart';
 import 'dart:async';
+import 'live_refresh.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -265,13 +266,16 @@ class SupabaseLiveRepository implements LiveRepository {
   @override
   Stream<void> liveRoomsChanged() {
     final c = StreamController<void>.broadcast();
+    final changes = RoomChanges.catalog();
     final ch = _client
         .channel('live-room-catalog')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'live_audio_rooms',
-          callback: (_) {
+          callback: (payload) {
+            if (payload.eventType == PostgresChangeEvent.update &&
+                !changes.changed(payload.newRecord)) return;
             if (!c.isClosed) c.add(null);
           },
         )
@@ -355,6 +359,23 @@ class SupabaseLiveRepository implements LiveRepository {
         podcasts: (r['podcast_count'] as num?)?.toInt() ?? 0,
       );
     });
+  }
+
+  // After a browser reload, reuse only an active membership owned by
+  // the authenticated user. A fresh join otherwise replaces a speaker with
+  // a listener. Room access and token checks still run on every entry.
+  Future<void> resumeOrJoin(int roomId) async {
+    final u = await _uuid(roomId);
+    final user = _client.auth.currentUser?.id;
+    if (u == null || user == null) throw StateError('No active session');
+    final member = await _client.from('live_room_members')
+        .select('Role')
+        .eq('RoomId', u)
+        .eq('UserId', user)
+        .isFilter('LeftAt', null)
+        .limit(1)
+        .maybeSingle();
+    if (member == null) await joinRoom(roomId);
   }
 
   @override
@@ -511,6 +532,7 @@ class SupabaseLiveRepository implements LiveRepository {
     RealtimeChannel? channel;
     Timer? timer;
     var stopped = false;
+    final changes = RoomChanges(const ['HostMicMuted','Status','ListenerCount','SpeakerCount']);
     var fetching = false;
     var dirty = false;
 
@@ -549,7 +571,9 @@ class SupabaseLiveRepository implements LiveRepository {
                 column: 'Id',
                 value: uuid,
               ),
-              callback: (_) => schedule(),
+              callback: (payload) {
+                if (changes.changed(payload.newRecord)) schedule();
+              },
             )
             .onPostgresChanges(
               event: PostgresChangeEvent.all,
