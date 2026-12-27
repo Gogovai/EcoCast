@@ -72,9 +72,10 @@ class LiveHostNotifier extends Notifier<LiveHostPanelState> {
     final repo = ref.read(liveHostRepositoryProvider);
 
     try {
-      _stateSub = repo
-          .hostStateStream(roomId)
-          .listen(
+      final settings = !manageRoom && repo is SupabaseLiveHostRepository
+          ? repo.guestSettings(roomId)
+          : repo.hostStateStream(roomId);
+      _stateSub = settings.listen(
             (host) {
               if (!_isCurrent(session)) return;
               state = state.copyWith(host: host, error: state.error);
