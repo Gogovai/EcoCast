@@ -133,7 +133,7 @@ class _LiveHealthState extends State<LiveHealth> with WidgetsBindingObserver {
             const LinearProgressIndicator(minHeight: 2)
           else ...[
             Text(
-              'Updated ${TimeOfDay.fromDateTime(checked!).format(context)}  ·  Server round trip ${latency} ms',
+              'Updated ${TimeOfDay.fromDateTime(checked!).format(context)}  ·  Server round trip $latency ms',
               style: theme.textTheme.bodySmall,
             ),
             if (data.isEmpty)

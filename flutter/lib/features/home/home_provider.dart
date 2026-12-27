@@ -654,17 +654,17 @@ Future<void> _updateCachedSection(
     final cache = ref.read(offlineCacheRepositoryProvider);
     final previous = _cacheWrites[cache] ?? Future<void>.value();
     final write = previous.then((_) async {
-    if (!ref.mounted) return;
-    final current = await loadHomeCache(cache);
-    final payload = HomeCachePayload(
-      user: user ?? current?.user,
-      trending: trending ?? current?.trending ?? const [],
-      continueEntries: entries ?? current?.continueEntries ?? const [],
-      creators: creators ?? current?.creators ?? const [],
-      recommendations: recommendations ?? current?.recommendations ?? const [],
-      cachedAt: DateTime.now(),
-    );
-    await saveHomeCache(cache, payload);
+      if (!ref.mounted) return;
+      final current = await loadHomeCache(cache);
+      final payload = HomeCachePayload(
+        user: user ?? current?.user,
+        trending: trending ?? current?.trending ?? const [],
+        continueEntries: entries ?? current?.continueEntries ?? const [],
+        creators: creators ?? current?.creators ?? const [],
+        recommendations: recommendations ?? current?.recommendations ?? const [],
+        cachedAt: DateTime.now(),
+      );
+      await saveHomeCache(cache, payload);
     });
     _cacheWrites[cache] = write.catchError((_) {});
     await write;
