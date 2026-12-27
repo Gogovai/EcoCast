@@ -8,7 +8,17 @@ const cors = {
   "Content-Type": "application/json",
 };
 function reply(status: number, body: Record<string, unknown>) {
-  return new Response(JSON.stringify(body), { status, headers: cors });
+  // Provider details and storage configuration must never appear in client errors.
+  const payload = status >= 400
+    ? { ok: false, error: status === 401 ? "Sign in again." : status === 403
+      ? "Only the host can control recording." : "Recording unavailable. Please try again." }
+    : body;
+  return new Response(JSON.stringify(payload), { status, headers: cors });
+}
+function recordingState(value: unknown): string {
+  const states = ["EGRESS_STARTING", "EGRESS_ACTIVE", "EGRESS_ENDING",
+    "EGRESS_COMPLETE", "EGRESS_FAILED", "EGRESS_ABORTED", "EGRESS_LIMIT_REACHED"];
+  return typeof value === "number" ? states[value] ?? "unknown" : safeEgressCode(value);
 }
 function livekitHttpUrl(value: string) {
   return value.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:").replace(/\/$/, "");
@@ -171,7 +181,19 @@ Deno.serve(async (req: Request) => {
         });
       }
       if (egressId && storagePath && metadata.egress_active === true) {
-        return reply(200, { ok: true, already_recording: true });
+        const previous = await listEgress(egressId, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
+        const status = recordingState(previous?.status);
+        if (status === "EGRESS_ACTIVE") {
+          return reply(200, { ok: true, already_recording: true });
+        }
+        // Preserve the existing path when an upload may still be recoverable.
+        if (status !== "EGRESS_ABORTED" && status !== "EGRESS_FAILED") {
+          return reply(409, { error: "Finish the previous recording first." });
+        }
+        const split = storagePath.lastIndexOf("/");
+        const { data: files, error } = await admin.storage.from(s3Bucket)
+          .list(storagePath.slice(0, split), { search: storagePath.slice(split + 1), limit: 1 });
+        if (error || !files || files.length) return reply(409, { error: "Check the previous recording." });
       }
       const path = `${user.id}/live_${roomPublicId}_${Date.now()}.mp3`;
       const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
@@ -230,7 +252,7 @@ Deno.serve(async (req: Request) => {
       // outage). Surface that instead of marking the room as recording.
       let lastError: string | null = null;
       let confirmedActive = false;
-      for (let attempt = 0; attempt < 6; attempt++) {
+      for (let attempt = 0; attempt < 12; attempt++) {
         const job = await listEgress(startedId, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret)
           .catch((error) => {
             console.warn(
@@ -239,12 +261,12 @@ Deno.serve(async (req: Request) => {
             );
             return null;
           });
-        const state = typeof job?.status === "string" ? job.status : "";
-        if (state === "EGRESS_FAILED" || state === "EGRESS_ABORTED") {
+        const state = recordingState(job?.status);
+        if (state === "EGRESS_FAILED" || state === "EGRESS_ABORTED" || state === "EGRESS_LIMIT_REACHED") {
           lastError = state;
           break;
         }
-        if (state === "EGRESS_ACTIVE" || state === "EGRESS_STARTING") {
+        if (state === "EGRESS_ACTIVE") {
           confirmedActive = true;
           break;
         }
@@ -328,7 +350,7 @@ Deno.serve(async (req: Request) => {
       let egressError = "";
       try {
         const job = await listEgress(egressId, livekitHttpUrl(livekitUrl), livekitKey, livekitSecret);
-        egressStatus = safeEgressCode(job?.status);
+        egressStatus = recordingState(job?.status);
         if (typeof job?.error === "string") egressError = job.error.slice(0, 300);
       } catch (statusError) {
         console.warn(
@@ -336,7 +358,7 @@ Deno.serve(async (req: Request) => {
           statusError instanceof Error ? statusError.name : "unknown error",
         );
       }
-      if (egressStatus === "EGRESS_FAILED" || egressStatus === "EGRESS_ABORTED") {
+      if (egressStatus === "EGRESS_FAILED" || egressStatus === "EGRESS_ABORTED" || egressStatus === "EGRESS_LIMIT_REACHED") {
         return reply(500, {
           error: `LiveKit Egress failed (${egressStatus})${egressError ? `: ${egressError}` : ""}. The recording metadata was retained for recovery.`,
         });
