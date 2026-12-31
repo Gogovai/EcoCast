@@ -41,6 +41,8 @@
 	<string>Find suggested Bible verses from a phrase you choose to speak.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>EcoCast uses the microphone so you can speak in live voice rooms.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>EcoCast lets you choose photos for your profile, live room cover, or creator application.</string>
 	<!-- Background audio playback (lockscreen controls, headphones, CarPlay) + remote pushes -->
 	<key>UIBackgroundModes</key>
 	<array>
