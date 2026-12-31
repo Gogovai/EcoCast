@@ -1457,55 +1457,89 @@ class _ChatSectionState extends State<_ChatSection> {
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-        child: Row(
-          children: [
-            const Expanded(child: Text('Live chat', style: _T.chatHeading)),
-            if (!widget.isHost)
-              Consumer(
-                builder: (context, ref, _) {
-                  final user = ref.watch(currentUserProvider);
-                  return TextButton.icon(
-                    onPressed: user == null
-                        ? null
-                        : () {
-                            showSuperChatSheet(
-                              context,
-                              roomId: widget.room.id,
-                              userName: user.displayName,
-                              userAvatar: user.avatarUrl ?? '',
-                            );
-                          },
-                    icon: const Icon(
-                      Icons.workspace_premium_rounded,
-                      size: 16,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compactHeader = constraints.maxWidth < 360;
+            return Row(
+              children: [
+                const Expanded(child: Text('Live chat', style: _T.chatHeading)),
+                if (!widget.isHost)
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final user = ref.watch(currentUserProvider);
+                      void sendSuperChat() {
+                        if (user == null) return;
+                        showSuperChatSheet(
+                          context,
+                          roomId: widget.room.id,
+                          userName: user.displayName,
+                          userAvatar: user.avatarUrl ?? '',
+                        );
+                      }
+
+                      if (compactHeader) {
+                        return IconButton(
+                          tooltip: 'Send a Super Chat',
+                          onPressed: user == null ? null : sendSuperChat,
+                          icon: const Icon(Icons.workspace_premium_rounded),
+                          color: const Color(0xFFE63946),
+                          constraints: const BoxConstraints.tightFor(
+                            width: 44,
+                            height: 44,
+                          ),
+                          padding: EdgeInsets.zero,
+                        );
+                      }
+
+                      return TextButton.icon(
+                        onPressed: user == null ? null : sendSuperChat,
+                        icon: const Icon(
+                          Icons.workspace_premium_rounded,
+                          size: 16,
+                        ),
+                        label: const Text('Super Chat'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFFE63946),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 44),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      );
+                    },
+                  ),
+                if (compactHeader)
+                  IconButton(
+                    tooltip: _expanded ? 'Show fewer' : 'Show more',
+                    onPressed: () => setState(() => _expanded = !_expanded),
+                    icon: Icon(
+                      _expanded ? Icons.expand_less : Icons.expand_more,
                     ),
-                    label: const Text('Super Chat'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFFE63946),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: const Size(0, 44),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 44,
+                      height: 44,
                     ),
-                  );
-                },
-              ),
-            CRPressable(
-              onTap: () => setState(() => _expanded = !_expanded),
-              semanticLabel: _expanded
-                  ? 'Collapse the live chat'
-                  : 'Expand the live chat',
-              color: Colors.transparent,
-              borderColor: null,
-              borderRadius: 8,
-              minWidth: 44,
-              minHeight: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text(
-                _expanded ? 'Show fewer' : 'Show more',
-                style: _T.seeAll,
-              ),
-            ),
-          ],
+                    padding: EdgeInsets.zero,
+                  )
+                else
+                  CRPressable(
+                    onTap: () => setState(() => _expanded = !_expanded),
+                    semanticLabel: _expanded
+                        ? 'Collapse the live chat'
+                        : 'Expand the live chat',
+                    color: Colors.transparent,
+                    borderColor: null,
+                    borderRadius: 8,
+                    minWidth: 44,
+                    minHeight: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      _expanded ? 'Show fewer' : 'Show more',
+                      style: _T.seeAll,
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
       if (!widget.compact)
