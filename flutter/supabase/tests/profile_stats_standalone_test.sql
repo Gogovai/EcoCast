@@ -2,7 +2,7 @@
 -- This test runs in a transaction and leaves no fixture data behind.
 BEGIN;
 
-SELECT plan(9);
+SELECT plan(18);
 
 DO $$
 BEGIN
@@ -94,10 +94,64 @@ SELECT ok(
   'live rooms default to not recording'
 );
 SELECT ok(
+  (SELECT column_default ILIKE '%false%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_audio_rooms' AND column_name='SaveAsPodcast'),
+  'live rooms default to not saving as podcasts'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%gen_random_uuid%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_messages' AND column_name='Id'),
+  'live room messages receive generated UUIDs'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%text%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_messages' AND column_name='MessageType'),
+  'live room messages default to text'
+);
+SELECT ok(
   (SELECT column_default ILIKE '%gen_random_uuid%'
    FROM information_schema.columns
    WHERE table_schema='public' AND table_name='live_room_members' AND column_name='Id'),
   'live room members receive generated UUIDs'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%now()%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_members' AND column_name='JoinedAt'),
+  'live room members receive a join timestamp'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%now()%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_members' AND column_name='CreatedAt'),
+  'live room members receive a creation timestamp'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%false%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_members' AND column_name='IsMuted'),
+  'live room members default to muted state false'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%now()%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_presence' AND column_name='JoinedAt'),
+  'live room presence receives a join timestamp'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%now()%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_presence' AND column_name='LastSeen'),
+  'live room presence receives a last-seen timestamp'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%gen_random_uuid%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_reactions' AND column_name='Id'),
+  'live room reactions receive generated UUIDs'
 );
 SELECT ok(
   (SELECT column_default ILIKE '%now()%'
