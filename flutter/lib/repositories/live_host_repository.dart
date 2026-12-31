@@ -17,10 +17,10 @@ import 'live_repository.dart' show liveRepositoryProvider;
 
 /// Abstract interface for host/co-host live-room controls.
 ///
-/// No backend calls yet Ã¢â‚¬â€ [MockLiveHostRepository] simulates the host state,
-/// speaker requests and audience roster so the UI only ever talks to this
-/// interface. Chat moderation (pin, mute, block, chat modes) is handled by
-/// the existing `LiveCommentRepository`.
+/// Production host controls are provided by [SupabaseLiveHostRepository].
+/// Tests can override the Riverpod provider with a fake implementation.
+/// Chat moderation (pin, mute, block, chat modes) is handled by the existing
+/// `LiveCommentRepository`.
 abstract class LiveHostRepository {
   /// Creates a new live room owned by the current user and starts it live
   /// immediately. Returns the created room with its app-facing id
