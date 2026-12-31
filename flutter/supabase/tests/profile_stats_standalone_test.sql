@@ -2,7 +2,7 @@
 -- This test runs in a transaction and leaves no fixture data behind.
 BEGIN;
 
-SELECT plan(3);
+SELECT plan(9);
 
 DO $$
 BEGIN
@@ -80,5 +80,38 @@ SELECT ok(
 );
 
 RESET ROLE;
+
+SELECT ok(
+  (SELECT column_default ILIKE '%scheduled%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_audio_rooms' AND column_name='Status'),
+  'live rooms default to scheduled status'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%false%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_audio_rooms' AND column_name='IsRecording'),
+  'live rooms default to not recording'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%gen_random_uuid%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_members' AND column_name='Id'),
+  'live room members receive generated UUIDs'
+);
+SELECT ok(
+  (SELECT column_default ILIKE '%now()%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_messages' AND column_name='CreatedAt'),
+  'live room messages receive a creation timestamp'
+);
+SELECT ok(
+  (SELECT count(*) = 3
+   FROM pg_policies
+   WHERE schemaname='public'
+     AND policyname IN ('notifications_select_own','search_history_select_own','listening_history_select_own')
+     AND qual ILIKE '%select auth.uid()%'),
+  'owner-only read policies evaluate auth.uid once per statement'
+);
 SELECT * FROM finish();
 ROLLBACK;
