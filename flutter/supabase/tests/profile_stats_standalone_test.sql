@@ -106,6 +106,12 @@ SELECT ok(
   'live room messages receive a creation timestamp'
 );
 SELECT ok(
+  (SELECT column_default ILIKE '%now()%'
+   FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='live_room_reactions' AND column_name='CreatedAt'),
+  'live room reactions receive a creation timestamp'
+);
+SELECT ok(
   (SELECT count(*) = 3
    FROM pg_policies
    WHERE schemaname='public'
