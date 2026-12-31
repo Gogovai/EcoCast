@@ -268,7 +268,6 @@ class SupabaseAdRepository implements AdRepository {
 
   Ad _adFromRow(Map<String, dynamic> row) => Ad.fromJson(row);
 
-  @override
   static final RegExp _episodeUuidPattern = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
@@ -295,6 +294,7 @@ class SupabaseAdRepository implements AdRepository {
         : null;
   }
 
+  @override
   Future<List<Ad>> getAdsForEpisode(String episodeId) async {
     final episodeUuid = await _resolveEpisodeUuid(episodeId);
     if (episodeUuid == null) return const [];
