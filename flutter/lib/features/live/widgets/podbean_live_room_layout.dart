@@ -29,6 +29,8 @@ import '../share_provider.dart';
 import 'live_room_background_audio.dart';
 import 'creator_live_control_panel.dart';
 import 'gift_sheet.dart';
+import 'super_chat_banner.dart';
+import 'super_chat_sheet.dart';
 import '../creator/design_tokens.dart';
 
 // ── Design tokens from the UI reference ────────────────────────────────────
@@ -1458,6 +1460,35 @@ class _ChatSectionState extends State<_ChatSection> {
         child: Row(
           children: [
             const Expanded(child: Text('Live chat', style: _T.chatHeading)),
+            if (!widget.isHost)
+              Consumer(
+                builder: (context, ref, _) {
+                  final user = ref.watch(currentUserProvider);
+                  return TextButton.icon(
+                    onPressed: user == null
+                        ? null
+                        : () {
+                            showSuperChatSheet(
+                              context,
+                              roomId: widget.room.id,
+                              userName: user.displayName,
+                              userAvatar: user.avatarUrl,
+                            );
+                          },
+                    icon: const Icon(
+                      Icons.workspace_premium_rounded,
+                      size: 16,
+                    ),
+                    label: const Text('Super Chat'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFE63946),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  );
+                },
+              ),
             CRPressable(
               onTap: () => setState(() => _expanded = !_expanded),
               semanticLabel: _expanded
@@ -1485,6 +1516,7 @@ class _ChatSectionState extends State<_ChatSection> {
             style: _T.chatSubtitle,
           ),
         ),
+      SuperChatBanner(roomId: widget.room.id),
       Expanded(
         child: LiveCommentOverlay(
           manageSubscription: false,
