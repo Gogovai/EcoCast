@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION rpc_internal.get_profile_stats(p_user_id uuid)
+CREATE OR REPLACE FUNCTION public.get_profile_stats(p_user_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
