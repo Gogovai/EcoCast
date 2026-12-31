@@ -1472,7 +1472,7 @@ class _ChatSectionState extends State<_ChatSection> {
                               context,
                               roomId: widget.room.id,
                               userName: user.displayName,
-                              userAvatar: user.avatarUrl,
+                              userAvatar: user.avatarUrl ?? '',
                             );
                           },
                     icon: const Icon(
