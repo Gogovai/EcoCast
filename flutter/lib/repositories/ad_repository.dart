@@ -268,194 +268,9 @@ class SupabaseAdRepository implements AdRepository {
 
   Ad _adFromRow(Map<String, dynamic> row) => Ad.fromJson(row);
 
+  @override
   static final RegExp _episodeUuidPattern = RegExp(
-    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
-    if (placementRows.isEmpty) return const [];
-    final adIds =
-        placementRows.map((r) => r['ad_id'] as String).toList();
-    final rows = await _client
-        .from('ads')
-        .select(_adColumns.join(','))
-        .inFilter('id', adIds)
-        .eq('status', 'active')
-        .lte('start_date', DateTime.now().toIso8601String());
-    return rows.map(_adFromRow).toList();
-  }
-
-  @override
-  Future<void> recordImpression(
-    String adId,
-    String? episodeId,
-    String type,
-  ) async {
-    final episodeUuid = await _resolveEpisodeUuid(episodeId);
-    await _client.from('ad_impressions').insert({
-      'ad_id': adId,
-      'user_id': _client.auth.currentUser?.id,
-      'episode_id': episodeUuid,
-      'impression_type': type,
-    });
-    final field = type == 'click' ? 'clicks_count' : 'impressions_count';
-    final row = await _client
-        .from('ads')
-        .select(field)
-        .eq('id', adId)
-        .single();
-    final current = (row[field] as num?)?.toInt() ?? 0;
-    await _client
-        .from('ads')
-        .update({field: current + 1})
-        .eq('id', adId);
-  }
-
-  @override
-  Future<List<Ad>> getMyAds() async {
-    final uid = _userId;
-    final rows = await _client
-        .from('ads')
-        .select(_adColumns.join(','))
-        .eq('advertiser_id', uid)
-        .order('created_at', ascending: false);
-    return rows.map(_adFromRow).toList();
-  }
-
-  @override
-  Future<Ad> createAd({
-    required String title,
-    String? body,
-    required String audioUrl,
-    String? imageUrl,
-    String? targetUrl,
-    required int durationSeconds,
-    int? impressionLimit,
-    String? category,
-    List<String>? regions,
-    DateTime? startDate,
-    DateTime? endDate,
-    int budgetCoins = 0,
-  }) async {
-    final uid = _userId;
-    final row = await _client
-        .from('ads')
-        .insert({
-          'advertiser_id': uid,
-          'title': title,
-          'body': body,
-          'audio_url': audioUrl,
-          'image_url': imageUrl,
-          'target_url': targetUrl,
-          'duration_seconds': durationSeconds,
-          'impression_limit': impressionLimit,
-          'category': category,
-          'regions': regions ?? [],
-          'start_date': (startDate ?? DateTime.now()).toIso8601String(),
-          'end_date': endDate?.toIso8601String(),
-          'budget_coins': budgetCoins,
-        })
-        .select()
-        .single();
-    return _adFromRow(row);
-  }
-
-  @override
-  Future<void> updateAd(
-    String adId, {
-    String? title,
-    String? body,
-    String? audioUrl,
-    String? imageUrl,
-    String? targetUrl,
-    int? durationSeconds,
-    int? impressionLimit,
-    String? status,
-    String? category,
-    List<String>? regions,
-    DateTime? endDate,
-    int? budgetCoins,
-  }) async {
-    final updates = <String, dynamic>{
-      'updated_at': DateTime.now().toIso8601String(),
-    };
-    if (title != null) updates['title'] = title;
-    if (body != null) updates['body'] = body;
-    if (audioUrl != null) updates['audio_url'] = audioUrl;
-    if (imageUrl != null) updates['image_url'] = imageUrl;
-    if (targetUrl != null) updates['target_url'] = targetUrl;
-    if (durationSeconds != null) {
-      updates['duration_seconds'] = durationSeconds;
-    }
-    if (impressionLimit != null) {
-      updates['impression_limit'] = impressionLimit;
-    }
-    if (status != null) updates['status'] = status;
-    if (category != null) updates['category'] = category;
-    if (regions != null) updates['regions'] = regions;
-    if (endDate != null) {
-      updates['end_date'] = endDate.toIso8601String();
-    }
-    if (budgetCoins != null) updates['budget_coins'] = budgetCoins;
-    await _client.from('ads').update(updates).eq('id', adId);
-  }
-
-  @override
-  Future<void> pauseAd(String adId) async =>
-      updateAd(adId, status: 'paused');
-
-  @override
-  Future<void> resumeAd(String adId) async =>
-      updateAd(adId, status: 'active');
-
-  @override
-  Future<AdStats> getAdStats(String adId) async {
-    final rows = await _client
-        .from('ad_impressions')
-        .select('impression_type')
-        .eq('ad_id', adId);
-    int impressions = 0;
-    int clicks = 0;
-    int completes = 0;
-    for (final row in rows) {
-      final type = row['impression_type'] as String?;
-      if (type == 'impression') impressions++;
-      if (type == 'click') clicks++;
-      if (type == 'complete') completes++;
-    }
-    final adRow = await _client
-        .from('ads')
-        .select('budget_coins,spent_coins')
-        .eq('id', adId)
-        .single();
-    return AdStats(
-      adId: adId,
-      impressions: impressions,
-      clicks: clicks,
-      ctr: impressions > 0 ? clicks / impressions : 0,
-      completes: completes,
-      completeRate: impressions > 0 ? completes / impressions : 0,
-      spentCoins: (adRow['spent_coins'] as num?)?.toInt() ?? 0,
-      budgetCoins: (adRow['budget_coins'] as num?)?.toInt() ?? 0,
-    );
-  }
-}
-
-// ======================================================================
-// Riverpod provider
-// ======================================================================
-
-final adRepositoryProvider = Provider<AdRepository>((ref) {
-  final client = SupabaseConfig.tryResolveClient();
-  if (client != null) {
-    return SupabaseAdRepository(client: client);
-  }
-  if (!SupabaseConfig.isConfigured) {
-    throw StateError('Supabase is not configured. Build with production credentials.');
-  }
-  throw StateError(
-    'Supabase is configured but the client could not be resolved. '
-    'Ensure Supabase.init() completed successfully.',
-  );
-});
-,
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
 
   /// The player exposes the numeric public episode ID, while ad placement
@@ -480,7 +295,6 @@ final adRepositoryProvider = Provider<AdRepository>((ref) {
         : null;
   }
 
-  @override
   Future<List<Ad>> getAdsForEpisode(String episodeId) async {
     final episodeUuid = await _resolveEpisodeUuid(episodeId);
     if (episodeUuid == null) return const [];
@@ -507,10 +321,11 @@ final adRepositoryProvider = Provider<AdRepository>((ref) {
     String? episodeId,
     String type,
   ) async {
+    final episodeUuid = await _resolveEpisodeUuid(episodeId);
     await _client.from('ad_impressions').insert({
       'ad_id': adId,
       'user_id': _client.auth.currentUser?.id,
-      'episode_id': episodeId,
+      'episode_id': episodeUuid,
       'impression_type': type,
     });
     final field = type == 'click' ? 'clicks_count' : 'impressions_count';
