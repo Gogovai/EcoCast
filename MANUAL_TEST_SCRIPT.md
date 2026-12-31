@@ -9,7 +9,7 @@
 
 ### Test URL
 ```
-https://ecocast-99fcqsv4w-gogovisamuel622-9626s-projects.vercel.app
+https://ecocast.vercel.app
 ```
 
 ---
@@ -70,7 +70,7 @@ https://ecocast-99fcqsv4w-gogovisamuel622-9626s-projects.vercel.app
 
 1. In Browser B (Listener), click "Request to Speak" or raise hand
 2. In Browser A (Creator), approve the speaker request
-3. In Browser B, grant microphone permission when prompted
+3. In Browser B, grant microphone permission when prompted after approval
 4. Browser B should now be publishing audio
 5. In Browser A, verify you can hear Browser B's speaker
 
