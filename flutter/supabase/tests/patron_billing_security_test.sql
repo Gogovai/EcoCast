@@ -39,7 +39,7 @@ VALUES
    'active', now(), now()+interval '1 month', now())
 ON CONFLICT (id) DO NOTHING;
 
-SELECT plan(17);
+SELECT plan(20);
 
 SELECT ok(NOT has_table_privilege('authenticated','public.patron_subscriptions','INSERT'),
           'clients cannot create patron subscriptions directly');
@@ -61,6 +61,12 @@ SELECT ok(NOT has_column_privilege('authenticated','public.patron_transactions',
           'clients cannot fabricate transaction amounts through column grants');
 SELECT ok(NOT has_column_privilege('authenticated','public.patron_transactions','status','UPDATE'),
           'clients cannot alter transaction status through column grants');
+SELECT ok(NOT has_table_privilege('authenticated','public.gift_transactions','INSERT'),
+          'clients cannot fabricate gift ledger rows');
+SELECT ok(NOT has_column_privilege('authenticated','public.gift_transactions','Status','UPDATE'),
+          'clients cannot alter gift settlement status');
+SELECT ok(NOT has_table_privilege('anon','public.gift_transactions','INSERT'),
+          'anonymous users cannot write gift ledger rows');
 SELECT ok(has_function_privilege('authenticated','public.cancel_my_patron_subscription(uuid)','EXECUTE'),
           'authenticated patrons can cancel through the server-side RPC');
 SELECT ok(NOT has_function_privilege('anon','public.cancel_my_patron_subscription(uuid)','EXECUTE'),
