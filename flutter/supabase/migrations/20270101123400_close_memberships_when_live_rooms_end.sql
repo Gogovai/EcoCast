@@ -143,8 +143,8 @@ $function$;
 
 -- Repair historical ended rooms without deleting membership history.
 UPDATE public.live_room_members m
-SET "LeftAt" = COALESCE(r."EndedAt", m."JoinedAt", m."CreatedAt", now()),
-    "UpdatedAt" = COALESCE(r."EndedAt", now())
+SET "LeftAt" = COALESCE(r."EndedAt", now()),
+    "UpdatedAt" = now()
 FROM public.live_audio_rooms r
 WHERE m."RoomId" = r."Id"
   AND r."Status" = 'ended'
