@@ -28,7 +28,7 @@ The database records show:
 - ANGELIC ASSISTANCE: 1 host membership and 12 non-host memberships remained with LeftAt IS NULL after the room ended.
 - The rooms' analytics rows report CurrentListeners = 0; presence rows were already cleared.
 - The analytics counters and membership state therefore disagree.
-- The two sessions have no matching historical entries in the available Supabase unified-log query window. No historical microphone/network/LiveKit failure can be confirmed from those logs.
+- The two sessions have no matching historical entries in the available Supabase unified-log query window. The live health snapshot table also has no rows for either session because the production room-end trigger deletes its rows. No historical microphone/network/LiveKit failure can be confirmed from those logs.
 
 Database membership rows are not a reliable count of actual unique human attendees because a person can have multiple join rows. The figures above are unique user IDs in the membership table, not verified physical devices or continuous connections.
 
@@ -45,13 +45,32 @@ Database membership rows are not a reliable count of actual unique human attende
 - **Regression test:** New pgTAP test covers explicit end, listener/speaker closure, host preservation, presence cleanup, slot release, request cancellation, counters and analytics.
 - **Verification:** Awaiting GitHub Actions pgTAP execution on this branch. Not applied to production.
 
+### LIVE-002 — Live health telemetry is deleted when a room ends
+
+- **Severity:** P2 — medium (prevents historical incident diagnosis)
+- **Component:** private.live_health_sample, private.clear_room_health, room-end trigger
+- **Evidence:** Production migration 20261227212043_live_health.sql defines live_health_sample with a primary key of (room, member), so it stores only the latest state per participant. The same migration defines clear_room_health(), which deletes every sample for a room as soon as its status changes away from live.
+- **Production impact:** No health samples remain for either of the two historical broadcasts. The application therefore cannot reconstruct a timeline of microphone state, poor-connection flags, error/blocked states or retry counts after the broadcast ends.
+- **Fix prepared:** A separate private append-only history table archives each accepted live snapshot while retaining the existing current-state table and its cleanup behavior. History retention is bounded to 30 days; client roles have no direct table access.
+- **Regression test:** live_health_test.sql now checks that current-state rows are cleared on room end while a historical snapshot remains and the history table is not directly readable by authenticated clients.
+- **Verification:** Awaiting pgTAP execution on this branch. No production migration applied.
+
 ### CI-001 — Standalone profile-statistics test fixture violates episode publication requirements
 
 - **Severity:** P2 — medium (blocks CI)
 - **Component:** flutter/supabase/tests/profile_stats_standalone_test.sql
 - **Evidence:** GitHub Actions log for run 53138579914 showed the fixture inserting a published episode without AudioUrl; database trigger require_episode_audio_for_publication() rejected the fixture with “Published or scheduled episodes require audio”.
 - **Fix prepared:** The fixture now supplies a harmless test MP3 URL and omits the generated-always identity column PublicId.
-- **Verification:** Commit 93155385671676082b18cc40a057f7e909d25cba on the existing PR branch. A new CI run was queued; result not yet verified.
+- **Verification:** The Supabase SQL sanity (pgTAP suites) job passed on PR #176 after commit 93155385671676082b18cc40a057f7e909d25cba. Other platform build jobs were still running at the time of this report.
+
+## Current production telemetry and advisor findings
+
+- Available 24-hour Auth logs contained four successful refresh-token responses (HTTP 200) and no observed refresh-token failures. This does not prove all client-side session restoration paths work.
+- The available API logs contained six 401 responses each for send_live_reaction and send_live_message with JWT role anon. The database correctly denies anonymous live interaction; the client-side UX should be checked to ensure signed-out users are prompted to sign in rather than repeatedly retrying.
+- Six GET requests to /auth/v1/meta returned 404 from Dart clients. The current evidence does not identify the caller or establish that these responses caused sign-in failures; trace the SDK call before changing auth configuration.
+- No PostgreSQL error-level log rows were returned for the available 24-hour window.
+- Supabase advisors report 148 RLS init-plan warnings and 110 multiple-permissive-policy warnings across the public schema. The warning result did not identify live-room tables among the affected resources. These are performance findings and require policy-by-policy review before changes.
+- Supabase leaked-password protection is disabled. This is a dashboard Auth security setting, not a safe code-only migration; it remains a configuration action.
 
 ## Missing evidence and limitations
 
@@ -71,14 +90,18 @@ Database membership rows are not a reliable count of actual unique human attende
 | Historical Supabase logs for session windows | NOT AVAILABLE | Queries returned no matching rows |
 | Ended-room membership invariant | FAIL before fix | 17 ended rooms / 41 active non-host rows |
 | CI profile-stats pgTAP fixture | FIX COMMITTED; CI PENDING | CI log identified missing AudioUrl |
-| New room-end pgTAP regression test | NOT TESTED | Added to audit branch |
+| New room-end pgTAP regression test | NOT TESTED | Added to audit branch; await CI |
+| Historical live-health retention regression | NOT TESTED | Added to audit branch; await CI |
+| Existing PR #176 profile-stats pgTAP suite | PASS | Supabase SQL sanity job passed |
 | Real LiveKit audio | NOT TESTED | Requires live devices and audio infrastructure |
 | Production deployment | NOT PERFORMED | Explicitly held back |
 
 ## Files changed on audit branch
 
 - flutter/supabase/migrations/20270101123400_close_memberships_when_live_rooms_end.sql
+- flutter/supabase/migrations/20270101130000_preserve_live_health_history.sql
 - flutter/supabase/tests/live_room_end_cleanup_test.sql
+- flutter/supabase/tests/live_health_test.sql (updated)
 - docs/PRODUCTION_FORENSIC_AUDIT_AND_REPAIR.md
 - docs/ECOCAST_AUDIT_EXECUTION_TRACKER.md
 
