@@ -162,6 +162,7 @@ class NetworkQualityIndicator extends StatelessWidget {
   final double size;
 
   static Color colorFor(NetworkQuality quality) => switch (quality) {
+    NetworkQuality.unknown => AppColors.onImageTertiary,
     NetworkQuality.excellent => AppColors.ecoLight,
     NetworkQuality.good => AppColors.sky,
     NetworkQuality.fair => AppColors.amber,
@@ -169,6 +170,7 @@ class NetworkQualityIndicator extends StatelessWidget {
   };
 
   int get _level => switch (quality) {
+    NetworkQuality.unknown => 0,
     NetworkQuality.excellent => 4,
     NetworkQuality.good => 3,
     NetworkQuality.fair => 2,
@@ -217,6 +219,7 @@ class NetworkQualityChip extends StatelessWidget {
   final bool label;
 
   static String labelOf(NetworkQuality quality) => switch (quality) {
+    NetworkQuality.unknown => 'Unknown',
     NetworkQuality.excellent => 'Excellent',
     NetworkQuality.good => 'Good',
     NetworkQuality.fair => 'Fair',
@@ -587,7 +590,7 @@ class RoomStatsPanel extends StatelessWidget {
               NetworkQualityIndicator(quality: stats.network, size: 11),
               const SizedBox(width: AppSpacing.s),
               Text(
-                'NETWORK · ${NetworkQualityChip.labelOf(stats.network).toUpperCase()}',
+                'YOUR NETWORK · ${NetworkQualityChip.labelOf(stats.network).toUpperCase()}',
                 style: const TextStyle(
                   fontFamily: AppTypography.fontFamily,
                   fontSize: AppTypography.micro,
