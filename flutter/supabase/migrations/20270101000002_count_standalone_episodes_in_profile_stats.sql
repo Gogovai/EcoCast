@@ -1,4 +1,6 @@
-CREATE OR REPLACE FUNCTION public.get_profile_stats(p_user_id uuid)
+-- Preserve the isolated RPC architecture: update the privileged
+-- implementation in rpc_internal and leave the public invoker wrapper intact.
+CREATE OR REPLACE FUNCTION rpc_internal.get_profile_stats(p_user_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -92,3 +94,6 @@ BEGIN
   );
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION rpc_internal.get_profile_stats(uuid) FROM public, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION rpc_internal.get_profile_stats(uuid) TO anon, authenticated, service_role;

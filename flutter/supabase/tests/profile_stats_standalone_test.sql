@@ -36,9 +36,9 @@ BEGIN
 
   INSERT INTO public.episodes (
     "Id", "PodcastId", "Title", "Status", "PlayCount",
-    "IsPublished", "CreatedAt", "PublicId", "CreatorId"
+    "IsPublished", "CreatedAt", "CreatorId"
   )
-  SELECT
+  VALUES (
     'dddd0000-0000-0000-0000-000000000002',
     NULL,
     'Standalone profile stats test episode',
@@ -46,19 +46,17 @@ BEGIN
     17,
     true,
     now(),
-    COALESCE(MAX("PublicId"), 0) + 1,
     'dddd0000-0000-0000-0000-000000000001'
-  FROM public.episodes
+  )
   ON CONFLICT ("Id") DO NOTHING;
 
-  INSERT INTO public.likes (id, user_id, content_type, content_id, created_at)
-  SELECT
-    COALESCE(MAX(id), 0) + 1,
+  INSERT INTO public.likes (user_id, content_type, content_id, created_at)
+  VALUES (
     'dddd0000-0000-0000-0000-000000000001',
     'episode',
     'dddd0000-0000-0000-0000-000000000002',
     now()
-  FROM public.likes
+  )
   ON CONFLICT DO NOTHING;
 END;
 $$;
