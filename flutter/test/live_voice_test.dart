@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'package:ecocast/core/services/app_user.dart';
 import 'package:ecocast/features/live/live_background_audio_publisher.dart';
+import 'package:ecocast/features/live/live_microphone_recovery_gate.dart';
 import 'package:ecocast/features/live/live_voice_service.dart';
 import 'package:ecocast/features/live/widgets/mic_device_sheet.dart';
 
@@ -72,6 +73,41 @@ class _BlockingBackgroundAudioPublisher implements BackgroundAudioPublisher {
 }
 
 void main() {
+  test('microphone recovery is single-flight per room', () async {
+    final gate = LiveMicrophoneRecoveryGate();
+    final room = Object();
+    final otherRoom = Object();
+    final recovery = Completer<void>();
+    var roomRecoveries = 0;
+    var otherRoomRecoveries = 0;
+
+    final first = gate.run(room, () {
+      roomRecoveries++;
+      return recovery.future;
+    });
+    final second = gate.run(room, () {
+      roomRecoveries++;
+      return Future<void>.value();
+    });
+    final separate = gate.run(otherRoom, () {
+      otherRoomRecoveries++;
+      return Future<void>.value();
+    });
+
+    expect(identical(first, second), isTrue);
+    await separate;
+    expect(roomRecoveries, 1);
+    expect(otherRoomRecoveries, 1);
+
+    recovery.complete();
+    await Future.wait([first, second]);
+    await gate.run(room, () {
+      roomRecoveries++;
+      return Future<void>.value();
+    });
+    expect(roomRecoveries, 2);
+  });
+
   test('transport timeouts retry without evicting another device', () {
     for (final cause in [DisconnectReason.connectionTimeout,
         DisconnectReason.signalClose, DisconnectReason.joinFailure,
