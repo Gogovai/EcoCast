@@ -712,7 +712,7 @@ class SupabaseLiveRepository implements LiveRepository {
           peakListeners: peak,
           online: listeners + speakers.length,
           startedAt: dbDateTime(room?['StartedAt']) ?? DateTime.now(),
-          network: NetworkQuality.excellent,
+          network: NetworkQuality.unknown,
           hostSpeaking: !(room?['HostMicMuted'] as bool? ?? false),
           speakers: speakers,
         ),
