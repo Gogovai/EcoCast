@@ -77,6 +77,27 @@ const List<String> liveCategories = [
 
 enum NetworkQuality { unknown, excellent, good, fair, poor }
 
+/// Returns participant IDs with a recent online presence heartbeat.
+Set<String> freshLivePresenceIds(
+  List<Map<String, dynamic>> rows, {
+  DateTime? now,
+  Duration maxAge = const Duration(seconds: 120),
+}) {
+  final cutoff = (now ?? DateTime.now().toUtc()).toUtc().subtract(maxAge);
+  final ids = <String>{};
+  for (final row in rows) {
+    if (row['Status'] != 'online') continue;
+    final id = row['UserId'];
+    if (id is! String || id.isEmpty) continue;
+    final raw = row['LastSeen'];
+    final lastSeen = raw is DateTime
+        ? raw.toUtc()
+        : DateTime.tryParse(raw?.toString() ?? '')?.toUtc();
+    if (lastSeen != null && !lastSeen.isBefore(cutoff)) ids.add(id);
+  }
+  return ids;
+}
+
 class LiveSpeaker {
   const LiveSpeaker({
     required this.id,
