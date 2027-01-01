@@ -9,7 +9,13 @@ TO authenticated
 USING (patron_id = (SELECT auth.uid()));
 
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.patron_subscriptions FROM PUBLIC, anon, authenticated;
+REVOKE INSERT (id, patron_id, tier_id, status, started_at, next_billing_at, cancelled_at, created_at),
+       UPDATE (id, patron_id, tier_id, status, started_at, next_billing_at, cancelled_at, created_at)
+  ON TABLE public.patron_subscriptions FROM PUBLIC, anon, authenticated;
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.patron_transactions FROM PUBLIC, anon, authenticated;
+REVOKE INSERT (id, subscription_id, amount_coins, status, created_at),
+       UPDATE (id, subscription_id, amount_coins, status, created_at)
+  ON TABLE public.patron_transactions FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.cancel_my_patron_subscription(p_subscription_id uuid)
 RETURNS jsonb
