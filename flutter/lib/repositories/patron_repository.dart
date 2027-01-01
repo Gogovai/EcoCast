@@ -344,6 +344,33 @@ class SupabasePatronRepository implements PatronRepository {
   }
 
   @override
+  Future<List<PatronSubscription>> getMySubscriptions() async {
+    final rows = await _client
+        .from('patron_subscriptions')
+        .select()
+        .eq('patron_id', _userId)
+        .order('created_at', ascending: false);
+    if (rows.isEmpty) return const [];
+
+    final tierIds = rows.map((row) => row['tier_id'] as String).toSet().toList();
+    final tierRows = await _client
+        .from('patron_tiers')
+        .select()
+        .inFilter('id', tierIds);
+    final tierMap = <String, PatronTier>{
+      for (final row in tierRows)
+        row['id'] as String: PatronTier.fromRow(row),
+    };
+
+    return rows.map((row) {
+      return PatronSubscription.fromRow(
+        row,
+        tier: tierMap[row['tier_id'] as String],
+      );
+    }).toList();
+  }
+
+  @override
   Future<List<PatronSubscription>> getCreatorPatrons(String creatorId) async {
     // Get all tiers for this creator.
     final tiers = await _client
