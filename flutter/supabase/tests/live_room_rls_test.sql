@@ -92,8 +92,8 @@ SELECT is((SELECT count(*)::integer FROM public.live_room_members WHERE "RoomId"
 SELECT is((SELECT count(*)::integer FROM public.live_speaker_requests WHERE room_id='f4000000-0000-0000-0000-000000000002'), 1, 'requesters retain access to their own historical request');
 
 RESET ROLE;
-SELECT ok(NOT has_table_privilege('anon', 'public.live_room_bans', 'SELECT'), 'anonymous role has no direct access to room bans');
-SELECT ok(NOT has_table_privilege('authenticated', 'public.live_room_analytics', 'UPDATE'), 'clients cannot write room analytics directly');
+SELECT ok(NOT has_table_privilege('anon', 'public.live_room_bans', 'SELECT') AND NOT has_table_privilege('anon', 'public.live_room_analytics', 'SELECT'), 'anonymous role has no direct access to room bans or analytics');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.live_room_analytics', 'INSERT') AND NOT has_table_privilege('authenticated', 'public.live_room_analytics', 'UPDATE') AND NOT has_table_privilege('authenticated', 'public.live_room_analytics', 'DELETE'), 'clients cannot write room analytics directly');
 
 SELECT * FROM finish();
 ROLLBACK;
