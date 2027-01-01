@@ -430,11 +430,15 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
     final privateProfile = sensitive is Map
         ? Map<String, dynamic>.from(sensitive)
         : <String, dynamic>{};
+    final creatorPrivateResult = await _client.rpc(
+      'get_my_creator_private_settings',
+    );
+    final creatorPrivate = creatorPrivateResult is Map
+        ? Map<String, dynamic>.from(creatorPrivateResult)
+        : <String, dynamic>{};
     final creator = await _client
         .from('creator_profiles')
-        .select(
-          'categories,languages,social_links,donation_links,podcast_links,followers_settings,visibility_settings',
-        )
+        .select('categories,languages,social_links,donation_links,podcast_links')
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -466,10 +470,10 @@ class SupabaseCreatorProfileRepository implements CreatorProfileRepository {
       donationLinks: donationLinks,
       podcastLinks: podcastLinks,
       followers: _followersFromJson(
-        (creator?['followers_settings'] as Map?)?.cast<String, dynamic>(),
+        (creatorPrivate['followers_settings'] as Map?)?.cast<String, dynamic>(),
       ),
       visibility: _visibilityFromJson(
-        (creator?['visibility_settings'] as Map?)?.cast<String, dynamic>(),
+        (creatorPrivate['visibility_settings'] as Map?)?.cast<String, dynamic>(),
       ),
     );
   }
