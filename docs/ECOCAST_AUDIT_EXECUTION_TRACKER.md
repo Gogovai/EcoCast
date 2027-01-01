@@ -7,12 +7,14 @@
 |---|---|---|
 | Repository and architecture reconnaissance | INVESTIGATING | Flutter/Supabase/LiveKit structure and CI inspected; continue module inventory |
 | Historical Apostle Kobby-Chris sessions | PARTIALLY VERIFIED | FINISHING WELL and ANGELIC ASSISTANCE identified by host ID and timestamps |
-| Historical Supabase logs | BLOCKED | Unified logs returned no entries for session windows; seek LiveKit Cloud/client logs |
+| Historical Supabase logs | BLOCKED | Unified logs returned no entries for session windows; health snapshot trigger also deletes ended-room samples |
+| Historical live-health telemetry | FIX IMPLEMENTED | Added append-only 30-day private history archive; await pgTAP |
 | Live-room termination | FIX IMPLEMENTED | Migration closes non-host memberships, releases slots, clears counters |
 | Stale heartbeat termination | FIX IMPLEMENTED | Same non-host membership cleanup added to end_stale_rooms |
 | Historical ended-room membership backfill | FIX IMPLEMENTED | Non-destructive LeftAt backfill in migration; not applied to production |
 | Room-end regression coverage | TESTING | pgTAP test added; await CI |
-| Profile stats pgTAP fixture | FIX IMPLEMENTED | Missing AudioUrl added on PR #176 branch; await CI |
+| Live-health history regression | TESTING | Updated live_health_test.sql; await CI |
+| Profile stats pgTAP fixture | VERIFIED | Supabase SQL sanity job passed on PR #176 |
 | LiveKit token and participant authorization | INVESTIGATING | Edge Function source inspection required |
 | Microphone lifecycle and reconnection | INVESTIGATING | LiveVoiceNotifier source inspection required |
 | Background audio worker | INVESTIGATING | Worker tests currently pass in observed CI run; inspect control and lifecycle paths |
