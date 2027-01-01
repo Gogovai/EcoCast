@@ -36,7 +36,7 @@ BEGIN
 
   INSERT INTO public.episodes (
     "Id", "PodcastId", "Title", "Status", "PlayCount",
-    "IsPublished", "CreatedAt", "CreatorId"
+    "IsPublished", "CreatedAt", "AudioUrl", "CreatorId"
   )
   VALUES (
     'dddd0000-0000-0000-0000-000000000002',
@@ -46,6 +46,7 @@ BEGIN
     17,
     true,
     now(),
+    'https://example.test/standalone-profile-stats-test.mp3',
     'dddd0000-0000-0000-0000-000000000001'
   )
   ON CONFLICT ("Id") DO NOTHING;
