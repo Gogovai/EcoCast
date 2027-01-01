@@ -17,6 +17,14 @@ REVOKE INSERT (id, subscription_id, amount_coins, status, created_at),
        UPDATE (id, subscription_id, amount_coins, status, created_at)
   ON TABLE public.patron_transactions FROM PUBLIC, anon, authenticated;
 
+-- Gift ledger rows are written only by the server-side send_gift transaction.
+REVOKE INSERT, UPDATE, DELETE ON TABLE public.gift_transactions FROM PUBLIC, anon, authenticated;
+REVOKE INSERT (Id, FromUserId, CreatorId, GiftId, RoomId, CoinCost,
+  CreatorShare, PlatformShare, Status, CreatedAt, UpdatedAt),
+  UPDATE (Id, FromUserId, CreatorId, GiftId, RoomId, CoinCost,
+  CreatorShare, PlatformShare, Status, CreatedAt, UpdatedAt)
+  ON TABLE public.gift_transactions FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.cancel_my_patron_subscription(p_subscription_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
