@@ -420,6 +420,11 @@ verify_jwt = true
 [functions.livekit-background-audio]
 verify_jwt = true
 
+# Postgres invokes this one-use-ticket callback through pg_net without a JWT.
+# The function validates the random cleanup ticket and uses service_role.
+[functions.cleanup-room-music]
+verify_jwt = false
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 

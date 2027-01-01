@@ -189,6 +189,8 @@ jobs:
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/livekit-token/index.ts
       - name: Type-check background-audio control function
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/livekit-background-audio/index.ts
+      - name: Type-check background-audio room-end cleanup
+        run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/cleanup-room-music/index.ts
       - name: Type-check server recording function
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/livekit-room-recording/index.ts
       - name: Type-check recording finalizer
@@ -197,7 +199,7 @@ jobs:
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/livekit-sync-participant-role/index.ts
 
       - name: Test payment settlement and avatar publication
-        run: deno test --allow-env --no-lock --node-modules-dir=auto flutter/supabase/functions/commercial_controls_test.ts
+        run: deno test --allow-env --no-lock --node-modules-dir=auto flutter/supabase/functions/commercial_controls_test.ts flutter/supabase/functions/cleanup_room_music_test.ts
 
   supabase-sql:
     name: Supabase SQL sanity (pgTAP suites)

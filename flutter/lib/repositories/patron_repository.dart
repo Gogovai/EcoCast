@@ -313,107 +313,34 @@ class SupabasePatronRepository implements PatronRepository {
 
   @override
   Future<PatronSubscription> subscribe(String tierId) async {
-    final tier = await _client
-        .from('patron_tiers')
-        .select()
-        .eq('id', tierId)
-        .single();
-
-    final intervalMonths = (tier['interval_months'] as num?)?.toInt() ?? 1;
-    final nextBilling = DateTime.now().toUtc().add(
-          Duration(days: intervalMonths * 30),
-        );
-
-    final row = await _client
-        .from('patron_subscriptions')
-        .insert({
-          'patron_id': _userId,
-          'tier_id': tierId,
-          'next_billing_at': nextBilling.toIso8601String(),
-        })
-        .select()
-        .single();
-
-    // Increment patron count on the tier.
-    await _client.rpc('increment_patron_count', params: {
-      'p_tier_id': tierId,
-    }).catchError((_) {
-      // Fallback: direct update if RPC not deployed.
-      _client.from('patron_tiers').update({
-        'patron_count': (tier['patron_count'] as num?)?.toInt() ?? 0 + 1,
-      }).eq('id', tierId);
-    });
-
-    // Record the initial transaction.
-    await _client.from('patron_transactions').insert({
-      'subscription_id': row['id'] as String,
-      'amount_coins': (tier['amount_coins'] as num).toInt(),
-    });
-
-    return PatronSubscription.fromRow(row);
+    throw StateError(
+      'Patron subscriptions are temporarily unavailable until secure coin '
+      'charging and recurring billing are configured.',
+    );
   }
 
   @override
   Future<void> cancelSubscription(String subscriptionId) async {
-    await _client
-        .from('patron_subscriptions')
-        .update({
-          'status': 'cancelled',
-          'cancelled_at': DateTime.now().toUtc().toIso8601String(),
-        })
-        .eq('id', subscriptionId);
-
-    // Decrement patron count on the tier.
-    final sub = await _client
-        .from('patron_subscriptions')
-        .select('tier_id')
-        .eq('id', subscriptionId)
-        .single();
-    final tierId = sub['tier_id'] as String;
-    final tier = await _client
-        .from('patron_tiers')
-        .select('patron_count')
-        .eq('id', tierId)
-        .single();
-    final current = (tier['patron_count'] as num?)?.toInt() ?? 0;
-    if (current > 0) {
-      await _client
-          .from('patron_tiers')
-          .update({'patron_count': current - 1}).eq('id', tierId);
-    }
+    final result = await _client.rpc(
+      'cancel_my_patron_subscription',
+      params: {'p_subscription_id': subscriptionId},
+    );
+    if (result is Map && result['ok'] == true) return;
+    throw StateError('Subscription was not found or could not be cancelled.');
   }
 
   @override
   Future<void> pauseSubscription(String subscriptionId) async {
-    await _client
-        .from('patron_subscriptions')
-        .update({'status': 'paused'}).eq('id', subscriptionId);
+    throw StateError(
+      'Patron billing controls are unavailable until recurring billing is configured.',
+    );
   }
 
   @override
   Future<void> resumeSubscription(String subscriptionId) async {
-    final sub = await _client
-        .from('patron_subscriptions')
-        .select('tier_id')
-        .eq('id', subscriptionId)
-        .single();
-    final tierId = sub['tier_id'] as String;
-    final tier = await _client
-        .from('patron_tiers')
-        .select('interval_months')
-        .eq('id', tierId)
-        .single();
-    final intervalMonths = (tier['interval_months'] as num?)?.toInt() ?? 1;
-    final nextBilling = DateTime.now().toUtc().add(
-          Duration(days: intervalMonths * 30),
-        );
-    await _client
-        .from('patron_subscriptions')
-        .update({
-          'status': 'active',
-          'next_billing_at': nextBilling.toIso8601String(),
-        })
-        .eq('id', subscriptionId);
+    throw StateError(
+      'Patron billing controls are unavailable until recurring billing is configured.',
+    );
   }
 
   @override
@@ -423,20 +350,24 @@ class SupabasePatronRepository implements PatronRepository {
         .select()
         .eq('patron_id', _userId)
         .order('created_at', ascending: false);
-    final subs = <PatronSubscription>[];
-    for (final row in rows) {
-      final tierId = row['tier_id'] as String;
-      final tierRow = await _client
-          .from('patron_tiers')
-          .select()
-          .eq('id', tierId)
-          .maybeSingle();
-      subs.add(PatronSubscription.fromRow(
+    if (rows.isEmpty) return const [];
+
+    final tierIds = rows.map((row) => row['tier_id'] as String).toSet().toList();
+    final tierRows = await _client
+        .from('patron_tiers')
+        .select()
+        .inFilter('id', tierIds);
+    final tierMap = <String, PatronTier>{
+      for (final row in tierRows)
+        row['id'] as String: PatronTier.fromRow(row),
+    };
+
+    return rows.map((row) {
+      return PatronSubscription.fromRow(
         row,
-        tier: tierRow != null ? PatronTier.fromRow(tierRow) : null,
-      ));
-    }
-    return subs;
+        tier: tierMap[row['tier_id'] as String],
+      );
+    }).toList();
   }
 
   @override
@@ -444,7 +375,7 @@ class SupabasePatronRepository implements PatronRepository {
     // Get all tiers for this creator.
     final tiers = await _client
         .from('patron_tiers')
-        .select('id')
+        .select()
         .eq('creator_id', creatorId);
     if (tiers.isEmpty) return const [];
 

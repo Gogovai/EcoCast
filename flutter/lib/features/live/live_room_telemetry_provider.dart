@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../repositories/live_repository.dart';
 import 'live_data.dart';
+import 'live_voice_service.dart';
 
 class LiveRoomTelemetryState {
   const LiveRoomTelemetryState({
@@ -33,6 +34,14 @@ class LiveRoomTelemetryNotifier extends Notifier<LiveRoomTelemetryState> {
 
   @override
   LiveRoomTelemetryState build() {
+    ref.listen(liveVoiceProvider, (previous, next) {
+      final stats = state.stats;
+      if (stats == null) return;
+      final quality = next.connectionQuality ?? NetworkQuality.unknown;
+      if (stats.network != quality) {
+        state = state.copyWith(stats: stats.copyWith(network: quality));
+      }
+    });
     ref.onDispose(() {
       _statsSub?.cancel();
       _eventsSub?.cancel();
@@ -47,9 +56,11 @@ class LiveRoomTelemetryNotifier extends Notifier<LiveRoomTelemetryState> {
     stopListening();
     _roomId = roomId;
     final repo = ref.read(liveRepositoryProvider);
-    _statsSub = repo
-        .liveStatsStream(roomId)
-        .listen((stats) => state = state.copyWith(stats: stats));
+    _statsSub = repo.liveStatsStream(roomId).listen((stats) {
+      final quality = ref.read(liveVoiceProvider).connectionQuality ??
+          NetworkQuality.unknown;
+      state = state.copyWith(stats: stats.copyWith(network: quality));
+    });
     _eventsSub = repo.liveViewerEvents(roomId).listen(_onViewerEvent);
   }
 
