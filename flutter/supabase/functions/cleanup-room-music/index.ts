@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
     if (!Array.isArray(data)) return finish(404);
     if (!data.length) return finish(204);
     if (data.some((key) => typeof key !== "string" ||
-        !/^[a-f0-9-]{36}\\/bg-music\\/[1-9][0-9]*\\/[a-f0-9-]{36}_[0-9]{1,9}_[0-9]{1,2}\\.(mp3|m4a|aac|ogg|wav)$/.test(key))) return finish(409);
+        !/^[a-f0-9-]{36}\/bg-music\/[1-9][0-9]*\/[a-f0-9-]{36}_[0-9]{1,9}_[0-9]{1,2}\\.(mp3|m4a|aac|ogg|wav)$/.test(key))) return finish(409);
     const removal = await admin.storage.from("audio").remove(data);
     if (removal.error) {
       console.error("[cleanup-room-music] storage object removal failed", removal.error);
