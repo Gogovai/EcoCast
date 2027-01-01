@@ -77,3 +77,106 @@ FOR EACH ROW EXECUTE FUNCTION private.archive_live_health_sample();
 
 COMMENT ON TABLE private.live_health_sample_history IS
   'Private 30-day live health history: 5-minute healthy snapshots plus all state/network/mic/retry transitions.';
+
+
+-- The client already reports live health every 45 seconds. Use that existing
+-- authenticated signal as a participant-presence heartbeat, avoiding a
+-- second timer/network request in Flutter. Error/idle transports are marked
+-- offline; connected, connecting and audio-unlock-blocked users remain online.
+CREATE OR REPLACE FUNCTION private.report_room_health(
+  p_id bigint,
+  p_state text,
+  p_poor boolean,
+  p_mic text,
+  p_retries integer
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  r uuid;
+  u uuid := auth.uid();
+  v_host uuid;
+  v_role text;
+  v_presence_status text;
+BEGIN
+  IF u IS NULL OR p_state IS NULL OR p_mic IS NULL OR p_retries IS NULL
+    OR p_state NOT IN ('connected','connecting','error','blocked','idle')
+    OR p_mic NOT IN ('off','publishing','failed')
+    OR p_retries NOT BETWEEN 0 AND 9999
+  THEN
+    RAISE EXCEPTION 'Invalid sample';
+  END IF;
+
+  SELECT x."Id", x."HostCreatorId"
+  INTO r, v_host
+  FROM public.live_audio_rooms x
+  WHERE x."PublicId" = p_id
+    AND x."Status" = 'live'
+    AND (
+      x."HostCreatorId" = u
+      OR EXISTS (
+        SELECT 1
+        FROM public.live_room_members m
+        WHERE m."RoomId" = x."Id"
+          AND m."UserId" = u
+          AND m."LeftAt" IS NULL
+      )
+    );
+
+  IF r IS NULL THEN
+    RETURN;
+  END IF;
+
+  IF v_host = u THEN
+    v_role := 'host';
+  ELSE
+    SELECT m."Role"
+    INTO v_role
+    FROM public.live_room_members m
+    WHERE m."RoomId" = r
+      AND m."UserId" = u
+      AND m."LeftAt" IS NULL
+    ORDER BY m."JoinedAt" DESC
+    LIMIT 1;
+
+    IF v_role IS NULL THEN
+      RETURN;
+    END IF;
+  END IF;
+
+  v_presence_status := CASE
+    WHEN p_state IN ('connected','connecting','blocked') THEN 'online'
+    ELSE 'offline'
+  END;
+
+  INSERT INTO public.live_room_presence
+    ("RoomId","UserId","Status","Role","JoinedAt","LastSeen")
+  VALUES (r,u,v_presence_status,v_role,now(),now())
+  ON CONFLICT ("RoomId","UserId") DO UPDATE SET
+    "Status" = EXCLUDED."Status",
+    "Role" = EXCLUDED."Role",
+    "LastSeen" = now();
+
+  INSERT INTO private.live_health_sample AS h
+    (room,member,state,poor,mic,retries)
+  VALUES (r,u,p_state,coalesce(p_poor,false),p_mic,p_retries)
+  ON CONFLICT(room,member) DO UPDATE SET
+    sampled=now(),
+    state=excluded.state,
+    poor=excluded.poor,
+    mic=excluded.mic,
+    retries=excluded.retries
+  WHERE h.sampled < now()-interval '10 seconds';
+
+  IF FOUND AND random() < 0.02 THEN
+    DELETE FROM private.live_health_sample
+    WHERE sampled < now()-interval '1 day';
+  END IF;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.report_room_health(bigint,text,boolean,text,integer)
+  FROM PUBLIC, anon, authenticated;
