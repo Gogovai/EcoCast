@@ -1,7 +1,7 @@
 -- Preserve bounded, append-only live audio health history for post-session diagnosis.
 -- The existing live_health_sample table is a latest-state cache keyed by
 -- (room, member), and clear_room_health deletes it when a room ends. Keep that
--- live dashboard behavior while archiving each accepted sample separately.
+-- live dashboard behavior while archiving important changes separately.
 CREATE TABLE IF NOT EXISTS private.live_health_sample_history (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   room uuid NOT NULL,
@@ -27,19 +27,41 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
+DECLARE
+  v_last_sampled timestamptz;
+  v_should_archive boolean := false;
 BEGIN
-  IF TG_OP = 'INSERT' OR NEW.sampled IS DISTINCT FROM OLD.sampled THEN
+  IF TG_OP = 'INSERT' THEN
+    v_should_archive := true;
+  ELSIF NEW.sampled IS DISTINCT FROM OLD.sampled THEN
+    SELECT max(h.sampled)
+    INTO v_last_sampled
+    FROM private.live_health_sample_history h
+    WHERE h.room = NEW.room AND h.member = NEW.member;
+
+    -- Keep a 5-minute healthy-state heartbeat, plus every meaningful state,
+    -- network, microphone or retry transition. This avoids storing every
+    -- 45-second UI poll for every participant in a large room.
+    v_should_archive :=
+      NEW.state IS DISTINCT FROM OLD.state
+      OR NEW.poor IS DISTINCT FROM OLD.poor
+      OR NEW.mic IS DISTINCT FROM OLD.mic
+      OR NEW.retries IS DISTINCT FROM OLD.retries
+      OR v_last_sampled IS NULL
+      OR v_last_sampled < NEW.sampled - interval '5 minutes';
+  END IF;
+
+  IF v_should_archive THEN
     INSERT INTO private.live_health_sample_history
       (room, member, sampled, state, poor, mic, retries)
     VALUES
       (NEW.room, NEW.member, NEW.sampled, NEW.state, NEW.poor, NEW.mic, NEW.retries);
+  END IF;
 
-    -- Opportunistic bounded retention. History is kept for 30 days; cleanup
-    -- is sampled so normal reporting is not forced to run a delete each time.
-    IF random() < 0.001 THEN
-      DELETE FROM private.live_health_sample_history
-      WHERE sampled < now() - interval '30 days';
-    END IF;
+  -- Approximate 30-day retention without running a delete on every sample.
+  IF random() < 0.00001 THEN
+    DELETE FROM private.live_health_sample_history
+    WHERE sampled < now() - interval '30 days';
   END IF;
 
   RETURN NEW;
@@ -54,4 +76,4 @@ AFTER INSERT OR UPDATE ON private.live_health_sample
 FOR EACH ROW EXECUTE FUNCTION private.archive_live_health_sample();
 
 COMMENT ON TABLE private.live_health_sample_history IS
-  'Append-only 30-day room/member health snapshots for post-broadcast diagnosis. Private; no client role access.';
+  'Private 30-day live health history: 5-minute healthy snapshots plus all state/network/mic/retry transitions.';
