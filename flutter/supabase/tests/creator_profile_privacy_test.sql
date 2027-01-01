@@ -27,7 +27,7 @@ ON CONFLICT (user_id) DO UPDATE SET
   followers_settings=EXCLUDED.followers_settings,
   visibility_settings=EXCLUDED.visibility_settings;
 
-SELECT plan(8);
+SELECT plan(9);
 
 SELECT ok(NOT has_column_privilege('anon','public.creator_profiles','followers_settings','SELECT'),
           'anonymous users cannot read follower privacy settings');
@@ -45,6 +45,12 @@ SELECT ok(has_function_privilege('authenticated','public.get_my_creator_private_
           'authenticated creators can call the self-service settings RPC');
 SELECT ok(NOT has_function_privilege('anon','public.get_my_creator_private_settings()','EXECUTE'),
           'anonymous users cannot call the private settings RPC');
+
+SELECT set_config('request.jwt.claim.sub','f7000000-0000-0000-0000-000000000001',true);
+SELECT ok(
+  public.get_my_creator_private_settings()->'followers_settings' = '{"showFollowerCount":false}'::jsonb,
+  'creator can retrieve their own private follower settings through the RPC'
+);
 
 SELECT * FROM finish();
 ROLLBACK;
