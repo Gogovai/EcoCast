@@ -630,9 +630,8 @@ class SupabaseLiveRepository implements LiveRepository {
           .isFilter('"LeftAt"', null),
       _client
           .from('live_room_presence')
-          .select('"UserId"')
-          .eq('RoomId', u)
-          .eq('"Status"', 'online'),
+          .select('"UserId","LastSeen","Status"')
+          .eq('RoomId', u),
     ]);
     final room = results[0] as Map<String, dynamic>?;
     final a = results[1] as Map<String, dynamic>?;
@@ -640,14 +639,17 @@ class SupabaseLiveRepository implements LiveRepository {
     final presenceRows = results[3] as List<dynamic>? ?? [];
     final hostId = room?['HostCreatorId'] as String?;
     final memberList = members.cast<Map<String, dynamic>>();
-    final stage = memberList
-        .where(
-          (m) =>
-              m['Role'] == 'host' ||
-              m['Role'] == 'co_host' ||
-              m['Role'] == 'speaker',
-        )
-        .toList();
+    final presenceRecords = presenceRows.cast<Map<String, dynamic>>();
+    final hasPresenceRecords = presenceRecords.isNotEmpty;
+    final freshPresenceIds = freshLivePresenceIds(presenceRecords);
+    final stage = memberList.where((m) {
+      final role = m['Role'];
+      if (role == 'host') return true;
+      if (role != 'co_host' && role != 'speaker') return false;
+      final userId = m['UserId'] as String?;
+      return !hasPresenceRecords ||
+          (userId != null && freshPresenceIds.contains(userId));
+    }).toList();
     if (hostId != null && !stage.any((m) => m['UserId'] == hostId))
       stage.add({
         'UserId': hostId,
@@ -663,27 +665,20 @@ class SupabaseLiveRepository implements LiveRepository {
       return aTime.compareTo(bTime);
     });
     final stageIds = stage.map((m) => m['UserId'] as String).toSet();
-    // Presence is the best current signal when it includes listeners; if the
-    // presence feed is missing listener rows (for example during a realtime
-    // reconnect), fall back to active listener memberships rather than stale
-    // analytics counters. Always exclude the host and stage participants.
-    final onlineIds =
-        presenceRows
-            .map((row) => row['UserId'] as String?)
-            .whereType<String>()
-            .toSet()
-          ..remove(hostId)
-          ..removeAll(stageIds);
     final activeListenerIds = memberList
         .where((m) => m['Role'] == 'listener')
         .map((m) => m['UserId'] as String?)
         .whereType<String>()
         .where((id) => id != hostId)
         .toSet();
-    // Union the authoritative active-membership roster with online
-    // presence. This avoids under-counting when one realtime source is late,
-    // while Set semantics prevent duplicates across the two sources.
-    final listeners = {...activeListenerIds, ...onlineIds}.length;
+    // A completely empty presence result can occur during legacy room startup
+    // or a Realtime recovery; use active memberships as a temporary fallback.
+    // Once presence records exist, count only members with a recent heartbeat.
+    // This prevents force-closed or disconnected clients remaining online
+    // forever merely because their membership row was not explicitly closed.
+    final listeners = hasPresenceRecords
+        ? activeListenerIds.intersection(freshPresenceIds).length
+        : activeListenerIds.length;
     final peak = (a?['PeakListeners'] as num?)?.toInt() ?? listeners;
     final ids = stage.map((m) => m['UserId'] as String).toList();
     final ps = ids.isEmpty
