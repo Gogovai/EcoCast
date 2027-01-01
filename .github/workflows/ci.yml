@@ -197,7 +197,7 @@ jobs:
         run: deno check --no-lock --node-modules-dir=auto flutter/supabase/functions/livekit-sync-participant-role/index.ts
 
       - name: Test payment settlement and avatar publication
-        run: deno test --allow-env --no-lock --node-modules-dir=auto flutter/supabase/functions/commercial_controls_test.ts
+        run: deno test --allow-env --no-lock --node-modules-dir=auto flutter/supabase/functions/commercial_controls_test.ts flutter/supabase/functions/cleanup_room_music_test.ts
 
   supabase-sql:
     name: Supabase SQL sanity (pgTAP suites)
