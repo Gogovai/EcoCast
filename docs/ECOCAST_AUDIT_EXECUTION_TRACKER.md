@@ -64,6 +64,7 @@ Run: https://github.com/Gogovai/EcoCast/actions/runs/53144078511
 - Windows release: PASS.
 - LiveKit background-audio worker tests: PASS.
 - Supabase Edge Function Deno/type checks: PASS.
-- Android APK and iOS simulator builds: IN PROGRESS at last update.
+- Android APK build: PASS.
+- iOS simulator build: IN PROGRESS at last update.
 - Real LiveKit audio: NOT TESTED.
 - Production deployment: NOT PERFORMED.

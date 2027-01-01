@@ -183,7 +183,7 @@ CI run: https://github.com/Gogovai/EcoCast/actions/runs/53144078511
 | Web JavaScript build | PASS |
 | WebAssembly build | PASS |
 | Windows release build | PASS |
-| Android APK build | IN PROGRESS at report update |
+| Android APK build | PASS |
 | iOS simulator build | IN PROGRESS at report update |
 | LiveKit background-audio worker tests | PASS |
 | Supabase Edge Function Deno/type checks | PASS |
@@ -270,7 +270,8 @@ All migrations are in the PR branch and have been applied only to the isolated C
 | Gift ledger write authorization | PARTIALLY VERIFIED | pgTAP passes; production migration not deployed |
 | Podcast uploads/playback | PARTIALLY VERIFIED | Partial inspection; orphan cleanup remains |
 | Flutter/web/Windows builds | PASS | CI checks passed |
-| Android/iOS builds | IN PROGRESS | CI platform jobs still running at report update |
+| Android APK build | PASS | CI run 53144078511 |
+| iOS simulator build | IN PROGRESS | CI job still running at report update |
 | Production deployment | NOT DEPLOYED | Awaiting review and explicit release authorization |
 
 **Final conclusion:** The verified code/database defects listed above have been repaired in the review branch and regression coverage passes for the database, Flutter tests, Deno worker and Edge Functions. EcoCast must not yet be labelled fully production-ready: real LiveKit audio and device verification, remaining platform builds, patron billing implementation, remaining audit areas and production deployment are outstanding.
