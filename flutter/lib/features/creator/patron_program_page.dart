@@ -466,7 +466,7 @@ class _PatronProgramPageState extends ConsumerState<PatronProgramPage> {
                 ),
                 if (!_isCreator && !isSubscribed)
                   FilledButton(
-                    onPressed: () => _subscribe(tier),
+                    onPressed: _showPatronBillingUnavailable,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.eco,
                       foregroundColor: Colors.white,
@@ -478,7 +478,7 @@ class _PatronProgramPageState extends ConsumerState<PatronProgramPage> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: Text(
-                      '${tier.amountCoins} coins',
+                      'Coming soon',
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: AppTypography.meta,
@@ -780,54 +780,15 @@ class _PatronProgramPageState extends ConsumerState<PatronProgramPage> {
 
   // ── Actions ─────────────────────────────────────────────────────────
 
-  Future<void> _subscribe(PatronTier tier) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text(
-          'Subscribe to ${tier.name}?',
-          style: TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
+  void _showPatronBillingUnavailable() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
         content: Text(
-          'You will be charged ${tier.amountCoins} coins ${tier.intervalLabel.toLowerCase()}.',
-          style: TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            color: AppColors.textSecondary,
-          ),
+          'Patron subscriptions are temporarily unavailable while secure coin '
+          'charging and recurring billing are being configured.',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.eco),
-            child: const Text('Subscribe'),
-          ),
-        ],
       ),
     );
-    if (confirmed != true) return;
-
-    try {
-      await _repo.subscribe(tier.id);
-      await _load();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Subscribed to ${tier.name}!')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Something went wrong. Please try again.')),
-      );
-    }
   }
 
   Future<void> _deleteTier(PatronTier tier) async {
