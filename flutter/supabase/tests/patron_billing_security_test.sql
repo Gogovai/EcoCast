@@ -39,7 +39,7 @@ VALUES
    'active', now(), now()+interval '1 month', now())
 ON CONFLICT (id) DO NOTHING;
 
-SELECT plan(12);
+SELECT plan(17);
 
 SELECT ok(NOT has_table_privilege('authenticated','public.patron_subscriptions','INSERT'),
           'clients cannot create patron subscriptions directly');
@@ -51,6 +51,16 @@ SELECT ok(NOT has_table_privilege('authenticated','public.patron_transactions','
           'clients cannot fabricate patron payment transactions');
 SELECT ok(NOT has_table_privilege('authenticated','public.patron_transactions','UPDATE'),
           'clients cannot alter patron payment transactions');
+SELECT ok(NOT has_column_privilege('authenticated','public.patron_subscriptions','status','INSERT'),
+          'clients cannot insert subscription status through column grants');
+SELECT ok(NOT has_column_privilege('authenticated','public.patron_subscriptions','status','UPDATE'),
+          'clients cannot update subscription status through column grants');
+SELECT ok(NOT has_column_privilege('anon','public.patron_subscriptions','status','INSERT'),
+          'anonymous users cannot insert subscription status');
+SELECT ok(NOT has_column_privilege('authenticated','public.patron_transactions','amount_coins','INSERT'),
+          'clients cannot fabricate transaction amounts through column grants');
+SELECT ok(NOT has_column_privilege('authenticated','public.patron_transactions','status','UPDATE'),
+          'clients cannot alter transaction status through column grants');
 SELECT ok(has_function_privilege('authenticated','public.cancel_my_patron_subscription(uuid)','EXECUTE'),
           'authenticated patrons can cancel through the server-side RPC');
 SELECT ok(NOT has_function_privilege('anon','public.cancel_my_patron_subscription(uuid)','EXECUTE'),
