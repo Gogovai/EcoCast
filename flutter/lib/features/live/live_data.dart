@@ -75,7 +75,7 @@ const List<String> liveCategories = [
   'Sports',
 ];
 
-enum NetworkQuality { excellent, good, fair, poor }
+enum NetworkQuality { unknown, excellent, good, fair, poor }
 
 class LiveSpeaker {
   const LiveSpeaker({
@@ -132,6 +132,16 @@ class LiveRoomStats {
   final NetworkQuality network;
   final bool hostSpeaking;
   final List<LiveSpeaker> speakers;
+
+  LiveRoomStats copyWith({NetworkQuality? network}) => LiveRoomStats(
+    listeners: listeners,
+    peakListeners: peakListeners,
+    online: online,
+    startedAt: startedAt,
+    network: network ?? this.network,
+    hostSpeaking: hostSpeaking,
+    speakers: speakers,
+  );
 }
 
 class LiveRoomMessage {
