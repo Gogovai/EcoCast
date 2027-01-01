@@ -36,7 +36,7 @@ BEGIN
 
     -- Opportunistic bounded retention. History is kept for 30 days; cleanup
     -- is sampled so normal reporting is not forced to run a delete each time.
-    IF random() < 0.02 THEN
+    IF random() < 0.001 THEN
       DELETE FROM private.live_health_sample_history
       WHERE sampled < now() - interval '30 days';
     END IF;
