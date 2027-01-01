@@ -348,7 +348,7 @@ class SupabasePatronRepository implements PatronRepository {
     // Get all tiers for this creator.
     final tiers = await _client
         .from('patron_tiers')
-        .select('id')
+        .select()
         .eq('creator_id', creatorId);
     if (tiers.isEmpty) return const [];
 
