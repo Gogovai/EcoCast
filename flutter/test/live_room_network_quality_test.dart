@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/live/live_data.dart';
+import 'package:ecocast/features/live/live_data.dart';
 
 void main() {
   group('LiveRoomStats network quality', () {
