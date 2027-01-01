@@ -76,6 +76,7 @@ export async function stopBackgroundAudioWorker(
   const delayMs = Math.max(0, options.delayMs ?? 500);
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
+  let consecutiveEmptySnapshots = 0;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const pending = await listDispatchesOrEmpty(dispatches, roomName);
     for (const job of pending.filter((item) => item.agentName === AGENT_NAME)) {
@@ -102,7 +103,14 @@ export async function stopBackgroundAudioWorker(
     ]);
     const publisherRemains = remainingParticipants.some(isPublisher);
     const dispatchRemains = remainingDispatches.some((item) => item.agentName === AGENT_NAME);
-    if (!publisherRemains && !dispatchRemains) return;
+    if (!publisherRemains && !dispatchRemains) {
+      // Require repeated empty observations to cover a dispatch being claimed
+      // immediately before the cleanup request reached LiveKit.
+      consecutiveEmptySnapshots++;
+      if (consecutiveEmptySnapshots >= 3) return;
+    } else {
+      consecutiveEmptySnapshots = 0;
+    }
 
     if (attempt < attempts - 1) await sleep(delayMs);
   }
