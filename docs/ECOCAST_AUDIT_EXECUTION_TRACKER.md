@@ -13,6 +13,7 @@
 | Stale heartbeat termination | FIX IMPLEMENTED | Same non-host membership cleanup added to end_stale_rooms |
 | Historical ended-room membership backfill | FIX IMPLEMENTED | Non-destructive LeftAt backfill in migration; not applied to production |
 | Room-end regression coverage | TESTING | pgTAP test added; await CI |
+| Live network indicator | FIX IMPLEMENTED | Replaced hard-coded Excellent with actual LiveKit local connection quality; await Flutter CI |
 | Live-health history regression | TESTING | Updated live_health_test.sql; await CI |
 | Profile stats pgTAP fixture | VERIFIED | Supabase SQL sanity job passed on PR #176 |
 | LiveKit token and participant authorization | INVESTIGATING | Edge Function source inspection required |
