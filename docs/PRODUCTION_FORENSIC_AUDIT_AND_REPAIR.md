@@ -55,6 +55,16 @@ Database membership rows are not a reliable count of actual unique human attende
 - **Regression test:** live_health_test.sql now checks that current-state rows are cleared on room end while a historical snapshot remains and the history table is not directly readable by authenticated clients.
 - **Verification:** Awaiting pgTAP execution on this branch. No production migration applied.
 
+### LIVE-003 — Live room network indicator was hard-coded to Excellent
+
+- **Severity:** P2 — medium (misleading operator telemetry)
+- **Components:** live_repository.dart, live_data.dart, live_voice_service.dart, live_room_telemetry_provider.dart, live_hud_widgets.dart
+- **Evidence:** The production Flutter repository emitted every LiveRoomStats object with NetworkQuality.excellent, regardless of the participant's actual LiveKit connection quality. The RoomStatsPanel displayed this as the room's network state.
+- **User impact:** Hosts could be shown an Excellent network indicator while their local LiveKit connection was fair, poor or lost. This undermines live troubleshooting.
+- **Fix prepared:** NetworkQuality now includes Unknown; repository statistics default to Unknown until LiveKit reports a measurement. The telemetry provider combines the real local participant connection-quality state with room statistics. LiveKit Unknown maps to Unknown, Lost/Poor map to Poor, and the panel label now says YOUR NETWORK to make the scope explicit.
+- **Regression test:** Added live_room_network_quality_test.dart for unknown default and copyWith behavior.
+- **Verification:** Awaiting Flutter analyze/test/build jobs on this branch.
+
 ### CI-001 — Standalone profile-statistics test fixture violates episode publication requirements
 
 - **Severity:** P2 — medium (blocks CI)
@@ -92,6 +102,7 @@ Database membership rows are not a reliable count of actual unique human attende
 | CI profile-stats pgTAP fixture | FIX COMMITTED; CI PENDING | CI log identified missing AudioUrl |
 | New room-end pgTAP regression test | NOT TESTED | Added to audit branch; await CI |
 | Historical live-health retention regression | NOT TESTED | Added to audit branch; await CI |
+| Live room network indicator | TESTING | Removed hard-coded Excellent; uses LiveKit quality; await CI |
 | Existing PR #176 profile-stats pgTAP suite | PASS | Supabase SQL sanity job passed |
 | Real LiveKit audio | NOT TESTED | Requires live devices and audio infrastructure |
 | Production deployment | NOT PERFORMED | Explicitly held back |
