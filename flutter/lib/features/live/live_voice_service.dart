@@ -1345,10 +1345,11 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
       room.activeSpeakers.map((p) => p.identity).toSet();
 
   NetworkQuality _qualityFrom(ConnectionQuality q) => switch (q) {
-    ConnectionQuality.excellent => NetworkQuality.excellent,
+    ConnectionQuality.unknown => NetworkQuality.unknown,
+    ConnectionQuality.lost => NetworkQuality.poor,
+    ConnectionQuality.poor => NetworkQuality.poor,
     ConnectionQuality.good => NetworkQuality.good,
-    ConnectionQuality.poor => NetworkQuality.fair,
-    _ => NetworkQuality.poor,
+    ConnectionQuality.excellent => NetworkQuality.excellent,
   };
 
   void _onRoomEvent(RoomEvent event) {
