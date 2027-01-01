@@ -664,7 +664,6 @@ class SupabaseLiveRepository implements LiveRepository {
       final bTime = b['JoinedAt']?.toString() ?? '';
       return aTime.compareTo(bTime);
     });
-    final stageIds = stage.map((m) => m['UserId'] as String).toSet();
     final activeListenerIds = memberList
         .where((m) => m['Role'] == 'listener')
         .map((m) => m['UserId'] as String?)
