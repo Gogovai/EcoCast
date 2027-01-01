@@ -1,7 +1,7 @@
 # EcoCast production forensic audit and repair
 
 **Audit date:** 2027-01-01
-**Repository snapshot:** `fix/live-super-chat-ui-20261231` at `21405f2` plus the microphone-recovery single-flight fix described in sections 3 and 12.
+**Repository code snapshot:** `fix/live-super-chat-ui-20261231` at `86e9d7e` (containing the `21405f2`/`9315538` baseline plus the microphone-recovery single-flight fix described in sections 3 and 12).
 **Production project checked:** Supabase `rxhtbajuimtfnjbqhfji`; Vercel project `ecocast`
 
 ## 1. Executive summary
@@ -105,7 +105,7 @@ No available evidence proves that authentication, LiveKit, a specific microphone
 | P1 | Stage state consistency | Room 303 has speaker/invitation/system-message timestamps that disagree by minutes. Cause could be client timing, DB ordering, or role synchronization. | Stage request/invitation RPCs, `livekit-sync-participant-role`, and client stage flow; no change in this audit. | Documented; needs reproduced scenario with logs before changing role logic. | Production rows compared across members, speaker requests, invitations, and messages; no event logs available. |
 | P2 | Audio-quality telemetry | Client reports coarse connection quality and mic state, but no verified packet-loss, jitter, RTT, or bitrate history was found in the app health path. | `flutter/lib/features/live/live_voice_service.dart`; `flutter/lib/features/live/live_room_screen.dart`; existing health migration. | No SDK-statistics implementation added without verifying supported Flutter SDK APIs and access to a real LiveKit session. | Static source review only; real audio statistics not collected. |
 | P1 | Production audio verification | A Ready web deployment and unit tests do not establish that a real host track, listener subscription, mixed music, or network recovery worked in production. | LiveKit token/role Edge Functions, Flutter voice service, Python audio worker. | No production change/deployment performed. | Worker and app unit tests pass; no real-device or LiveKit Cloud audio test. |
-| P2 | Prepared migrations not applied | Three local migrations fix profile stats, notification/history policy checks, and live-room insert defaults but are pending in production. | `flutter/supabase/migrations/20270101000001_...` through `...000003_...` | Prepared on branch `fix/live-super-chat-ui-20261231`; not applied to production pending authorization. | Local migration ledger inspection; CI pgTAP passed for commit `21405f2`. |
+| P2 | Prepared migrations not applied | Three local migrations fix profile stats, notification/history policy checks, and live-room insert defaults but are pending in production. | `flutter/supabase/migrations/20270101000001_...` through `...000003_...` | Prepared on branch `fix/live-super-chat-ui-20261231`; not applied to production pending authorization. | Local migration ledger inspection; CI pgTAP passed for commits `21405f2` and `86e9d7e`. |
 
 ## 6. LiveKit and audio reliability
 
@@ -132,7 +132,7 @@ The complete Flutter suite includes auth HTTP failure regressions and passed. Pr
 - The recovered data confirms rooms 303, 304, 305, 306, and 307 for the host. Rooms 304-306 were short-lived test rooms created during room 303 and contain no messages, reactions, or music.
 - The database contains historical bookkeeping gaps: room 303 has 13 null `LeftAt` member rows (including a speaker row ending after room end), room 307 has 7, and stage timestamp ordering inconsistent with invitation/system-message records. These are recorded for investigation; no cleanup was attempted against production.
 - `live_health` data is private and admin aggregation is guarded in SQL. The health RPC validates membership before storing a report. Its per-user samples are deliberately transient and cleared at room end.
-- Database SQL/RLS/pgTAP tests passed in GitHub CI for commit `21405f2`; local execution was unavailable because no Docker/Podman.
+- Database SQL/RLS/pgTAP tests passed in GitHub CI for code commit `86e9d7e`; local execution was unavailable because no Docker/Podman.
 - Deployed function inventory showed the LiveKit token, role synchronization, background-audio, recording, and cleanup functions as active. Function inventory is not runtime-log evidence.
 
 ## 9. Frontend performance and stability
@@ -160,21 +160,21 @@ Riverpod manages app state; GoRouter manages navigation. Startup initializes Sup
 | `dart analyze lib\features\live\live_microphone_recovery_gate.dart lib\features\live\live_voice_service.dart test\live_voice_test.dart` | No issues found after the fix. |
 | `python -m unittest discover -s services\livekit-background-audio -p "test_*.py"` | **18 tests passed**; worker unit tests only, not real LiveKit audio. |
 | `npm test` | **12 tests passed**, including background audio dispatch retry policy and web route tests. |
-| GitHub Actions CI run `53139645066` for `21405f2` | All jobs green: Flutter analyze/test/web/Android, iOS, Windows, pgTAP suites, Edge Function checks, background-audio worker tests, Vercel preview. |
+| GitHub Actions CI run `53144589067` for code commit `86e9d7e` | All CI jobs green: Flutter analyze/test/web/Android, iOS, Windows, pgTAP suites, Edge Function checks, background-audio worker tests. Vercel preview checks for this commit failed externally with "Deployment rate limited - retry in 24 hours" (not a code/test failure); the earlier deployment inspected from production was Ready. Previous CI run `53139645066` for `21405f2` was also all green. |
 | `supabase migration list --linked --workdir flutter` | Applied local/remote migration history aligned through `20261227212043`; three local-only migrations remain pending. |
 | Read-only Production SQL via `supabase db query --linked --workdir flutter --file ...` | Succeeded: recovered rooms 303, 304, 305, 306, 307, member/message/reaction/stage rows and analytics. |
 | Supabase logs API (`/analytics/endpoints/logs`) | 2026-12-27/28 windows returned no rows; 2026-12-31 control window returned rows. Old `logs.all` endpoint returned HTTP 410. |
 | `vercel inspect https://ecocast.pp.ua` | Production deployment reported Ready; created 2026-12-27 21:56 UTC. |
 | `vercel logs --project ecocast --environment production --level error --since 7d --limit 100 --json` | No request-log rows returned. |
-| Local pgTAP / local Supabase containers | **Not run**: Docker/Podman unavailable locally; pgTAP passed in CI for `21405f2`. |
+| Local pgTAP / local Supabase containers | **Not run**: Docker/Podman unavailable locally; pgTAP passed in CI for `86e9d7e`. |
 
-No Deno type-check locally, SQL integration test locally, production build of this exact post-`21405f2` commit, real LiveKit connection, audio mixing test, stress test, or physical-device test was run.
+No Deno type-check locally, SQL integration test locally, real LiveKit connection, audio mixing test, stress test, or physical-device test was run. The code commit `86e9d7e` did pass web/Android, iOS, and Windows builds in CI.
 
 ## 12. Files changed
 
-Already committed on `fix/live-super-chat-ui-20261231` through `21405f2`:
+Already committed on `fix/live-super-chat-ui-20261231` through `21405f2` and `9315538`:
 
-1. `flutter/supabase/tests/profile_stats_standalone_test.sql` - fixed pgTAP fixture (removed explicit inserts into generated identity columns).
+1. `flutter/supabase/tests/profile_stats_standalone_test.sql` - fixed pgTAP fixture (removed explicit inserts into generated identity columns; later commit `9315538` fixed the standalone episode audio requirement).
 2. `flutter/supabase/migrations/20270101000001_optimize_history_and_notification_policy_checks.sql` - policy check optimization.
 3. `flutter/supabase/migrations/20270101000002_count_standalone_episodes_in_profile_stats.sql` - standalone episode counting inside isolated `rpc_internal.get_profile_stats` with explicit grants.
 4. `flutter/supabase/migrations/20270101000003_set_live_room_insert_defaults.sql` - live-room insert defaults.
@@ -188,7 +188,7 @@ In this audit pass:
 
 ## 13. Database migrations
 
-No migration was created or applied by this audit. The current branch has three pending local migrations (`20270101000001`, `20270101000002`, `20270101000003`) that were prepared before this forensic pass and were renumbered after the last applied migration `20261227212043_live_health.sql`. They passed the CI pgTAP suite for commit `21405f2` but were not applied to production because that requires explicit authorization for a production database change. The `live_health` retention behavior is documented as an existing limitation, not silently altered.
+No migration was created or applied by this audit. The current branch has three pending local migrations (`20270101000001`, `20270101000002`, `20270101000003`) that were prepared before this forensic pass and were renumbered after the last applied migration `20261227212043_live_health.sql`. They passed the CI pgTAP suite for code commit `86e9d7e` but were not applied to production because that requires explicit authorization for a production database change. The `live_health` retention behavior is documented as an existing limitation, not silently altered.
 
 ## 14. Remaining risks
 
@@ -199,7 +199,7 @@ No migration was created or applied by this audit. The current branch has three 
 5. Post-broadcast health evidence is not retained by the current `live_health_sample` design. A retention decision is needed before changing it.
 6. Packet loss, jitter, RTT, and bitrate telemetry need an SDK-version-verified implementation and retention policy.
 7. Production authentication refresh behavior under concurrent expiry, leaked-password protection, and Firebase service-account configuration remain unverified operational checks.
-8. GitHub Actions CI for the new microphone-recovery commit must be confirmed green on the branch before merging.
+8. GitHub Actions CI for the microphone-recovery code commit `86e9d7e` passed (run `53144589067`), but Vercel preview checks were rate-limited and the branch is still an unmerged draft PR pending the production verification items above.
 
 ## 15. Production readiness assessment
 
@@ -208,7 +208,7 @@ No migration was created or applied by this audit. The current branch has three 
 | Flutter static analysis | **PARTIALLY VERIFIED** | Full local analysis passed after the fix; no real device run. |
 | Flutter unit/widget tests | **PARTIALLY VERIFIED** | Full 447-test suite passed after the fix; real platform audio behavior is not covered. |
 | Auth/session restoration | **PARTIALLY VERIFIED** | Source and unit regressions only; no production concurrent-refresh test. |
-| Database schema/migrations | **PARTIALLY VERIFIED** | Migration ledger inspected; CI pgTAP passed for `21405f2`; three migrations remain pending in production. |
+| Database schema/migrations | **PARTIALLY VERIFIED** | Migration ledger inspected; CI pgTAP passed for `86e9d7e`; three migrations remain pending in production. |
 | RLS/security | **PARTIALLY VERIFIED** | Source-focused review only; no complete live RLS matrix or penetration test. |
 | LiveKit tokens/role authorization | **PARTIALLY VERIFIED** | Source and deployed function inventory inspected; no real token/room integration test. |
 | Microphone publication/recovery | **PARTIALLY VERIFIED** | State and recovery unit tests pass, including the new concurrency regression; real device track publication not tested. |
