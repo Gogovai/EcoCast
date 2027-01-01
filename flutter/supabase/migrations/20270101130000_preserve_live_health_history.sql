@@ -180,3 +180,5 @@ $function$;
 
 REVOKE ALL ON FUNCTION private.report_room_health(bigint,text,boolean,text,integer)
   FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.report_room_health(bigint,text,boolean,text,integer)
+  TO authenticated;
