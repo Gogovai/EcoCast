@@ -34,12 +34,6 @@ INSERT INTO auth.users (id, instance_id, email, encrypted_password, email_confir
   VALUES ('aaaa0000-0000-0000-0000-000000000003', 'pgtap-rate@test.local', 'pgtap_rate', 'pgTAP Rate', 'listener', now(), now())
   ON CONFLICT (id) DO NOTHING;
 
-  INSERT INTO public.live_room_members
-    ("Id","RoomId","UserId","Role","JoinedAt","IsMuted","CreatedAt","UpdatedAt")
-  VALUES
-    (gen_random_uuid(),'bbbb0000-0000-0000-0000-000000000001',
-     'aaaa0000-0000-0000-0000-000000000003','listener',now(),false,now(),now());
-
   INSERT INTO public.live_audio_rooms ("Id", "HostCreatorId", "Title", "Category", "Language",
       "Status", "IsRecording", "SaveAsPodcast", "ListenerCount", "ReactionCount", "GiftCount",
       "SpeakerCount", "CreatedAt", "IsLocked", "HostMicMuted", "SlowModeEnabled",
@@ -48,6 +42,12 @@ INSERT INTO auth.users (id, instance_id, email, encrypted_password, email_confir
   VALUES ('bbbb0000-0000-0000-0000-000000000001', 'aaaa0000-0000-0000-0000-000000000002',
           'pgTAP Room', 'talk', 'en', 'live', false, false, 0, 0, 0, 0,
           now(), false, false, false, 0, false, 'normal', now(), true, false, 5);
+  INSERT INTO public.live_room_members
+    ("Id","RoomId","UserId","Role","JoinedAt","IsMuted","CreatedAt","UpdatedAt")
+  VALUES
+    (gen_random_uuid(),'bbbb0000-0000-0000-0000-000000000001',
+     'aaaa0000-0000-0000-0000-000000000003','listener',now(),false,now(),now());
+
 insert into public.admin_permissions(user_id,tier) values('aaaa0000-0000-0000-0000-000000000002','admin');
 do $test$
 declare i bigint; j jsonb;
