@@ -19,6 +19,24 @@ $function$;
 REVOKE ALL ON FUNCTION public.is_live_room_for_policy(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.is_live_room_for_policy(uuid) TO anon, authenticated;
 
+CREATE OR REPLACE FUNCTION public.is_live_room_host_for_policy(p_room_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.live_audio_rooms r
+    WHERE r."Id" = p_room_id
+      AND r."HostCreatorId" = auth.uid()
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION public.is_live_room_host_for_policy(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_live_room_host_for_policy(uuid) TO authenticated;
+
 DROP POLICY IF EXISTS members_select_public ON public.live_room_members;
 CREATE POLICY members_select_room_context
 ON public.live_room_members
@@ -26,12 +44,7 @@ FOR SELECT
 TO authenticated
 USING (
   "UserId" = (SELECT auth.uid())
-  OR EXISTS (
-    SELECT 1
-    FROM public.live_audio_rooms r
-    WHERE r."Id" = live_room_members."RoomId"
-      AND r."HostCreatorId" = (SELECT auth.uid())
-  )
+  OR public.is_live_room_host_for_policy("RoomId")
   OR public.is_live_room_for_policy("RoomId")
 );
 
@@ -49,12 +62,7 @@ FOR SELECT
 TO authenticated
 USING (
   user_id = (SELECT auth.uid())
-  OR EXISTS (
-    SELECT 1
-    FROM public.live_audio_rooms r
-    WHERE r."Id" = live_speaker_requests.room_id
-      AND r."HostCreatorId" = (SELECT auth.uid())
-  )
+  OR public.is_live_room_host_for_policy(room_id)
   OR public.is_live_room_for_policy(room_id)
 );
 
