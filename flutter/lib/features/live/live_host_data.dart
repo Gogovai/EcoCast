@@ -3,9 +3,8 @@ import 'live_data.dart';
 // ═══════════════════════════════════════════════════════════════════
 // Creator live control panel data (host / co-host only).
 //
-// No backend yet — these models are produced by the mock
-// `LiveHostRepository` so the panel only talks to repository interfaces.
-// ═══════════════════════════════════════════════════════════════════
+// Production state is supplied by SupabaseLiveHostRepository; tests may
+// construct these values directly or provide a fake repository.
 
 /// A member of the audience the host can moderate.
 class AudienceMember {

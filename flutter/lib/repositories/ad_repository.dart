@@ -268,12 +268,41 @@ class SupabaseAdRepository implements AdRepository {
 
   Ad _adFromRow(Map<String, dynamic> row) => Ad.fromJson(row);
 
+  static final RegExp _episodeUuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  /// The player exposes the numeric public episode ID, while ad placement
+  /// foreign keys reference episodes.Id (UUID). Accept either form and
+  /// resolve public IDs before querying UUID-backed tables.
+  Future<String?> _resolveEpisodeUuid(String? episodeId) async {
+    final value = episodeId?.trim() ?? '';
+    if (value.isEmpty) return null;
+    if (_episodeUuidPattern.hasMatch(value)) return value;
+
+    final publicId = int.tryParse(value);
+    if (publicId == null || publicId <= 0) return null;
+
+    final row = await _client
+        .from('episodes')
+        .select('"Id"')
+        .eq('PublicId', publicId)
+        .maybeSingle();
+    final uuid = row?['Id'];
+    return uuid is String && _episodeUuidPattern.hasMatch(uuid)
+        ? uuid
+        : null;
+  }
+
   @override
   Future<List<Ad>> getAdsForEpisode(String episodeId) async {
+    final episodeUuid = await _resolveEpisodeUuid(episodeId);
+    if (episodeUuid == null) return const [];
+
     final placementRows = await _client
         .from('ad_placements')
         .select('ad_id')
-        .eq('episode_id', episodeId);
+        .eq('episode_id', episodeUuid);
     if (placementRows.isEmpty) return const [];
     final adIds =
         placementRows.map((r) => r['ad_id'] as String).toList();
@@ -292,10 +321,11 @@ class SupabaseAdRepository implements AdRepository {
     String? episodeId,
     String type,
   ) async {
+    final episodeUuid = await _resolveEpisodeUuid(episodeId);
     await _client.from('ad_impressions').insert({
       'ad_id': adId,
       'user_id': _client.auth.currentUser?.id,
-      'episode_id': episodeId,
+      'episode_id': episodeUuid,
       'impression_type': type,
     });
     final field = type == 'click' ? 'clicks_count' : 'impressions_count';

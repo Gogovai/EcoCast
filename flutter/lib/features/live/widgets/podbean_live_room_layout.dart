@@ -29,6 +29,8 @@ import '../share_provider.dart';
 import 'live_room_background_audio.dart';
 import 'creator_live_control_panel.dart';
 import 'gift_sheet.dart';
+import 'super_chat_banner.dart';
+import 'super_chat_sheet.dart';
 import '../creator/design_tokens.dart';
 
 // ── Design tokens from the UI reference ────────────────────────────────────
@@ -1455,26 +1457,89 @@ class _ChatSectionState extends State<_ChatSection> {
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-        child: Row(
-          children: [
-            const Expanded(child: Text('Live chat', style: _T.chatHeading)),
-            CRPressable(
-              onTap: () => setState(() => _expanded = !_expanded),
-              semanticLabel: _expanded
-                  ? 'Collapse the live chat'
-                  : 'Expand the live chat',
-              color: Colors.transparent,
-              borderColor: null,
-              borderRadius: 8,
-              minWidth: 44,
-              minHeight: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text(
-                _expanded ? 'Show fewer' : 'Show more',
-                style: _T.seeAll,
-              ),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compactHeader = constraints.maxWidth < 360;
+            return Row(
+              children: [
+                const Expanded(child: Text('Live chat', style: _T.chatHeading)),
+                if (!widget.isHost)
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final user = ref.watch(currentUserProvider);
+                      void sendSuperChat() {
+                        if (user == null) return;
+                        showSuperChatSheet(
+                          context,
+                          roomId: widget.room.id,
+                          userName: user.displayName,
+                          userAvatar: user.avatarUrl ?? '',
+                        );
+                      }
+
+                      if (compactHeader) {
+                        return IconButton(
+                          tooltip: 'Send a Super Chat',
+                          onPressed: user == null ? null : sendSuperChat,
+                          icon: const Icon(Icons.workspace_premium_rounded),
+                          color: const Color(0xFFE63946),
+                          constraints: const BoxConstraints.tightFor(
+                            width: 44,
+                            height: 44,
+                          ),
+                          padding: EdgeInsets.zero,
+                        );
+                      }
+
+                      return TextButton.icon(
+                        onPressed: user == null ? null : sendSuperChat,
+                        icon: const Icon(
+                          Icons.workspace_premium_rounded,
+                          size: 16,
+                        ),
+                        label: const Text('Super Chat'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFFE63946),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 44),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      );
+                    },
+                  ),
+                if (compactHeader)
+                  IconButton(
+                    tooltip: _expanded ? 'Show fewer' : 'Show more',
+                    onPressed: () => setState(() => _expanded = !_expanded),
+                    icon: Icon(
+                      _expanded ? Icons.expand_less : Icons.expand_more,
+                    ),
+                    constraints: const BoxConstraints.tightFor(
+                      width: 44,
+                      height: 44,
+                    ),
+                    padding: EdgeInsets.zero,
+                  )
+                else
+                  CRPressable(
+                    onTap: () => setState(() => _expanded = !_expanded),
+                    semanticLabel: _expanded
+                        ? 'Collapse the live chat'
+                        : 'Expand the live chat',
+                    color: Colors.transparent,
+                    borderColor: null,
+                    borderRadius: 8,
+                    minWidth: 44,
+                    minHeight: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      _expanded ? 'Show fewer' : 'Show more',
+                      style: _T.seeAll,
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
       if (!widget.compact)
@@ -1485,6 +1550,7 @@ class _ChatSectionState extends State<_ChatSection> {
             style: _T.chatSubtitle,
           ),
         ),
+      SuperChatBanner(roomId: widget.room.id),
       Expanded(
         child: LiveCommentOverlay(
           manageSubscription: false,

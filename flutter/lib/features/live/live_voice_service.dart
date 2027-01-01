@@ -16,6 +16,7 @@ import '_live_audio_volume_native.dart'
     as audio_volume;
 import 'live_background_audio_publisher.dart';
 import 'live_data.dart';
+import 'live_microphone_recovery_gate.dart';
 
 const _microphonePermissionError =
     'Microphone access failed. Please allow microphone access and try again.';
@@ -299,6 +300,7 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
   int? _muteOnResumeRoom;
   void muteOnResume(int roomId) => _muteOnResumeRoom = roomId;
   bool _userMicEnabled = true;
+  final _microphoneRecoveryGate = LiveMicrophoneRecoveryGate();
 
   /// Optional crowded-room preset. Disables AGC's amplification of quiet
   /// distant voices while keeping noise suppression and echo cancellation.
@@ -867,22 +869,24 @@ class LiveVoiceNotifier extends Notifier<LiveVoiceState> {
     // Respect the user's explicit mute — never force-unpublish-and-republish
     // a mic the host intentionally turned off.
     if (!_userMicEnabled) return;
-    try {
-      final selected = state.selectedInputDevice;
-      await local.setMicrophoneEnabled(
-        true,
-        audioCaptureOptions: _audioCaptureOptions(selected?.deviceId),
-      );
-      if (_disposed || !identical(_room,room) || !state.canPublish) return;
-      if (!_userMicEnabled) {
-        await local.setMicrophoneEnabled(false);
-        return;
+    await _microphoneRecoveryGate.run(room, () async {
+      try {
+        final selected = state.selectedInputDevice;
+        await local.setMicrophoneEnabled(
+          true,
+          audioCaptureOptions: _audioCaptureOptions(selected?.deviceId),
+        );
+        if (_disposed || !identical(_room,room) || !state.canPublish) return;
+        if (!_userMicEnabled) {
+          await local.setMicrophoneEnabled(false);
+          return;
+        }
+        final published = _localAudioPublished(room, true);
+        state = state.copyWith(micEnabled: published, localAudioPublished: published);
+      } catch (e) {
+        _log('Failed to re-publish microphone: $e');
       }
-      final published = _localAudioPublished(room, true);
-      state = state.copyWith(micEnabled: published, localAudioPublished: published);
-    } catch (e) {
-      _log('Failed to re-publish microphone: $e');
-    }
+    });
   }
 
   /// Production-safe diagnostics: never logs tokens or secrets.

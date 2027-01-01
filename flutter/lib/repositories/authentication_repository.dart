@@ -12,8 +12,8 @@ import '../core/services/auth_service.dart';
 import '../core/services/fcm_service.dart';
 
 /// Abstract interface for authentication operations.
-/// Replaces direct calls to [AuthService] so the app can be tested with
-/// mock data until Supabase is wired up.
+/// Keeps UI code independent of [AuthService] and allows tests to provide
+/// controlled fakes without replacing the production Supabase repository.
 abstract class AuthenticationRepository {
   /// Stream of auth state changes (null = signed out).
   Stream<AppUser?> authStateChanges();
@@ -484,9 +484,7 @@ class AuthUserNotifier extends StreamNotifier<AppUser?> {
     return repo.updatePassword(newPassword);
   }
 
-  /// Verifies the email signup OTP. In demo/test mode (no resolved Supabase
-  /// client) any code is accepted so the onboarding flow stays exercisable
-  /// while the backend is not wired up.
+  /// Verifies the email signup OTP using the initialized Supabase client.
   Future<void> verifyOtp({required String email, required String token}) async {
     final client = SupabaseConfig.tryResolveClient();
     if (client == null) {

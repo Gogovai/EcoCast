@@ -1,8 +1,7 @@
 {
   "name": "ecocast",
   "version": "1.0.0",
-  "description": "",
-  "main": "test_two_browsers.js",
+  "description": "EcoCast browser, backend and release verification scripts",
   "directories": {
     "doc": "docs"
   },
@@ -21,5 +20,6 @@
   "homepage": "https://github.com/Gogovai/EcoCast#readme",
   "dependencies": {
     "playwright": "^1.63.0"
-  }
+  },
+  "private": true
 }
