@@ -5,7 +5,7 @@ import '../lib/features/live/live_data.dart';
 void main() {
   group('LiveRoomStats network quality', () {
     test('unknown is the default when no LiveKit measurement exists', () {
-      const stats = LiveRoomStats(
+      final stats = LiveRoomStats(
         listeners: 0,
         peakListeners: 0,
         online: 1,
