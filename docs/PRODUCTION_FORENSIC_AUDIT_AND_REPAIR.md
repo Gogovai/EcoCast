@@ -16,7 +16,7 @@ A regression migration and pgTAP test have been prepared on this branch. They ha
 
 ## Historical broadcast records
 
-The host account was matched by the database host ID and the account profile, not by title alone.
+The host account was matched by the database host ID and the account profile, not by title alone. Three later-created test/test-drive rooms on 27 December were also reviewed: each had a peak of one listener, only one or two unique membership users, and no messages or reactions. They appear to be connection checks rather than audience broadcasts, so the two substantive broadcasts below are the latest sessions with audience activity.
 
 | Session | Started (UTC) | Ended (UTC) | Duration | Peak listeners | Unique membership users | Messages | Reactions |
 |---|---|---|---:|---:|---:|---:|---:|
@@ -26,7 +26,7 @@ The host account was matched by the database host ID and the account profile, no
 The database records show:
 - FINISHING WELL: 1 host membership and 6 non-host memberships remained with LeftAt IS NULL after the room ended.
 - ANGELIC ASSISTANCE: 1 host membership and 12 non-host memberships remained with LeftAt IS NULL after the room ended.
-- The rooms' analytics rows report CurrentListeners = 0; presence rows were already cleared.
+- The rooms' analytics rows report CurrentListeners = 0; presence rows were already cleared. ANGELIC ASSISTANCE still had SpeakerCount = 3 on the ended room row, while FINISHING WELL had SpeakerCount = 0.
 - The analytics counters and membership state therefore disagree.
 - The two sessions have no matching historical entries in the available Supabase unified-log query window. The live health snapshot table also has no rows for either session because the production room-end trigger deletes its rows. No historical microphone/network/LiveKit failure can be confirmed from those logs.
 
