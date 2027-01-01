@@ -71,14 +71,14 @@ void main() {
       expect(ids, {'fresh'});
     });
 
-    test('keeps a heartbeat exactly at the freshness boundary', () {
+    test('keeps a heartbeat exactly at the 150-second freshness boundary', () {
       final now = DateTime.utc(2027, 1, 1, 12);
       final ids = freshLivePresenceIds(
         [
           {
             'UserId': 'boundary',
             'Status': 'online',
-            'LastSeen': '2027-01-01T11:58:00Z',
+            'LastSeen': '2027-01-01T11:57:30Z',
           },
         ],
         now: now,
