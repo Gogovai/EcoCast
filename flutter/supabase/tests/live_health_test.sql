@@ -34,6 +34,12 @@ INSERT INTO auth.users (id, instance_id, email, encrypted_password, email_confir
   VALUES ('aaaa0000-0000-0000-0000-000000000003', 'pgtap-rate@test.local', 'pgtap_rate', 'pgTAP Rate', 'listener', now(), now())
   ON CONFLICT (id) DO NOTHING;
 
+  INSERT INTO public.live_room_members
+    ("Id","RoomId","UserId","Role","JoinedAt","IsMuted","CreatedAt","UpdatedAt")
+  VALUES
+    (gen_random_uuid(),'bbbb0000-0000-0000-0000-000000000001',
+     'aaaa0000-0000-0000-0000-000000000003','listener',now(),false,now(),now());
+
   INSERT INTO public.live_audio_rooms ("Id", "HostCreatorId", "Title", "Category", "Language",
       "Status", "IsRecording", "SaveAsPodcast", "ListenerCount", "ReactionCount", "GiftCount",
       "SpeakerCount", "CreatedAt", "IsLocked", "HostMicMuted", "SlowModeEnabled",
@@ -53,7 +59,25 @@ perform public.report_room_health(i,'connected',false,'off',0);
 if exists(select from private.live_health_sample where room='bbbb0000-0000-0000-0000-000000000001') then raise exception 'outsider';end if;
 perform set_config('request.jwt.claim.sub','aaaa0000-0000-0000-0000-000000000002',true);
 perform public.report_room_health(i,'connected',false,'publishing',0);
+if not exists(select from public.live_room_presence
+  where "RoomId"='bbbb0000-0000-0000-0000-000000000001'
+    and "UserId"='aaaa0000-0000-0000-0000-000000000002'
+    and "Status"='online' and "LastSeen">now()-interval '1 minute')
+then raise exception 'host presence heartbeat missing'; end if;
 perform public.report_room_health(i,'error',true,'failed',2);
+if not exists(select from public.live_room_presence
+  where "RoomId"='bbbb0000-0000-0000-0000-000000000001'
+    and "UserId"='aaaa0000-0000-0000-0000-000000000002'
+    and "Status"='offline')
+then raise exception 'failed host transport not marked offline'; end if;
+perform set_config('request.jwt.claim.sub','aaaa0000-0000-0000-0000-000000000003',true);
+perform public.report_room_health(i,'connected',false,'off',0);
+if not exists(select from public.live_room_presence
+  where "RoomId"='bbbb0000-0000-0000-0000-000000000001'
+    and "UserId"='aaaa0000-0000-0000-0000-000000000003'
+    and "Status"='online' and "LastSeen">now()-interval '1 minute')
+then raise exception 'listener presence heartbeat missing'; end if;
+perform set_config('request.jwt.claim.sub','aaaa0000-0000-0000-0000-000000000002',true);
 select value into j from jsonb_array_elements(public.admin_room_health()) where value->>'id'=i::text;
 if j->>'host_mic' is distinct from 'publishing' then raise exception 'bad host %',j; end if;
 update public.live_audio_rooms set "Status"='ended' where "PublicId"=i;
