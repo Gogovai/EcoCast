@@ -19,7 +19,7 @@ void main() {
     });
 
     test('copyWith updates the network measurement without changing counts', () {
-      const stats = LiveRoomStats(
+      final stats = LiveRoomStats(
         listeners: 4,
         peakListeners: 8,
         online: 5,
