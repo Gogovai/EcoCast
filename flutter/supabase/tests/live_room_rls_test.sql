@@ -66,7 +66,7 @@ VALUES
   ('f4000000-0000-0000-0000-000000000001', 0, 'f3000000-0000-0000-0000-000000000002', 'occupied', now()),
   ('f4000000-0000-0000-0000-000000000002', 0, 'f3000000-0000-0000-0000-000000000002', 'occupied', now());
 
-SELECT plan(14);
+SELECT plan(16);
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', 'f3000000-0000-0000-0000-000000000003', true);
@@ -91,6 +91,10 @@ SELECT set_config('request.jwt.claim.sub', 'f3000000-0000-0000-0000-000000000002
 SELECT is((SELECT count(*)::integer FROM public.live_room_members WHERE "RoomId"='f4000000-0000-0000-0000-000000000002'), 1, 'users retain access to their own historical membership');
 SELECT is((SELECT count(*)::integer FROM public.live_speaker_requests WHERE room_id='f4000000-0000-0000-0000-000000000002'), 1, 'requesters retain access to their own historical request');
 
+RESET ROLE;
+SET LOCAL ROLE anon;
+SELECT is((SELECT count(*)::integer FROM public.live_callin_slots WHERE room_id='f4000000-0000-0000-0000-000000000001'), 1, 'anonymous viewers can see live-room call-in slots');
+SELECT is((SELECT count(*)::integer FROM public.live_callin_slots WHERE room_id='f4000000-0000-0000-0000-000000000002'), 0, 'anonymous viewers cannot see ended-room call-in slots');
 RESET ROLE;
 SELECT ok(NOT has_table_privilege('anon', 'public.live_room_bans', 'SELECT') AND NOT has_table_privilege('anon', 'public.live_room_analytics', 'SELECT'), 'anonymous role has no direct access to room bans or analytics');
 SELECT ok(NOT has_table_privilege('authenticated', 'public.live_room_analytics', 'INSERT') AND NOT has_table_privilege('authenticated', 'public.live_room_analytics', 'UPDATE') AND NOT has_table_privilege('authenticated', 'public.live_room_analytics', 'DELETE'), 'clients cannot write room analytics directly');
