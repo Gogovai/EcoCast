@@ -67,7 +67,7 @@ USING (public.is_live_room_for_policy(room_id));
 
 -- These tables are written by trusted RPCs / Edge Functions. No client code
 -- uses direct analytics writes, and bans are host-managed authenticated data.
-REVOKE ALL ON TABLE public.live_room_bans FROM anon;
-REVOKE ALL ON TABLE public.live_room_analytics FROM anon;
-REVOKE INSERT, UPDATE, DELETE ON TABLE public.live_room_analytics FROM authenticated;
+REVOKE ALL ON TABLE public.live_room_bans FROM PUBLIC, anon;
+REVOKE ALL ON TABLE public.live_room_analytics FROM PUBLIC, anon;
+REVOKE INSERT, UPDATE, DELETE ON TABLE public.live_room_analytics FROM PUBLIC, authenticated;
 GRANT SELECT ON TABLE public.live_room_analytics TO authenticated;
