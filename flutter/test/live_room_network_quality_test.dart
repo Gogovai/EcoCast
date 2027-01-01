@@ -38,4 +38,54 @@ void main() {
       expect(updated.hostSpeaking, isTrue);
     });
   });
+
+  group('Live participant presence freshness', () {
+    test('only counts online members with a recent heartbeat', () {
+      final now = DateTime.utc(2027, 1, 1, 12);
+      final ids = freshLivePresenceIds(
+        [
+          {
+            'UserId': 'fresh',
+            'Status': 'online',
+            'LastSeen': '2027-01-01T11:59:00Z',
+          },
+          {
+            'UserId': 'stale',
+            'Status': 'online',
+            'LastSeen': '2027-01-01T11:57:00Z',
+          },
+          {
+            'UserId': 'offline',
+            'Status': 'offline',
+            'LastSeen': '2027-01-01T11:59:30Z',
+          },
+          {
+            'UserId': 'missing-time',
+            'Status': 'online',
+            'LastSeen': null,
+          },
+        ],
+        now: now,
+      );
+
+      expect(ids, {'fresh'});
+    });
+
+    test('keeps a heartbeat exactly at the freshness boundary', () {
+      final now = DateTime.utc(2027, 1, 1, 12);
+      final ids = freshLivePresenceIds(
+        [
+          {
+            'UserId': 'boundary',
+            'Status': 'online',
+            'LastSeen': '2027-01-01T11:58:00Z',
+          },
+        ],
+        now: now,
+      );
+
+      expect(ids, {'boundary'});
+    });
+  });
+
 }
